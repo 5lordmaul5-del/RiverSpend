@@ -7,7 +7,8 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 # Extract the parser block from the startup script, retaining its exact implementation.
 STARTUP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/start-riverssai.sh"
-awk '/^while IFS= read -r line/{capture=1} capture{print} /^done < \.env$/{exit}' "$STARTUP" > "$TMP/parser.sh"
+printf 'fail(){ printf "ERRORE: %s\\n" "$*" >&2; exit 1; }\\n' > "$TMP/parser.sh"
+awk '/^while IFS= read -r line/{capture=1} capture{print} /^done < \.env$/{exit}' "$STARTUP" >> "$TMP/parser.sh"
 [[ -s "$TMP/parser.sh" ]] || fail "parser block extraction failed"
 run_case(){
   local fixture="$1" expected="$2"
@@ -15,6 +16,7 @@ run_case(){
     [[ "$expected" == "ok" ]] || fail "expected failure but parser accepted fixture"
   else
     [[ "$expected" != "ok" ]] || fail "parser rejected valid fixture: $(cat "$TMP/err")"
+    grep -Fq "ERRORE:" "$TMP/err" || fail "rejection was not produced by parser validation"
   fi
 }
 cat > "$TMP/valid" <<'EOF'
