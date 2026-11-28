@@ -24,20 +24,20 @@ AUTH=(-H "Authorization: Bearer $RIVER_AI_ADMIN_TOKEN" -H "Content-Type: applica
 TITLE="full-stack-recovery-$(date +%s)"
 CONTENT="RiverSSAI recovery marker $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 echo "1/5 Write durable marker..."
-curl --fail --silent --show-error -X POST "$BASE/v1/memories" "${AUTH[@]}" -d "$(jq -n --arg title "$TITLE" --arg content "$CONTENT" '{title:$title,content:$content,category:"recovery-test"}')" | jq .
+curl --fail --silent --show-error --max-time 10 -X POST "$BASE/v1/memories" "${AUTH[@]}" -d "$(jq -n --arg title "$TITLE" --arg content "$CONTENT" '{title:$title,content:$content,category:"recovery-test"}')" | jq .
 echo "2/5 Restart all services (volumes retained)..."
 docker compose restart
 echo "3/5 Wait for health and model readiness..."
 READY=0
 for i in $(seq 1 90); do
-  if curl --fail --silent "$BASE/ready" >/dev/null 2>&1; then READY=1; break; fi
+  if curl --fail --silent --max-time 5 "$BASE/ready" >/dev/null 2>&1; then READY=1; break; fi
   sleep 2
 done
 [[ $READY -eq 1 ]] || { docker compose ps; docker compose logs --tail=100; echo "Readiness timeout" >&2; exit 1; }
 curl --fail --silent --show-error "$BASE/health" | jq .
 curl --fail --silent --show-error "$BASE/ready" | jq .
 echo "4/5 Retrieve persisted marker through authenticated memory endpoint..."
-MEMORIES="$(curl --fail --silent --show-error "$BASE/v1/memories?limit=50" "${AUTH[@]}")"
+MEMORIES="$(curl --fail --silent --show-error --max-time 10 "$BASE/v1/memories?limit=50" "${AUTH[@]}")"
 echo "$MEMORIES" | jq .
 echo "$MEMORIES" | jq -e --arg title "$TITLE" --arg content "$CONTENT" '.memories | any(.title == $title and .content == $content)' >/dev/null
 echo "5/5 PASS: full-stack restart, readiness and durable memory recovery verified."
