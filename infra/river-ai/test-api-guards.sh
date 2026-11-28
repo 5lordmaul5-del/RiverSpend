@@ -12,7 +12,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   [[ -z "$line" || "$line" == \\#* ]] && continue
   [[ "$line" == *=* ]] || { echo "invalid .env line" >&2; exit 1; }
   key="${line%%=*}"; value="${line#*=}"
-  case "$key" in RIVERDB_PASSWORD|RIVER_AI_ADMIN_TOKEN|RIVER_AI_LOCAL_MODEL|RIVER_AI_MAX_REQUESTS_PER_MINUTE|RIVER_AI_MAX_PARALLEL|RIVER_AI_MAX_ACTIVE_CHAT_REQUESTS|RIVER_AI_MODEL_TIMEOUT_MS) ;; *) echo "unknown .env key: $key" >&2; exit 1;; esac
+  case "$key" in RIVERDB_PASSWORD|RIVER_AI_ADMIN_TOKEN|RIVER_AI_BASE_URL|RIVER_AI_LOCAL_MODEL|RIVER_AI_MAX_REQUESTS_PER_MINUTE|RIVER_AI_MAX_PARALLEL|RIVER_AI_MAX_ACTIVE_CHAT_REQUESTS|RIVER_AI_MODEL_TIMEOUT_MS) ;; *) echo "unknown .env key: $key" >&2; exit 1;; esac
   if [[ "$value" == '"'* || "$value" == *'"' ]]; then [[ "$value" == '"'*'"' ]] || { echo "invalid quotes" >&2; exit 1; }; value="${value:1:-1}";
   elif [[ "$value" == "'"* || "$value" == *"'" ]]; then [[ "$value" == "'"*"'" ]] || { echo "invalid quotes" >&2; exit 1; }; value="${value:1:-1}"; fi
   export "$key=$value"
