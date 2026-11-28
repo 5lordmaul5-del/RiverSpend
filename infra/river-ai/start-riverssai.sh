@@ -8,9 +8,22 @@ command -v docker >/dev/null 2>&1 || fail "Docker non installato."
 command -v curl >/dev/null 2>&1 || fail "curl non installato."
 docker compose version >/dev/null 2>&1 || fail "Docker Compose plugin non disponibile."
 [[ -f .env ]] || fail "File .env mancante. Copia .env.example in .env e imposta i segreti."
-set -a
-source .env
-set +a
+# Parse a deliberately small dotenv subset without executing the file as shell code.
+# Only known configuration keys are accepted; values are exported literally.
+while IFS= read -r line || [[ -n "$line" ]]; do
+  line="${line#"${line%%[![:space:]]*}"}"
+  [[ -z "$line" || "$line" == \\#* ]] && continue
+  [[ "$line" == *=* ]] || fail "Riga .env non valida."
+  key="${line%%=*}"
+  value="${line#*=}"
+  case "$key" in
+    RIVERDB_PASSWORD|RIVER_AI_ADMIN_TOKEN|RIVER_AI_LOCAL_MODEL|RIVER_AI_MAX_REQUESTS_PER_MINUTE|RIVER_AI_MAX_PARALLEL|RIVER_AI_MAX_ACTIVE_CHAT_REQUESTS|RIVER_AI_MODEL_TIMEOUT_MS) ;;
+    *) fail "Chiave .env non riconosciuta: $key" ;;
+  esac
+  if [[ "$value" == \\(* || "$value" == *'$(' * ]]; then fail "Valore .env non valido."; fi
+  if [[ "$value" == \\"*\\" || "$value" == \\'*\\' ]]; then value="${value:1:-1}"; fi
+  export "$key=$value"
+done < .env
 [[ -n "${RIVERDB_PASSWORD:-}" && "${RIVERDB_PASSWORD:-}" != "replace-with-long-random-password" ]] || fail "RIVERDB_PASSWORD non configurata."
 [[ -n "${RIVER_AI_ADMIN_TOKEN:-}" && "${RIVER_AI_ADMIN_TOKEN:-}" != "replace-with-at-least-32-random-characters" ]] || fail "RIVER_AI_ADMIN_TOKEN non configurato."
 [[ ${#RIVER_AI_ADMIN_TOKEN} -ge 32 ]] || fail "RIVER_AI_ADMIN_TOKEN deve contenere almeno 32 caratteri."
