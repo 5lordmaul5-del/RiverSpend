@@ -20,9 +20,9 @@ done < .env
 [[ ${#RIVER_AI_ADMIN_TOKEN} -ge 32 ]] || { echo "admin token invalid" >&2; exit 1; }
 BASE="${RIVER_AI_BASE_URL:-http://127.0.0.1:8787}"
 echo "1/3: health check"
-curl --fail --silent --show-error "$BASE/health" | jq .
+curl --fail --silent --show-error --max-time 10 "$BASE/health" | jq .
 echo "2/3: readiness check (model must be present)"
-curl --fail --silent --show-error "$BASE/ready" | jq .
+curl --fail --silent --show-error --max-time 10 "$BASE/ready" | jq .
 echo "3/3: authenticated model request"
 RESPONSE="$(curl --fail --silent --show-error --max-time 100 -X POST "$BASE/v1/chat" \
   -H "Authorization: Bearer $RIVER_AI_ADMIN_TOKEN" \
