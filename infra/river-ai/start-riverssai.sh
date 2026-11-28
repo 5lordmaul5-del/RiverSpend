@@ -20,9 +20,12 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     RIVERDB_PASSWORD|RIVER_AI_ADMIN_TOKEN|RIVER_AI_LOCAL_MODEL|RIVER_AI_MAX_REQUESTS_PER_MINUTE|RIVER_AI_MAX_PARALLEL|RIVER_AI_MAX_ACTIVE_CHAT_REQUESTS|RIVER_AI_MODEL_TIMEOUT_MS) ;;
     *) fail "Chiave .env non riconosciuta: $key" ;;
   esac
-  if [[ "$value" == '"'*'"' ]]; then
+  # Reject mismatched or stray quotes instead of silently accepting malformed values.
+  if [[ "$value" == '"'* || "$value" == *'"' ]]; then
+    [[ "$value" == '"'*'"' ]] || fail "Virgolette non valide per $key."
     value="${value:1:-1}"
-  elif [[ "$value" == "'"*"' ]]; then
+  elif [[ "$value" == "'"* || "$value" == *"'" ]]; then
+    [[ "$value" == "'"*"'" ]] || fail "Virgolette non valide per $key."
     value="${value:1:-1}"
   fi
   export "$key=$value"
