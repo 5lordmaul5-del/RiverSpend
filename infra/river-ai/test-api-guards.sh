@@ -20,11 +20,11 @@ done < .env
 [[ ${#RIVER_AI_ADMIN_TOKEN} -ge 32 ]] || { echo "admin token invalid" >&2; exit 1; }
 BASE="${RIVER_AI_BASE_URL:-http://127.0.0.1:8787}"
 echo "Checking auth rejection..."
-STATUS="$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/v1/memories?limit=5")"
+STATUS="$(curl --max-time 10 -sS -o /dev/null -w '%{http_code}' "$BASE/v1/memories?limit=5")"
 [[ "$STATUS" == "401" ]] || { echo "expected 401 unauthenticated, got $STATUS" >&2; exit 1; }
 echo "Checking wrong-method rejection..."
-STATUS="$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/v1/agents" -H "Authorization: Bearer $RIVER_AI_ADMIN_TOKEN" -X POST)"
+STATUS="$(curl --max-time 10 -sS -o /dev/null -w '%{http_code}' "$BASE/v1/agents" -H "Authorization: Bearer $RIVER_AI_ADMIN_TOKEN" -X POST)"
 [[ "$STATUS" == "405" ]] || { echo "expected 405 wrong-method, got $STATUS" >&2; exit 1; }
 echo "Checking bounded authenticated memory endpoint..."
-curl --fail --silent --show-error "$BASE/v1/memories?limit=500" -H "Authorization: Bearer $RIVER_AI_ADMIN_TOKEN" | jq -e '.count <= 50 and (.memories | length <= 50)' >/dev/null
+curl --fail --silent --show-error --max-time 10 "$BASE/v1/memories?limit=500" -H "Authorization: Bearer $RIVER_AI_ADMIN_TOKEN" | jq -e '.count <= 50 and (.memories | length <= 50)' >/dev/null
 echo "PASS: unauthenticated request rejected; listing capped at 50."
