@@ -38,6 +38,12 @@ API_GUARD_TEST="$HERE/test-api-guards.sh"
 ! grep -Eq 'source[[:space:]]+\.env|\.\s+\.env' "$API_GUARD_TEST" || fail "API guard tests must not execute .env"
 bash -n "$API_GUARD_TEST" || fail "API guard test syntax invalid"
 pass "API guard test parses .env without executing shell code"
+for integration_test in "$HERE/test-riverssai-request.sh" "$HERE/test-full-recovery.sh"; do
+  [[ -f "$integration_test" ]] || fail "integration test missing: $(basename "$integration_test")"
+  bash -n "$integration_test" || fail "integration test syntax invalid: $(basename "$integration_test")"
+  ! grep -Eq 'source[[:space:]]+\.env|\.\s+\.env' "$integration_test" || fail "integration test executes .env: $(basename "$integration_test")"
+done
+pass "integration tests do not execute dotenv files"
 
 SERVER="$ROOT/server/river-ai-standalone.mjs"
 DOCKERFILE="$HERE/Dockerfile"
