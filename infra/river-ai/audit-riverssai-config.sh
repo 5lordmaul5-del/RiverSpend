@@ -21,6 +21,11 @@ grep -Fq 'RIVERDB_PASSWORD' "$COMPOSE" || fail "database password wiring missing
 pass "secret variables referenced (values are not checked by this static audit)"
 grep -Fq '/ready' "$COMPOSE" || fail "readiness healthcheck missing"
 pass "service healthcheck declaration present"
+STARTUP="$HERE/start-riverssai.sh"
+grep -Fq 'Parse a deliberately small dotenv subset without executing the file as shell code' "$STARTUP" || fail "safe env parser missing"
+! grep -Fq 'source .env' "$STARTUP" || fail ".env must not be executed"
+grep -Fq 'while IFS= read -r line' "$STARTUP" || fail "safe .env parsing loop missing"
+pass "startup does not execute .env as shell code"
 
 SERVER="$ROOT/server/river-ai-standalone.mjs"
 DOCKERFILE="$HERE/Dockerfile"
