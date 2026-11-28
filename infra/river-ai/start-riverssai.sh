@@ -20,8 +20,11 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     RIVERDB_PASSWORD|RIVER_AI_ADMIN_TOKEN|RIVER_AI_LOCAL_MODEL|RIVER_AI_MAX_REQUESTS_PER_MINUTE|RIVER_AI_MAX_PARALLEL|RIVER_AI_MAX_ACTIVE_CHAT_REQUESTS|RIVER_AI_MODEL_TIMEOUT_MS) ;;
     *) fail "Chiave .env non riconosciuta: $key" ;;
   esac
-  if [[ "$value" == \\(* || "$value" == *'$(' * ]]; then fail "Valore .env non valido."; fi
-  if [[ "$value" == \\"*\\" || "$value" == \\'*\\' ]]; then value="${value:1:-1}"; fi
+  if [[ "$value" == '"'*'"' ]]; then
+    value="${value:1:-1}"
+  elif [[ "$value" == "'"*"' ]]; then
+    value="${value:1:-1}"
+  fi
   export "$key=$value"
 done < .env
 [[ -n "${RIVERDB_PASSWORD:-}" && "${RIVERDB_PASSWORD:-}" != "replace-with-long-random-password" ]] || fail "RIVERDB_PASSWORD non configurata."
