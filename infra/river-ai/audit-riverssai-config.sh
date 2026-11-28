@@ -29,6 +29,10 @@ grep -Fq 'Virgolette non valide per $key.' "$STARTUP" || fail "dotenv quote vali
 bash -n "$STARTUP" || fail "startup script syntax invalid"
 pass "startup script syntax check configured"
 pass "startup does not execute .env as shell code"
+PARSER_TEST="$HERE/test-dotenv-parser.sh"
+[[ -f "$PARSER_TEST" ]] || fail "isolated dotenv parser tests missing"
+bash -n "$PARSER_TEST" || fail "dotenv parser test syntax invalid"
+pass "isolated dotenv parser regression test script present and syntax-valid"
 
 SERVER="$ROOT/server/river-ai-standalone.mjs"
 DOCKERFILE="$HERE/Dockerfile"
