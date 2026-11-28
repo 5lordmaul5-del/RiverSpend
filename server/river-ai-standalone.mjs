@@ -12,6 +12,7 @@ const ADMIN_TOKEN = process.env.RIVER_AI_ADMIN_TOKEN || "";
 const MODEL_URL = process.env.RIVER_AI_LOCAL_URL || "http://127.0.0.1:11434/v1/chat/completions";
 const MODEL = process.env.RIVER_AI_LOCAL_MODEL || "qwen2.5:7b";
 const MAX_BODY = 24 * 1024;
+const MODEL_TIMEOUT_MS = boundedInteger(process.env.RIVER_AI_MODEL_TIMEOUT_MS, 90000, 10000, 180000);
 const MAX_MESSAGE = 4000;
 const MAX_HISTORY = 12;
 const MAX_TEAM_SPECIALISTS = 30;
@@ -103,7 +104,7 @@ async function callLocalModel(messages, maxTokens = 900) {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ model: MODEL, messages, temperature: 0.25, max_tokens: maxTokens }),
-    signal: AbortSignal.timeout(90000)
+    signal: AbortSignal.timeout(MODEL_TIMEOUT_MS)
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
