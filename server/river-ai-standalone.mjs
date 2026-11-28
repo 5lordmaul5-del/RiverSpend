@@ -79,6 +79,14 @@ function rateLimited(req) {
   return limited;
 }
 async function readBody(req) {
+  const declaredLength = req.headers["content-length"];
+  if (declaredLength !== undefined) {
+    const parsedLength = Number(declaredLength);
+    if (!Number.isFinite(parsedLength) || parsedLength < 0) throw new Error("INVALID_CONTENT_LENGTH");
+    if (parsedLength > MAX_BODY) throw new Error("BODY_TOO_LARGE");
+  }
+  const contentType = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+  if (contentType !== "application/json") throw new Error("UNSUPPORTED_CONTENT_TYPE");
   const chunks = [];
   let totalBytes = 0;
   for await (const chunk of req) {
@@ -356,6 +364,8 @@ const server = http.createServer(async (req, res) => {
     });
   } catch (error) {
     if (error.message === "BODY_TOO_LARGE") return send(res, 413, { error: "Richiesta troppo grande." });
+    if (error.message === "INVALID_CONTENT_LENGTH") return send(res, 400, { error: "Content-Length non valido." });
+    if (error.message === "UNSUPPORTED_CONTENT_TYPE") return send(res, 415, { error: "È richiesto Content-Type application/json." });
     if (error instanceof SyntaxError) return send(res, 400, { error: "JSON non valido." });
     if (error?.name === "TimeoutError" || error?.name === "AbortError") {
       return send(res, 504, { error: "Il modello locale ha superato il tempo massimo." });
