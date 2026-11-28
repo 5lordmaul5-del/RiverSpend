@@ -19,7 +19,7 @@ pass "internal network declaration present"
 grep -Fq 'RIVER_AI_ADMIN_TOKEN' "$COMPOSE" || fail "admin token wiring missing"
 grep -Fq 'RIVERDB_PASSWORD' "$COMPOSE" || fail "database password wiring missing"
 pass "secret variables referenced (values are not checked by this static audit)"
-grep -Fq 'health' "$COMPOSE" || fail "healthcheck missing"
+grep -Fq '/ready' "$COMPOSE" || fail "readiness healthcheck missing"
 pass "service healthcheck declaration present"
 
 SERVER="$ROOT/server/river-ai-standalone.mjs"
