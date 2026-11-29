@@ -1,4 +1,9 @@
-import { createClient } from "@supabase/supabase-js";
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-export const supabase = createClient(url, key);
+import { createClient } from '@supabase/supabase-js';
+import { readSupabaseConfig, createUnavailableSupabase } from '../../lib/supabase-runtime.mjs';
+
+const config = readSupabaseConfig();
+
+export const supabaseConfigured = config.configured;
+export const supabase = config.configured
+  ? createClient(config.url, config.key)
+  : createUnavailableSupabase();
