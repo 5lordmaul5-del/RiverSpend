@@ -1,0 +1,14 @@
+name: RC416 local bootstrap verification
+on:
+  pull_request:
+    branches:
+      - feat/rc411-closure-readiness-check-2026-11-28
+permissions:
+  contents: read
+jobs:
+  bootstrap-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Test local bootstrap
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc416_bootstrap.py
