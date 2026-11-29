@@ -40,3 +40,8 @@ Press Ctrl-C. SIGTERM is also handled.
 This local harness does not implement identity-provider setup, token issuance, secure
 secret storage, OS/container/network/filesystem hardening, monitoring, off-host backups,
 or production deployment. No real-effect tasks or arbitrary code execution are supported.
+
+
+## One-command launcher
+
+Use `./start-local.sh` from this folder after configuring the required environment variables. It checks Python version, configuration presence, base64 key format and minimum key length, rejects non-loopback hosts, compiles the runtime modules, and starts the service. It does not create or issue tokens.
