@@ -41,4 +41,10 @@ jobs:
           docker exec -i riverdb-ci psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore < infra/river-ai/schema.sql
           docker exec -i riverdb-ci psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore < infra/river-ai/operational-memory.sql
           docker exec riverdb-ci psql -U rivercore -d rivercore -c "SELECT count(*) FROM river_ssai_task_queue;"
+
+          docker exec riverdb-ci psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore -c "INSERT INTO river_ssai_task_queue(id,task_type,payload) VALUES ('ci-smoke','test','{\\"brief\\":\\"integration smoke\\"}')"
+          docker exec riverdb-ci psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore -c "UPDATE river_ssai_task_queue SET status='running',attempts=attempts+1,lease_until=NOW()+interval '2 minutes' WHERE id=(SELECT id FROM river_ssai_task_queue WHERE status='queued' AND attempts<max_attempts AND available_at<=NOW() ORDER BY available_at,created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id,status,attempts"
+          docker exec riverdb-ci psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore -c "INSERT INTO river_ssai_operational_memory(scope,task_id,kind,title,content,tags,importance) VALUES ('ci','ci-smoke','task-result','Smoke result','worker integration smoke',ARRAY['test'],4)"
+          docker exec riverdb-ci psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore -c "UPDATE river_ssai_task_queue SET status='completed',result='{\\"text\\":\\"smoke passed\\"}',lease_until=NULL WHERE id='ci-smoke' AND status='running' RETURNING id,status"
+          docker exec riverdb-ci psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore -c "SELECT count(*) FROM river_ssai_operational_memory WHERE task_id='ci-smoke'"
           docker rm -f riverdb-ci
