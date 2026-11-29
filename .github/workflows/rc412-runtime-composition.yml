@@ -3,7 +3,6 @@ on:
   pull_request:
     branches:
       - feat/rc411-closure-readiness-check-2026-11-28
-      - feat/river-ssai-local-http-core-2026-11-27
 permissions:
   contents: read
 jobs:
@@ -12,9 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Compile runtime and component modules
-        run: python3 -m py_compile infra/river-ai/river_ssai_runtime.py infra/river-ai/rc181_payload_ledger.py infra/river-ai/rc181_authenticated_intake.py infra/river-ai/rc183_integrated_worker.py infra/river-ai/rc161_worker_executor.py infra/river-ai/river_ssai_jwt.py infra/river-ai/river_ssai_local_service.py
+        run: python3 -m py_compile infra/river-ai/river_ssai_runtime.py infra/river-ai/rc181_payload_ledger.py infra/river-ai/rc181_authenticated_intake.py infra/river-ai/rc183_integrated_worker.py infra/river-ai/rc161_worker_executor.py infra/river-ai/river_ssai_jwt.py infra/river-ai/river_ssai_local_service.py infra/river-ai/test_rc412_restart_persistence.py
       - name: Run consolidated integrated regression
         run: bash infra/river-ai/rc407-integrated-regression.sh
+      - name: Run restart and persistence verification
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc412_restart_persistence.py
       - name: Verify runtime policy denies unsupported capability
         run: |
           cd infra/river-ai
