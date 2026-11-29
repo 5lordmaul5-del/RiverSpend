@@ -1,0 +1,32 @@
+name: RC412 local runtime composition verification
+on:
+  pull_request:
+    branches:
+      - feat/rc411-closure-readiness-check-2026-11-28
+permissions:
+  contents: read
+jobs:
+  runtime-composition:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Compile runtime and component modules
+        run: python3 -m py_compile infra/river-ai/river_ssai_runtime.py infra/river-ai/rc181_payload_ledger.py infra/river-ai/rc181_authenticated_intake.py infra/river-ai/rc183_integrated_worker.py infra/river-ai/rc161_worker_executor.py infra/river-ai/river_ssai_jwt.py infra/river-ai/river_ssai_local_service.py infra/river-ai/test_rc412_restart_persistence.py
+      - name: Run consolidated integrated regression
+        run: bash infra/river-ai/rc407-integrated-regression.sh
+      - name: Run restart and persistence verification
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc412_restart_persistence.py
+      - name: Verify runtime policy denies unsupported capability
+        run: |
+          cd infra/river-ai
+          python3 - <<'PY'
+          from river_ssai_runtime import LocalNoCostPolicy, ALLOWED
+          policy = LocalNoCostPolicy()
+          assert ALLOWED == frozenset({"echo", "json_validate", "metrics_report"})
+          assert policy("test-user", "echo", "bounded test", {}) is True
+          assert policy("test-user", "unrestricted_shell", "no", {}) is False
+          assert policy.authorize("unrestricted_shell", "test-user") is None
+          assert policy.finish({}, True) is True
+          assert policy.refund({}) is True
+          print("RC412 composition policy smoke checks passed")
+          PY
