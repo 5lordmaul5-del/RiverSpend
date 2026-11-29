@@ -36,17 +36,17 @@ except Exception: raise SystemExit(1)
 PY
   then echo "llama.cpp endpoint is not reachable; start llama-server first."; exit 2; fi
 elif [[ "$BACKEND" == "ollama" ]]; then
-  if ! command -v ollama >/dev/null 2>&1; then
-    echo "Ollama is not installed. Install it manually, then run this launcher again."
-    echo "No software was downloaded or installed by this script."
-    exit 2
-  fi
   if ! python3 - "$MODEL_URL" <<'PY'
 import sys,urllib.request
 try: urllib.request.urlopen(sys.argv[1].rstrip('/')+'/api/tags',timeout=2).close()
 except Exception: raise SystemExit(1)
 PY
   then
+    if ! command -v ollama >/dev/null 2>&1; then
+      echo "Ollama endpoint non raggiungibile e binario ollama non installato."
+      echo "Installa/avvia Ollama manualmente; nessun download eseguito."
+      exit 2
+    fi
     echo "Starting Ollama locally..."
     ollama serve >/dev/null 2>&1 &
     READY=0
