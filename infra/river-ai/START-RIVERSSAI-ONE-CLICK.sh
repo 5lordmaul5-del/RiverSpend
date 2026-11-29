@@ -34,7 +34,7 @@ if [[ "$BACKEND" == "ollama" ]]; then
     echo "Ollama non raggiungibile su $URL. Avvia Ollama e riprova." >&2
     exit 2
   fi
-  if ! curl --silent --fail --max-time 5 "$URL/api/tags" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("\n".join(x.get("name","") for x in d.get("models",[])))' | grep -Fxq "$MODEL"; then
+  if ! curl --silent --fail --max-time 5 "$URL/api/tags" | python3 -c 'import json,sys; model=sys.argv[1]; d=json.load(sys.stdin); names=[x.get("name","") for x in d.get("models",[])]; sys.exit(0 if any(n==model or n.startswith(model+":") for n in names) else 1)' "$MODEL"; then
     echo "Modello $MODEL non presente in Ollama. Nessun download automatico." >&2
     exit 3
   fi
