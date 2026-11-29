@@ -27,6 +27,13 @@ class LocalModel:
             if system: messages.append({"role":"system","content":system})
             messages.append({"role":"user","content":prompt})
             body={"model":self.model,"messages":messages,"stream":False}
+            # Qwen3 defaults to a reasoning phase. On small local devices that phase
+            # can consume the whole generation budget and leave message.content empty,
+            # which RiverSSAI correctly rejects as an unusable answer. Ask Qwen3 for
+            # direct/non-thinking output so the OpenAI-compatible content field is filled.
+            if "qwen3" in self.model.lower():
+                body["chat_template_kwargs"]={"enable_thinking":False}
+                body["max_tokens"]=384
             endpoint=self.base_url+"/v1/chat/completions"
         req=urllib.request.Request(endpoint,data=json.dumps(body).encode(),headers={"Content-Type":"application/json"},method="POST")
         try:
