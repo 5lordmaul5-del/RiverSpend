@@ -32,3 +32,7 @@ CREATE TABLE IF NOT EXISTS river_ssai_task_queue (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS river_ssai_queue_status_idx ON river_ssai_task_queue(status, created_at);
+
+-- Retry scheduling field, safe for repeat migration runs.
+ALTER TABLE river_ssai_task_queue ADD COLUMN IF NOT EXISTS available_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+CREATE INDEX IF NOT EXISTS river_ssai_queue_available_idx ON river_ssai_task_queue(status, available_at, created_at);
