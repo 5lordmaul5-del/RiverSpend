@@ -23,3 +23,6 @@ Start a separate runner from the repository root after installing dependencies a
 `node infra/river-ai/queue-runner.mjs`
 
 The runner polls the queue, invokes the configured local OpenAI-compatible model, records results and uses scheduled retry delays. It runs one task at a time per runner process. Running multiple runner instances is supported by row-locking claims, though concurrency and crash recovery remain separate operational hardening items. The runner is not started by the HTTP server.
+
+## Lease-based recovery
+Claims assign a lease (default two minutes). Before each claim, the queue helper recovers expired running leases: tasks with attempts remaining are returned to the queue; exhausted tasks are marked failed. Completion and retry transitions clear the lease. Lease recovery is implemented in the helper and SQL migration but needs PostgreSQL integration testing.
