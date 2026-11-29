@@ -14,3 +14,6 @@ jobs:
         run: python3 -m unittest discover -s infra/river-ai -p test_rc416_bootstrap.py
       - name: Test runtime task, worker, persistence, restart and HTTP process
         run: python3 -m unittest discover -s infra/river-ai -p test_rc412_restart_persistence.py
+
+      - name: Test local CLI helper
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc416_client.py
