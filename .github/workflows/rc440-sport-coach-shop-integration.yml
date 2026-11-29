@@ -1,0 +1,24 @@
+name: RC440 Sport coach shop integration boundary
+on:
+  push:
+    branches: [feat/rc416-local-dev-bootstrap-2026-11-29]
+    paths:
+      - infra/river-ai/river_sport_connect.py
+      - infra/river-ai/test_rc440_sport_coach_shop_integration.py
+      - .github/workflows/rc440-sport-coach-shop-integration.yml
+  pull_request:
+    paths:
+      - infra/river-ai/river_sport_connect.py
+      - infra/river-ai/test_rc440_sport_coach_shop_integration.py
+      - .github/workflows/rc440-sport-coach-shop-integration.yml
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test integration boundary
+        working-directory: infra/river-ai
+        run: python -m unittest test_rc440_sport_coach_shop_integration.py -v
