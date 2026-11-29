@@ -1,0 +1,32 @@
+name: RiverSSAI Worker Runtime Tests
+
+on:
+  push:
+    branches:
+      - feat/river-ssai-v1-seven-milestones-startup-2026-11-28
+    paths:
+      - "lib/riverSSAI/**"
+      - "package.json"
+      - ".github/workflows/river-ssai-runtime-tests.yml"
+  pull_request:
+    paths:
+      - "lib/riverSSAI/**"
+      - "package.json"
+      - ".github/workflows/river-ssai-runtime-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  worker-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run RiverSSAI worker tests
+        run: npm run test:river-ssai
