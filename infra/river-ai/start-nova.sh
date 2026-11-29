@@ -21,14 +21,29 @@ if sys.version_info < (3,11):
     raise SystemExit("RiverSSAI requires Python 3.11+.")
 PY
 
-if ! command -v ollama >/dev/null 2>&1; then
-  echo "Ollama is not installed. Install it manually, then run this launcher again."
-  echo "No software was downloaded or installed by this script."
-  exit 2
-fi
-
 MODEL_URL="${RIVERSSAI_MODEL_URL:-http://127.0.0.1:11434}"
 MODEL="${RIVERSSAI_MODEL:-qwen2.5:3b}"
+BACKEND="${RIVERSSAI_MODEL_BACKEND:-}"
+if [[ -z "$BACKEND" ]]; then
+  if [[ "$MODEL_URL" == *":8080"* ]]; then BACKEND="llama.cpp"; else BACKEND="ollama"; fi
+fi
+export RIVERSSAI_MODEL_BACKEND="$BACKEND"
+
+if [[ "$BACKEND" == "llama.cpp" ]]; then
+  echo "Using llama.cpp OpenAI-compatible endpoint: $MODEL_URL"
+  if ! python3 - "$MODEL_URL" <<'PY'
+import sys,urllib.request
+try: urllib.request.urlopen(sys.argv[1].rstrip("/")+"/v1/models",timeout=3).close()
+except Exception: raise SystemExit(1)
+PY
+  then echo "llama.cpp endpoint is not reachable; start llama-server first."; exit 2; fi
+else
+  if ! command -v ollama >/dev/null 2>&1; then
+    echo "Ollama is not installed. Install it manually, then run this launcher again."
+    echo "No software was downloaded or installed by this script."
+    exit 2
+  fi
+fi
 if ! python3 - "$MODEL_URL" <<'PY'
 import sys,urllib.request
 try:
