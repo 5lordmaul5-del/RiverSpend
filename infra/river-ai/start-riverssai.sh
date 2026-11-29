@@ -43,9 +43,9 @@ if ! docker compose exec -T ollama ollama list 2>/dev/null | awk 'NR>1 {print $1
 fi
 printf 'Attendo RiverSSAI healthcheck...\\n'
 for i in $(seq 1 60); do
-  if curl --silent --fail --max-time 3 http://127.0.0.1:8787/ready >/dev/null 2>&1; then
+  if curl --silent --fail --connect-time 2 --max-time 3 http://127.0.0.1:8787/ready >/dev/null 2>&1; then
     printf 'RiverSSAI pronta (database + modello). Health: '
-    curl --silent --show-error --max-time 5 http://127.0.0.1:8787/health
+    curl --silent --show-error --connect-time 2 --max-time 5 http://127.0.0.1:8787/health
     printf '\\nReadiness (modello incluso): '
     curl --silent --show-error --max-time 5 http://127.0.0.1:8787/ready
     printf '\\n'
