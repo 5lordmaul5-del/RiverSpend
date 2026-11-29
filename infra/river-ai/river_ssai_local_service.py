@@ -51,7 +51,7 @@ class _BoundedThreadingHTTPServer(ThreadingHTTPServer):
             self._slots.release()
 
 
-def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, max_workers=16, request_timeout=3.0, local_ai=None, memory=None)
+def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, max_workers=16, request_timeout=3.0, local_ai=None, memory=None):
     if host not in _ALLOWED_HOSTS:
         raise ValueError("local service must bind to loopback")
     if not callable(user_verifier):
@@ -90,7 +90,7 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                 return None
             return token
 
-        def _body(self, max_bytes=MAX_REQUEST_BYTES)
+        def _body(self, max_bytes=MAX_REQUEST_BYTES):
             lengths = self.headers.get_all("Content-Length", [])
             if len(lengths) != 1 or self.headers.get_all("Transfer-Encoding", []):
                 return None
