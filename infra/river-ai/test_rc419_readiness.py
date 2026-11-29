@@ -27,6 +27,10 @@ class Tests(unittest.TestCase):
         runtime=self.server({"status":"ok"});llama=self.server({"data":[{"id":"Qwen3-1.7B-Q4_K_M.gguf"}]})
         result=self.run_diag(runtime,llama,"Qwen3-1.7B-Q4_K_M.gguf","llama.cpp")
         self.assertEqual(result.returncode,0,result.stdout+result.stderr);self.assertTrue(json.loads(result.stdout)["ready"])
+    def test_llamacpp_model_match_accepts_tag_suffix(self):
+        runtime=self.server({"status":"ok"});llama=self.server({"data":[{"id":"Qwen3-1.7B-Q4_K_M.gguf:latest"}]})
+        result=self.run_diag(runtime,llama,"Qwen3-1.7B-Q4_K_M.gguf","llama.cpp")
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr);self.assertTrue(json.loads(result.stdout)["ready"])
     def test_not_ready_when_runtime_unreachable(self):
         ollama=self.server({"models":[{"name":"qwen2.5:3b"}]})
         result=self.run_diag("http://127.0.0.1:1",ollama);self.assertEqual(result.returncode,1);self.assertFalse(json.loads(result.stdout)["ready"])
