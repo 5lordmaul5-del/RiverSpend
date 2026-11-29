@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# RC420: friendly local Nova launcher. No installs, downloads, or cloud services.
+# RC447: canonical Nova launcher. Refresh ephemeral local identity each start.
+# No installs, downloads, cloud services, or external credentials.
 set -Eeuo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$HERE"
@@ -12,10 +13,8 @@ import sys
 if sys.version_info < (3,11):
     raise SystemExit("RiverSSAI requires Python 3.11+.")
 PY
-if [[ ! -f .riverssai-dev.env ]]; then
-  echo "Creating local-only RiverSSAI dev credentials..."
-  python3 bootstrap-local-dev.py
-fi
+echo "Refreshing local-only synthetic RiverSSAI identity..."
+python3 bootstrap-local-dev.py
 set -a
 source .riverssai-dev.env
 set +a
