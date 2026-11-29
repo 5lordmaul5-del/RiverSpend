@@ -5,11 +5,10 @@ from pathlib import Path
 SCRIPT=Path(__file__).resolve().parent/"rc419_readiness.py"
 
 class Tests(unittest.TestCase):
-    def setUp(self):
-        self.servers=[]
+    def setUp(self): self.servers=[]
     def tearDown(self):
         for s in self.servers:s.shutdown();s.server_close()
-    def server(self, payload):
+    def server(self,payload):
         class H(BaseHTTPRequestHandler):
             def do_GET(self):
                 raw=json.dumps(payload).encode();self.send_response(200);self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
@@ -24,7 +23,11 @@ class Tests(unittest.TestCase):
     def test_not_ready_when_model_missing(self):
         runtime=self.server({"status":"ok"});ollama=self.server({"models":[{"name":"other:latest"}]})
         result=self.run_diag(runtime,ollama);self.assertEqual(result.returncode,1);self.assertFalse(json.loads(result.stdout)["ready"])
-    def test_ready_with_llamacpp_endpoint(self):\n        runtime=self.server({"status":"ok"});llama=self.server({"data":[{"id":"Qwen3-1.7B-Q4_K_M.gguf"}]})\n        result=self.run_diag(runtime,llama,"Qwen3-1.7B-Q4_K_M.gguf","llama.cpp")\n        self.assertEqual(result.returncode,0,result.stdout+result.stderr);self.assertTrue(json.loads(result.stdout)["ready"])\n    def test_not_ready_when_runtime_unreachable(self):
+    def test_ready_with_llamacpp_endpoint(self):
+        runtime=self.server({"status":"ok"});llama=self.server({"data":[{"id":"Qwen3-1.7B-Q4_K_M.gguf"}]})
+        result=self.run_diag(runtime,llama,"Qwen3-1.7B-Q4_K_M.gguf","llama.cpp")
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr);self.assertTrue(json.loads(result.stdout)["ready"])
+    def test_not_ready_when_runtime_unreachable(self):
         ollama=self.server({"models":[{"name":"qwen2.5:3b"}]})
         result=self.run_diag("http://127.0.0.1:1",ollama);self.assertEqual(result.returncode,1);self.assertFalse(json.loads(result.stdout)["ready"])
 if __name__=="__main__":unittest.main()
