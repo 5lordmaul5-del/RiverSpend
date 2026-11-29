@@ -392,7 +392,7 @@ server.headersTimeout = 10000;
 server.keepAliveTimeout = 5000;
 server.maxHeadersCount = 100;
 
-server.listen(PORT, "0.0.0.0", () => console.log("RiverSSAI Independent Core listening on " + PORT));
+const HOST = process.env.RIVER_AI_HOST || "0.0.0.0";\nserver.listen(PORT, HOST, () => console.log("RiverSSAI Independent Core listening on " + HOST + ":" + PORT));
 
 // Graceful shutdown: stop accepting requests and release PostgreSQL connections.
 let shuttingDown = false;
