@@ -247,10 +247,13 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method !== "POST") return send(res, 405, { error: "Metodo non consentito." });
-  if (activeChatRequests >= MAX_ACTIVE_CHAT_REQUESTS) {
+  // Only model chat requests consume the chat semaphore; durable task enqueue,
+  // memory writes and other API operations must remain responsive while chat runs.
+  const isChatRequest = url.pathname === "/v1/chat";
+  if (isChatRequest && activeChatRequests >= MAX_ACTIVE_CHAT_REQUESTS) {
     return send(res, 503, { error: "RiverSSAI è occupata. Riprova tra poco." });
   }
-  activeChatRequests += 1;
+  if (isChatRequest) activeChatRequests += 1;
 
   try {
     const body = await readBody(req);
@@ -438,7 +441,7 @@ const server = http.createServer(async (req, res) => {
     console.error("RiverSSAI standalone error:", error.message);
     return send(res, 500, { error: "Errore interno RiverSSAI." });
   } finally {
-    activeChatRequests = Math.max(0, activeChatRequests - 1);
+    if (isChatRequest) activeChatRequests = Math.max(0, activeChatRequests - 1);
   }
 });
 
