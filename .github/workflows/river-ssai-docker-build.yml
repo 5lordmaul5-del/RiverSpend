@@ -50,3 +50,29 @@ jobs:
           SELECT count(*) FROM river_ssai_operational_memory WHERE task_id='ci-smoke';
           SQL
           docker rm -f riverdb-ci
+
+      - name: API end-to-end smoke with mock model
+        run: |
+          set -eu
+          NET=river-ssai-e2e
+          DB=riverdb-e2e
+          MOCK=river-model-e2e
+          API=river-api-e2e
+          cleanup() { docker rm -f "$API" "$MOCK" "$DB" >/dev/null 2>&1 || true; docker network rm "$NET" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          docker network create "$NET"
+          docker run -d --name "$DB" --network "$NET" -e POSTGRES_PASSWORD=ci-password -e POSTGRES_USER=rivercore -e POSTGRES_DB=rivercore postgres:17-alpine
+          for attempt in $(seq 1 40); do docker exec "$DB" pg_isready -U rivercore -d rivercore && break || sleep 2; done
+          docker exec "$DB" pg_isready -U rivercore -d rivercore
+          docker run -d --name "$MOCK" --network "$NET" node:22-alpine node -e '
+            const http=require("http"); http.createServer((req,res)=>{res.setHeader("content-type","application/json"); if(req.url==="/v1/models"){res.end(JSON.stringify({data:[{id:"ci-model"}]}));return;} if(req.url==="/v1/chat/completions"){let b="";req.on("data",d=>b+=d);req.on("end",()=>res.end(JSON.stringify({choices:[{message:{content:"RiverSSAI CI mock response"}}]})));return;}res.statusCode=404;res.end("{}");}).listen(11434,"0.0.0.0");'
+          docker run -d --name "$API" --network "$NET" -p 8787:8787 -e DATABASE_URL=postgres://rivercore:ci-password@riverdb-e2e:5432/rivercore -e RIVER_AI_ADMIN_TOKEN=ci-token-abcdefghijklmnopqrstuvwxyz123456 -e RIVER_AI_LOCAL_URL=http://river-model-e2e:11434/v1/chat/completions -e RIVER_AI_LOCAL_MODEL=ci-model river-ssai-ci:api
+          for attempt in $(seq 1 45); do curl -fsS http://127.0.0.1:8787/health >/dev/null && break || sleep 2; done
+          curl -fsS http://127.0.0.1:8787/health
+          curl -fsS http://127.0.0.1:8787/ready
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/v1/agents)" = "401"
+          CHAT=$(curl -fsS -H 'Authorization: Bearer ci-token-abcdefghijklmnopqrstuvwxyz123456' -H 'Content-Type: application/json' -d '{"agent":"nova","messages":[{"role":"user","content":"Test E2E"}]}' http://127.0.0.1:8787/v1/chat)
+          echo "$CHAT" | grep -q 'RiverSSAI CI mock response'
+          docker exec "$DB" psql -U rivercore -d rivercore -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM river_ai_memories WHERE source='river-ai-chat';" | grep -q '2'
+          docker exec "$DB" psql -U rivercore -d rivercore -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM river_ai_audit WHERE action='chat' AND status='success';" | grep -q '1'
+          echo "API E2E smoke passed: health, readiness, auth, chat, memory and audit persistence."
