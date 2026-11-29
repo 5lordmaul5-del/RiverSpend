@@ -69,3 +69,27 @@ The architecture must make these services optional conveniences, not runtime dep
 - RC449: independent-source build, cold-start and end-to-end closure checklist.
 
 This roadmap is a testable goal, not a claim that the replacements are already running.
+
+## RC444 — Closure audit: evidence gates and current blockers
+
+This audit is intentionally closure-oriented. It distinguishes automated checks from runtime claims.
+
+### Confirmed source-level facts
+- `start-nova.sh` bootstraps a synthetic local-development JWT bundle when absent, restricts the runtime host to loopback, preflights the selected model endpoint and refuses to download models automatically.
+- `river_ssai_runtime.py` assembles authenticated synthetic task intake/worker, local AI adapter and SQLite memory.
+- `rc421_live_smoke.py` exercises health, a model response, memory save and a subsequent recall request in the same runtime process.
+
+### Evidence gaps (must not be represented as passed)
+- The smoke script does not stop and restart the runtime process between memory save and recall; persistence-across-restart is therefore not proven by this script.
+- The local runtime still uses synthetic development identity; it is not production identity/authentication.
+- The site chat API and frontend have previously been identified as Supabase/provider-dependent. A real independent site-to-local-runtime gateway has not been proven.
+- CI success is not evidence of inference on the user's Android device or of a self-hosted cold-start without external services.
+
+### RC444 acceptance gates
+1. Offline synthetic tests pass without external provider credentials or network dependency (except tests explicitly exercising a local model endpoint).
+2. The live smoke test reports each distinct stage separately: health, inference, memory write, memory recall; never label same-process recall as restart durability.
+3. A separate restart test procedure must write a unique memory marker, stop the runtime, start it again against the same database path, and verify exact recall; report the test as device/runtime dependent if CI cannot orchestrate it.
+4. Public/site integration remains blocked until an explicit authenticated gateway, TLS, rate limiting, and exposure review are implemented; do not expose loopback directly.
+5. RC444 is considered complete only when its tests and evidence are run and recorded, not merely when this audit document exists.
+
+This audit is a source/documentation change and does not claim that the gates have passed.
