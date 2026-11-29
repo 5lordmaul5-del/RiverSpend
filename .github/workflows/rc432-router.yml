@@ -1,0 +1,14 @@
+name: RC432 RiverSSAI multimodal router contract
+on:
+  pull_request:
+    branches:
+      - feat/river-ssai-one-command-local-runtime-2026-11-29
+permissions:
+  contents: read
+jobs:
+  routing-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: python3 -m unittest discover -s infra/river-ai -p test_rc432_router.py
+      - run: python3 -m py_compile infra/river-ai/river_multimodal_router.py
