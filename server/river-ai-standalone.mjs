@@ -173,15 +173,15 @@ const server = http.createServer(async (req, res) => {
     }
     try {
       const ollamaOrigin = new URL(MODEL_URL).origin;
-      const response = await fetch(ollamaOrigin + "/api/tags", {
+      const response = await fetch(ollamaOrigin + "/v1/models", {
         signal: AbortSignal.timeout(3000)
       });
       if (!response.ok) {
         modelStatus = "unreachable";
       } else {
         const payload = await response.json();
-        const models = Array.isArray(payload.models) ? payload.models : [];
-        modelStatus = models.some((item) => item?.name === MODEL) ? "available" : "not-installed";
+        const models = Array.isArray(payload.data) ? payload.data : [];
+        modelStatus = models.some((item) => item?.id === MODEL || item?.name === MODEL) ? "available" : "not-installed";
       }
     } catch {
       modelStatus = "unreachable";
