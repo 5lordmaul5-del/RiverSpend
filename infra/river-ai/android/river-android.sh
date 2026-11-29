@@ -1,0 +1,43 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -euo pipefail
+ROOT="$(pwd)"
+BASE="$ROOT/infra/river-ai/android"
+CONFIG="$BASE/.termux.env"
+ACTION="${1:-status}"
+if [[ ! -f "$ROOT/server/river-ai-standalone.mjs" || ! -f "$CONFIG" ]]; then echo "Repo/config non trovati: bootstrap prima." >&2; exit 1; fi
+# This file is created by our bootstrap with restricted permissions; it is not user input.
+set -a
+source "$CONFIG"
+set +a
+mkdir -p "$BASE"
+API_PID="$BASE/api.pid"
+MODEL_PID="$BASE/model.pid"
+LOG="$BASE/river-android.log"
+case "$ACTION" in
+  status)
+    echo "RiverDB:"
+    pg_ctl -D "${PREFIX:-/data/data/com.termux/files/usr}/var/lib/postgresql" status || true
+    echo "API:"
+    if [[ -f "$API_PID" ]] && kill -0 "$(cat "$API_PID")" 2>/dev/null; then echo "process running (pid $(cat "$API_PID"))"; else echo "stopped"; fi
+    echo "Inference:"
+    if [[ -f "$MODEL_PID" ]] && kill -0 "$(cat "$MODEL_PID")" 2>/dev/null; then echo "process running (pid $(cat "$MODEL_PID"))"; else echo "stopped / not configured"; fi
+    curl -fsS http://127.0.0.1:8787/health || true; echo
+    ;;
+  stop)
+    for file in "$API_PID" "$MODEL_PID"; do if [[ -f "$file" ]]; then pid="$(cat "$file")"; kill "$pid" 2>/dev/null || true; rm -f "$file"; fi; done
+    echo "Richiesta arresto processi RiverSSAI completata."
+    ;;
+  start)
+    if [[ -f "$API_PID" ]] && kill -0 "$(cat "$API_PID")" 2>/dev/null; then echo "API già avviata."; else
+      cd "$ROOT"; nohup node server/river-ai-standalone.mjs >>"$LOG" 2>&1 & echo $! > "$API_PID"
+    fi
+    echo "API avviata (verifica con: bash infra/river-ai/android/river-android.sh status)."
+    echo "Il modello deve essere già disponibile sull'endpoint configurato. Questa modalità non avvia né scarica automaticamente un modello."
+    ;;
+  check)
+    node --version; npm --version; psql --version
+    [[ -d "$ROOT/node_modules/pg" ]] && echo "pg dependency: installed" || echo "pg dependency: MISSING"
+    curl -fsS http://127.0.0.1:8787/health || true; echo
+    ;;
+  *) echo "Uso: bash infra/river-ai/android/river-android.sh {start|stop|status|check}" >&2; exit 2 ;;
+esac
