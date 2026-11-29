@@ -67,7 +67,8 @@ jobs:
           docker run -d --name "$MOCK" --network "$NET" node:22-alpine node -e '
             const http=require("http"); http.createServer((req,res)=>{res.setHeader("content-type","application/json"); if(req.url==="/v1/models"){res.end(JSON.stringify({data:[{id:"ci-model"}]}));return;} if(req.url==="/v1/chat/completions"){let b="";req.on("data",d=>b+=d);req.on("end",()=>res.end(JSON.stringify({choices:[{message:{content:"RiverSSAI CI mock response"}}]})));return;}res.statusCode=404;res.end("{}");}).listen(11434,"0.0.0.0");'
           docker run -d --name "$API" --network "$NET" -p 8787:8787 -e DATABASE_URL=postgres://rivercore:ci-password@riverdb-e2e:5432/rivercore -e RIVER_AI_ADMIN_TOKEN=ci-token-abcdefghijklmnopqrstuvwxyz123456 -e RIVER_AI_LOCAL_URL=http://river-model-e2e:11434/v1/chat/completions -e RIVER_AI_LOCAL_MODEL=ci-model river-ssai-ci:api
-          for attempt in $(seq 1 45); do\n            if curl -fsS http://127.0.0.1:8787/health >/dev/null; then break; fi\n            if [ "$attempt" -eq 45 ]; then echo "API startup timed out; container diagnostics:"; docker ps -a; docker logs "$API"; exit 1; fi\n            sleep 2\n          done
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:8787/health >/dev/null; then break; fi\n            if [ "$attempt" -eq 45 ]; then echo "API startup timed out; container diagnostics:"; docker ps -a; docker logs "$API"; exit 1; fi\n            sleep 2\n          done
           curl -fsS http://127.0.0.1:8787/health
           curl -fsS http://127.0.0.1:8787/ready
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/v1/agents)" = "401"
