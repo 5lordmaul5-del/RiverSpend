@@ -43,7 +43,8 @@ const pool = new Pool({
 const schemaPath = path.resolve("infra/river-ai/schema.sql");
 await pool.query(fs.readFileSync(schemaPath, "utf8"));
 // Initialize persistent operational queue/memory schema on startup.
-const operationalSchemaPath = path.resolve("infra/river-ai/operational-memory.sql");\nawait pool.query(fs.readFileSync(operationalSchemaPath, "utf8"));
+const operationalSchemaPath = path.resolve("infra/river-ai/operational-memory.sql");
+await pool.query(fs.readFileSync(operationalSchemaPath, "utf8"));
 
 function send(res, status, body) {
   const payload = JSON.stringify(body);
