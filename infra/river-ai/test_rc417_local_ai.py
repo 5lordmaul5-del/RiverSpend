@@ -10,8 +10,10 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self,*a):pass
     def do_POST(self):
         self.server.body=json.loads(self.rfile.read(int(self.headers.get("Content-Length","0"))))
-        raw=json.dumps({"response":"local model reply"} if self.path.endswith("/api/generate") else {"choices":[{"message":{"content":"llama.cpp reply"}}]}).encode()
+        payload={"response":"local model reply"} if self.path.endswith("/api/generate") else {"choices":[{"message":{"content":"llama.cpp reply"}}]}
+        raw=json.dumps(payload).encode()
         self.send_response(200);self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
+
 class Tests(unittest.TestCase):
     def test_memory_persist_recall_and_model_contract(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -26,8 +28,21 @@ class Tests(unittest.TestCase):
                 ai=LocalAI(model,mem2)
                 self.assertEqual(ai.ask("RiverCloud"),"local model reply")
                 self.assertEqual(srv.body["model"],"test-model")
-                self.assertIn("RiverCloud",srv.body["prompt"])\n            finally:srv.shutdown();srv.server_close();th.join()\n    def test_llamacpp_chat_completions_backend(self):\n        srv=HTTPServer(("127.0.0.1",0),Handler);th=threading.Thread(target=srv.serve_forever,daemon=True);th.start()\n        try:\n            model=LocalModel("http://127.0.0.1:%s"%srv.server_port,"Qwen3-1.7B-Q4_K_M.gguf",backend="llama.cpp")\n            self.assertEqual(model.generate("test",system="Italian"),"llama.cpp reply")\n            self.assertEqual(srv.body["model"],"Qwen3-1.7B-Q4_K_M.gguf")\n            self.assertEqual(srv.body["messages"][0]["role"],"system")\n            self.assertEqual(srv.body["messages"][1]["content"],"test")\n        finally:srv.shutdown();srv.server_close();th.join()
-            finally:srv.shutdown();srv.server_close();th.join()
+                self.assertIn("RiverCloud",srv.body["prompt"])
+            finally:
+                srv.shutdown();srv.server_close();th.join()
+
+    def test_llamacpp_chat_completions_backend(self):
+        srv=HTTPServer(("127.0.0.1",0),Handler);th=threading.Thread(target=srv.serve_forever,daemon=True);th.start()
+        try:
+            model=LocalModel("http://127.0.0.1:%s"%srv.server_port,"Qwen3-1.7B-Q4_K_M.gguf",backend="llama.cpp")
+            self.assertEqual(model.generate("test",system="Italian"),"llama.cpp reply")
+            self.assertEqual(srv.body["model"],"Qwen3-1.7B-Q4_K_M.gguf")
+            self.assertEqual(srv.body["messages"][0]["role"],"system")
+            self.assertEqual(srv.body["messages"][1]["content"],"test")
+        finally:
+            srv.shutdown();srv.server_close();th.join()
+
     def test_runtime_ai_authenticated_ask_and_memory_routes(self):
         class FakeAI:
             model=type("M",(),{"model":"fake-local"})()
@@ -49,6 +64,7 @@ class Tests(unittest.TestCase):
                 code,data=post("/v1/ai/memory",{"content":"RiverCloud project","tags":"project"})
                 self.assertEqual(code,201);self.assertIn("RiverCloud",memory.context("RiverCloud"))
                 with self.assertRaises(urllib.error.HTTPError):post("/v1/ai/ask",{"question":"hello"},"bad")
-            finally:server.shutdown();server.server_close();th.join()
+            finally:
+                server.shutdown();server.server_close();th.join()
 
 if __name__=="__main__":unittest.main()
