@@ -17,7 +17,7 @@ fi
 PID="$BASE/model.pid"
 LOG="$BASE/model.log"
 if [[ -f "$PID" ]] && kill -0 "$(cat "$PID")" 2>/dev/null; then echo "llama-server già avviato."; exit 0; fi
-nohup llama-server -m "$MODEL_FILE" --host 127.0.0.1 --port 11434 -c 2048 -t 2 >>"$LOG" 2>&1 &
+nohup llama-server -m "$MODEL_FILE" --alias qwen2.5-1.5b --host 127.0.0.1 --port 11434 -c 2048 -t 2 >>"$LOG" 2>&1 &
 echo $! > "$PID"
 echo "llama-server avviato. Controllo endpoint in corso..."
 for i in $(seq 1 30); do
