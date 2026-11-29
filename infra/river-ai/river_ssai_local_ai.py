@@ -32,6 +32,7 @@ class PersistentMemory:
             db.execute("""CREATE TABLE IF NOT EXISTS memories(
                 id INTEGER PRIMARY KEY, content TEXT NOT NULL, tags TEXT NOT NULL DEFAULT '',
                 created REAL NOT NULL DEFAULT (unixepoch()), UNIQUE(content))""")
+            db.commit()
     @contextmanager
     def _db(self):
         db=sqlite3.connect(self.path,timeout=10)
@@ -46,6 +47,7 @@ class PersistentMemory:
         with self._db() as db:
             db.execute("INSERT OR IGNORE INTO memories(content,tags) VALUES(?,?)",(content.strip(),tags.strip()))
             row=db.execute("SELECT id FROM memories WHERE content=?",(content.strip(),)).fetchone()
+            db.commit()
             return row[0]
     def search(self,query,limit=8):
         if not isinstance(query,str) or len(query)>1000: raise ValueError("query invalid")
