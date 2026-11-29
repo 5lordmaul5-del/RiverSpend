@@ -175,8 +175,9 @@ export default function Profilo() {
                     <span className="mt-1 block text-sm text-slate-600">Rivedi gli articoli che hai salvato.</span>
                   </Link>
                 </div>
+                <Link href="/ordini" className="mt-4 block rounded-2xl border border-teal-200 bg-teal-50 p-4 text-teal-900"><strong className="block">📦 I miei ordini</strong><span className="mt-1 block text-sm">Consulta lo stato dei tuoi acquisti e dei pagamenti.</span></Link>
                 <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-                  <strong>Messaggi, ordini e cancellazione annunci:</strong> queste funzioni richiedono ancora un’area dedicata e collegata ai dati corretti. Non mostro pulsanti finti che potrebbero non funzionare o cancellare dati sbagliati.
+                  <strong>Messaggi e cancellazione annunci:</strong> queste funzioni richiedono ancora un’area dedicata e collegata ai dati corretti. Non mostro pulsanti finti che potrebbero non funzionare o cancellare dati sbagliati.
                 </div>
               </section>
               <button onClick={logout} className="mt-6 rounded-xl border border-slate-300 bg-white px-5 py-3 text-slate-800">Esci</button>
