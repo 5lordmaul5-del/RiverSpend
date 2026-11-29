@@ -1,0 +1,33 @@
+name: RiverSSAI Docker Build Verification
+
+on:
+  push:
+    branches:
+      - feat/river-ssai-v1-seven-milestones-startup-2026-11-28
+    paths:
+      - "infra/river-ai/**"
+      - "server/river-ai-*.mjs"
+      - "lib/riverSSAI/**"
+      - ".github/workflows/river-ssai-docker-build.yml"
+  pull_request:
+    paths:
+      - "infra/river-ai/**"
+      - "server/river-ai-*.mjs"
+      - "lib/riverSSAI/**"
+
+permissions:
+  contents: read
+
+jobs:
+  docker-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compose configuration
+        run: |
+          RIVERDB_PASSWORD=ci-placeholder RIVER_AI_ADMIN_TOKEN=ci-placeholder-token-123456789012345678901234 docker compose -f infra/river-ai/docker-compose.yml config --quiet
+      - name: Build RiverSSAI API image
+        run: docker build -f infra/river-ai/Dockerfile -t river-ssai-ci:api .
+      - name: Verify worker entrypoint in image
+        run: docker run --rm --entrypoint sh river-ssai-ci:api -c "test -f /app/server/river-ai-worker.mjs && test -f /app/lib/riverSSAI/worker.mjs && test -f /app/lib/riverSSAI/retry-policy.mjs"
