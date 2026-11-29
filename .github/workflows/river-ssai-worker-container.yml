@@ -43,7 +43,9 @@ jobs:
           docker exec -i "$DB" psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore < infra/river-ai/operational-memory.sql
           docker run -d --name "$MOCK" --network "$NET" node:22-alpine node -e '
             const http=require("http");http.createServer((req,res)=>{res.setHeader("content-type","application/json");if(req.url==="/v1/chat/completions"){let b="";req.on("data",d=>b+=d);req.on("end",()=>res.end(JSON.stringify({choices:[{message:{content:"Worker integration completed successfully"}}]})));return;}res.statusCode=404;res.end("{}");}).listen(11434,"0.0.0.0");'
-          docker exec "$DB" psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore -c "INSERT INTO river_ssai_task_queue(id,task_type,payload,agent_id) VALUES ('worker-ci-task','summarize','{"brief":"CI worker integration"}','ci-worker');"
+          docker exec -i "$DB" psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore <<'SQL'
+          INSERT INTO river_ssai_task_queue(id,task_type,payload,agent_id) VALUES ('worker-ci-task','summarize','{"brief":"CI worker integration"}','ci-worker');
+          SQL
           docker run -d --name "$WORKER" --network "$NET" -e DATABASE_URL=postgres://rivercore:ci-password@river-worker-db:5432/rivercore -e RIVER_AI_LOCAL_URL=http://river-worker-model:11434/v1/chat/completions -e RIVER_AI_LOCAL_MODEL=ci-model river-ssai-worker-ci node server/river-ai-worker.mjs
           for attempt in $(seq 1 60); do
             STATUS=$(docker exec "$DB" psql -At -U rivercore -d rivercore -c "SELECT status FROM river_ssai_task_queue WHERE id='worker-ci-task';")
