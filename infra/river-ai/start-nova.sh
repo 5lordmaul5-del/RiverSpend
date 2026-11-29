@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# RC420: friendly local Nova launcher. No installs, downloads, or cloud services.
+set -Eeuo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$HERE"
+
+if [[ ! -f .riverssai-dev.env ]]; then
+  echo "Creating local-only RiverSSAI dev credentials..."
+  python3 bootstrap-local-dev.py
+fi
+set -a
+source .riverssai-dev.env
+set +a
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "Python 3 is required. Install Python 3.11+ and retry."; exit 2
+fi
+python3 - <<'PY'
+import sys
+if sys.version_info < (3,11):
+    raise SystemExit("RiverSSAI requires Python 3.11+.")
+PY
+
+if ! command -v ollama >/dev/null 2>&1; then
+  echo "Ollama is not installed. Install it manually, then run this launcher again."
+  echo "No software was downloaded or installed by this script."
+  exit 2
+fi
+
+MODEL_URL="${RIVERSSAI_MODEL_URL:-http://127.0.0.1:11434}"
+MODEL="${RIVERSSAI_MODEL:-qwen2.5:3b}"
+if ! python3 - "$MODEL_URL" <<'PY'
+import sys,urllib.request
+try:
+ urllib.request.urlopen(sys.argv[1].rstrip('/')+'/api/tags',timeout=2).close()
+except Exception:
+ raise SystemExit(1)
+PY
+then
+  echo "Starting Ollama locally..."
+  ollama serve >/dev/null 2>&1 &
+  OLLAMA_PID=$!
+  for _ in $(seq 1 20); do
+    if python3 - "$MODEL_URL" <<'PY'
+import sys,urllib.request
+try: urllib.request.urlopen(sys.argv[1].rstrip('/')+'/api/tags',timeout=1).close();sys.exit(0)
+except Exception:sys.exit(1)
+PY
+    then break; fi
+    sleep 1
+  done
+fi
+
+if ! python3 rc419_readiness.py >/tmp/riverssai-readiness-before-runtime.json 2>&1; then
+  # Runtime is expected to be down at this point; check model availability separately.
+  if ! python3 - "$MODEL_URL" "$MODEL" <<'PY'
+import json,sys,urllib.request
+try:
+ d=json.loads(urllib.request.urlopen(sys.argv[1].rstrip('/')+'/api/tags',timeout=3).read())
+ names=[x.get('name','') for x in d.get('models',[]) if isinstance(x,dict)]
+ sys.exit(0 if any(n==sys.argv[2] or n.startswith(sys.argv[2]+':') for n in names) else 1)
+except Exception:sys.exit(1)
+PY
+  then
+    echo "Model '$MODEL' is not present in Ollama."
+    echo "Choose/install a model manually in Ollama, then retry. No model download was started."
+    exit 2
+  fi
+fi
+
+echo "Starting RiverSSAI runtime (loopback only)..."
+exec ./start-local.sh
