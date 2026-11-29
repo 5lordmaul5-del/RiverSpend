@@ -60,5 +60,5 @@ jobs:
           test -n "$BACKUP_FILE"
           OUTPUT="$(bash infra/river-ai/restore-drill.sh "$BACKUP_FILE")"
           printf '%s\n' "$OUTPUT"
-          TABLES="$(printf '%s\n' "$OUTPUT" | sed -n 's/^Non-system tables detected: \([0-9][0-9]*).*/\1/p')"
+          TABLES="$(printf '%s\n' "$OUTPUT" | sed -n 's/^Non-system tables detected: \([0-9][0-9]*\).*/\1/p')"
           test "${TABLES:-0}" -ge 1
