@@ -1,7 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -euo pipefail
-ROOT="$(pwd)"
-BASE="$ROOT/infra/river-ai/android"
+BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$BASE/../../.." && pwd)"
 CONFIG="$BASE/.termux.env"
 MODEL_FILE="${RIVER_AI_GGUF:-$HOME/models/river-qwen.gguf}"
 if [[ ! -f "$ROOT/server/river-ai-standalone.mjs" || ! -f "$CONFIG" ]]; then echo "Bootstrap prima RiverSSAI." >&2; exit 1; fi
