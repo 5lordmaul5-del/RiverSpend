@@ -71,7 +71,7 @@ def main():
     model = LocalModel(timeout=float(os.environ.get('RIVERSSAI_MODEL_TIMEOUT', '60')))
     local_ai = LocalAI(model, memory)
     server = create_server(intake, worker, verifier.verify_user, host=host, port=port,
-                           max_workers=8, request_timeout=3.0, local_ai=local_ai, memory=memory)
+                           max_workers=8, request_timeout=10.0, local_ai=local_ai, memory=memory)
 
     stop = threading.Event()
 
