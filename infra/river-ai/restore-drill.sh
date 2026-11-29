@@ -30,7 +30,7 @@ if [[ "$KEEP_DB" != "0" && "$KEEP_DB" != "1" ]]; then
   exit 1
 fi
 TMP="$(mktemp)"
-NAME="river_restore_drill_$(date -u +%Y%m%d%H%M%S)_$"
+NAME="river_restore_drill_$(date -u +%Y%m%d%H%M%S)_${BASHPID}"
 CREATED=0
 cleanup() {
   rm -f "$TMP"
