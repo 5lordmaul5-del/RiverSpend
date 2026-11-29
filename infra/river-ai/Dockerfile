@@ -14,3 +14,6 @@ COPY lib/riverSSAI/operational-memory.mjs ./lib/riverSSAI/operational-memory.mjs
 ENV NODE_ENV=production
 EXPOSE 8787
 CMD ["node","server/river-ai-standalone.mjs"]
+
+COPY lib/riverSSAI/retry-policy.mjs ./lib/riverSSAI/retry-policy.mjs
+COPY lib/riverSSAI/supreme-work-package.mjs ./lib/riverSSAI/supreme-work-package.mjs
