@@ -1,3 +1,9 @@
 node_modules/
 .next/
 .env.local
+
+# RiverSSAI private runtime and encrypted backup artifacts
+infra/river-ai/.env
+infra/river-ai/backups/
+*.dump.enc.hmac
+*.tmp
