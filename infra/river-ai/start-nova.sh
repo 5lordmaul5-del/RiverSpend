@@ -66,8 +66,22 @@ PY
   done
 fi
 
-if ! python3 rc419_readiness.py >/tmp/riverssai-readiness-before-runtime.json 2>&1; then
-  # Runtime is expected to be down at this point; check model availability separately.
+# Runtime may not yet be running; verify the configured model endpoint directly.
+if [[ "$BACKEND" == "llama.cpp" ]]; then
+  if ! python3 - "$MODEL_URL" "$MODEL" <<'PY'
+import json,sys,urllib.request
+try:
+ d=json.loads(urllib.request.urlopen(sys.argv[1].rstrip('/')+'/v1/models',timeout=3).read())
+ names=[x.get('id','') for x in d.get('data',[]) if isinstance(x,dict)]
+ sys.exit(0 if not sys.argv[2] or sys.argv[2] in names else 1)
+except Exception:sys.exit(1)
+PY
+  then
+    echo "Configured llama.cpp model endpoint/model not found: $MODEL"
+    echo "Start llama-server and verify its /v1/models endpoint, then retry."
+    exit 2
+  fi
+else
   if ! python3 - "$MODEL_URL" "$MODEL" <<'PY'
 import json,sys,urllib.request
 try:
@@ -78,7 +92,7 @@ except Exception:sys.exit(1)
 PY
   then
     echo "Model '$MODEL' is not present in Ollama."
-    echo "Choose/install a model manually in Ollama, then retry. No model download was started."
+    echo "Choose/install a model manually, then retry. No model download was started."
     exit 2
   fi
 fi
