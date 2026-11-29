@@ -6,6 +6,7 @@ import pg from "pg";
 import { AGENTS_REGISTRY, AGENT_SQUADS, getAgentPrompt } from "../lib/riverSSAI/agentsRegistry.mjs";
 import { selectTeam } from "../lib/riverSSAI/router.mjs";
 import { enqueueSupremeTask } from "../lib/riverSSAI/supreme-submit.mjs";
+import { normalizeSupremeChunks } from "../lib/riverSSAI/supreme-input-limits.mjs";
 
 const { Pool } = pg;
 const DATABASE_URL = process.env.DATABASE_URL;
@@ -262,11 +263,7 @@ const server = http.createServer(async (req, res) => {
       const brief = typeof body.brief === "string" ? body.brief.trim() : "";
       const scope = typeof body.scope === "string" ? body.scope.slice(0,200) : "global";
       const taskType = String(body.taskType || "research");
-      const chunks = Array.isArray(body.chunks) ? body.chunks.slice(0,100).map((item) => {
-        if (typeof item === "string") return item.slice(0,4000);
-        if (item && typeof item === "object" && !Array.isArray(item)) return { title: String(item.title||"").slice(0,300), text: String(item.text||item.content||"").slice(0,4000), source: String(item.source||"").slice(0,500) };
-        return "";
-      }) : [];
+      const chunks = normalizeSupremeChunks(body.chunks);
       if (!brief || brief.length > 12000) return send(res, 400, { error: "Brief obbligatorio (massimo 12000 caratteri)." });
       if (!["research","build","review","test","summarize","risk-check"].includes(taskType)) return send(res, 400, { error: "Tipo missione non consentito." });
       try {
