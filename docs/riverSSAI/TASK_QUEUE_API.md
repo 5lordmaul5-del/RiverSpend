@@ -16,3 +16,10 @@ The queue is not yet automatically drained by the standalone HTTP server; a work
 
 ## Status
 Queue table: `river_ssai_task_queue`. Administrative DB inspection is currently required to inspect status/result.
+
+## Runner process
+Start a separate runner from the repository root after installing dependencies and configuring DATABASE_URL and local model settings:
+
+`node infra/river-ai/queue-runner.mjs`
+
+The runner polls the queue, invokes the configured local OpenAI-compatible model, records results and uses scheduled retry delays. It runs one task at a time per runner process. Running multiple runner instances is supported by row-locking claims, though concurrency and crash recovery remain separate operational hardening items. The runner is not started by the HTTP server.
