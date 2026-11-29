@@ -63,7 +63,7 @@ jobs:
           printf '%s\n' "$OUTPUT"
           TABLES="$(printf '%s\n' "$OUTPUT" | sed -n 's/^Non-system tables detected: \([0-9][0-9]*\).*/\1/p')"
           test "${TABLES:-0}" -ge 1
-          RESTORE_DB="$(printf '%s\\n' "$OUTPUT" | sed -n 's/^Restore drill loaded successfully into disposable database \\([^ ]*\\).*/\\1/p')"
+          RESTORE_DB="$(printf '%s\n' "$OUTPUT" | sed -n 's/^Restore drill loaded successfully into disposable database \([^ ]*\).*/\1/p')"
           test -n "$RESTORE_DB"
           MARKER="$(docker compose --env-file "$ENV_FILE" -f infra/river-ai/docker-compose.yml exec -T riverdb psql -U rivercore -d "$RESTORE_DB" -Atc "SELECT marker FROM ci_restore_probe WHERE id=1;")"
           test "$MARKER" = "restore-ci"
