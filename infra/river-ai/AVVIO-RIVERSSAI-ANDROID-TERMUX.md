@@ -1,33 +1,58 @@
 # Avvio RiverSSAI su Android / Termux
 
-Guida alla prima accensione locale. Non richiede Vercel, Supabase o credenziali cloud.
+Guida pratica alla prima accensione locale. Non richiede Vercel, Supabase o credenziali cloud.
 
-## Prerequisiti
-- Android con Termux.
-- Python 3.11+.
-- Ollama (o backend compatibile) già installato e avviato, con endpoint locale raggiungibile.
-- Modello locale già presente. Default: `qwen2.5:3b`. Il launcher non scarica modelli.
+## 1. Prerequisiti
+- Android e Termux.
+- Python 3.11+ e curl.
+- Un server inferenza locale: Ollama oppure llama.cpp server (OpenAI-compatible).
+- Modello già installato/localmente disponibile. Il launcher **non scarica** modelli.
 
-## Avvio
-1. In Termux, raggiungere la cartella `infra/river-ai` del repository.
-2. Eseguire:
-   ```bash
-   bash start-nova.sh
-   ```
-3. Il launcher genera identità sintetiche temporanee, controlla backend e modello, quindi avvia RiverSSAI in loopback.
-4. Lasciare attiva la sessione. Interrompere con CTRL+C.
+> Su Android, non presumere che Ollama sia installato o funzionante. Se usi llama.cpp, avvia il server manualmente nella sessione Termux dedicata al modello.
 
-## Smoke test in una seconda sessione Termux
-Con il runtime attivo, aprire un'altra sessione Termux, raggiungere la stessa cartella e lanciare:
+## 2. Avvia il server del modello
+- **Ollama**: avvia il server Ollama e verifica che risponda su `http://127.0.0.1:11434/api/tags`, con il modello configurato (default `qwen2.5:3b`).
+- **llama.cpp**: avvia `llama-server` con il tuo file GGUF e porta 8080, ad esempio:
+  ```bash
+  llama-server -m /percorso/al/modello.gguf --host 127.0.0.1 --port 8080
+  ```
+  Il comando è indicativo: percorso, binario e opzioni dipendono dall'installazione locale.
+
+## 3. Avvio Nova
+Nella sessione Termux in cui hai il repository, entra nella cartella `infra/river-ai` ed esegui:
+
+```bash
+bash start-nova.sh
+```
+
+Per llama.cpp, se il rilevamento automatico non è sufficiente, prima imposta:
+```bash
+export RIVERSSAI_MODEL_BACKEND=llama.cpp
+export RIVERSSAI_MODEL_URL=http://127.0.0.1:8080
+```
+Per Ollama:
+```bash
+export RIVERSSAI_MODEL_BACKEND=ollama
+export RIVERSSAI_MODEL_URL=http://127.0.0.1:11434
+```
+
+Il launcher genera identità sintetiche temporanee, controlla il server/modello e avvia il runtime locale. Lascia la sessione attiva. CTRL+C interrompe il runtime.
+
+## 4. Verifica inferenza e memoria
+Con RiverSSAI in esecuzione, apri una seconda sessione Termux, torna alla stessa cartella e lancia:
+
 ```bash
 set -a
 source .riverssai-dev.env
 set +a
 python3 rc421_live_smoke.py
 ```
-Controlla health, risposta del modello, salvataggio memoria e seconda inferenza dopo il salvataggio. Non pretende che il modello riproduca una stringa esatta.
 
-## Diagnostica
+Il test verifica health, risposta AI reale, salvataggio memoria e una seconda inferenza. Non valuta la qualità del richiamo letterale.
+
+## 5. Diagnostica
+Nella seconda sessione:
+
 ```bash
 set -a
 source .riverssai-dev.env
@@ -36,8 +61,8 @@ python3 rc419_readiness.py
 ```
 
 ## Limiti e sicurezza
-- Runtime solo loopback.
-- Task consentiti limitati a operazioni sintetiche.
-- Nessuna azione esterna, pagamento, deployment o credential cloud.
-- CI verde significa test automatizzati superati; l'inferenza reale su Android è provata solo eseguendo lo smoke test sul dispositivo.
+- Runtime esposto solo su loopback.
+- Task permessi limitati a operazioni sintetiche.
+- Nessuna azione esterna, pagamento, deployment o credenziale cloud.
+- CI verde è prova dei test automatizzati, non dell'inferenza sul dispositivo.
 - Non condividere né committare `.riverssai-dev.env`.
