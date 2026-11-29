@@ -38,6 +38,21 @@ The 90 entries are registered specialist roles, not 90 always-running independen
 
 **Network note:** PostgreSQL and the RiverSSAI API use an internal Docker network. Ollama joins that private network and a separate outbound-only Docker network so it can download model weights. Ollama has no published host port; the RiverSSAI API is the only published service and is bound to 127.0.0.1.
 
+
+## One-command real startup and acceptance
+
+Run this from the repository root on a host with Docker Engine/Desktop and Docker Compose available. This performs the complete acceptance sequence (including model download if missing, authenticated chat, writing a temporary memory marker, restarting containers, and confirming memory recovery):
+
+~~~bash
+cd infra/river-ai
+cp .env.example .env
+# Edit .env and set a strong RIVERDB_PASSWORD and a RIVER_AI_ADMIN_TOKEN of at least 32 characters.
+chmod +x ./*.sh
+./test-riverssai-v1.sh
+~~~
+
+The acceptance gate is **not** a dry run: it starts containers, may download model weights, sends a test request, and writes a uniquely named test memory. It deliberately preserves Docker volumes and does not delete stored data. Choose a host with enough RAM, disk space and compute for the selected model; the default qwen2.5:7b may be too large for modest devices. If the gate stops, retain the output and inspect services using `docker compose ps` and `docker compose logs --tail=100`. Do not report acceptance as passed unless the final `ACCEPTANCE GATE PASSED` line is printed.
+
 ## API
 All endpoints except GET /health require the owner Bearer token.
 - GET /health: health check and registered-role/squad counts.
