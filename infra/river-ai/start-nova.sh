@@ -4,14 +4,6 @@ set -Eeuo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$HERE"
 
-if [[ ! -f .riverssai-dev.env ]]; then
-  echo "Creating local-only RiverSSAI dev credentials..."
-  python3 bootstrap-local-dev.py
-fi
-set -a
-source .riverssai-dev.env
-set +a
-
 if ! command -v python3 >/dev/null 2>&1; then
   echo "Python 3 is required. Install Python 3.11+ and retry."; exit 2
 fi
@@ -20,6 +12,13 @@ import sys
 if sys.version_info < (3,11):
     raise SystemExit("RiverSSAI requires Python 3.11+.")
 PY
+if [[ ! -f .riverssai-dev.env ]]; then
+  echo "Creating local-only RiverSSAI dev credentials..."
+  python3 bootstrap-local-dev.py
+fi
+set -a
+source .riverssai-dev.env
+set +a
 
 MODEL_URL="${RIVERSSAI_MODEL_URL:-http://127.0.0.1:11434}"
 MODEL="${RIVERSSAI_MODEL:-qwen2.5:3b}"
@@ -37,36 +36,36 @@ try: urllib.request.urlopen(sys.argv[1].rstrip("/")+"/v1/models",timeout=3).clos
 except Exception: raise SystemExit(1)
 PY
   then echo "llama.cpp endpoint is not reachable; start llama-server first."; exit 2; fi
-else
+elif [[ "$BACKEND" == "ollama" ]]; then
   if ! command -v ollama >/dev/null 2>&1; then
     echo "Ollama is not installed. Install it manually, then run this launcher again."
     echo "No software was downloaded or installed by this script."
     exit 2
   fi
-fi
-if ! python3 - "$MODEL_URL" <<'PY'
+  if ! python3 - "$MODEL_URL" <<'PY'
 import sys,urllib.request
-try:
- urllib.request.urlopen(sys.argv[1].rstrip('/')+'/api/tags',timeout=2).close()
-except Exception:
- raise SystemExit(1)
+try: urllib.request.urlopen(sys.argv[1].rstrip('/')+'/api/tags',timeout=2).close()
+except Exception: raise SystemExit(1)
 PY
-then
-  echo "Starting Ollama locally..."
-  ollama serve >/dev/null 2>&1 &
-  OLLAMA_PID=$!
-  for _ in $(seq 1 20); do
-    if python3 - "$MODEL_URL" <<'PY'
+  then
+    echo "Starting Ollama locally..."
+    ollama serve >/dev/null 2>&1 &
+    for _ in $(seq 1 20); do
+      if python3 - "$MODEL_URL" <<'PY'
 import sys,urllib.request
 try: urllib.request.urlopen(sys.argv[1].rstrip('/')+'/api/tags',timeout=1).close();sys.exit(0)
 except Exception:sys.exit(1)
 PY
-    then break; fi
-    sleep 1
-  done
+      then break; fi
+      sleep 1
+    done
+  fi
+else
+  echo "Unsupported model backend: $BACKEND (supported: ollama, llama.cpp)."
+  exit 2
 fi
 
-# Runtime may not yet be running; verify the configured model endpoint directly.
+# Verify that the selected model is available before starting the service.
 if [[ "$BACKEND" == "llama.cpp" ]]; then
   if ! python3 - "$MODEL_URL" "$MODEL" <<'PY'
 import json,sys,urllib.request
