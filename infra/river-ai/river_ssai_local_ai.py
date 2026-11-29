@@ -7,19 +7,36 @@ from contextlib import contextmanager
 class LocalModelError(RuntimeError): pass
 
 class LocalModel:
-    def __init__(self, base_url=None, model=None, timeout=60):
+    """Local inference adapter supporting Ollama and llama.cpp OpenAI-compatible HTTP."""
+    def __init__(self, base_url=None, model=None, timeout=60, backend=None):
         self.base_url=(base_url or os.environ.get("RIVERSSAI_MODEL_URL","http://127.0.0.1:11434")).rstrip("/")
         self.model=model or os.environ.get("RIVERSSAI_MODEL","qwen2.5:3b")
+        inferred = "llama.cpp" if ":8080" in self.base_url else "ollama"
+        self.backend=(backend or os.environ.get("RIVERSSAI_MODEL_BACKEND", inferred)).lower()
+        if self.backend not in {"ollama","llama.cpp"}:
+            raise ValueError("unsupported local model backend")
         self.timeout=timeout
     def generate(self,prompt,system=None):
         if not isinstance(prompt,str) or not prompt.strip() or len(prompt)>50000: raise ValueError("prompt invalid")
-        body={"model":self.model,"prompt":prompt,"stream":False}
-        if system: body["system"]=system
-        req=urllib.request.Request(self.base_url+"/api/generate",data=json.dumps(body).encode(),headers={"Content-Type":"application/json"},method="POST")
+        if self.backend == "ollama":
+            body={"model":self.model,"prompt":prompt,"stream":False}
+            if system: body["system"]=system
+            endpoint=self.base_url+"/api/generate"
+        else:
+            messages=[]
+            if system: messages.append({"role":"system","content":system})
+            messages.append({"role":"user","content":prompt})
+            body={"model":self.model,"messages":messages,"stream":False}
+            endpoint=self.base_url+"/v1/chat/completions"
+        req=urllib.request.Request(endpoint,data=json.dumps(body).encode(),headers={"Content-Type":"application/json"},method="POST")
         try:
             with urllib.request.urlopen(req,timeout=self.timeout) as resp: data=json.loads(resp.read())
         except (OSError,urllib.error.HTTPError,TimeoutError) as exc: raise LocalModelError("local model unavailable") from None
-        answer=data.get("response")
+        if self.backend == "ollama":
+            answer=data.get("response")
+        else:
+            choices=data.get("choices")
+            answer=choices[0].get("message",{}).get("content") if isinstance(choices,list) and choices else None
         if not isinstance(answer,str) or not answer.strip(): raise LocalModelError("model returned empty response")
         return answer.strip()
 
