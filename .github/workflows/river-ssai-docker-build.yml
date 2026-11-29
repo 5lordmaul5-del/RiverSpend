@@ -31,3 +31,14 @@ jobs:
         run: docker build -f infra/river-ai/Dockerfile -t river-ssai-ci:api .
       - name: Verify worker entrypoint in image
         run: docker run --rm --entrypoint sh river-ssai-ci:api -c "test -f /app/server/river-ai-worker.mjs && test -f /app/lib/riverSSAI/worker.mjs && test -f /app/lib/riverSSAI/retry-policy.mjs"
+      - name: Apply database schemas twice (migration idempotency)
+        run: |
+          docker run -d --name riverdb-ci -e POSTGRES_PASSWORD=ci-password -e POSTGRES_USER=rivercore -e POSTGRES_DB=rivercore postgres:17-alpine
+          for attempt in $(seq 1 30); do docker exec riverdb-ci pg_isready -U rivercore -d rivercore && break || sleep 2; done
+          docker exec riverdb-ci pg_isready -U rivercore -d rivercore
+          docker exec -i riverdb-ci psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore < infra/river-ai/schema.sql
+          docker exec -i riverdb-ci psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore < infra/river-ai/operational-memory.sql
+          docker exec -i riverdb-ci psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore < infra/river-ai/schema.sql
+          docker exec -i riverdb-ci psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore < infra/river-ai/operational-memory.sql
+          docker exec riverdb-ci psql -U rivercore -d rivercore -c "SELECT count(*) FROM river_ssai_task_queue;"
+          docker rm -f riverdb-ci
