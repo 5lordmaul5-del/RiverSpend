@@ -5,6 +5,7 @@ import path from "node:path";
 import pg from "pg";
 import { AGENTS_REGISTRY, AGENT_SQUADS, getAgentPrompt } from "../lib/riverSSAI/agentsRegistry.mjs";
 import { selectTeam } from "../lib/riverSSAI/router.mjs";
+import { enqueueSupremeTask } from "../lib/riverSSAI/supreme-submit.mjs";
 
 const { Pool } = pg;
 const DATABASE_URL = process.env.DATABASE_URL;
@@ -201,12 +202,23 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  if (!["POST", "GET"].includes(req.method) || !["/v1/chat", "/v1/memories", "/v1/agents", "/v1/tasks"].includes(url.pathname)) {
+  if (!["POST", "GET"].includes(req.method) || !["/v1/chat", "/v1/memories", "/v1/agents", "/v1/tasks", "/v1/supreme"].includes(url.pathname) && !/^\\/v1\\/tasks\\/[a-zA-Z0-9-]{1,200}$/.test(url.pathname)) {
     return send(res, 404, { error: "Not found" });
   }
   if (!authorized(req)) return send(res, 401, { error: "Accesso amministratore non valido." });
   if (rateLimited(req)) return send(res, 429, { error: "Limite temporaneo raggiunto. Riprova tra un minuto." });
 
+  if (req.method === "GET" && /^\\/v1\\/tasks\\/[a-zA-Z0-9-]{1,200}$/.test(url.pathname)) {
+    const taskId = url.pathname.split("/").pop();
+    try {
+      const q = await pool.query("SELECT id,agent_id,task_type,status,result,attempts,max_attempts,created_at,updated_at FROM river_ssai_task_queue WHERE id=$1 LIMIT 1", [taskId]);
+      if (!q.rows.length) return send(res, 404, { error: "Missione non trovata." });
+      return send(res, 200, { task: q.rows[0] });
+    } catch (error) {
+      console.error("RiverSSAI task status error:", error.message);
+      return send(res, 503, { error: "Stato missione temporaneamente non disponibile." });
+    }
+  }
   if (req.method === "GET" && url.pathname === "/v1/agents") {
     return send(res, 200, {
       totalRoles: Object.keys(AGENTS_REGISTRY).length,
@@ -242,6 +254,27 @@ const server = http.createServer(async (req, res) => {
 
   try {
     const body = await readBody(req);
+    if (url.pathname === "/v1/supreme") {
+      if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "Formato missione non valido." });
+      const brief = typeof body.brief === "string" ? body.brief.trim() : "";
+      const scope = typeof body.scope === "string" ? body.scope.slice(0,200) : "global";
+      const taskType = String(body.taskType || "research");
+      const chunks = Array.isArray(body.chunks) ? body.chunks.slice(0,100).map((item) => {
+        if (typeof item === "string") return item.slice(0,4000);
+        if (item && typeof item === "object" && !Array.isArray(item)) return { title: String(item.title||"").slice(0,300), text: String(item.text||item.content||"").slice(0,4000), source: String(item.source||"").slice(0,500) };
+        return "";
+      }) : [];
+      if (!brief || brief.length > 12000) return send(res, 400, { error: "Brief obbligatorio (massimo 12000 caratteri)." });
+      if (!["research","build","review","test","summarize","risk-check"].includes(taskType)) return send(res, 400, { error: "Tipo missione non consentito." });
+      try {
+        const task = await enqueueSupremeTask(pool, { brief, scope, chunks, taskType });
+        await pool.query("INSERT INTO river_ai_audit(action,status,details) VALUES($1,$2,$3)", ["supreme.enqueue","success",{taskId:task.taskId,taskType,scope}]);
+        return send(res, 202, { task, statusUrl: "/v1/tasks/" + task.taskId, message: "Missione SUPREME accodata; l'esecuzione dipende dal worker locale." });
+      } catch (error) {
+        console.error("RiverSSAI SUPREME enqueue error:", error.message);
+        return send(res, 503, { error: "Coda missioni SUPREME non disponibile." });
+      }
+    }
     if (url.pathname === "/v1/tasks") {
       if (req.method !== "POST") return send(res, 405, { error: "Metodo non consentito." });
       if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "Formato missione non valido." });
