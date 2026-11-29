@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Check Nova launcher shell syntax
-        run: bash -n infra/river-ai/start-nova.sh
+      - name: Check Nova and Termux launcher shell syntax
+        run: bash -n infra/river-ai/start-nova.sh infra/river-ai/termux-preflight.sh
       - name: Test local bootstrap
         run: python3 -m unittest discover -s infra/river-ai -p test_rc416_bootstrap.py
       - name: Test runtime task, worker, persistence, restart and HTTP process
