@@ -28,6 +28,7 @@ psql postgres -c "CREATE DATABASE rivercore OWNER rivercore;" >/dev/null
 mkdir -p "$(dirname "$CONFIG")"
 cat > "$CONFIG" <<EOF
 RIVER_AI_ADMIN_TOKEN=$TOKEN
+RIVER_AI_HOST=127.0.0.1
 DATABASE_URL=postgres://rivercore:$DB_PASS@127.0.0.1:5432/rivercore
 PORT=8787
 RIVER_AI_LOCAL_URL=http://127.0.0.1:11434/v1/chat/completions
