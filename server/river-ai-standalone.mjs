@@ -202,13 +202,13 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  if (!["POST", "GET"].includes(req.method) || !["/v1/chat", "/v1/memories", "/v1/agents", "/v1/tasks", "/v1/supreme"].includes(url.pathname) && !/^\\/v1\\/tasks\\/[a-zA-Z0-9-]{1,200}$/.test(url.pathname)) {
+  if (!["POST", "GET"].includes(req.method) || !["/v1/chat", "/v1/memories", "/v1/agents", "/v1/tasks", "/v1/supreme"].includes(url.pathname) && !/^\/v1\/tasks\/[a-zA-Z0-9-]{1,200}$/.test(url.pathname)) {
     return send(res, 404, { error: "Not found" });
   }
   if (!authorized(req)) return send(res, 401, { error: "Accesso amministratore non valido." });
   if (rateLimited(req)) return send(res, 429, { error: "Limite temporaneo raggiunto. Riprova tra un minuto." });
 
-  if (req.method === "GET" && /^\\/v1\\/tasks\\/[a-zA-Z0-9-]{1,200}$/.test(url.pathname)) {
+  if (req.method === "GET" && /^\/v1\/tasks\/[a-zA-Z0-9-]{1,200}$/.test(url.pathname)) {
     const taskId = url.pathname.split("/").pop();
     try {
       const q = await pool.query("SELECT id,agent_id,task_type,status,result,attempts,max_attempts,created_at,updated_at FROM river_ssai_task_queue WHERE id=$1 LIMIT 1", [taskId]);
