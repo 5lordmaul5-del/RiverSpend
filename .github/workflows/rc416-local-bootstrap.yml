@@ -2,7 +2,7 @@ name: RC416 local bootstrap verification
 on:
   pull_request:
     branches:
-      - feat/rc411-closure-readiness-check-2026-11-28
+      - feat/river-ssai-one-command-local-runtime-2026-11-29
 permissions:
   contents: read
 jobs:
