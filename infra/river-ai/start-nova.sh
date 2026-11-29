@@ -49,15 +49,21 @@ PY
   then
     echo "Starting Ollama locally..."
     ollama serve >/dev/null 2>&1 &
+    READY=0
     for _ in $(seq 1 20); do
       if python3 - "$MODEL_URL" <<'PY'
 import sys,urllib.request
 try: urllib.request.urlopen(sys.argv[1].rstrip('/')+'/api/tags',timeout=1).close();sys.exit(0)
 except Exception:sys.exit(1)
 PY
-      then break; fi
+      then READY=1; break; fi
       sleep 1
     done
+    if [[ "$READY" != "1" ]]; then
+      echo "Ollama non si è avviato entro 20 secondi su $MODEL_URL."
+      echo "Avvia il server e riprova; nessuna installazione o download eseguito."
+      exit 2
+    fi
   fi
 else
   echo "Unsupported model backend: $BACKEND (supported: ollama, llama.cpp)."
