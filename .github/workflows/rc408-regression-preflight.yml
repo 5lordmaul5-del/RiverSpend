@@ -6,6 +6,7 @@ on:
   pull_request:
     branches:
       - feat/river-ssai-local-http-core-2026-11-27
+      - feat/rc411-closure-readiness-check-2026-11-28
 permissions:
   contents: read
 jobs:
