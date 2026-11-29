@@ -198,7 +198,7 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  if (!["POST", "GET"].includes(req.method) || !["/v1/chat", "/v1/memories", "/v1/agents"].includes(url.pathname)) {
+  if (!["POST", "GET"].includes(req.method) || !["/v1/chat", "/v1/memories", "/v1/agents", "/v1/tasks"].includes(url.pathname)) {
     return send(res, 404, { error: "Not found" });
   }
   if (!authorized(req)) return send(res, 401, { error: "Accesso amministratore non valido." });
@@ -239,6 +239,26 @@ const server = http.createServer(async (req, res) => {
 
   try {
     const body = await readBody(req);
+    if (url.pathname === "/v1/tasks") {
+      if (req.method !== "POST") return send(res, 405, { error: "Metodo non consentito." });
+      if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "Formato missione non valido." });
+      const taskType = String(body.taskType || "research");
+      const allowed = ["research","build","review","test","summarize","risk-check"];
+      const brief = String(body.brief || "").trim();
+      const scope = String(body.scope || "global").slice(0,200);
+      const agentId = String(body.agentId || "nova").slice(0,100);
+      if (!allowed.includes(taskType)) return send(res, 400, { error: "Tipo missione non consentito." });
+      if (!brief || brief.length > 4000) return send(res, 400, { error: "Descrizione missione obbligatoria (massimo 4000 caratteri)." });
+      const id = crypto.randomUUID();
+      try {
+        const q = await pool.query("INSERT INTO river_ssai_task_queue(id,agent_id,task_type,payload,max_attempts) VALUES($1,$2,$3,$4,$5) RETURNING id,status,task_type,created_at", [id,agentId,taskType,{brief,scope},3]);
+        await pool.query("INSERT INTO river_ai_audit(action,status,details) VALUES($1,$2,$3)", ["task.enqueue","success",{id,taskType,scope}]);
+        return send(res, 202, { task:q.rows[0], message:"Missione accodata; il worker deve ancora eseguirla." });
+      } catch (error) {
+        console.error("RiverSSAI task enqueue error:",error.message);
+        return send(res,503,{error:"Coda missioni non disponibile."});
+      }
+    }
     if (url.pathname === "/v1/memories") {
       if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "Formato memoria non valido." });
       const title = String(body.title || "").slice(0, 160).trim();
