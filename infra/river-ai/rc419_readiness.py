@@ -24,7 +24,7 @@ def main():
         models=[]
         if code==200 and isinstance(data,dict):
             models=[x.get("id","") for x in data.get("data",[]) if isinstance(x,dict)]
-        present=code==200 and (not model or any(m==model for m in models))
+        present=code==200 and (not model or any(m==model or m.startswith(model+":") for m in models))
         checks.append({"name":"llama.cpp endpoint","ok":code==200,"detail":"reachable" if code==200 else "not reachable"})
     else:
         code,data=probe(model_url+"/api/tags")
