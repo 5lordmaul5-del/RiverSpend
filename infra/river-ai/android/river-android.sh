@@ -40,6 +40,9 @@ case "$ACTION" in
     echo "API avviata (verifica con: bash infra/river-ai/android/river-android.sh status)."
     echo "Il modello deve essere già disponibile sull'endpoint configurato. Questa modalità non avvia né scarica automaticamente un modello."
     ;;
+  model)
+    bash "$BASE/start-model.sh"
+    ;;
   check)
     node --version; npm --version; psql --version
     [[ -d "$ROOT/node_modules/pg" ]] && echo "pg dependency: installed" || echo "pg dependency: MISSING"
