@@ -20,3 +20,11 @@ The script installs prerequisites, initializes a local PostgreSQL database, crea
 - Do not share the generated admin token.
 - Do not expose PostgreSQL or the API to the internet.
 - Do not use this Android setup with production or customer data.
+
+## Roadmap for a single-command launch
+The Android launcher is being developed in stages:
+1. bootstrap dependencies and local database (this script);
+2. validate Android-compatible model inference runtime and hardware constraints;
+3. provide a safe launch/stop/status command wrapper;
+4. execute smoke tests (health, authenticated chat, persistence) and report pass/fail.
+Do not skip runtime validation or claim local inference works without a successful model request.
