@@ -14,7 +14,10 @@ class SmokeTests(unittest.TestCase):
                 else:self.send_error(404)
             def do_POST(self):
                 body=json.loads(self.rfile.read(int(self.headers.get("Content-Length","0"))));calls.append((self.path,body))
-                if self.path=="/v1/ai/ask":\n                    question=body.get("question","")\n                    marker=question.split("Recall this exact stored marker: ",1)[1] if "Recall this exact stored marker: " in question else None\n                    data={"answer":marker if marker else "test answer","model":"fake"}
+                if self.path=="/v1/ai/ask":
+                    question=body.get("question","")
+                    marker=question.split("Recall this exact stored marker: ",1)[1] if "Recall this exact stored marker: " in question else None
+                    data={"answer":marker if marker else "test answer","model":"fake"}
                 elif self.path=="/v1/ai/memory":data={"saved":True,"id":1}
                 else:self.send_error(404);return
                 raw=json.dumps(data).encode();self.send_response(200 if self.path.endswith("/ask") else 201);self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
