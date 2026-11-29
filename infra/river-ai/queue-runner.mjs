@@ -8,13 +8,13 @@ const {Pool}=pg;
 const DB=process.env.DATABASE_URL;
 if(!DB) throw new Error("DATABASE_URL is required");
 const MODEL_URL=process.env.RIVER_AI_LOCAL_URL||"http://127.0.0.1:11434/v1/chat/completions";
-const MODEL=process.env.RIVER_AI_LOCAL_MODEL||"qwen2.5:7b";
+const MODEL=process.env.RIVER_AI_LOCAL_MODEL||"qwen2.5-1.5b";
 const pollMs=Math.min(10000,Math.max(500,Number(process.env.RIVER_AI_QUEUE_POLL_MS)||1500));
 const timeoutMs=Math.min(180000,Math.max(1000,Number(process.env.RIVER_AI_MODEL_TIMEOUT_MS)||60000));
 const pool=new Pool({connectionString:DB,max:2,connectionTimeoutMillis:5000});
 let stopped=false;
 async function model({prompt}){
- const response=await fetch(MODEL_URL,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({model:MODEL,messages:[{role:"system",content:"Sei uno specialista RiverSSAI. Nessun tool, nessuna azione esterna. Rispondi in italiano, conciso, verificabile."},{role:"user",content:prompt}],temperature:0.25,max_tokens:1000}),signal:AbortSignal.timeout(timeoutMs)});
+ const response=await fetch(MODEL_URL,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({model:MODEL,messages:[{role:"system",content:"Sei uno specialista RiverSSAI. Nessun tool, nessuna azione esterna. Rispondi in italiano, conciso, verificabile."},{role:"user",content:prompt}],temperature:0.25,max_tokens:1200}),signal:AbortSignal.timeout(timeoutMs)});
  if(!response.ok)throw new Error("local-model-http-"+response.status);
  const data=await response.json();const out=data?.choices?.[0]?.message?.content;
  if(typeof out!=="string"||!out.trim())throw new Error("empty-model-response");
