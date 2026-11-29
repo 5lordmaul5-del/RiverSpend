@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev --webpack",
     "build": "next build",
-    "test:river-ssai": "node --test lib/riverSSAI/worker-supreme.test.mjs lib/riverSSAI/worker-retry.test.mjs"
+    "test:river-ssai": "node --test lib/riverSSAI/worker-supreme.test.mjs lib/riverSSAI/worker-retry.test.mjs lib/riverSSAI/operational-memory-recovery.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
