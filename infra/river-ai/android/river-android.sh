@@ -28,8 +28,14 @@ case "$ACTION" in
     echo "Richiesta arresto processi RiverSSAI completata."
     ;;
   start)
+    PGDATA="${PREFIX:-/data/data/com.termux/files/usr}/var/lib/postgresql"
+    if ! pg_ctl -D "$PGDATA" status >/dev/null 2>&1; then
+      pg_ctl -D "$PGDATA" -l "${PREFIX:-/data/data/com.termux/files/usr}/var/log/postgresql.log" start
+    fi
     if [[ -f "$API_PID" ]] && kill -0 "$(cat "$API_PID")" 2>/dev/null; then echo "API già avviata."; else
       cd "$ROOT"; nohup node server/river-ai-standalone.mjs >>"$LOG" 2>&1 & echo $! > "$API_PID"
+      sleep 2
+      if ! kill -0 "$(cat "$API_PID")" 2>/dev/null; then rm -f "$API_PID"; echo "API non avviata. Consultare log." >&2; exit 1; fi
     fi
     echo "API avviata (verifica con: bash infra/river-ai/android/river-android.sh status)."
     echo "Il modello deve essere già disponibile sull'endpoint configurato. Questa modalità non avvia né scarica automaticamente un modello."
