@@ -35,8 +35,7 @@ RIVER_AI_LOCAL_MODEL=qwen2.5-1.5b
 EOF
 chmod 600 "$CONFIG"
 # Install server-only dependency in an isolated folder, not the marketplace project.
-cd "$ROOT/infra/river-ai/android"
-npm init -y >/dev/null
-npm install --omit=dev pg@8.16.3
+cd "$ROOT"
+npm install --no-save pg@8.16.3
 echo "Bootstrap database and Node dependency completed."
 echo "Model runtime and model file are still required; Nova is not yet running."
