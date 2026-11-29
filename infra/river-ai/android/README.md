@@ -28,3 +28,14 @@ The Android launcher is being developed in stages:
 3. provide a safe launch/stop/status command wrapper;
 4. execute smoke tests (health, authenticated chat, persistence) and report pass/fail.
 Do not skip runtime validation or claim local inference works without a successful model request.
+
+## Local inference with llama.cpp
+A first Termux-compatible route uses the `llama-server` OpenAI-compatible endpoint. Install the package manually in Termux with `pkg install llama-cpp` if available for your device. Model files are not automatically downloaded by this repository; they can be large, and the user must choose one.
+- Place a compatible GGUF model under `~/models/river-qwen.gguf` (or set `RIVER_AI_GGUF` to the file path).
+- Start inference: `bash infra/river-ai/android/start-model.sh`.
+- The model server is intended to bind to `127.0.0.1:11434`.
+- Controller: `bash infra/river-ai/android/river-android.sh model`.
+- Start the API: `bash infra/river-ai/android/river-android.sh start`.
+- Check: `bash infra/river-ai/android/river-android.sh check`.
+
+This is a proposed compatibility path, not verified on the user's phone. Keep Termux foregrounded during initial tests, check free RAM/storage, and avoid large model downloads until device capacity is known.
