@@ -17,3 +17,6 @@ jobs:
 
       - name: Test local CLI helper
         run: python3 -m unittest discover -s infra/river-ai -p test_rc416_client.py
+
+      - name: Test local model adapter and persistent memory
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc417_local_ai.py
