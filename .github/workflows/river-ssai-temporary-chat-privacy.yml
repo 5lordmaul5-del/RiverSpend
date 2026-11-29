@@ -9,6 +9,8 @@ on:
       - "lib/river-ai-chat-policy.mjs"
       - "lib/river-ai-chat-policy.test.mjs"
       - ".github/workflows/river-ssai-temporary-chat-privacy.yml"
+      - "docs/RIVERSSAI10_WORKBENCH_IMPLEMENTATION_CONTRACT.md"
+      - "docs/RIVERSSAI_10_WORKBENCH_OPTIONS.md"
 
 permissions:
   contents: read
