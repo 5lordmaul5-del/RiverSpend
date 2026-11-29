@@ -37,7 +37,7 @@ done
 curl --fail --silent --show-error --connect-time 3 --max-time 10 "$BASE/health" | jq .
 curl --fail --silent --show-error --connect-time 3 --max-time 10 "$BASE/ready" | jq .
 echo "4/5 Retrieve persisted marker through authenticated memory endpoint..."
-MEMORIES="$(curl --fail --silent --show-error --max-time 10 "$BASE/v1/memories?limit=50" "${AUTH[@]}")"
+MEMORIES="$(curl --fail --silent --show-error --connect-time 3 --max-time 10 "$BASE/v1/memories?limit=50" "${AUTH[@]}")"
 echo "$MEMORIES" | jq .
 echo "$MEMORIES" | jq -e --arg title "$TITLE" --arg content "$CONTENT" '.memories | any(.title == $title and .content == $content)' >/dev/null
 echo "5/5 PASS: full-stack restart, readiness and durable memory recovery verified."
