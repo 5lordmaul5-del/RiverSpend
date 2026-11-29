@@ -18,6 +18,7 @@ from rc183_integrated_worker import WorkerCore
 from rc161_worker_executor import RC161SupervisorExecutor
 from river_ssai_jwt import HS256JWTVerifier
 from river_ssai_local_service import create_server
+from river_ssai_local_ai import LocalModel, PersistentMemory, LocalAI
 
 ALLOWED = frozenset({"echo", "json_validate", "metrics_report"})
 
@@ -65,8 +66,12 @@ def main():
     intake = AuthenticatedTaskIntake(ledger, verifier.verify_user, policy)
     executor = RC161SupervisorExecutor()
     worker = WorkerCore(ledger, str(db_path), verifier.verify_worker, policy, executor, max_attempts=3)
+    memory_path = Path(os.environ.get('RIVERSSAI_MEMORY_DB', str(db_path.with_suffix('.memory.sqlite3')))).resolve()
+    memory = PersistentMemory(str(memory_path))
+    model = LocalModel(timeout=float(os.environ.get('RIVERSSAI_MODEL_TIMEOUT', '60')))
+    local_ai = LocalAI(model, memory)
     server = create_server(intake, worker, verifier.verify_user, host=host, port=port,
-                           max_workers=8, request_timeout=3.0)
+                           max_workers=8, request_timeout=3.0, local_ai=local_ai, memory=memory)
 
     stop = threading.Event()
 
@@ -96,6 +101,8 @@ def main():
     signal.signal(signal.SIGTERM, shutdown)
     print(f"RiverSSAI local loopback runtime listening at http://{host}:{server.server_address[1]}")
     print(f"Persistent synthetic-task database: {db_path}")
+    print(f"Persistent AI memory database: {memory_path}")
+    print(f"Local model: {model.model} at {model.base_url}")
     try:
         server.serve_forever(poll_interval=0.25)
     finally:

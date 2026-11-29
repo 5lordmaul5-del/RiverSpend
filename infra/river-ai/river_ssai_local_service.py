@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 MAX_REQUEST_BYTES = 16384
+MAX_AI_REQUEST_BYTES = 50000
 _ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 
 
@@ -50,7 +51,7 @@ class _BoundedThreadingHTTPServer(ThreadingHTTPServer):
             self._slots.release()
 
 
-def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, max_workers=16, request_timeout=3.0):
+def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, max_workers=16, request_timeout=3.0, local_ai=None, memory=None)
     if host not in _ALLOWED_HOSTS:
         raise ValueError("local service must bind to loopback")
     if not callable(user_verifier):
@@ -89,7 +90,7 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                 return None
             return token
 
-        def _body(self):
+        def _body(self, max_bytes=MAX_REQUEST_BYTES)
             lengths = self.headers.get_all("Content-Length", [])
             if len(lengths) != 1 or self.headers.get_all("Transfer-Encoding", []):
                 return None
@@ -97,7 +98,7 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
             if type(length) is not str or not length.isdigit():
                 return None
             size = int(length)
-            if size > MAX_REQUEST_BYTES:
+            if size > max_bytes:
                 return None
             try:
                 raw = self.rfile.read(size)
@@ -159,6 +160,47 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                 self._send(400, {"error": "request_body_not_allowed"})
                 return
             token = self._bearer()
+            if path == "/v1/ai/ask":
+                if token is None or user_verifier(token) is None:
+                    self._send(401, {"error": "identity_invalid"})
+                    return
+                request = self._body(MAX_AI_REQUEST_BYTES)
+                if type(request) is not dict or not set(request).issubset({"question", "system"}) or "question" not in request:
+                    self._send(400, {"error": "request_shape_invalid"})
+                    return
+                question = request.get("question")
+                system = request.get("system")
+                if not isinstance(question, str) or not question.strip() or len(question) > 40000 or (system is not None and (not isinstance(system,str) or len(system)>4000)):
+                    self._send(400, {"error": "question_invalid"})
+                    return
+                if local_ai is None:
+                    self._send(503, {"error": "local_ai_not_configured"})
+                    return
+                try:
+                    answer = local_ai.ask(question, system=system)
+                except Exception:
+                    self._send(503, {"error": "local_model_unavailable"})
+                    return
+                self._send(200, {"answer": answer, "model": getattr(local_ai.model, "model", "local")})
+                return
+            if path == "/v1/ai/memory":
+                if token is None or user_verifier(token) is None:
+                    self._send(401, {"error": "identity_invalid"})
+                    return
+                request = self._body()
+                if type(request) is not dict or set(request) != {"content", "tags"}:
+                    self._send(400, {"error": "request_shape_invalid"})
+                    return
+                if memory is None:
+                    self._send(503, {"error": "memory_not_configured"})
+                    return
+                try:
+                    mid = memory.save(request["content"], request["tags"])
+                except (TypeError, ValueError):
+                    self._send(400, {"error": "memory_invalid"})
+                    return
+                self._send(201, {"id": mid, "saved": True})
+                return
             if path == "/v1/tasks":
                 if token is None:
                     self._send(401, {"error": "identity_invalid"})

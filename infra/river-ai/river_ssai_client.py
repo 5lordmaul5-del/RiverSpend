@@ -29,6 +29,12 @@ def main():
     s.add_argument("summary")
     s.add_argument("--payload",default="{}",help="JSON object payload")
     s.add_argument("--key",required=True,help="Idempotency key")
+    ai=sub.add_parser("ask")
+    ai.add_argument("question")
+    ai.add_argument("--system",default=None)
+    m=sub.add_parser("remember")
+    m.add_argument("content")
+    m.add_argument("--tags",default="")
     r=sub.add_parser("result")
     r.add_argument("task_id")
     args=p.parse_args()
@@ -41,6 +47,14 @@ def main():
         except json.JSONDecodeError as e: p.error("invalid --payload JSON: "+str(e))
         if not isinstance(payload,dict): p.error("--payload must be a JSON object")
         code,data=request(args.base,"/v1/tasks","POST",token,{"capability":args.capability,"summary":args.summary,"payload":payload,"request_key":args.key})
+    elif args.command=="ask":
+        token=os.environ.get("RIVERSSAI_LOCAL_USER_TOKEN")
+        if not token: p.error("RIVERSSAI_LOCAL_USER_TOKEN missing; load .riverssai-dev.env")
+        code,data=request(args.base,"/v1/ai/ask","POST",token,{"question":args.question,"system":args.system},timeout=90)
+    elif args.command=="remember":
+        token=os.environ.get("RIVERSSAI_LOCAL_USER_TOKEN")
+        if not token: p.error("RIVERSSAI_LOCAL_USER_TOKEN missing; load .riverssai-dev.env")
+        code,data=request(args.base,"/v1/ai/memory","POST",token,{"content":args.content,"tags":args.tags})
     elif args.command=="result":
         token=os.environ.get("RIVERSSAI_LOCAL_USER_TOKEN")
         if not token: p.error("RIVERSSAI_LOCAL_USER_TOKEN missing; load .riverssai-dev.env")
