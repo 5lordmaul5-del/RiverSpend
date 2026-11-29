@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json, os, sqlite3, urllib.request, urllib.error
 from pathlib import Path
+from contextlib import contextmanager
 
 class LocalModelError(RuntimeError): pass
 
@@ -31,8 +32,14 @@ class PersistentMemory:
             db.execute("""CREATE TABLE IF NOT EXISTS memories(
                 id INTEGER PRIMARY KEY, content TEXT NOT NULL, tags TEXT NOT NULL DEFAULT '',
                 created REAL NOT NULL DEFAULT (unixepoch()), UNIQUE(content))""")
+    @contextmanager
     def _db(self):
-        db=sqlite3.connect(self.path,timeout=10); db.execute("PRAGMA busy_timeout=10000"); return db
+        db=sqlite3.connect(self.path,timeout=10)
+        try:
+            db.execute("PRAGMA busy_timeout=10000")
+            yield db
+        finally:
+            db.close()
     def save(self,content,tags=""):
         if not isinstance(content,str) or not content.strip() or len(content)>12000: raise ValueError("memory content invalid")
         if not isinstance(tags,str) or len(tags)>500: raise ValueError("memory tags invalid")
