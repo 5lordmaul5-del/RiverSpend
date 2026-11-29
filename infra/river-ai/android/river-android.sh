@@ -43,6 +43,17 @@ case "$ACTION" in
   model)
     bash "$BASE/start-model.sh"
     ;;
+  device)
+    echo "Android/Termux capacity diagnostic (no modifications):"
+    echo "Storage:"
+    df -h "$HOME" || true
+    echo "RAM:"
+    if command -v free >/dev/null 2>&1; then free -h; elif [[ -r /proc/meminfo ]]; then head -n 5 /proc/meminfo; fi
+    echo "llama-server:"
+    command -v llama-server || echo "not installed"
+    echo "Model file:"
+    [[ -f "${RIVER_AI_GGUF:-$HOME/models/river-qwen.gguf}" ]] && ls -lh "${RIVER_AI_GGUF:-$HOME/models/river-qwen.gguf}" || echo "not configured"
+    ;;
   check)
     node --version; npm --version; psql --version
     [[ -d "$ROOT/node_modules/pg" ]] && echo "pg dependency: installed" || echo "pg dependency: MISSING"
