@@ -21,9 +21,14 @@ if [[ -z "$EXPECTED" || "$EXPECTED" != "$ACTUAL" ]]; then echo "HMAC authenticat
 TMP="$(mktemp)"
 NAME="river_restore_drill_$(date -u +%Y%m%d%H%M%S)_$$"
 CREATED=0
+KEEP_DB="${RIVER_AI_RESTORE_DRILL_KEEP_DB:-0}"
+if [[ "$KEEP_DB" != "0" && "$KEEP_DB" != "1" ]]; then
+  echo "RIVER_AI_RESTORE_DRILL_KEEP_DB must be 0 or 1." >&2
+  exit 1
+fi
 cleanup() {
   rm -f "$TMP"
-  if [[ "$CREATED" == "1" ]]; then
+  if [[ "$CREATED" == "1" && "$KEEP_DB" != "1" ]]; then
     docker compose --env-file "$ENV_FILE" -f infra/river-ai/docker-compose.yml exec -T riverdb dropdb -U rivercore --if-exists "$NAME" >/dev/null 2>&1 || true
   fi
 }
@@ -35,4 +40,8 @@ CREATED=1
 docker compose --env-file "$ENV_FILE" -f infra/river-ai/docker-compose.yml exec -T riverdb pg_restore -U rivercore -d "$NAME" --no-owner --no-privileges < "$TMP"
 TABLES="$(docker compose --env-file "$ENV_FILE" -f infra/river-ai/docker-compose.yml exec -T riverdb psql -U rivercore -d "$NAME" -Atc "SELECT count(*) FROM pg_catalog.pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema');")"
 echo "Restore drill loaded successfully into disposable database $NAME."
-echo "Non-system tables detected: $TABLES (database will be dropped on exit)."
+if [[ "$KEEP_DB" == "1" ]]; then
+  echo "Non-system tables detected: $TABLES (database retained for caller verification)."
+else
+  echo "Non-system tables detected: $TABLES (database will be dropped on exit)."
+fi
