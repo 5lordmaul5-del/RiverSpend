@@ -1,0 +1,56 @@
+name: RiverSSAI Worker Container Integration
+
+on:
+  push:
+    branches:
+      - feat/river-ssai-v1-seven-milestones-startup-2026-11-28
+    paths:
+      - "server/river-ai-worker.mjs"
+      - "infra/river-ai/**"
+      - "lib/riverSSAI/**"
+      - ".github/workflows/river-ssai-worker-container.yml"
+  pull_request:
+    paths:
+      - "server/river-ai-worker.mjs"
+      - "infra/river-ai/**"
+      - "lib/riverSSAI/**"
+
+permissions:
+  contents: read
+
+jobs:
+  worker-container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build RiverSSAI runtime image
+        run: docker build -f infra/river-ai/Dockerfile -t river-ssai-worker-ci .
+      - name: Run database, mock model and worker task integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          NET=river-worker-ci
+          DB=river-worker-db
+          MOCK=river-worker-model
+          WORKER=river-worker
+          cleanup() { docker rm -f "$WORKER" "$MOCK" "$DB" >/dev/null 2>&1 || true; docker network rm "$NET" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          docker network create "$NET"
+          docker run -d --name "$DB" --network "$NET" -e POSTGRES_PASSWORD=ci-password -e POSTGRES_USER=rivercore -e POSTGRES_DB=rivercore postgres:17-alpine
+          for attempt in $(seq 1 40); do docker exec "$DB" pg_isready -U rivercore -d rivercore && break || sleep 2; done
+          docker exec "$DB" pg_isready -U rivercore -d rivercore
+          docker exec -i "$DB" psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore < infra/river-ai/operational-memory.sql
+          docker run -d --name "$MOCK" --network "$NET" node:22-alpine node -e '
+            const http=require("http");http.createServer((req,res)=>{res.setHeader("content-type","application/json");if(req.url==="/v1/chat/completions"){let b="";req.on("data",d=>b+=d);req.on("end",()=>res.end(JSON.stringify({choices:[{message:{content:"Worker integration completed successfully"}}]})));return;}res.statusCode=404;res.end("{}");}).listen(11434,"0.0.0.0");'
+          docker exec "$DB" psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore -c "INSERT INTO river_ssai_task_queue(id,task_type,payload,agent_id) VALUES ('worker-ci-task','summarize','{"brief":"CI worker integration"}','ci-worker');"
+          docker run -d --name "$WORKER" --network "$NET" -e DATABASE_URL=postgres://rivercore:ci-password@river-worker-db:5432/rivercore -e RIVER_AI_LOCAL_URL=http://river-worker-model:11434/v1/chat/completions -e RIVER_AI_LOCAL_MODEL=ci-model river-ssai-worker-ci node server/river-ai-worker.mjs
+          for attempt in $(seq 1 60); do
+            STATUS=$(docker exec "$DB" psql -At -U rivercore -d rivercore -c "SELECT status FROM river_ssai_task_queue WHERE id='worker-ci-task';")
+            if [ "$STATUS" = "completed" ]; then break; fi
+            if [ "$attempt" -eq 60 ]; then echo "Worker task did not complete"; docker logs "$WORKER"; exit 1; fi
+            sleep 2
+          done
+          docker exec "$DB" psql -v ON_ERROR_STOP=1 -U rivercore -d rivercore -c "SELECT content FROM river_ssai_operational_memory WHERE task_id='worker-ci-task' AND kind='task-result';" | grep -q 'Worker integration completed successfully'
+          docker exec "$DB" psql -At -U rivercore -d rivercore -c "SELECT status FROM river_ssai_task_queue WHERE id='worker-ci-task';" | grep -q completed
+          echo "Worker container integration passed: task claimed, model mocked, result persisted, task completed."
