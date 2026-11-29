@@ -1,0 +1,29 @@
+name: RiverSpend site build without Supabase credentials
+
+on:
+  push:
+    branches:
+      - fix/river-site-build-supabase-config-guard-2026-11-29
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ''
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ''
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ''
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Test fail-closed Supabase configuration
+        run: node --test lib/supabase-runtime.test.mjs
+      - name: Build Next.js without Supabase credentials
+        run: npm run build
