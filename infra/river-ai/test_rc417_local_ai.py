@@ -40,6 +40,8 @@ class Tests(unittest.TestCase):
             self.assertEqual(srv.body["model"],"Qwen3-1.7B-Q4_K_M.gguf")
             self.assertEqual(srv.body["messages"][0]["role"],"system")
             self.assertEqual(srv.body["messages"][1]["content"],"test")
+            self.assertEqual(srv.body["chat_template_kwargs"],{"enable_thinking":False})
+            self.assertEqual(srv.body["max_tokens"],384)
         finally:
             srv.shutdown();srv.server_close();th.join()
 
