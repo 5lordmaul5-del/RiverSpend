@@ -19,8 +19,8 @@ def _decode(data):
     except (binascii.Error,ValueError): raise VisionInputError("invalid base64")
 
 def detect_mime(blob):
-    if blob.startswith(b"\\xff\\xd8\\xff"): return "image/jpeg"
-    if blob.startswith(b"\\x89PNG\\r\\n\\x1a\\n"): return "image/png"
+    if blob.startswith(bytes([255,216,255])): return "image/jpeg"
+    if blob.startswith(bytes([137,80,78,71,13,10,26,10])): return "image/png"
     if len(blob)>=12 and blob[:4]==b"RIFF" and blob[8:12]==b"WEBP": return "image/webp"
     return None
 
