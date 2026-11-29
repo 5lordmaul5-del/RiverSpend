@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feat/rc408-regression-gate-preflight-2026-11-28
+      - feat/rc408-backup-hmac-convergence-2026-11-29
   pull_request:
     branches:
       - feat/river-ssai-local-http-core-2026-11-27
