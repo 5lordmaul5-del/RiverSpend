@@ -191,7 +191,7 @@ const server = http.createServer(async (req, res) => {
       ok: ready,
       service: "RiverSSAI Independent Core",
       database,
-      provider: "ollama",
+      provider: "local-openai-compatible",
       model: MODEL,
       modelStatus,
       status: ready ? "ready" : "not-ready"
