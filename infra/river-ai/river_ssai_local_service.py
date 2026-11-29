@@ -58,8 +58,8 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
         raise TypeError("user identity verifier required")
     if type(max_workers) is not int or not 1 <= max_workers <= 64:
         raise ValueError("max_workers must be between 1 and 64")
-    if type(request_timeout) not in (int, float) or not math.isfinite(request_timeout) or not 0.1 <= request_timeout <= 10:
-        raise ValueError("request_timeout must be between 0.1 and 10 seconds")
+    if type(request_timeout) not in (int, float) or not math.isfinite(request_timeout) or not 0.1 <= request_timeout <= 120:
+        raise ValueError("request_timeout must be between 0.1 and 120 seconds")
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "RiverSSAI-Local/1"
