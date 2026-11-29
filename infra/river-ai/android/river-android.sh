@@ -28,6 +28,12 @@ case "$ACTION" in
     echo "Richiesta arresto processi RiverSSAI completata."
     ;;
   start)
+    MODEL_FILE="${RIVER_AI_GGUF:-$HOME/models/river-qwen.gguf}"
+    if command -v llama-server >/dev/null 2>&1 && [[ -f "$MODEL_FILE" ]]; then
+      bash "$BASE/start-model.sh"
+    else
+      echo "Modello non avviato automaticamente: runtime o GGUF non disponibili. API può partire ma /ready sarà non-ready."
+    fi
     PGDATA="${PREFIX:-/data/data/com.termux/files/usr}/var/lib/postgresql"
     if ! pg_ctl -D "$PGDATA" status >/dev/null 2>&1; then
       pg_ctl -D "$PGDATA" -l "${PREFIX:-/data/data/com.termux/files/usr}/var/log/postgresql.log" start
