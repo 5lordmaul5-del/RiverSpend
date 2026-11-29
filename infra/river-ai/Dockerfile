@@ -11,9 +11,9 @@ COPY lib/riverSSAI/router.mjs ./lib/riverSSAI/router.mjs
 COPY lib/riverSSAI/supreme-submit.mjs ./lib/riverSSAI/supreme-submit.mjs
 COPY lib/riverSSAI/supreme-input-limits.mjs ./lib/riverSSAI/supreme-input-limits.mjs
 COPY lib/riverSSAI/operational-memory.mjs ./lib/riverSSAI/operational-memory.mjs
+COPY lib/riverSSAI/worker.mjs ./lib/riverSSAI/worker.mjs
+COPY lib/riverSSAI/retry-policy.mjs ./lib/riverSSAI/retry-policy.mjs
+COPY lib/riverSSAI/supreme-work-package.mjs ./lib/riverSSAI/supreme-work-package.mjs
 ENV NODE_ENV=production
 EXPOSE 8787
 CMD ["node","server/river-ai-standalone.mjs"]
-
-COPY lib/riverSSAI/retry-policy.mjs ./lib/riverSSAI/retry-policy.mjs
-COPY lib/riverSSAI/supreme-work-package.mjs ./lib/riverSSAI/supreme-work-package.mjs
