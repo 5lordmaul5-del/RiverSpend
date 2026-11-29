@@ -34,7 +34,7 @@ class RC412RestartTests(unittest.TestCase):
                 return ledger,intake,worker
             ledger,intake,worker=assemble()
             first=intake.submit(user,"echo","restart test",{"text":"persist me"},"key-1")
-            self.assertEqual(first["status"],"accepted")
+            self.assertEqual(first["status"],"queued")
             completed=worker.run_once(worker_token)
             self.assertEqual(completed["status"],"completed")
             result=worker.get_result(first["task_id"],"test-user")
