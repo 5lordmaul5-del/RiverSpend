@@ -1,7 +1,7 @@
-# RiverSSAI Mega-Agent architecture (10,000,000 virtual agents)
+# RiverSSAI Mega-Agent architecture (1,000,000,000 virtual agents)
 
 ## Intent and honest scale
-RiverSSAI is designed to represent a pool of up to 10,000,000 agent identities/roles as virtual, on-demand tasks. These are not ten million simultaneously running model instances. Work is dispatched in bounded batches through a finite worker pool, so resource consumption remains limited by configured concurrency, budget, model capacity and timeout.
+RiverSSAI is designed to represent a pool of up to 1,000,000,000 agent identities/roles as virtual, on-demand tasks. These are not ten million simultaneously running model instances. Work is dispatched in bounded batches through a finite worker pool, so resource consumption remains limited by configured concurrency, budget, model capacity and timeout.
 
 ## Components
 - Registry/catalog: agent IDs, descriptions, skills, safety policies, task schemas, versioning.
@@ -13,7 +13,9 @@ RiverSSAI is designed to represent a pool of up to 10,000,000 agent identities/r
 - Human approval gates: external actions, financial transactions, publication, destructive changes and live infrastructure changes.
 
 ## Initial defaults
-- Catalog ceiling: 10,000,000 virtual agent profiles (configurable).
+- Catalog ceiling: 1,000,000,000 virtual agent profiles (configurable).
+- Agents are sharded into hierarchical catalogs (domain, squad, skill, profile); identity registration is lazy and does not allocate a process or model.
+- Avoid storing a billion full prompt copies; profile metadata and templates are compact, with prompts composed at task-time.
 - Per-run fan-out: 30 specialists (existing limit); batch tasks to a bounded pool.
 - Parallel model calls: 1 by default on mobile; configurable up to 2.
 - Timeouts, retries and token ceilings per task.
