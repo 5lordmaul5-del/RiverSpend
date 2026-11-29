@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import math
 import threading
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
@@ -178,7 +179,9 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                     return
                 try:
                     answer = local_ai.ask(question, system=system)
-                except Exception:
+                except Exception as exc:
+                    # Keep HTTP responses generic; log only exception class for local diagnosis.
+                    print(f"RiverSSAI local AI request failed: {type(exc).__name__}", file=sys.stderr, flush=True)
                     self._send(503, {"error": "local_model_unavailable"})
                     return
                 self._send(200, {"answer": answer, "model": getattr(local_ai.model, "model", "local")})
