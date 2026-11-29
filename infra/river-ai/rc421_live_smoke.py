@@ -30,7 +30,7 @@ try:
     if status!=201 or saved.get("saved") is not True:raise RuntimeError("memory save failed")
     print("[OK] memory save")
     status,recalled=call("/v1/ai/ask",{"question":"Recall this exact stored marker: "+marker},timeout=120)
-    if status!=200 or not recalled.get("answer"):raise RuntimeError("recall/inference failed")
+    if status!=200 or not isinstance(recalled.get("answer"),str) or marker not in recalled["answer"]:\n        raise RuntimeError("recall/inference failed: exact marker was not recovered")
     print("[OK] second inference with persistent memory context path")
     print(json.dumps({"result":"smoke-test passed","model":answer.get("model"),"answer_sample":answer["answer"][:300]},ensure_ascii=False,indent=2))
 except Exception as exc:
