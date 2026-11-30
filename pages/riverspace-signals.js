@@ -74,8 +74,8 @@ export default function RiverSpaceSignals() {
     const rows = data || [];
     const media = await Promise.all(rows.map(async row => {
       if (!row.media_path) return { ...row, mediaUrl: '' };
-      const { data: signed } = await supabase.storage.from('signals-status-media').createSignedUrl(row.media_path, 3600);
-      return { ...row, mediaUrl: signed?.signedUrl || '' };
+      const { data: signed, error: signedError } = await supabase.storage.from('signals-status-media').createSignedUrl(row.media_path, 3600);
+      return { ...row, mediaUrl: signed?.signedUrl || '', mediaError: signedError?.message || (!signed?.signedUrl ? 'URL media non disponibile.' : '') };
     }));
     setStatuses(media);
   }, []);
@@ -696,7 +696,7 @@ export default function RiverSpaceSignals() {
                 {statuses.map(s => {
                   const p = profiles.find(x => x.id === s.user_id);
                   return <button key={s.id} type="button" onClick={() => setViewStatus(s)} className="w-24 shrink-0 text-center">
-                    <span className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-gradient-to-tr from-amber-400 via-pink-500 to-violet-600 p-[3px]"><span className="grid h-full w-full place-items-center overflow-hidden rounded-full border-2 border-white bg-teal-50 text-2xl">{s.mediaUrl && s.media_type === 'image' ? <img src={s.mediaUrl} alt="" className="h-full w-full object-cover" /> : s.media_type === 'video' ? '🎥' : '🌊'}</span></span>
+                    <span className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-gradient-to-tr from-amber-400 via-pink-500 to-violet-600 p-[3px]"><span className="grid h-full w-full place-items-center overflow-hidden rounded-full border-2 border-white bg-teal-50 text-2xl">{s.mediaUrl && s.media_type === 'image' ? <img src={s.mediaUrl} alt="" className="h-full w-full object-cover" /> : s.mediaError ? '⚠️' : s.media_type === 'video' ? '🎥' : '🌊'}</span></span>
                     <span className="mt-2 block truncate text-xs font-semibold">{p?.display_name || 'Membro'}</span>
                   </button>;
                 })}
@@ -823,6 +823,7 @@ export default function RiverSpaceSignals() {
           <div className="absolute left-3 right-12 top-3 h-1 overflow-hidden rounded bg-white/30"><div className="h-full w-full bg-white" /></div>
           {viewStatus.media_type === 'image' && viewStatus.mediaUrl && <img src={viewStatus.mediaUrl} alt="Stato" className="max-h-[75dvh] w-full object-contain" />}
           {viewStatus.media_type === 'video' && viewStatus.mediaUrl && <video src={viewStatus.mediaUrl} controls autoPlay playsInline className="max-h-[75dvh] w-full" />}
+          {viewStatus.mediaError && <p role="alert" className="w-full px-4 py-3 text-center text-sm text-amber-200">Media dello Stato non disponibile: {viewStatus.mediaError}</p>}
           {viewStatus.caption && <p className="w-full p-4 text-center text-base">{viewStatus.caption}</p>}
           <p className="pb-3 text-xs text-white/60">{new Date(viewStatus.created_at).toLocaleString('it-IT')}</p>
         </div>
