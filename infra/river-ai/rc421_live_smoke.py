@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """RC421 real-runtime smoke test: health, model response, durable memory."""
 from __future__ import annotations
-import json, os, sys, time, urllib.request, urllib.error
+import json, os, sys, time, urllib.request, urllib.error, urllib.parse
 from urllib.parse import urlparse
 
 BASE=os.environ.get("RIVERSSAI_URL","http://127.0.0.1:8765").rstrip("/")
@@ -33,10 +33,14 @@ try:
     status,saved=call("/v1/ai/memory",{"content":marker,"tags":"smoke-test"},timeout=10)
     if status!=201 or saved.get("saved") is not True:raise RuntimeError("memory save failed")
     print("[OK] memory save")
+    status,stored=call("/v1/ai/memory/search?q="+urllib.parse.quote(marker),timeout=10)
+    if status!=200 or not any(marker == item.get("content") for item in stored.get("results",[])):
+        raise RuntimeError("saved memory was not found through persistent memory search")
+    print("[OK] exact memory retrieval verified from persistent store")
     status,recalled=call("/v1/ai/ask",{"question":"Recall this exact stored marker: "+marker},timeout=120)
     if status!=200 or not isinstance(recalled.get("answer"),str) or not recalled["answer"].strip():
         raise RuntimeError("second inference failed or returned an empty response")
-    print("[OK] second inference completed after memory save (model recall quality is not asserted)")
+    print("[OK] second inference completed after verified memory retrieval")
     print(json.dumps({"result":"smoke-test passed","model":answer.get("model")},ensure_ascii=False,indent=2))
 except Exception as exc:
     print("[FAIL] "+type(exc).__name__+": "+str(exc),file=sys.stderr)

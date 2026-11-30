@@ -9,7 +9,7 @@ import math
 import threading
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 
 MAX_REQUEST_BYTES = 16384
 MAX_AI_REQUEST_BYTES = 50000
@@ -131,6 +131,21 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
             path = urlsplit(self.path).path
             if path == "/v1/health":
                 self._send(200, {"status": "ok"})
+                return
+            if path == "/v1/ai/memory/search":
+                token = self._bearer()
+                if token is None or user_verifier(token) is None:
+                    self._send(401, {"error": "identity_invalid"})
+                    return
+                if memory is None:
+                    self._send(503, {"error": "memory_not_configured"})
+                    return
+                query = parse_qs(urlsplit(self.path).query, strict_parsing=True).get("q", [""])[0]
+                if not query.strip() or len(query) > 1000:
+                    self._send(400, {"error": "query_invalid"})
+                    return
+                results = memory.search(query, limit=8)
+                self._send(200, {"results": results})
                 return
             parts = path.split("/")
             if len(parts) == 5 and parts[1:3] == ["v1", "tasks"] and parts[4] == "result":

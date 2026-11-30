@@ -65,6 +65,12 @@ class Tests(unittest.TestCase):
                 self.assertEqual(code,200);self.assertEqual(data["answer"],"answer:hello")
                 code,data=post("/v1/ai/memory",{"content":"RiverCloud project","tags":"project"})
                 self.assertEqual(code,201);self.assertIn("RiverCloud",memory.context("RiverCloud"))
+                req=urllib.request.Request(base+"/v1/ai/memory/search?q=RiverCloud",headers={"Authorization":"Bearer good"})
+                with urllib.request.urlopen(req,timeout=3) as resp:
+                    results=json.loads(resp.read())["results"]
+                self.assertTrue(any("RiverCloud" in item["content"] for item in results))
+                with self.assertRaises(urllib.error.HTTPError):
+                    urllib.request.urlopen(urllib.request.Request(base+"/v1/ai/memory/search?q=RiverCloud",headers={"Authorization":"Bearer bad"}),timeout=3)
                 with self.assertRaises(urllib.error.HTTPError):post("/v1/ai/ask",{"question":"hello"},"bad")
             finally:
                 server.shutdown();server.server_close();th.join()
