@@ -23,6 +23,12 @@ jobs:
         run: python3 -m unittest discover -s infra/river-ai -p test_rc470_evidence_engine.py
       - name: Test RC471 evidence pipeline
         run: python3 -m unittest discover -s infra/river-ai -p test_rc471_evidence_pipeline.py
+      - name: Test RC474 report store
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc474_report_store.py
+      - name: Test RC475 integrated workflow
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc475_workflow.py
+      - name: Test RC476 local job runner
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc476_runner.py
       - name: Test RC465 live smoke launcher contract
         run: python3 -m unittest discover -s infra/river-ai -p test_rc465_nova_smoke_launcher.py
       - name: Test RC464 launcher newline regression
