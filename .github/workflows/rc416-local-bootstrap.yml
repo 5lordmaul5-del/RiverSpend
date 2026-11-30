@@ -41,7 +41,9 @@ jobs:
         run: python3 -m unittest discover -s infra/river-ai -p test_rc459_nova_doctor.py
       - name: Test Nova Doctor diagnostics regression contract (RC454)
         run: python3 -m unittest discover -s infra/river-ai -p test_rc454_nova_doctor.py
-      - name: Test RC460 smoke-test loopback and privacy guard\n        run: python3 -m unittest discover -s infra/river-ai -p test_rc460_smoke_privacy.py\n      - name: Test RC421 live smoke helper contract
+      - name: Test RC460 smoke-test loopback and privacy guard
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc460_smoke_privacy.py
+      - name: Test RC421 live smoke helper contract
         run: python3 -m unittest discover -s infra/river-ai -p test_rc421_live_smoke.py
       - name: Compile live smoke helper
         run: python3 -m py_compile infra/river-ai/rc421_live_smoke.py
