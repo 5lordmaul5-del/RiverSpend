@@ -17,6 +17,8 @@ jobs:
         run: bash -n nova-smoke.sh
       - name: Test RC467/RC468 ecosystem request contract
         run: python3 -m unittest discover -s infra/river-ai -p test_rc467_ecosystem_contract.py
+      - name: Test RC469 RSI capability registry
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc469_rsi_registry.py
       - name: Test RC465 live smoke launcher contract
         run: python3 -m unittest discover -s infra/river-ai -p test_rc465_nova_smoke_launcher.py
       - name: Test RC464 launcher newline regression
