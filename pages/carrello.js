@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { readRiverCart, writeRiverCart, updateRiverCartQuantity, removeRiverCartItem, riverCartSubtotal, canIncreaseRiverCartItem } from '../lib/river-cart.mjs';
+import { readRiverCartFromStorages, writeRiverCart, updateRiverCartQuantity, removeRiverCartItem, riverCartSubtotal, canIncreaseRiverCartItem } from '../lib/river-cart.mjs';
 
 export default function Carrello() {
   const [items, setItems] = useState([]);
@@ -8,8 +8,7 @@ export default function Carrello() {
 
   useEffect(() => {
     try {
-      const local = readRiverCart(localStorage);
-      setItems(local.length ? local : readRiverCart(sessionStorage));
+      setItems(readRiverCartFromStorages(localStorage, sessionStorage));
     } catch {
       setItems([]);
     }

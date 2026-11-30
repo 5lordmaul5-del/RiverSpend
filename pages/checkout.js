@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../lib/supabase';
-import { readRiverCart, writeRiverCart } from '../lib/river-cart.mjs';
+import { readRiverCartFromStorages, writeRiverCart } from '../lib/river-cart.mjs';
 
 const DELIVERY_OPTIONS = [
   ['home_delivery', '🚚 Consegna a domicilio'],
@@ -53,7 +53,7 @@ export default function Checkout() {
       if (active) setUser(session?.user || null);
     });
     try {
-      setItems(readRiverCart(localStorage));
+      setItems(readRiverCartFromStorages(localStorage, sessionStorage));
     } catch {}
     return () => {
       active = false;
