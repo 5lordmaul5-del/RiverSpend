@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Check RC462 diagnostic launcher shell syntax
+      - name: Test RC463 runtime URL normalization\n        run: python3 -m unittest discover -s infra/river-ai -p test_rc463_nova_check_config.py\n      - name: Check RC462 diagnostic launcher shell syntax
         run: bash -n nova-check.sh
       - name: Test RC462 one-command diagnostics
         run: python3 -m unittest discover -s infra/river-ai -p test_rc462_nova_check.py
