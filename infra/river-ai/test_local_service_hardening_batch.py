@@ -13,7 +13,8 @@ class FakeWorker:
     def run_once(self, *a): return {"status": "denied"}
 
 class FakeMemory:
-    def search(self, query, limit=8): return [{"query": query, "limit": limit}]
+    def search(self, owner, query, limit=8): return [{"owner": owner, "query": query, "limit": limit}]
+    def save(self, owner, content, tags): return 1
 class BrokenMemory:
     def search(self, *a, **k): raise RuntimeError("private backend detail")
     def save(self, *a, **k): raise RuntimeError("private backend detail")
@@ -73,7 +74,7 @@ class Tests(unittest.TestCase):
                 with urllib.request.urlopen(req,timeout=3) as r: code=r.status; body=r.read()
             except urllib.error.HTTPError as e: code=e.code; body=e.read()
             self.assertEqual(code,503); self.assertNotIn(b"private backend detail",body)
-            req=urllib.request.Request(base+"/v1/ai/memory",data=b'{"content":"x","tags":[]}',headers={"Authorization":"Bearer valid","Content-Type":"application/json"},method="POST")
+            req=urllib.request.Request(base+"/v1/ai/memory",data=b'{"content":"x","tags":""}',headers={"Authorization":"Bearer valid","Content-Type":"application/json"},method="POST")
             try:
                 with urllib.request.urlopen(req,timeout=3) as r: code=r.status; body=r.read()
             except urllib.error.HTTPError as e: code=e.code; body=e.read()
