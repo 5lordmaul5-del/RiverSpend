@@ -1,8 +1,11 @@
 name: RC416 local bootstrap and runtime verification
 on:
+  push:
+    branches:
+      - feat/rc416-local-dev-bootstrap-2026-11-29
   pull_request:
     branches:
-      - feat/river-ssai-one-command-local-runtime-2026-11-29
+      - feat/rc416-local-dev-bootstrap-2026-11-29
 permissions:
   contents: read
 jobs:
