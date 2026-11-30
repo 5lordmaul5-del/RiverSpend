@@ -11,7 +11,7 @@ class LocalModel:
     def __init__(self, base_url=None, model=None, timeout=60, backend=None):
         self.base_url=(base_url or os.environ.get("RIVERSSAI_MODEL_URL","http://127.0.0.1:11434")).rstrip("/")
         self.model=model or os.environ.get("RIVERSSAI_MODEL","qwen2.5:3b")
-        inferred = "llama.cpp" if ":8080" in self.base_url else "ollama"
+        inferred = "llama.cpp" if (self.base_url.rstrip("/").endswith("/v1") or ":8080" in self.base_url or ":8081" in self.base_url) else "ollama"
         self.backend=(backend or os.environ.get("RIVERSSAI_MODEL_BACKEND", inferred)).lower()
         if self.backend not in {"ollama","llama.cpp"}:
             raise ValueError("unsupported local model backend")
