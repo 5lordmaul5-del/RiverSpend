@@ -101,5 +101,5 @@ PY
   fi
 fi
 
-echo "Starting RiverSSAI runtime (loopback only)..."
+echo "Running Nova Doctor checks..."\npython3 nova-doctor.py\necho "Starting RiverSSAI runtime (loopback only)..."
 exec ./start-local.sh
