@@ -55,3 +55,8 @@ Purpose: stop fragmenting delivery into endless RC micro-increments. RC labels r
 ## HTTP boundary response and media-type hardening
 - JSON body endpoints now require a single `Content-Type: application/json` header (charset parameters are permitted) and response headers include anti-sniffing, frame denial, and referrer-policy protections.
 - Added regression tests for media-type rejection and defensive response headers. Test execution is still pending.
+
+
+## Launcher configuration integrity
+- The canonical Nova launcher checks that the local config is a regular file, owned by the current user, and has restrictive POSIX permissions before shell-sourcing it. This prevents accidental exposure and avoids sourcing broadly writable config files.
+- Source change committed; launcher execution remains unverified here.
