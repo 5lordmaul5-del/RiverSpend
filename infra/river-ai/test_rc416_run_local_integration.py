@@ -6,7 +6,9 @@ class RunLocalLauncherTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    sandbox=Path(tmp)/"river-ai"; sandbox.mkdir()
    for item in ROOT.iterdir():
-    if item.is_file() and (item.suffix in {".py",".sh"} or item.name=="RIVERSSAI-START-HERE.md"):\n     shutil.copy2(item,sandbox/item.name)\n     if item.suffix==".sh": (sandbox/item.name).chmod(0o755)
+    if item.is_file() and (item.suffix in {".py",".sh"} or item.name=="RIVERSSAI-START-HERE.md"):
+     shutil.copy2(item,sandbox/item.name)
+     if item.suffix==".sh": (sandbox/item.name).chmod(0o755)
    with socket.socket() as s: s.bind(("127.0.0.1",0)); port=s.getsockname()[1]
    db=str(Path(tmp)/"isolated.sqlite3"); env=os.environ.copy(); env.update({"RIVERSSAI_PORT":str(port),"RIVERSSAI_DB":db})
    proc=subprocess.Popen(["bash","run-local.sh"],cwd=sandbox,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
