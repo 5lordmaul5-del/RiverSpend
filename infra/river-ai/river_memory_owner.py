@@ -12,6 +12,7 @@ class RiverMemory:
         if type(retention_per_owner) is not int or retention_per_owner<1 or retention_per_owner>10000: raise ValueError("invalid retention")
         self.path=str(Path(path).resolve()); self.retention=retention_per_owner
         Path(self.path).parent.mkdir(parents=True,exist_ok=True)
+        self._secure_file(self.path)
         # Tighten an existing database before opening it; newly created files are
         # tightened immediately after initialization. POSIX failures are surfaced.
         if os.name == "posix" and Path(self.path).exists():
@@ -20,8 +21,15 @@ class RiverMemory:
             db.execute("CREATE TABLE IF NOT EXISTS river_memory(id INTEGER PRIMARY KEY, owner TEXT NOT NULL, content TEXT NOT NULL, tags TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL DEFAULT (unixepoch()), UNIQUE(owner,content))")
             db.execute("CREATE INDEX IF NOT EXISTS river_memory_owner_id ON river_memory(owner,id)")
             db.commit()
-        if os.name == "posix":
-            os.chmod(self.path, 0o600)
+        self._secure_file(self.path)
+    @staticmethod
+    def _secure_file(path):
+        # SQLite sidecars may be created during concurrent access; chmod the
+        # primary file after initialization and fail rather than silently weaken
+        # protection. POSIX only; other platforms retain native ACL behavior.
+        if os.name == "posix" and Path(path).exists():
+            os.chmod(path, 0o600)
+
     @contextmanager
     def _db(self):
         db=sqlite3.connect(self.path,timeout=10)
