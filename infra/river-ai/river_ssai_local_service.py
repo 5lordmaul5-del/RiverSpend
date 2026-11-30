@@ -33,7 +33,11 @@ class _BoundedThreadingHTTPServer(ThreadingHTTPServer):
     def process_request(self, request, client_address):
         if not self._slots.acquire(blocking=False):
             try:
-                request.sendall(b"HTTP/1.0 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
+                request.sendall(b"HTTP/1.0 503 Service Unavailable\r
+Connection: close\r
+Content-Length: 0\r
+\r
+")
             except OSError:
                 pass
             finally:
@@ -62,7 +66,14 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
     if type(request_timeout) not in (int, float) or not math.isfinite(request_timeout) or not 0.1 <= request_timeout <= 120:
         raise ValueError("request_timeout must be between 0.1 and 120 seconds")
 
-    def safe_user_verifier(token):\n        try:\n            return user_verifier(token)\n        except Exception as exc:\n            print(f"RiverSSAI identity verification failed: {type(exc).__name__}", file=sys.stderr, flush=True)\n            return None\n\n    class Handler(BaseHTTPRequestHandler):
+    def safe_user_verifier(token):
+        try:
+            return user_verifier(token)
+        except Exception as exc:
+            print(f"RiverSSAI identity verification failed: {type(exc).__name__}", file=sys.stderr, flush=True)
+            return None
+
+    class Handler(BaseHTTPRequestHandler):
         server_version = "RiverSSAI-Local/1"
         sys_version = ""
 
