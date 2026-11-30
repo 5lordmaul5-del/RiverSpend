@@ -141,7 +141,11 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                     self._send(503, {"error": "memory_not_configured"})
                     return
                 try:
-                    query = parse_qs(urlsplit(self.path).query, strict_parsing=True).get("q", [""])[0]
+                    parsed_query = parse_qs(urlsplit(self.path).query, strict_parsing=True)
+                    query_values = parsed_query.get("q", [])
+                    if len(query_values) != 1 or set(parsed_query) != {"q"}:
+                        raise ValueError("ambiguous query")
+                    query = query_values[0]
                 except ValueError:
                     self._send(400, {"error": "query_invalid"})
                     return
