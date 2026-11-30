@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Safe local Nova/RiverSSAI diagnostic; never prints credentials or request bodies."""
 import os, json, urllib.request, urllib.error, socket, sys
+from urllib.parse import urlparse
 
 def check(label, url, timeout=3):
     try:
@@ -15,6 +16,11 @@ def check(label, url, timeout=3):
 model_url=os.environ.get("RIVERSSAI_MODEL_URL","http://127.0.0.1:8081").rstrip("/")
 backend=os.environ.get("RIVERSSAI_MODEL_BACKEND","llama.cpp")
 runtime=os.environ.get("RIVERSSAI_LOCAL_URL","http://127.0.0.1:8765").rstrip("/")
+for label, endpoint in (("model", model_url), ("runtime", runtime)):
+    parsed=urlparse(endpoint)
+    if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1","localhost","::1"}:
+        raise SystemExit(f"Refusing non-loopback {label} endpoint.")
+
 print("Nova local diagnostic (safe; credentials omitted)")
 print("Backend:",backend)
 print("Model endpoint:",model_url)
