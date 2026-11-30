@@ -50,3 +50,8 @@ Purpose: stop fragmenting delivery into endless RC micro-increments. RC labels r
 ## Memory file-permission hardening
 - RiverMemory now explicitly restricts POSIX database file permissions to 0600, including an existing database before it is opened; chmod failures are surfaced rather than silently ignored.
 - Regression coverage includes tightening permissions on a pre-existing database file. This is source-level evidence only; test execution remains pending.
+
+
+## HTTP boundary response and media-type hardening
+- JSON body endpoints now require a single `Content-Type: application/json` header (charset parameters are permitted) and response headers include anti-sniffing, frame denial, and referrer-policy protections.
+- Added regression tests for media-type rejection and defensive response headers. Test execution is still pending.
