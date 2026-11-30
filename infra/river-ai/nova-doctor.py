@@ -41,5 +41,7 @@ elif backend=="ollama":
         except Exception: print("[WARN] Tags response not valid JSON")
 else:
     print("[WARN] unsupported backend value")
-check("RiverSSAI health",runtime+"/v1/health")
+health=check("RiverSSAI health",runtime+"/v1/health")
+if health is None:
+    print("[INFO] Runtime health is unavailable before startup; this is expected when Nova is not yet running.")
 print("Diagnostic complete. This script does not issue inference requests or expose tokens.")
