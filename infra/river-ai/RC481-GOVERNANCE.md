@@ -1,0 +1,2 @@
+# RC481 — Execution Governance & Task Lifecycle Control
+Tracks a single task lifecycle: draft → planned → ready_for_review → approved/rejected → completed/cancelled. Approval/rejection requires a reviewer string and decision note. Rejection can return to planned for revision. This records governance only: approval does not trigger execution, dispatch, or external actions. Events are appended to a local audit log; it is not immutable or tamper-proof.
