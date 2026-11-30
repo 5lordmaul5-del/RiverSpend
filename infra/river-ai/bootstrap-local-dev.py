@@ -35,6 +35,9 @@ def main():
       "RIVERSSAI_HOST=127.0.0.1",
       "RIVERSSAI_PORT=8765",
       "RIVERSSAI_DB=./var/riverssai.sqlite3",
+      "RIVERSSAI_MODEL_BACKEND="+os.environ.get("RIVERSSAI_MODEL_BACKEND",""),
+      "RIVERSSAI_MODEL_URL="+os.environ.get("RIVERSSAI_MODEL_URL","http://127.0.0.1:8081"),
+      "RIVERSSAI_MODEL="+os.environ.get("RIVERSSAI_MODEL",""),
       ""]) 
     fd=os.open(OUT,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
     with os.fdopen(fd,"w") as f: f.write(content)
