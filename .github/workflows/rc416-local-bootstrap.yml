@@ -33,8 +33,11 @@ jobs:
         run: python3 -m unittest discover -s infra/river-ai -p test_rc477_queue.py
       - name: Test RC478 recovery checkpoint
         run: python3 -m unittest discover -s infra/river-ai -p test_rc478_recovery.py
-      - name: Test RC477 dependency queue
-        run: python3 -m unittest discover -s infra/river-ai -p test_rc477_queue.py
+      - name: Test RC479 orchestration planner
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc479_orchestrator.py
+      - name: Test RC480 integration coordinator
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc480_coordinator.py
+      - name: Test RC465 smoke launcher
         run: python3 -m unittest discover -s infra/river-ai -p test_rc465_nova_smoke_launcher.py
       - name: Test RC464 launcher newline regression
         run: python3 -m unittest discover -s infra/river-ai -p test_rc464_nova_check_syntax.py
