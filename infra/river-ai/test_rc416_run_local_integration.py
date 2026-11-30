@@ -48,6 +48,6 @@ class RunLocalLauncherTests(unittest.TestCase):
     if proc.poll() is None:proc.send_signal(signal.SIGTERM)
     try:proc.wait(timeout=6)
     except subprocess.TimeoutExpired:proc.kill();proc.wait(timeout=3)
-    output=proc.stdout.read() if proc.stdout else ""
+    output=""
    self.assertEqual(proc.returncode,0,output[-3000:])
 if __name__=="__main__":unittest.main()
