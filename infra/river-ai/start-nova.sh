@@ -13,8 +13,19 @@ import sys
 if sys.version_info < (3,11):
     raise SystemExit("RiverSSAI requires Python 3.11+.")
 PY
-# Preserve non-secret model selection from the existing local config across identity refresh.
+# Refuse unsafe config permissions before sourcing the local shell config.
 if [[ -f .riverssai-dev.env ]]; then
+  python3 - <<'PY'
+import os, stat
+p=".riverssai-dev.env"
+st=os.stat(p)
+if not stat.S_ISREG(st.st_mode):
+    raise SystemExit("Local config must be a regular file.")
+if hasattr(os, "getuid") and st.st_uid != os.getuid():
+    raise SystemExit("Local config must be owned by the current user.")
+if os.name == "posix" and st.st_mode & 0o077:
+    raise SystemExit("Local config permissions are too broad; chmod 600 .riverssai-dev.env")
+PY
   set -a
   source .riverssai-dev.env
   set +a
