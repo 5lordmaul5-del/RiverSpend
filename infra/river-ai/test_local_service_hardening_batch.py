@@ -36,7 +36,7 @@ class Tests(unittest.TestCase):
     def test_transfer_encoding_rejected(self):
         code,_=self.request("/v1/tasks",b'{}',{"Authorization":"Bearer valid","Transfer-Encoding":"chunked"})
         self.assertEqual(code,400)
-    def test_invalid_bind_and_worker_limits(self):
+    def test_oversized_task_body_rejected(self):\n        body=json.dumps({"capability":"echo","summary":"x","payload":{"blob":"x"*20000},"request_key":"k"}).encode()\n        code,_=self.request("/v1/tasks",body,{"Authorization":"Bearer valid"})\n        self.assertEqual(code,400)\n    def test_invalid_bind_and_worker_limits(self):
         with self.assertRaises(ValueError):create_server(FakeIntake(),FakeWorker(),lambda t:"owner",host="0.0.0.0")
         with self.assertRaises(ValueError):create_server(FakeIntake(),FakeWorker(),lambda t:"owner",max_workers=0)
 if __name__=="__main__":unittest.main()
