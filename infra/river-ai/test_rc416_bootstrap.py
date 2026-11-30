@@ -10,12 +10,12 @@ class BootstrapTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target=Path(tmp)/"bootstrap-local-dev.py"
             target.write_text(SCRIPT.read_text())
-            subprocess.run([sys.executable,str(target)],capture_output=True,text=True,check=True,env={**os.environ,"RIVERSSAI_MODEL_BACKEND":"llama.cpp","RIVERSSAI_MODEL_URL":"http://127.0.0.1:8081","RIVERSSAI_MODEL":"qwen-local"})
+            subprocess.run([sys.executable,str(target)],capture_output=True,text=True,check=True,env={**os.environ,"RIVERSSAI_MODEL_BACKEND":"llama.cpp","RIVERSSAI_MODEL_URL":"http://127.0.0.1:8081","RIVERSSAI_MODEL":"qwen-local","RIVERSSAI_PORT":"18765","RIVERSSAI_DB":"./isolated/test.sqlite3"})
             envfile=Path(tmp)/".riverssai-dev.env"
             self.assertTrue(envfile.exists())
             self.assertEqual(envfile.stat().st_mode & 0o777,0o600)
             values=dict(line.split("=",1) for line in envfile.read_text().splitlines() if "=" in line)
-            self.assertEqual(values["RIVERSSAI_HOST"],"127.0.0.1")
+            self.assertEqual(values["RIVERSSAI_HOST"],"127.0.0.1")\n            self.assertEqual(values["RIVERSSAI_PORT"],"18765")\n            self.assertEqual(values["RIVERSSAI_DB"],"./isolated/test.sqlite3")
             self.assertEqual(values["RIVERSSAI_MODEL_BACKEND"],"llama.cpp")
             self.assertEqual(values["RIVERSSAI_MODEL_URL"],"http://127.0.0.1:8081")
             self.assertEqual(values["RIVERSSAI_MODEL"],"qwen-local")
