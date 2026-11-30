@@ -20,3 +20,8 @@ Purpose: stop fragmenting delivery into endless RC micro-increments. RC labels r
 - Memory owner-scoped SQLite implementation and Brain integration exist in the branch; RC483/RC484 tests have been added and wired into the local-bootstrap workflow.
 - CI for the latest commit has not yet been verified.
 - Therefore Memory is **in progress**, not closed. Next work should batch the memory checks and then advance to the next phase; avoid further micro-RC numbering.
+
+
+## Consolidated gate update (development branch)
+- The consolidated local gate now includes a loopback HTTP boundary hardening batch covering duplicate JSON keys, non-finite JSON constants, invalid identity, transfer-encoding rejection, oversized task payload rejection, loopback binding restrictions, and worker-slot limits.
+- These are authored tests, not evidence of execution. Phase closure still requires the gate to run successfully and the Android/local model smoke to be exercised on a real device or host.
