@@ -90,13 +90,6 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
             self.end_headers()
             self.wfile.write(raw)
 
-        def _verify_user(self, token):
-            try:
-                return safe_user_verifier(token)
-            except Exception as exc:
-                print(f"RiverSSAI identity verification failed: {type(exc).__name__}", file=sys.stderr, flush=True)
-                return None
-
         def _bearer(self):
             values = self.headers.get_all("Authorization", [])
             if len(values) != 1:
