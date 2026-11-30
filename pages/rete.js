@@ -171,7 +171,7 @@ export default function Rete() {
           <>
             <div className="mb-5 flex flex-wrap justify-end gap-2">
               <button onClick={clearAll} className="rounded-xl border border-slate-700 px-4 py-2 text-sm">Svuota rete</button>
-              <Link href="/checkout" className="rounded-xl bg-teal-500 px-4 py-2 text-sm font-extrabold text-slate-950">🛒 Vai al Checkout</Link>
+              <Link href="/carrello" className="rounded-xl bg-teal-500 px-4 py-2 text-sm font-extrabold text-slate-950">🛒 Apri il carrello</Link>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((item) => (

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
+import { addRiverCartItem } from '../../lib/river-cart.mjs';
 
 function countryFlag(country) {
   const value = String(country || '').trim().toLowerCase();
@@ -164,20 +165,14 @@ export default function Prodotto() {
     const item = {
       ...record,
       quantity: quantitaScelta,
-      variantName: variante?.name || null
+      variantName: variante?.name || null,
+      stock: variante ? Number(variante.stock) : Number(record.stock)
     };
     try {
       const current = JSON.parse(localStorage.getItem('riverspend-cart') || '[]');
-      const safe = Array.isArray(current) ? current : [];
-      const key = (x) => String(x.id) + '::' + String(x.variantName || '');
-      const found = safe.find((x) => key(x) === key(item));
-      const limiteScorte = Number(variante?.stock ?? prodotto.quantita ?? prodotto.stock ?? 999999);
-      const next = found
-        ? safe.map((x) => key(x) === key(item) ? { ...x, quantity: Math.min(limiteScorte, Number(x.quantity || 1) + quantitaScelta) } : x)
-        : [...safe, item];
-      const serialized = JSON.stringify(next);
-      localStorage.setItem('riverspend-cart', serialized);
-      sessionStorage.setItem('riverspend-cart', serialized);
+      const next = addRiverCartItem(Array.isArray(current) ? current : [], item);
+      localStorage.setItem('riverspend-cart', JSON.stringify(next));
+      sessionStorage.setItem('riverspend-cart', JSON.stringify(next));
       setInCarrello(true);
       setFeedback((variante ? '🛒 Aggiunto al carrello: ' + variante.name + ' × ' + quantitaScelta + '.' : '🛒 Articolo aggiunto al carrello.') + ' Salvato su questo dispositivo.');
     } catch {

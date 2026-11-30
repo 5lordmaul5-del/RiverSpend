@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { riverSpendCategorySections as categorieSezioni, riverSpendCategories as categorie } from '../lib/riverSpendCategories';
+import { addRiverCartItem } from '../lib/river-cart.mjs';
 
 const LANGUAGES = [
   ['it', '🇮🇹 Italiano'], ['en', '🇬🇧 English'], ['es', '🇪🇸 Español'], ['fr', '🇫🇷 Français'],
@@ -767,24 +768,26 @@ export default function Home() {
   }
 
   function aggiungiAlCarrello(p) {
-    const key = 'riverspend-cart';
-    let current = [];
-    try { current = JSON.parse(localStorage.getItem(key) || '[]'); } catch {}
-    if (!Array.isArray(current)) current = [];
-    const exists = current.some((item) => String(item.id) === String(p.id));
+    if (Array.isArray(p.varianti) && p.varianti.length) {
+      window.location.href = '/prodotto/' + encodeURIComponent(p.id);
+      return;
+    }
     const record = {
       id: p.id,
       title: p.titolo || p.title || 'Prodotto',
       price: Number(p.prezzo ?? p.price ?? 0),
       image: p.immagini?.[0] || p.image || '',
-      quantity: 1
+      stock: Number(p.quantita ?? p.stock ?? 0),
+      deliveryOptions: Array.isArray(p.modalitaConsegna) ? p.modalitaConsegna : undefined,
+      quantity: 1,
+      variantName: null
     };
-    const next = exists
-      ? current.map((item) => String(item.id) === String(p.id) ? { ...item, quantity: Number(item.quantity || 1) + 1 } : item)
-      : [...current, record];
+    let current = [];
+    try { current = JSON.parse(localStorage.getItem('riverspend-cart') || '[]'); } catch {}
+    const next = addRiverCartItem(current, record);
     try {
-      localStorage.setItem(key, JSON.stringify(next));
-      sessionStorage.setItem(key, JSON.stringify(next));
+      localStorage.setItem('riverspend-cart', JSON.stringify(next));
+      sessionStorage.setItem('riverspend-cart', JSON.stringify(next));
     } catch {}
     setCarrelloIds(next.map((item) => String(item.id)));
   }
@@ -1016,9 +1019,13 @@ export default function Home() {
               </a>
               <div className="flex min-w-0 items-center justify-end gap-2 text-slate-900 sm:gap-4">
                 
-                <a href="/rete" aria-label="Apri la Rete e gli articoli salvati" className="relative flex h-10 w-10 items-center justify-center text-2xl hover:text-teal-700">
+                <a href="/carrello" aria-label="Apri il carrello" className="relative flex h-10 w-10 items-center justify-center text-2xl hover:text-teal-700">
                   🛒
-                  {reteIds.length > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-teal-700 px-1 text-[10px] font-bold text-white">{reteIds.length}</span>}
+                  {carrelloIds.length > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-teal-700 px-1 text-[10px] font-bold text-white">{carrelloIds.length}</span>}
+                </a>
+                <a href="/rete" aria-label="Apri la Rete" className="relative flex h-10 w-10 items-center justify-center text-2xl hover:text-teal-700">
+                  🕸️
+                  {reteIds.length > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-600 px-1 text-[10px] font-bold text-white">{reteIds.length}</span>}
                 </a>
                 <a href="/profilo" aria-label={t('profile')} className="flex h-10 w-8 items-center justify-center text-2xl hover:text-teal-700">♙</a>
               </div>
@@ -1589,16 +1596,17 @@ export default function Home() {
                 <div className="px-2 pb-2 sm:px-3 sm:pb-3">
                   <button
                     type="button"
-                    aria-label={carrelloIds.includes(String(p.id)) ? "Aggiungi un'altra unità al carrello" : "Aggiungi al carrello"}
+                    aria-label={Array.isArray(p.varianti) && p.varianti.length ? "Scegli una variante" : carrelloIds.includes(String(p.id)) ? "Aggiungi un'altra unità al carrello" : "Aggiungi al carrello"}
                     aria-pressed={carrelloIds.includes(String(p.id))}
                     onClick={() => aggiungiAlCarrello(p)}
+                    disabled={Number(p.quantita ?? p.stock ?? 1) <= 0}
                     className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-amber-400 bg-amber-300 px-2 py-2 text-center text-sm font-extrabold leading-tight text-amber-950 shadow-sm transition-colors hover:bg-yellow-200"
                   >
                     <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <circle cx="9" cy="20" r="1" /><circle cx="19" cy="20" r="1" />
                       <path d="M2 3h2l2.4 11.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6L22 7H5" />
                     </svg>
-                    <span>{carrelloIds.includes(String(p.id)) ? "Aggiungi ancora" : "Aggiungi al carrello"}</span>
+                    <span>{Array.isArray(p.varianti) && p.varianti.length ? "Scegli variante" : carrelloIds.includes(String(p.id)) ? "Aggiungi ancora" : "Aggiungi al carrello"}</span>
                   </button>
                 </div>
               </article>

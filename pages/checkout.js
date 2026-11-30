@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../lib/supabase';
+import { readRiverCart, writeRiverCart } from '../lib/river-cart.mjs';
 
 const DELIVERY_OPTIONS = [
   ['home_delivery', '🚚 Consegna a domicilio'],
@@ -52,8 +53,7 @@ export default function Checkout() {
       if (active) setUser(session?.user || null);
     });
     try {
-      const saved = JSON.parse(localStorage.getItem('riverspend-rete') || '[]');
-      if (Array.isArray(saved)) setItems(saved);
+      setItems(readRiverCart(localStorage));
     } catch {}
     return () => {
       active = false;
@@ -223,7 +223,7 @@ export default function Checkout() {
       if (!response.ok) throw new Error(result?.error || 'Impossibile confermare PayPal.');
       setPaypalMessage('Pagamento PayPal completato. Ordine confermato.');
       setOrderId(result.orderId || orderId);
-      try { localStorage.removeItem('riverspend-rete'); setItems([]); } catch {}
+      try { writeRiverCart(localStorage, []); writeRiverCart(sessionStorage, []); setItems([]); } catch {}
     } catch (err) {
       setError(err?.message || 'Errore nella conferma PayPal.');
     } finally {
@@ -246,7 +246,7 @@ export default function Checkout() {
       const result = await response.json();
       if (!response.ok) throw new Error(result?.error || 'Pagamento sandbox non riuscito.');
       setPaypalMessage('✅ Test completato: pagamento simulato, nessun denaro reale movimentato. Ordine ' + result.orderId + '.');
-      try { localStorage.removeItem('riverspend-rete'); setItems([]); } catch {}
+      try { writeRiverCart(localStorage, []); writeRiverCart(sessionStorage, []); setItems([]); } catch {}
     } catch (err) {
       setError(err?.message || 'Errore nel test di pagamento.');
     }
@@ -330,7 +330,7 @@ export default function Checkout() {
   return (
     <main className="min-h-screen bg-white px-4 py-8 text-slate-900">
       <div className="mx-auto max-w-2xl">
-        <Link href="/" className="text-teal-600 underline">← Torna al RiverSpendShop</Link>
+        <Link href="/carrello" className="text-teal-600 underline">← Torna al carrello</Link>
 
         <section className="mt-6 rounded-3xl border border-teal-200 bg-white p-6 shadow-xl sm:p-8">
           <p className="text-sm font-black uppercase tracking-[0.25em] text-teal-600">RiverSpendPay</p>
