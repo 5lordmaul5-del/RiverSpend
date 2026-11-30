@@ -92,7 +92,7 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
 
         def _verify_user(self, token):
             try:
-                return user_verifier(token)
+                return safe_user_verifier(token)
             except Exception as exc:
                 print(f"RiverSSAI identity verification failed: {type(exc).__name__}", file=sys.stderr, flush=True)
                 return None
@@ -152,7 +152,7 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                 return
             if path == "/v1/ai/memory/search":
                 token = self._bearer()
-                if token is None or safe_safe_user_verifier(token) is None:
+                if token is None or safe_user_verifier(token) is None:
                     self._send(401, {"error": "identity_invalid"})
                     return
                 if memory is None:
@@ -208,7 +208,7 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                 return
             token = self._bearer()
             if path == "/v1/ai/ask":
-                if token is None or user_verifier(token) is None:
+                if token is None or safe_user_verifier(token) is None:
                     self._send(401, {"error": "identity_invalid"})
                     return
                 request = self._body(MAX_AI_REQUEST_BYTES)
