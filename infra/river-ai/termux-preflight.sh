@@ -26,10 +26,10 @@ for cmd in git curl ollama llama-server; do
  if command -v "$cmd" >/dev/null 2>&1; then echo "$cmd: found ($(command -v "$cmd"))"; else echo "$cmd: not found"; fi
 done
 echo
-echo "Local model endpoint probes (no requests to external hosts):"
+echo "Local model/runtime endpoint probes (loopback only):"
 python3 - <<'PY'
 import urllib.request
-for url in ("http://127.0.0.1:11434/api/tags","http://127.0.0.1:8080/health","http://127.0.0.1:8080/v1/models"):
+for url in ("http://127.0.0.1:11434/api/tags","http://127.0.0.1:8080/v1/models","http://127.0.0.1:8081/v1/models","http://127.0.0.1:8765/v1/health"):
  try:
   with urllib.request.urlopen(url,timeout=1) as r: print(url,"=>",r.status)
  except Exception as e: print(url,"=> unavailable")
