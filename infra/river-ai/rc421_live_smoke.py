@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """RC421 real-runtime smoke test: health, model response, durable memory."""
 from __future__ import annotations
-import json, os, sys, time, urllib.request, urllib.error
+import json, os, sys, time, urllib.request, urllib.error\nfrom urllib.parse import urlparse
 
 BASE=os.environ.get("RIVERSSAI_URL","http://127.0.0.1:8765").rstrip("/")
-TOKEN=os.environ.get("RIVERSSAI_LOCAL_USER_TOKEN")
+TOKEN=os.environ.get("RIVERSSAI_LOCAL_USER_TOKEN")\nparsed=urlparse(BASE)\nif parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1","localhost","::1"}:\n    raise SystemExit("RIVERSSAI_URL must target a local loopback HTTP runtime.")
 if not TOKEN:
     raise SystemExit("Missing RIVERSSAI_LOCAL_USER_TOKEN. Load .riverssai-dev.env first.")
 
@@ -33,7 +33,7 @@ try:
     if status!=200 or not isinstance(recalled.get("answer"),str) or not recalled["answer"].strip():
         raise RuntimeError("second inference failed or returned an empty response")
     print("[OK] second inference completed after memory save (model recall quality is not asserted)")
-    print(json.dumps({"result":"smoke-test passed","model":answer.get("model"),"answer_sample":answer["answer"][:300]},ensure_ascii=False,indent=2))
+    print(json.dumps({"result":"smoke-test passed","model":answer.get("model")},ensure_ascii=False,indent=2))
 except Exception as exc:
     print("[FAIL] "+type(exc).__name__+": "+str(exc),file=sys.stderr)
     sys.exit(1)
