@@ -19,6 +19,8 @@ jobs:
         run: python3 -m unittest discover -s infra/river-ai -p test_rc451_launcher.py
       - name: Verify repository-root launcher contract
         run: python3 -m unittest discover -s infra/river-ai -p test_rc452_root_launcher.py
+      - name: Verify Android launch guide command contract (RC455)
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc455_android_guide.py
       - name: Test local bootstrap
         run: python3 -m unittest discover -s infra/river-ai -p test_rc416_bootstrap.py
       - name: Test runtime task, worker, persistence, restart and HTTP process
