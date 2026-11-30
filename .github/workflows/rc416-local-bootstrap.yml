@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Check Nova and Termux launcher shell syntax
-        run: bash -n infra/river-ai/start-nova.sh infra/river-ai/termux-preflight.sh
+        run: bash -n start-nova.sh infra/river-ai/start-nova.sh infra/river-ai/termux-preflight.sh
       - name: Verify launcher config-preservation contract
         run: python3 -m unittest discover -s infra/river-ai -p test_rc451_launcher.py
       - name: Verify repository-root launcher contract
