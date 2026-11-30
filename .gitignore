@@ -1,3 +1,7 @@
 node_modules/
 .next/
 .env.local
+
+# RiverSSAI local runtime secrets and state
+.riverssai-dev.env
+infra/river-ai/var/
