@@ -26,6 +26,8 @@ if [[ -z "$BACKEND" ]]; then
   if [[ "$MODEL_URL" == *":8080"* || "$MODEL_URL" == *":8081"* || "$MODEL_URL" == *"/v1" ]]; then BACKEND="llama.cpp"; else BACKEND="ollama"; fi
 fi
 export RIVERSSAI_MODEL_BACKEND="$BACKEND"
+export RIVERSSAI_MODEL_URL="$MODEL_URL"
+export RIVERSSAI_MODEL="$MODEL"
 
 if [[ "$BACKEND" == "llama.cpp" ]]; then
   echo "Using llama.cpp OpenAI-compatible endpoint: $MODEL_URL"
