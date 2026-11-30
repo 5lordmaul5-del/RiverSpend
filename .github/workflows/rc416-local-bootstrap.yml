@@ -1,0 +1,107 @@
+name: RC416 local bootstrap and runtime verification
+on:
+  push:
+    branches:
+      - feat/rc416-local-dev-bootstrap-2026-11-29
+  pull_request:
+    branches:
+      - feat/rc416-local-dev-bootstrap-2026-11-29
+permissions:
+  contents: read
+jobs:
+  bootstrap-and-runtime-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Check RC465 live smoke launcher shell syntax
+        run: bash -n nova-smoke.sh
+      - name: Test RC467/RC468 ecosystem request contract
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc467_ecosystem_contract.py
+      - name: Test RC469 RSI capability registry
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc469_rsi_registry.py
+      - name: Test RC470 RSI evidence engine
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc470_evidence_engine.py
+      - name: Test RC471 evidence pipeline
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc471_evidence_pipeline.py
+      - name: Test RC474 report store
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc474_report_store.py
+      - name: Test RC475 integrated workflow
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc475_workflow.py
+      - name: Test RC476 local job runner
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc476_runner.py
+      - name: Test RC477 dependency queue
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc477_queue.py
+      - name: Test RC478 recovery checkpoint
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc478_recovery.py
+      - name: Test RC479 orchestration planner
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc479_orchestrator.py
+      - name: Test RC480 integration coordinator
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc480_coordinator.py
+      - name: Test RC481 execution governance
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc481_governance.py
+      - name: Test RC465 smoke launcher
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc465_nova_smoke_launcher.py
+      - name: Test RC464 launcher newline regression
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc464_nova_check_syntax.py
+      - name: Test RC463 runtime URL normalization
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc463_nova_check_config.py
+      - name: Check RC462 diagnostic launcher shell syntax
+        run: bash -n nova-check.sh
+      - name: Test RC462 one-command diagnostics
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc462_nova_check.py
+      - name: Check Nova and Termux launcher shell syntax
+        run: bash -n start-nova.sh infra/river-ai/start-nova.sh infra/river-ai/termux-preflight.sh
+      - name: Verify launcher config-preservation contract
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc451_launcher.py
+      - name: Verify repository-root launcher contract
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc452_root_launcher.py
+      - name: Verify Android launch guide command contract (RC455)
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc455_android_guide.py
+      - name: Verify read-only Termux preflight contract (RC456)
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc456_preflight_contract.py
+      - name: Verify Git ignore safety for local secret/state (RC457)
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc457_gitignore_safety.py
+      - name: Verify runtime safety guard contract (RC458)
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc458_runtime_guard_contract.py
+      - name: Test RiverSSAI start guide contract
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc416_start_guide.py
+      - name: Test local bootstrap
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc416_bootstrap.py
+      - name: Test actual one-command launcher end-to-end in isolated sandbox
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc416_run_local_integration.py
+      - name: Test runtime task, worker, persistence, restart and HTTP process
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc412_restart_persistence.py
+      - name: Test local CLI helper
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc416_client.py
+      - name: Test local model adapter and persistent memory
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc417_local_ai.py
+      - name: Test local readiness diagnostic
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc419_readiness.py
+      - name: Test RC462 readiness loopback endpoint safety
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc462_readiness_loopback.py
+      - name: Test RC461 Doctor loopback endpoint safety
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc461_nova_doctor_loopback.py
+      - name: Test Nova Doctor backend diagnostics (RC459)
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc459_nova_doctor.py
+      - name: Test Nova Doctor diagnostics regression contract (RC454)
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc454_nova_doctor.py
+      - name: Test RC460 smoke-test loopback and privacy guard
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc460_smoke_privacy.py
+      - name: Test RC421 live smoke helper contract
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc421_live_smoke.py
+      - name: Compile live smoke helper
+        run: python3 -m py_compile infra/river-ai/rc421_live_smoke.py
+
+      - name: Test RC483 persistent memory restart and isolation
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc483_memory_restart.py
+      - name: Test RC484 memory validation and idempotence
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc484_memory_validation.py
+      - name: Run consolidated memory lifecycle checks
+        run: python3 -m unittest discover -s infra/river-ai -p test_memory_lifecycle_batch.py
+      - name: Run consolidated River Brain memory integration checks
+        run: python3 -m unittest discover -s infra/river-ai -p test_brain_memory_batch.py
+
+      - name: Validate consolidated gate shell syntax
+        run: bash -n infra/river-ai/run-consolidated-local-validation.sh
+      - name: Run consolidated local release gate
+        run: bash infra/river-ai/run-consolidated-local-validation.sh

@@ -1,0 +1,28 @@
+name: RC441 Sport demo catalog adapter
+on:
+  push:
+    branches: [feat/rc416-local-dev-bootstrap-2026-11-29]
+    paths:
+      - infra/river-ai/river_sport_connect.py
+      - infra/river-ai/river_sport_shop_adapter.py
+      - infra/river-ai/river_sport_demo_catalog.py
+      - infra/river-ai/test_rc441_demo_catalog.py
+      - .github/workflows/rc441-sport-demo-catalog.yml
+  pull_request:
+    paths:
+      - infra/river-ai/river_sport_connect.py
+      - infra/river-ai/river_sport_shop_adapter.py
+      - infra/river-ai/river_sport_demo_catalog.py
+      - infra/river-ai/test_rc441_demo_catalog.py
+      - .github/workflows/rc441-sport-demo-catalog.yml
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run demo provider tests
+        working-directory: infra/river-ai
+        run: python -m unittest test_rc441_demo_catalog.py -v

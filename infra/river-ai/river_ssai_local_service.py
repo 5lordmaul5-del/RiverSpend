@@ -7,10 +7,12 @@ from __future__ import annotations
 import json
 import math
 import threading
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 
 MAX_REQUEST_BYTES = 16384
+MAX_AI_REQUEST_BYTES = 50000
 _ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 
 
@@ -50,15 +52,22 @@ class _BoundedThreadingHTTPServer(ThreadingHTTPServer):
             self._slots.release()
 
 
-def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, max_workers=16, request_timeout=3.0):
+def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, max_workers=16, request_timeout=3.0, local_ai=None, memory=None):
     if host not in _ALLOWED_HOSTS:
         raise ValueError("local service must bind to loopback")
     if not callable(user_verifier):
         raise TypeError("user identity verifier required")
     if type(max_workers) is not int or not 1 <= max_workers <= 64:
         raise ValueError("max_workers must be between 1 and 64")
-    if type(request_timeout) not in (int, float) or not math.isfinite(request_timeout) or not 0.1 <= request_timeout <= 10:
-        raise ValueError("request_timeout must be between 0.1 and 10 seconds")
+    if type(request_timeout) not in (int, float) or not math.isfinite(request_timeout) or not 0.1 <= request_timeout <= 120:
+        raise ValueError("request_timeout must be between 0.1 and 120 seconds")
+
+    def safe_user_verifier(token):
+        try:
+            return user_verifier(token)
+        except Exception as exc:
+            print(f"RiverSSAI identity verification failed: {type(exc).__name__}", file=sys.stderr, flush=True)
+            return None
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "RiverSSAI-Local/1"
@@ -74,6 +83,9 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(raw)
 
@@ -89,15 +101,18 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                 return None
             return token
 
-        def _body(self):
+        def _body(self, max_bytes=MAX_REQUEST_BYTES):
             lengths = self.headers.get_all("Content-Length", [])
+            content_types = self.headers.get_all("Content-Type", [])
             if len(lengths) != 1 or self.headers.get_all("Transfer-Encoding", []):
+                return None
+            if len(content_types) != 1 or content_types[0].split(";", 1)[0].strip().lower() != "application/json":
                 return None
             length = lengths[0]
             if type(length) is not str or not length.isdigit():
                 return None
             size = int(length)
-            if size > MAX_REQUEST_BYTES:
+            if size > max_bytes:
                 return None
             try:
                 raw = self.rfile.read(size)
@@ -130,10 +145,39 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
             if path == "/v1/health":
                 self._send(200, {"status": "ok"})
                 return
+            if path == "/v1/ai/memory/search":
+                token = self._bearer()
+                subject = safe_user_verifier(token) if token is not None else None
+                if subject is None:
+                    self._send(401, {"error": "identity_invalid"})
+                    return
+                if memory is None:
+                    self._send(503, {"error": "memory_not_configured"})
+                    return
+                try:
+                    parsed_query = parse_qs(urlsplit(self.path).query, strict_parsing=True)
+                    query_values = parsed_query.get("q", [])
+                    if len(query_values) != 1 or set(parsed_query) != {"q"}:
+                        raise ValueError("ambiguous query")
+                    query = query_values[0]
+                except ValueError:
+                    self._send(400, {"error": "query_invalid"})
+                    return
+                if not query.strip() or len(query) > 1000:
+                    self._send(400, {"error": "query_invalid"})
+                    return
+                try:
+                    results = memory.search(subject, query, limit=8)
+                except Exception as exc:
+                    print(f"RiverSSAI memory search failed: {type(exc).__name__}", file=sys.stderr, flush=True)
+                    self._send(503, {"error": "memory_unavailable"})
+                    return
+                self._send(200, {"results": results})
+                return
             parts = path.split("/")
             if len(parts) == 5 and parts[1:3] == ["v1", "tasks"] and parts[4] == "result":
                 token = self._bearer()
-                subject = intake._claims(token, user_verifier) if token is not None else None
+                subject = intake._claims(token, safe_user_verifier) if token is not None else None
                 if subject is None:
                     self._send(401, {"error": "identity_invalid"})
                     return
@@ -159,6 +203,55 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                 self._send(400, {"error": "request_body_not_allowed"})
                 return
             token = self._bearer()
+            if path == "/v1/ai/ask":
+                subject = safe_user_verifier(token) if token is not None else None
+                if subject is None:
+                    self._send(401, {"error": "identity_invalid"})
+                    return
+                request = self._body(MAX_AI_REQUEST_BYTES)
+                if type(request) is not dict or not set(request).issubset({"question", "system"}) or "question" not in request:
+                    self._send(400, {"error": "request_shape_invalid"})
+                    return
+                question = request.get("question")
+                system = request.get("system")
+                if not isinstance(question, str) or not question.strip() or len(question) > 40000 or (system is not None and (not isinstance(system,str) or len(system)>4000)):
+                    self._send(400, {"error": "question_invalid"})
+                    return
+                if local_ai is None:
+                    self._send(503, {"error": "local_ai_not_configured"})
+                    return
+                try:
+                    answer = local_ai.ask(subject, question, system=system)
+                except Exception as exc:
+                    # Keep HTTP responses generic; log only exception class for local diagnosis.
+                    print(f"RiverSSAI local AI request failed: {type(exc).__name__}", file=sys.stderr, flush=True)
+                    self._send(503, {"error": "local_model_unavailable"})
+                    return
+                self._send(200, {"answer": answer, "model": getattr(local_ai.model, "model", "local")})
+                return
+            if path == "/v1/ai/memory":
+                subject = safe_user_verifier(token) if token is not None else None
+                if subject is None:
+                    self._send(401, {"error": "identity_invalid"})
+                    return
+                request = self._body()
+                if type(request) is not dict or set(request) != {"content", "tags"}:
+                    self._send(400, {"error": "request_shape_invalid"})
+                    return
+                if memory is None:
+                    self._send(503, {"error": "memory_not_configured"})
+                    return
+                try:
+                    mid = memory.save(subject, request["content"], request["tags"])
+                except (TypeError, ValueError):
+                    self._send(400, {"error": "memory_invalid"})
+                    return
+                except Exception as exc:
+                    print(f"RiverSSAI memory save failed: {type(exc).__name__}", file=sys.stderr, flush=True)
+                    self._send(503, {"error": "memory_unavailable"})
+                    return
+                self._send(201, {"id": mid, "saved": True})
+                return
             if path == "/v1/tasks":
                 if token is None:
                     self._send(401, {"error": "identity_invalid"})

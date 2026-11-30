@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://riverspend.local/contracts/river-ai-ecosystem-request.schema.json",
+  "title": "River AI Ecosystem Request",
+  "description": "Metadata-only request contract. Adapters must enforce consent, authorization, and module-specific policy before accessing information.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["module", "action", "request_id", "consent", "mode"],
+  "properties": {
+    "module": { "type": "string", "enum": ["signals", "shop", "delivery", "fidelity", "video", "games", "cloud", "intelligence", "operations", "geo_intelligence", "logistics", "training", "ultron", "other"] },
+    "action": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z][a-z0-9._-]*$" },
+    "request_id": { "type": "string", "minLength": 8, "maxLength": 128 },
+    "consent": { "type": "boolean" },
+    "mode": { "type": "string", "enum": ["read_only", "suggestion"] },
+    "locale": { "type": "string", "maxLength": 20 },
+    "metadata": { "type": "object", "maxProperties": 20 }
+  }
+}

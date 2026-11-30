@@ -1,7 +1,7 @@
 """Single-command local RiverSSAI runtime assembly (synthetic allowlisted tasks only).
 
-Requires externally issued HS256 user and worker JWTs; no token minting, provider,
-production deployment, or real-effect task execution is implemented here.
+Local development bootstrap supplies short-lived synthetic HS256 identities. This
+runtime is loopback-only and does not implement production or real-effect tasks.
 """
 from __future__ import annotations
 
@@ -18,6 +18,9 @@ from rc183_integrated_worker import WorkerCore
 from rc161_worker_executor import RC161SupervisorExecutor
 from river_ssai_jwt import HS256JWTVerifier
 from river_ssai_local_service import create_server
+from river_ssai_local_ai import LocalModel
+from river_memory_owner import RiverMemory
+from river_brain_memory import RiverBrain
 
 ALLOWED = frozenset({"echo", "json_validate", "metrics_report"})
 
@@ -65,8 +68,18 @@ def main():
     intake = AuthenticatedTaskIntake(ledger, verifier.verify_user, policy)
     executor = RC161SupervisorExecutor()
     worker = WorkerCore(ledger, str(db_path), verifier.verify_worker, policy, executor, max_attempts=3)
+    memory_path = Path(os.environ.get('RIVERSSAI_MEMORY_DB', str(db_path.with_suffix('.memory.sqlite3')))).resolve()
+    memory = RiverMemory(str(memory_path))
+    model = LocalModel(timeout=float(os.environ.get('RIVERSSAI_MODEL_TIMEOUT', '60')))
+    class OwnerScopedLocalAI:
+        def __init__(self, model, memory):
+            self.model, self.memory = model, memory
+        def ask(self, owner, question, system=None):
+            brain = RiverBrain(self.model, self.memory, system_prompt=system)
+            return brain.ask(owner, question)
+    local_ai = OwnerScopedLocalAI(model, memory)
     server = create_server(intake, worker, verifier.verify_user, host=host, port=port,
-                           max_workers=8, request_timeout=3.0)
+                           max_workers=8, request_timeout=60.0, local_ai=local_ai, memory=memory)
 
     stop = threading.Event()
 
@@ -78,9 +91,9 @@ def main():
         while not stop.is_set():
             try:
                 worker.run_once(worker_token)
-            except Exception:
-                # Avoid exposing tokens or payloads in console output.
-                pass
+            except Exception as exc:
+                # Avoid exposing tokens or payloads; make failures diagnosable.
+                print(f"RiverSSAI local worker iteration failed: {type(exc).__name__}", flush=True)
             stop.wait(0.25)
 
     thread = threading.Thread(target=worker_loop, name="RiverSSAI-local-worker", daemon=True)
@@ -96,6 +109,8 @@ def main():
     signal.signal(signal.SIGTERM, shutdown)
     print(f"RiverSSAI local loopback runtime listening at http://{host}:{server.server_address[1]}")
     print(f"Persistent synthetic-task database: {db_path}")
+    print(f"Persistent AI memory database: {memory_path}")
+    print(f"Local model: {model.model} at {model.base_url}")
     try:
         server.serve_forever(poll_interval=0.25)
     finally:
