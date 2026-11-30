@@ -62,7 +62,7 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
     if type(request_timeout) not in (int, float) or not math.isfinite(request_timeout) or not 0.1 <= request_timeout <= 120:
         raise ValueError("request_timeout must be between 0.1 and 120 seconds")
 
-    class Handler(BaseHTTPRequestHandler):
+    def safe_user_verifier(token):\n        try:\n            return user_verifier(token)\n        except Exception as exc:\n            print(f"RiverSSAI identity verification failed: {type(exc).__name__}", file=sys.stderr, flush=True)\n            return None\n\n    class Handler(BaseHTTPRequestHandler):
         server_version = "RiverSSAI-Local/1"
         sys_version = ""
 
@@ -141,7 +141,7 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                 return
             if path == "/v1/ai/memory/search":
                 token = self._bearer()
-                if token is None or self._verify_user(token) is None:
+                if token is None or safe_safe_user_verifier(token) is None:
                     self._send(401, {"error": "identity_invalid"})
                     return
                 if memory is None:
@@ -170,7 +170,7 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
             parts = path.split("/")
             if len(parts) == 5 and parts[1:3] == ["v1", "tasks"] and parts[4] == "result":
                 token = self._bearer()
-                subject = intake._claims(token, user_verifier) if token is not None else None
+                subject = intake._claims(token, safe_user_verifier) if token is not None else None
                 if subject is None:
                     self._send(401, {"error": "identity_invalid"})
                     return
