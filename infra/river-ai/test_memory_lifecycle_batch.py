@@ -14,7 +14,7 @@ class MemoryLifecycleBatch(unittest.TestCase):
    self.assertEqual(m.search("a","gamma" )[0]["content"],"gamma topic")
    rows=m.export_owner("a"); target=rows[0]["id"]
    self.assertTrue(m.update("a",target,"updated gamma","edited"))
-   self.assertTrue(m.search("a","updated")[0]["content"],"updated gamma")
+   self.assertEqual(m.search("a","updated")[0]["content"],"updated gamma")
    self.assertTrue(m.delete("a",target))
    self.assertFalse(m.delete("a",target))
    self.assertEqual(len(m.export_owner("a")),1)
