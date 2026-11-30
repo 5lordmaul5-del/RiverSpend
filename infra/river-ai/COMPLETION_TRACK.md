@@ -1,0 +1,22 @@
+# RiverSSAI Completion Track — Consolidated Delivery
+
+Purpose: stop fragmenting delivery into endless RC micro-increments. RC labels remain internal test markers; they are not a project-length estimate.
+
+## Closure phases (5)
+
+1. **Local runtime and bootstrap — CLOSED only when** clean-machine setup, config validation, one-command startup, stop/restart, diagnostics, and recovery are exercised together in an isolated test.
+2. **Core services — CLOSED only when** API contracts, worker/orchestrator, task queue, error handling, and persistence operate as one local runtime.
+3. **Memory — CLOSED only when** persistent restart, owner isolation, CRUD/export, retention, validation, and Brain integration tests pass together.
+4. **Safety and resilience — CLOSED only when** privacy boundaries, loopback restrictions, safe defaults, recovery, logging/redaction, and fail-closed behavior are covered.
+5. **Release candidate — CLOSED only when** consolidated suite is green, install/start instructions are usable by a non-programmer, known limitations are documented, and a final read-only status audit is completed.
+
+## Delivery rule
+- Work in consolidated batches, not separate RCs for every small test.
+- Each phase gets one concise report, one integrated test run, and one closure decision.
+- Reopen a closed phase only for a verified defect or a change that invalidates its evidence.
+- Keep changes on the development branch. No main, merge, deploy, credentials, real data, external provisioning, or spending.
+
+## Current status
+- Memory owner-scoped SQLite implementation and Brain integration exist in the branch; RC483/RC484 tests have been added and wired into the local-bootstrap workflow.
+- CI for the latest commit has not yet been verified.
+- Therefore Memory is **in progress**, not closed. Next work should batch the memory checks and then advance to the next phase; avoid further micro-RC numbering.
