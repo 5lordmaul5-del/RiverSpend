@@ -18,7 +18,9 @@ from rc183_integrated_worker import WorkerCore
 from rc161_worker_executor import RC161SupervisorExecutor
 from river_ssai_jwt import HS256JWTVerifier
 from river_ssai_local_service import create_server
-from river_ssai_local_ai import LocalModel, PersistentMemory, LocalAI
+from river_ssai_local_ai import LocalModel
+from river_memory_owner import RiverMemory
+from river_brain_memory import RiverBrain
 
 ALLOWED = frozenset({"echo", "json_validate", "metrics_report"})
 
@@ -67,9 +69,14 @@ def main():
     executor = RC161SupervisorExecutor()
     worker = WorkerCore(ledger, str(db_path), verifier.verify_worker, policy, executor, max_attempts=3)
     memory_path = Path(os.environ.get('RIVERSSAI_MEMORY_DB', str(db_path.with_suffix('.memory.sqlite3')))).resolve()
-    memory = PersistentMemory(str(memory_path))
+    memory = RiverMemory(str(memory_path))
     model = LocalModel(timeout=float(os.environ.get('RIVERSSAI_MODEL_TIMEOUT', '60')))
-    local_ai = LocalAI(model, memory)
+    local_ai = RiverBrain(model, memory)
+    class OwnerScopedLocalAI:
+        def ask(self, owner, question, system=None):
+            brain = RiverBrain(model, memory, system_prompt=system)
+            return brain.ask(owner, question)
+    local_ai = OwnerScopedLocalAI()
     server = create_server(intake, worker, verifier.verify_user, host=host, port=port,
                            max_workers=8, request_timeout=60.0, local_ai=local_ai, memory=memory)
 
