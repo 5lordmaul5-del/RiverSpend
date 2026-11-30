@@ -23,7 +23,7 @@ class RunLocalLauncherTests(unittest.TestCase):
       status,data=request("/v1/health")
       if status==200 and data.get("status")=="ok": health=True;break
      except Exception:time.sleep(.2)
-    self.assertTrue(health,"launcher failed to start health endpoint")
+    self.assertTrue(health,"launcher failed to start health endpoint; process="+str(proc.poll())+"; output="+(proc.communicate(timeout=1)[0] if proc.poll() is not None else "still running"))
     envfile=sandbox/".riverssai-dev.env"; self.assertTrue(envfile.exists())
     self.assertEqual(envfile.stat().st_mode & 0o777,0o600)
     values=dict(line.split("=",1) for line in envfile.read_text().splitlines() if "=" in line)
