@@ -100,3 +100,6 @@ jobs:
         run: python3 -m unittest discover -s infra/river-ai -p test_memory_lifecycle_batch.py
       - name: Run consolidated River Brain memory integration checks
         run: python3 -m unittest discover -s infra/river-ai -p test_brain_memory_batch.py
+
+      - name: Run consolidated local release gate
+        run: bash infra/river-ai/run-consolidated-local-validation.sh
