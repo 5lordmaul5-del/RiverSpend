@@ -60,3 +60,7 @@ Purpose: stop fragmenting delivery into endless RC micro-increments. RC labels r
 ## Launcher configuration integrity
 - The canonical Nova launcher checks that the local config is a regular file, owned by the current user, and has restrictive POSIX permissions before shell-sourcing it. This prevents accidental exposure and avoids sourcing broadly writable config files.
 - Source change committed; launcher execution remains unverified here.
+
+
+## Worker diagnostics refinement
+- Local worker-loop exceptions are now surfaced by exception class only, avoiding token or payload disclosure while preventing silent failure. This is committed source code; runtime execution and consolidated tests remain pending.
