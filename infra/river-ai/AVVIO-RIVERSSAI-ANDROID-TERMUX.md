@@ -14,7 +14,7 @@ Guida pratica alla prima accensione locale. Non richiede Vercel, Supabase o cred
 - **Ollama**: avvia il server Ollama e verifica che risponda su `http://127.0.0.1:11434/api/tags`, con il modello configurato (default `qwen2.5:3b`).
 - **llama.cpp**: avvia `llama-server` con il tuo file GGUF e porta 8080, ad esempio:
   ```bash
-  llama-server -m /percorso/al/modello.gguf --host 127.0.0.1 --port 8080
+  llama-server -m /percorso/al/modello.gguf --host 127.0.0.1 --port 8081
   ```
   Il comando è indicativo: percorso, binario e opzioni dipendono dall'installazione locale.
 
@@ -28,7 +28,7 @@ bash start-nova.sh
 Per llama.cpp, se il rilevamento automatico non è sufficiente, prima imposta:
 ```bash
 export RIVERSSAI_MODEL_BACKEND=llama.cpp
-export RIVERSSAI_MODEL_URL=http://127.0.0.1:8080
+export RIVERSSAI_MODEL_URL=http://127.0.0.1:8081
 ```
 Per Ollama:
 ```bash
@@ -38,7 +38,7 @@ export RIVERSSAI_MODEL_URL=http://127.0.0.1:11434
 
 Il launcher genera identità sintetiche temporanee, controlla il server/modello e avvia il runtime locale. Lascia la sessione attiva. CTRL+C interrompe il runtime.
 
-## 4. Verifica inferenza e memoria
+## 4. Diagnostica rapida (Nova Doctor)\n\nDopo aver avviato il modello, nella seconda sessione Termux esegui:\n\n```bash\npython3 nova-doctor.py\n```\n\nIl diagnostico controlla gli endpoint del modello e il health RiverSSAI senza eseguire inferenze, senza stampare token e senza modificare dati. Se hai configurato variabili diverse dai default, esportale prima di avviarlo.\n\n## 5. Verifica inferenza e memoria
 Con RiverSSAI in esecuzione, apri una seconda sessione Termux, torna alla stessa cartella e lancia:
 
 ```bash
@@ -50,7 +50,7 @@ python3 rc421_live_smoke.py
 
 Il test verifica health, risposta AI reale, salvataggio memoria e una seconda inferenza. Non valuta la qualità del richiamo letterale.
 
-## 5. Diagnostica
+## 6. Diagnostica
 Nella seconda sessione:
 
 ```bash
