@@ -95,4 +95,15 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError): create_server(FakeIntake(), FakeWorker(), lambda t:"owner", request_timeout=0)
         with self.assertRaises(ValueError): create_server(FakeIntake(), FakeWorker(), lambda t:"owner", request_timeout=float("inf"))
 
+    def test_json_content_type_required_for_body_routes(self):
+        code, _ = self.request("/v1/tasks", b'{"capability":"echo","summary":"x","payload":{},"request_key":"k"}', {"Authorization":"Bearer valid","Content-Type":"text/plain"})
+        self.assertEqual(code, 400)
+
+    def test_security_headers_present(self):
+        req = urllib.request.Request(self.base + "/v1/health")
+        with urllib.request.urlopen(req, timeout=3) as r:
+            self.assertEqual(r.headers.get("X-Content-Type-Options"), "nosniff")
+            self.assertEqual(r.headers.get("X-Frame-Options"), "DENY")
+            self.assertEqual(r.headers.get("Referrer-Policy"), "no-referrer")
+
 if __name__ == "__main__": unittest.main()
