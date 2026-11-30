@@ -13,8 +13,9 @@ class FakeWorker:
     def run_once(self, *a): return {"status": "denied"}
 
 class FakeMemory:
+    def __init__(self): self.saved=[]
     def search(self, owner, query, limit=8): return [{"owner": owner, "query": query, "limit": limit}]
-    def save(self, owner, content, tags): return 1
+    def save(self, owner, content, tags): self.saved.append((owner, content, tags)); return 1
 class BrokenMemory:
     def search(self, *a, **k): raise RuntimeError("private backend detail")
     def save(self, *a, **k): raise RuntimeError("private backend detail")
@@ -81,6 +82,12 @@ class Tests(unittest.TestCase):
             self.assertEqual(code,503); self.assertNotIn(b"private backend detail",body)
         finally:
             server.shutdown(); server.server_close(); thread.join()
+    def test_memory_endpoints_use_verified_owner(self):
+        req = urllib.request.Request(self.base + "/v1/ai/memory/search?q=alpha", headers={"Authorization":"Bearer valid"})
+        with urllib.request.urlopen(req, timeout=3) as r: body=r.read()
+        self.assertIn(b'"owner":"owner"', body)
+        code, body = self.request("/v1/ai/memory", b'{"content":"isolated","tags":"test"}', {"Authorization":"Bearer valid"})
+        self.assertEqual(code,201)
     def test_invalid_bind_and_worker_limits(self):
         with self.assertRaises(ValueError): create_server(FakeIntake(), FakeWorker(), lambda t:"owner", host="0.0.0.0")
         with self.assertRaises(ValueError): create_server(FakeIntake(), FakeWorker(), lambda t:"owner", max_workers=0)
