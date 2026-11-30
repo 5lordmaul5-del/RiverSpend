@@ -2,6 +2,7 @@
 """RC419: non-invasive local RiverSSAI readiness diagnostic (Ollama or llama.cpp)."""
 from __future__ import annotations
 import json, os, urllib.request, sys
+from urllib.parse import urlparse
 
 def probe(url, timeout=3):
     try:
@@ -16,6 +17,11 @@ def main():
     model=os.environ.get("RIVERSSAI_MODEL","qwen2.5:3b")
     backend=os.environ.get("RIVERSSAI_MODEL_BACKEND","llama.cpp" if (":8080" in model_url or ":8081" in model_url or model_url.endswith("/v1")) else "ollama").lower()
     runtime=os.environ.get("RIVERSSAI_URL","http://127.0.0.1:8765").rstrip("/")
+    for label, endpoint in (("model", model_url), ("runtime", runtime)):
+        parsed=urlparse(endpoint)
+        if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1","localhost","::1"}:
+            print(json.dumps({"ready":False,"error":f"Refusing non-loopback {label} endpoint."},indent=2))
+            return 2
     checks=[]
     code,data=probe(runtime+"/v1/health")
     checks.append({"name":"RiverSSAI runtime","ok":code==200,"detail":data if code==200 else "not reachable"})
