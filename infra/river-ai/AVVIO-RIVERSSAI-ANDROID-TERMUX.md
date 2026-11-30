@@ -28,12 +28,14 @@ bash termux-preflight.sh
 
 Il controllo include llama.cpp sulle porte 8080/8081 e l'health RiverSSAI sulla 8765. Non installa nulla e non modifica configurazioni.
 
-## 4. Avvio Nova
-Nella sessione Termux in cui hai il repository, entra nella cartella `infra/river-ai` ed esegui:
+## 4. Avvio Nova (comando unico dalla radice)
+Nella sessione Termux, entra nella cartella principale del repository RiverSpend (quella che contiene `start-nova.sh`) ed esegui:
 
 ```bash
 bash start-nova.sh
 ```
+
+Il launcher principale delega automaticamente al launcher RiverSSAI interno. Non occorre spostarsi in `infra/river-ai`.
 
 Per llama.cpp, se il rilevamento automatico non è sufficiente, prima imposta:
 ```bash
