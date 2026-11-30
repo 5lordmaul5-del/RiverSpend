@@ -64,3 +64,7 @@ Purpose: stop fragmenting delivery into endless RC micro-increments. RC labels r
 
 ## Worker diagnostics refinement
 - Local worker-loop exceptions are now surfaced by exception class only, avoiding token or payload disclosure while preventing silent failure. This is committed source code; runtime execution and consolidated tests remain pending.
+
+
+## Startup diagnostics usability
+- Nova Doctor now treats an unavailable runtime health endpoint before runtime startup as an informational state, rather than a misleading diagnostic failure. Source committed; execution is pending.
