@@ -29,7 +29,7 @@ jobs:
         run: python3 -m unittest discover -s infra/river-ai -p test_rc475_workflow.py
       - name: Test RC476 local job runner
         run: python3 -m unittest discover -s infra/river-ai -p test_rc476_runner.py
-      - name: Test RC465 live smoke launcher contract
+      - name: Test RC477 dependency queue\n        run: python3 -m unittest discover -s infra/river-ai -p test_rc477_queue.py\n      - name: Test RC465 live smoke launcher contract
         run: python3 -m unittest discover -s infra/river-ai -p test_rc465_nova_smoke_launcher.py
       - name: Test RC464 launcher newline regression
         run: python3 -m unittest discover -s infra/river-ai -p test_rc464_nova_check_syntax.py
