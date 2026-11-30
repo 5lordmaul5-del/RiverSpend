@@ -12,7 +12,7 @@ class RC483Tests(unittest.TestCase):
    second=RiverMemory(db)
    self.assertEqual(second.export_owner("owner-a")[0]["content"],"persistent note")
    self.assertEqual(second.export_owner("owner-b")[0]["content"],"isolated note")
-   self.assertFalse(second.delete_owner("owner-a")>1)
+   self.assertEqual(second.delete_owner("owner-a"),1)
    self.assertEqual(second.export_owner("owner-a"),[])
    self.assertEqual(second.export_owner("owner-b")[0]["content"],"isolated note")
 if __name__=="__main__": unittest.main()
