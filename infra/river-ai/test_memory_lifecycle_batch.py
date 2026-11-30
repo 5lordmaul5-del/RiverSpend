@@ -6,12 +6,15 @@ from river_memory_owner import RiverMemory
 class MemoryLifecycleBatch(unittest.TestCase):
  def test_search_update_delete_and_retention(self):
   with tempfile.TemporaryDirectory() as d:
-   dbpath=Path(d)/"db.sqlite"\n   m=RiverMemory(str(dbpath),retention_per_owner=2)\n   if os.name=="posix":\n    self.assertEqual(stat.S_IMODE(dbpath.stat().st_mode),0o600)
-   a=m.save("a","alpha topic","one")
+   dbpath=Path(d)/"db.sqlite"
+   m=RiverMemory(str(dbpath),retention_per_owner=2)
+   if os.name=="posix":
+    self.assertEqual(stat.S_IMODE(dbpath.stat().st_mode),0o600)
+   m.save("a","alpha topic","one")
    m.save("a","beta topic","two")
    m.save("a","gamma topic","three")
    self.assertEqual(len(m.export_owner("a")),2)
-   self.assertEqual(m.search("a","gamma" )[0]["content"],"gamma topic")
+   self.assertEqual(m.search("a","gamma")[0]["content"],"gamma topic")
    rows=m.export_owner("a"); target=rows[0]["id"]
    self.assertTrue(m.update("a",target,"updated gamma","edited"))
    self.assertEqual(m.search("a","updated")[0]["content"],"updated gamma")
