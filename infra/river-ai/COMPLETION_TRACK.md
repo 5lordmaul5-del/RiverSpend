@@ -36,3 +36,9 @@ Purpose: stop fragmenting delivery into endless RC micro-increments. RC labels r
 ## Memory search boundary refinement
 - Memory search HTTP endpoint now rejects duplicate `q` parameters and unexpected query parameters rather than accepting ambiguous input.
 - Regression checks were added to the hardening batch. Execution remains pending verified CI/runtime evidence.
+
+
+## Fail-closed backend handling
+- Identity-verifier exceptions now fail as invalid identity instead of escaping the HTTP handler.
+- Memory search/save backend failures return generic service-unavailable responses; diagnostic logs contain exception class only.
+- Regression checks cover generic 503 responses without backend detail leakage. Test execution is still pending.
