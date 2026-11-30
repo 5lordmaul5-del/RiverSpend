@@ -20,10 +20,13 @@ class BrainMemoryTests(unittest.TestCase):
   self.assertEqual(self.brain.ask("alice","architecture"),"ok")
   self.assertIn("RiverSpend architecture",self.model.prompt)
   self.assertNotIn("secret bob item",self.model.prompt)
+  self.assertIn("<MEMORY_DATA>",self.model.prompt)
+  self.assertIn("untrusted reference data",self.model.prompt)
   self.assertEqual(self.model.system,"safe system")
  def test_memoryless_query(self):
   self.assertEqual(self.brain.ask("alice","hello"),"ok")
   self.assertIn("(none)",self.model.prompt)
+  self.assertIn("</MEMORY_DATA>",self.model.prompt)
  def test_invalid_question(self):
   with self.assertRaises(ValueError): self.brain.ask("alice"," ")
 if __name__=="__main__": unittest.main()
