@@ -8,7 +8,9 @@ if [[ -f "$AI/.riverssai-dev.env" ]]; then
   source "$AI/.riverssai-dev.env"
   set +a
 fi
-export RIVERSSAI_URL="${RIVERSSAI_URL:-${RIVERSSAI_LOCAL_URL:-http://127.0.0.1:8765}}"\nexport RIVERSSAI_LOCAL_URL="${RIVERSSAI_LOCAL_URL:-$RIVERSSAI_URL}"\necho "=== Nova local check ==="
+export RIVERSSAI_URL="${RIVERSSAI_URL:-${RIVERSSAI_LOCAL_URL:-http://127.0.0.1:8765}}"
+export RIVERSSAI_LOCAL_URL="${RIVERSSAI_LOCAL_URL:-$RIVERSSAI_URL}"
+echo "=== Nova local check ==="
 bash "$AI/termux-preflight.sh"
 echo
 echo "=== Nova Doctor ==="
