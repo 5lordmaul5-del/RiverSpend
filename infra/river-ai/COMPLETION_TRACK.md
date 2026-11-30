@@ -44,4 +44,9 @@ Purpose: stop fragmenting delivery into endless RC micro-increments. RC labels r
 - Regression checks cover generic 503 responses without backend detail leakage. Test execution is still pending.
 
 
-## Integrated memory and local AI alignment (review batch)\n- Updated the local AI integration test to use the current owner-scoped RiverMemory/RiverBrain contract and verify authenticated owner isolation through HTTP routes.\n- RiverMemory now explicitly closes SQLite connections after each operation rather than relying on garbage collection.\n- These are code-review and committed changes only; consolidated tests remain unexecuted in this environment.\n
+## Integrated memory and local AI alignment (review batch)
+- Updated the local AI integration test to use the current owner-scoped RiverMemory/RiverBrain contract and verify authenticated owner isolation through HTTP routes.\n- RiverMemory now explicitly closes SQLite connections after each operation rather than relying on garbage collection.\n- These are code-review and committed changes only; consolidated tests remain unexecuted in this environment.\n
+
+## Memory file-permission hardening
+- RiverMemory now explicitly restricts POSIX database file permissions to 0600, including an existing database before it is opened; chmod failures are surfaced rather than silently ignored.
+- Regression coverage includes tightening permissions on a pre-existing database file. This is source-level evidence only; test execution remains pending.
