@@ -23,6 +23,8 @@ jobs:
         run: python3 -m unittest discover -s infra/river-ai -p test_rc455_android_guide.py
       - name: Verify read-only Termux preflight contract (RC456)
         run: python3 -m unittest discover -s infra/river-ai -p test_rc456_preflight_contract.py
+      - name: Verify Git ignore safety for local secret/state (RC457)
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc457_gitignore_safety.py
       - name: Test local bootstrap
         run: python3 -m unittest discover -s infra/river-ai -p test_rc416_bootstrap.py
       - name: Test runtime task, worker, persistence, restart and HTTP process
