@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """RC421 real-runtime smoke test: health, model response, durable memory."""
 from __future__ import annotations
-import json, os, sys, time, urllib.request, urllib.error\nfrom urllib.parse import urlparse
+import json, os, sys, time, urllib.request, urllib.error
+from urllib.parse import urlparse
 
 BASE=os.environ.get("RIVERSSAI_URL","http://127.0.0.1:8765").rstrip("/")
-TOKEN=os.environ.get("RIVERSSAI_LOCAL_USER_TOKEN")\nparsed=urlparse(BASE)\nif parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1","localhost","::1"}:\n    raise SystemExit("RIVERSSAI_URL must target a local loopback HTTP runtime.")
+TOKEN=os.environ.get("RIVERSSAI_LOCAL_USER_TOKEN")
+parsed=urlparse(BASE)
+if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1","localhost","::1"}:
+    raise SystemExit("RIVERSSAI_URL must target a local loopback HTTP runtime.")
 if not TOKEN:
     raise SystemExit("Missing RIVERSSAI_LOCAL_USER_TOKEN. Load .riverssai-dev.env first.")
 
