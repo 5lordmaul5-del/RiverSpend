@@ -101,5 +101,7 @@ jobs:
       - name: Run consolidated River Brain memory integration checks
         run: python3 -m unittest discover -s infra/river-ai -p test_brain_memory_batch.py
 
+      - name: Validate consolidated gate shell syntax
+        run: bash -n infra/river-ai/run-consolidated-local-validation.sh
       - name: Run consolidated local release gate
         run: bash infra/river-ai/run-consolidated-local-validation.sh
