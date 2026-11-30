@@ -71,6 +71,9 @@ class Tests(unittest.TestCase):
                 self.assertTrue(any("RiverCloud" in item["content"] for item in results))
                 with self.assertRaises(urllib.error.HTTPError):
                     urllib.request.urlopen(urllib.request.Request(base+"/v1/ai/memory/search?q=RiverCloud",headers={"Authorization":"Bearer bad"}),timeout=3)
+                with self.assertRaises(urllib.error.HTTPError) as malformed:
+                    urllib.request.urlopen(urllib.request.Request(base+"/v1/ai/memory/search?q",headers={"Authorization":"Bearer good"}),timeout=3)
+                self.assertEqual(malformed.exception.code,400)
                 with self.assertRaises(urllib.error.HTTPError):post("/v1/ai/ask",{"question":"hello"},"bad")
             finally:
                 server.shutdown();server.server_close();th.join()

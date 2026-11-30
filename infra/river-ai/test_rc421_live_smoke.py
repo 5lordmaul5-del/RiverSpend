@@ -11,8 +11,6 @@ class SmokeTests(unittest.TestCase):
             def do_GET(self):
                 if self.path=="/v1/health":
                     raw=json.dumps({"status":"ok"}).encode();self.send_response(200);self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
-                elif self.path.startswith("/v1/ai/memory/search?q="):
-                    query=__import__("urllib.parse",fromlist=["parse_qs"]).parse_qs(__import__("urllib.parse",fromlist=["urlparse"]).urlparse(self.path).query).get("q",[""])[0]; raw=json.dumps({"results":[{"content":query}]}).encode();self.send_response(200);self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
                 else:self.send_error(404)
             def do_POST(self):
                 body=json.loads(self.rfile.read(int(self.headers.get("Content-Length","0"))));calls.append((self.path,body))

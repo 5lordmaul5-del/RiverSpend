@@ -140,7 +140,11 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                 if memory is None:
                     self._send(503, {"error": "memory_not_configured"})
                     return
-                query = parse_qs(urlsplit(self.path).query, strict_parsing=True).get("q", [""])[0]
+                try:
+                    query = parse_qs(urlsplit(self.path).query, strict_parsing=True).get("q", [""])[0]
+                except ValueError:
+                    self._send(400, {"error": "query_invalid"})
+                    return
                 if not query.strip() or len(query) > 1000:
                     self._send(400, {"error": "query_invalid"})
                     return
