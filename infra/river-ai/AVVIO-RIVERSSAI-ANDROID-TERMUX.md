@@ -18,7 +18,17 @@ Guida pratica alla prima accensione locale. Non richiede Vercel, Supabase o cred
   ```
   Il comando è indicativo: percorso, binario e opzioni dipendono dall'installazione locale.
 
-## 3. Avvio Nova
+## 3. Controllo rapido del telefono (facoltativo, read-only)
+
+Prima dell'avvio, puoi eseguire un controllo rapido dei binari, memoria disponibile e endpoint loopback:
+
+```bash
+bash termux-preflight.sh
+```
+
+Il controllo include llama.cpp sulle porte 8080/8081 e l'health RiverSSAI sulla 8765. Non installa nulla e non modifica configurazioni.
+
+## 4. Avvio Nova
 Nella sessione Termux in cui hai il repository, entra nella cartella `infra/river-ai` ed esegui:
 
 ```bash
@@ -38,7 +48,7 @@ export RIVERSSAI_MODEL_URL=http://127.0.0.1:11434
 
 Il launcher genera identità sintetiche temporanee, controlla il server/modello e avvia il runtime locale. Lascia la sessione attiva. CTRL+C interrompe il runtime.
 
-## 4. Diagnostica rapida (Nova Doctor)
+## 5. Diagnostica rapida (Nova Doctor)
 
 Il launcher esegue automaticamente Nova Doctor prima di avviare il runtime, usando le impostazioni normalizzate del modello. Per un controllo separato, nella seconda sessione Termux esegui:
 
@@ -51,7 +61,7 @@ python3 nova-doctor.py
 
 Il diagnostico controlla endpoint e health senza inferenze, senza token e senza modificare dati.
 
-## 5. Verifica inferenza e memoria
+## 6. Verifica inferenza e memoria
 Con RiverSSAI in esecuzione, apri una seconda sessione Termux, torna alla stessa cartella e lancia:
 
 ```bash
@@ -63,7 +73,7 @@ python3 rc421_live_smoke.py
 
 Il test verifica health, risposta AI reale, salvataggio memoria e una seconda inferenza. Non valuta la qualità del richiamo letterale.
 
-## 6. Diagnostica
+## 7. Diagnostica
 Nella seconda sessione:
 
 ```bash
