@@ -48,5 +48,8 @@ class Tests(unittest.TestCase):
     def test_invalid_bind_and_worker_limits(self):
         with self.assertRaises(ValueError): create_server(FakeIntake(), FakeWorker(), lambda t:"owner", host="0.0.0.0")
         with self.assertRaises(ValueError): create_server(FakeIntake(), FakeWorker(), lambda t:"owner", max_workers=0)
+        with self.assertRaises(ValueError): create_server(FakeIntake(), FakeWorker(), lambda t:"owner", max_workers=65)
+        with self.assertRaises(ValueError): create_server(FakeIntake(), FakeWorker(), lambda t:"owner", request_timeout=0)
+        with self.assertRaises(ValueError): create_server(FakeIntake(), FakeWorker(), lambda t:"owner", request_timeout=float("inf"))
 
 if __name__ == "__main__": unittest.main()
