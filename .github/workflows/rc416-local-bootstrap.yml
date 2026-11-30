@@ -37,6 +37,8 @@ jobs:
         run: python3 -m unittest discover -s infra/river-ai -p test_rc417_local_ai.py
       - name: Test local readiness diagnostic
         run: python3 -m unittest discover -s infra/river-ai -p test_rc419_readiness.py
+      - name: Test RC461 Doctor loopback endpoint safety
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc461_nova_doctor_loopback.py
       - name: Test Nova Doctor backend diagnostics (RC459)
         run: python3 -m unittest discover -s infra/river-ai -p test_rc459_nova_doctor.py
       - name: Test Nova Doctor diagnostics regression contract (RC454)
