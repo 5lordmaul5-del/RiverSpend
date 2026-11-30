@@ -42,3 +42,6 @@ Purpose: stop fragmenting delivery into endless RC micro-increments. RC labels r
 - Identity-verifier exceptions now fail as invalid identity instead of escaping the HTTP handler.
 - Memory search/save backend failures return generic service-unavailable responses; diagnostic logs contain exception class only.
 - Regression checks cover generic 503 responses without backend detail leakage. Test execution is still pending.
+
+
+## Integrated memory and local AI alignment (review batch)\n- Updated the local AI integration test to use the current owner-scoped RiverMemory/RiverBrain contract and verify authenticated owner isolation through HTTP routes.\n- RiverMemory now explicitly closes SQLite connections after each operation rather than relying on garbage collection.\n- These are code-review and committed changes only; consolidated tests remain unexecuted in this environment.\n
