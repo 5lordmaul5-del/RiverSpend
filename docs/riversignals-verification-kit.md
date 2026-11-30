@@ -64,3 +64,9 @@ Record each test with date, commit SHA, environment, device/browser, result (PAS
 
 ## Release gate
 Signals is not considered verified until the checks above are either passed or explicitly documented as blocked. ENIGMA remains beta and must not be described as audited or guaranteed secure.
+
+## Risks identified during source inspection
+- ENIGMA message send currently selects the most recently updated recipient device key. Multi-device delivery/key fan-out is not implemented or verified; test and document the single-device limitation.
+- ENIGMA has no independent fingerprint verification and remains beta; do not advertise as audited.
+- Magic-link Android/PWA return and two-account cross-device tests are runtime-only; source inspection cannot validate them.
+- For attachments, message metadata is inserted before storage upload completes; verify failure/retry behavior and cleanup of failed uploads.
