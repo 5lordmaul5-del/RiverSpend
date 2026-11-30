@@ -38,7 +38,20 @@ export RIVERSSAI_MODEL_URL=http://127.0.0.1:11434
 
 Il launcher genera identità sintetiche temporanee, controlla il server/modello e avvia il runtime locale. Lascia la sessione attiva. CTRL+C interrompe il runtime.
 
-## 4. Diagnostica rapida (Nova Doctor)\n\nDopo aver avviato il modello, nella seconda sessione Termux esegui:\n\n```bash\npython3 nova-doctor.py\n```\n\nIl diagnostico controlla gli endpoint del modello e il health RiverSSAI senza eseguire inferenze, senza stampare token e senza modificare dati. Se hai configurato variabili diverse dai default, esportale prima di avviarlo.\n\n## 5. Verifica inferenza e memoria
+## 4. Diagnostica rapida (Nova Doctor)
+
+Il launcher esegue automaticamente Nova Doctor prima di avviare il runtime, usando le impostazioni normalizzate del modello. Per un controllo separato, nella seconda sessione Termux esegui:
+
+```bash
+set -a
+source .riverssai-dev.env
+set +a
+python3 nova-doctor.py
+```
+
+Il diagnostico controlla endpoint e health senza inferenze, senza token e senza modificare dati.
+
+## 5. Verifica inferenza e memoria
 Con RiverSSAI in esecuzione, apri una seconda sessione Termux, torna alla stessa cartella e lancia:
 
 ```bash
