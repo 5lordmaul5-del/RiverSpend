@@ -33,11 +33,7 @@ class _BoundedThreadingHTTPServer(ThreadingHTTPServer):
     def process_request(self, request, client_address):
         if not self._slots.acquire(blocking=False):
             try:
-                request.sendall(b"HTTP/1.0 503 Service Unavailable\r
-Connection: close\r
-Content-Length: 0\r
-\r
-")
+                request.sendall(b"HTTP/1.0 503 Service Unavailable\\r\\nConnection: close\\r\\nContent-Length: 0\\r\\n\\r\\n")
             except OSError:
                 pass
             finally:
@@ -226,7 +222,7 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                 self._send(200, {"answer": answer, "model": getattr(local_ai.model, "model", "local")})
                 return
             if path == "/v1/ai/memory":
-                if token is None or user_verifier(token) is None:
+                if token is None or safe_user_verifier(token) is None:
                     self._send(401, {"error": "identity_invalid"})
                     return
                 request = self._body()
