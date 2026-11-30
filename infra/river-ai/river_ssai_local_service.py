@@ -141,7 +141,8 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                 return
             if path == "/v1/ai/memory/search":
                 token = self._bearer()
-                if token is None or safe_user_verifier(token) is None:
+                subject = safe_user_verifier(token) if token is not None else None
+                if subject is None:
                     self._send(401, {"error": "identity_invalid"})
                     return
                 if memory is None:
@@ -160,7 +161,7 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                     self._send(400, {"error": "query_invalid"})
                     return
                 try:
-                    results = memory.search(query, limit=8)
+                    results = memory.search(subject, query, limit=8)
                 except Exception as exc:
                     print(f"RiverSSAI memory search failed: {type(exc).__name__}", file=sys.stderr, flush=True)
                     self._send(503, {"error": "memory_unavailable"})
@@ -197,7 +198,8 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                 return
             token = self._bearer()
             if path == "/v1/ai/ask":
-                if token is None or safe_user_verifier(token) is None:
+                subject = safe_user_verifier(token) if token is not None else None
+                if subject is None:
                     self._send(401, {"error": "identity_invalid"})
                     return
                 request = self._body(MAX_AI_REQUEST_BYTES)
@@ -213,7 +215,7 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                     self._send(503, {"error": "local_ai_not_configured"})
                     return
                 try:
-                    answer = local_ai.ask(question, system=system)
+                    answer = local_ai.ask(subject, question, system=system)
                 except Exception as exc:
                     # Keep HTTP responses generic; log only exception class for local diagnosis.
                     print(f"RiverSSAI local AI request failed: {type(exc).__name__}", file=sys.stderr, flush=True)
@@ -222,7 +224,8 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                 self._send(200, {"answer": answer, "model": getattr(local_ai.model, "model", "local")})
                 return
             if path == "/v1/ai/memory":
-                if token is None or safe_user_verifier(token) is None:
+                subject = safe_user_verifier(token) if token is not None else None
+                if subject is None:
                     self._send(401, {"error": "identity_invalid"})
                     return
                 request = self._body()
@@ -233,7 +236,7 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                     self._send(503, {"error": "memory_not_configured"})
                     return
                 try:
-                    mid = memory.save(request["content"], request["tags"])
+                    mid = memory.save(subject, request["content"], request["tags"])
                 except (TypeError, ValueError):
                     self._send(400, {"error": "memory_invalid"})
                     return
