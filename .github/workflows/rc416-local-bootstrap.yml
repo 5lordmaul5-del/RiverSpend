@@ -94,3 +94,5 @@ jobs:
 
       - name: Test RC483 persistent memory restart and isolation
         run: python3 -m unittest discover -s infra/river-ai -p test_rc483_memory_restart.py
+      - name: Test RC484 memory validation and idempotence
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc484_memory_validation.py
