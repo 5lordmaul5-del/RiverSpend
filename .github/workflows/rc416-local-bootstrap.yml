@@ -63,6 +63,8 @@ jobs:
         run: python3 -m unittest discover -s infra/river-ai -p test_rc457_gitignore_safety.py
       - name: Verify runtime safety guard contract (RC458)
         run: python3 -m unittest discover -s infra/river-ai -p test_rc458_runtime_guard_contract.py
+      - name: Test RiverSSAI start guide contract
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc416_start_guide.py
       - name: Test local bootstrap
         run: python3 -m unittest discover -s infra/river-ai -p test_rc416_bootstrap.py
       - name: Test runtime task, worker, persistence, restart and HTTP process
