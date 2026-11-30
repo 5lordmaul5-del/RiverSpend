@@ -25,3 +25,9 @@ Purpose: stop fragmenting delivery into endless RC micro-increments. RC labels r
 ## Consolidated gate update (development branch)
 - The consolidated local gate now includes a loopback HTTP boundary hardening batch covering duplicate JSON keys, non-finite JSON constants, invalid identity, transfer-encoding rejection, oversized task payload rejection, loopback binding restrictions, and worker-slot limits.
 - These are authored tests, not evidence of execution. Phase closure still requires the gate to run successfully and the Android/local model smoke to be exercised on a real device or host.
+
+
+## Consolidated gate repair (latest)
+- The validation shell script was rewritten with proper line breaks after source inspection found a literal `\\n` sequence that would have prevented the intended final security-test commands from being parsed as separate shell lines.
+- Workflow now includes `bash -n` syntax validation before executing the consolidated gate.
+- This repair is committed but still awaits CI execution evidence; no phase is marked closed based on source inspection alone.
