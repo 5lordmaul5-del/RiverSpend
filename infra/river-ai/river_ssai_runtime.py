@@ -71,12 +71,13 @@ def main():
     memory_path = Path(os.environ.get('RIVERSSAI_MEMORY_DB', str(db_path.with_suffix('.memory.sqlite3')))).resolve()
     memory = RiverMemory(str(memory_path))
     model = LocalModel(timeout=float(os.environ.get('RIVERSSAI_MODEL_TIMEOUT', '60')))
-    local_ai = RiverBrain(model, memory)
     class OwnerScopedLocalAI:
+        def __init__(self, model, memory):
+            self.model, self.memory = model, memory
         def ask(self, owner, question, system=None):
-            brain = RiverBrain(model, memory, system_prompt=system)
+            brain = RiverBrain(self.model, self.memory, system_prompt=system)
             return brain.ask(owner, question)
-    local_ai = OwnerScopedLocalAI()
+    local_ai = OwnerScopedLocalAI(model, memory)
     server = create_server(intake, worker, verifier.verify_user, host=host, port=port,
                            max_workers=8, request_timeout=60.0, local_ai=local_ai, memory=memory)
 
