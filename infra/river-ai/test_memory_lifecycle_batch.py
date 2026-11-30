@@ -1,0 +1,22 @@
+"""Consolidated memory lifecycle regression suite."""
+import tempfile,unittest
+from pathlib import Path
+from river_memory_owner import RiverMemory
+
+class MemoryLifecycleBatch(unittest.TestCase):
+ def test_search_update_delete_and_retention(self):
+  with tempfile.TemporaryDirectory() as d:
+   m=RiverMemory(str(Path(d)/"db.sqlite"),retention_per_owner=2)
+   a=m.save("a","alpha topic","one")
+   m.save("a","beta topic","two")
+   m.save("a","gamma topic","three")
+   self.assertEqual(len(m.export_owner("a")),2)
+   self.assertEqual(m.search("a","gamma" )[0]["content"],"gamma topic")
+   rows=m.export_owner("a"); target=rows[0]["id"]
+   self.assertTrue(m.update("a",target,"updated gamma","edited"))
+   self.assertTrue(m.search("a","updated")[0]["content"],"updated gamma")
+   self.assertTrue(m.delete("a",target))
+   self.assertFalse(m.delete("a",target))
+   self.assertEqual(len(m.export_owner("a")),1)
+   self.assertEqual(m.export_owner("b"),[])
+if __name__=="__main__": unittest.main()
