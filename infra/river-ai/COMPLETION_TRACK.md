@@ -31,3 +31,8 @@ Purpose: stop fragmenting delivery into endless RC micro-increments. RC labels r
 - The validation shell script was rewritten with proper line breaks after source inspection found a literal `\\n` sequence that would have prevented the intended final security-test commands from being parsed as separate shell lines.
 - Workflow now includes `bash -n` syntax validation before executing the consolidated gate.
 - This repair is committed but still awaits CI execution evidence; no phase is marked closed based on source inspection alone.
+
+
+## Memory search boundary refinement
+- Memory search HTTP endpoint now rejects duplicate `q` parameters and unexpected query parameters rather than accepting ambiguous input.
+- Regression checks were added to the hardening batch. Execution remains pending verified CI/runtime evidence.
