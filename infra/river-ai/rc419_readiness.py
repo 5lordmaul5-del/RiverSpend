@@ -14,7 +14,7 @@ def probe(url, timeout=3):
 def main():
     model_url=os.environ.get("RIVERSSAI_MODEL_URL","http://127.0.0.1:11434").rstrip("/")
     model=os.environ.get("RIVERSSAI_MODEL","qwen2.5:3b")
-    backend=os.environ.get("RIVERSSAI_MODEL_BACKEND","llama.cpp" if ":8080" in model_url else "ollama").lower()
+    backend=os.environ.get("RIVERSSAI_MODEL_BACKEND","llama.cpp" if (":8080" in model_url or ":8081" in model_url or model_url.endswith("/v1")) else "ollama").lower()
     runtime=os.environ.get("RIVERSSAI_URL","http://127.0.0.1:8765").rstrip("/")
     checks=[]
     code,data=probe(runtime+"/v1/health")
@@ -24,7 +24,7 @@ def main():
         models=[]
         if code==200 and isinstance(data,dict):
             models=[x.get("id","") for x in data.get("data",[]) if isinstance(x,dict)]
-        present=code==200 and (not model or any(m==model or m.startswith(model+":") for m in models))
+        present=code==200 and (not model or any(m==model or m.startswith(model+":") or model in m for m in models))
         checks.append({"name":"llama.cpp endpoint","ok":code==200,"detail":"reachable" if code==200 else "not reachable"})
     else:
         code,data=probe(model_url+"/api/tags")
