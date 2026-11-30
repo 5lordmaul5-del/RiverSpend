@@ -1,4 +1,4 @@
-import json,os,subprocess,sys,threading,unittest
+import json,os,subprocess,sys,threading,unittest,urllib.parse
 from http.server import BaseHTTPRequestHandler,HTTPServer
 from pathlib import Path
 SCRIPT=Path(__file__).resolve().parent/"rc421_live_smoke.py"
@@ -6,7 +6,7 @@ SCRIPT=Path(__file__).resolve().parent/"rc421_live_smoke.py"
 class SmokeTests(unittest.TestCase):
     def setUp(self):
         self.calls=[]
-        calls=self.calls
+        calls=self.calls; memories=[]
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
                 if self.path=="/v1/health":
@@ -17,7 +17,7 @@ class SmokeTests(unittest.TestCase):
                 if self.path=="/v1/ai/ask":
                     question=body.get("question","")
                     data={"answer":"mock model response","model":"fake"}
-                elif self.path=="/v1/ai/memory":data={"saved":True,"id":1}
+                elif self.path=="/v1/ai/memory":\n                    memories.append(body.get("content",""));data={"saved":True,"id":1}
                 else:self.send_error(404);return
                 raw=json.dumps(data).encode();self.send_response(200 if self.path.endswith("/ask") else 201);self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
             def log_message(self,*a):pass
