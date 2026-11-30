@@ -12,9 +12,12 @@ class FakeWorker:
     def get_result(self, *a): return None
     def run_once(self, *a): return {"status": "denied"}
 
+class FakeMemory:
+    def search(self, query, limit=8): return [{"query": query, "limit": limit}]
+
 class Tests(unittest.TestCase):
     def setUp(self):
-        self.server = create_server(FakeIntake(), FakeWorker(), lambda t: "owner" if t == "valid" else None, port=0)
+        self.server = create_server(FakeIntake(), FakeWorker(), lambda t: "owner" if t == "valid" else None, port=0, memory=FakeMemory())
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.base = "http://127.0.0.1:%s" % self.server.server_port
@@ -44,6 +47,18 @@ class Tests(unittest.TestCase):
     def test_oversized_task_body_rejected(self):
         body = json.dumps({"capability":"echo","summary":"x","payload":{"blob":"x"*20000},"request_key":"k"}).encode()
         code, _ = self.request("/v1/tasks", body, {"Authorization":"Bearer valid"})
+        self.assertEqual(code, 400)
+    def test_duplicate_memory_search_q_rejected(self):
+        req = urllib.request.Request(self.base + "/v1/ai/memory/search?q=first&q=second", headers={"Authorization":"Bearer valid"})
+        try:
+            with urllib.request.urlopen(req, timeout=3) as r: code = r.status
+        except urllib.error.HTTPError as e: code = e.code
+        self.assertEqual(code, 400)
+    def test_memory_search_unknown_parameter_rejected(self):
+        req = urllib.request.Request(self.base + "/v1/ai/memory/search?q=first&limit=100", headers={"Authorization":"Bearer valid"})
+        try:
+            with urllib.request.urlopen(req, timeout=3) as r: code = r.status
+        except urllib.error.HTTPError as e: code = e.code
         self.assertEqual(code, 400)
     def test_invalid_bind_and_worker_limits(self):
         with self.assertRaises(ValueError): create_server(FakeIntake(), FakeWorker(), lambda t:"owner", host="0.0.0.0")
