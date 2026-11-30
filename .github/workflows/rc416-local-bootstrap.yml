@@ -15,6 +15,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Check RC465 live smoke launcher shell syntax
         run: bash -n nova-smoke.sh
+      - name: Test RC467/RC468 ecosystem request contract
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc467_ecosystem_contract.py
       - name: Test RC465 live smoke launcher contract
         run: python3 -m unittest discover -s infra/river-ai -p test_rc465_nova_smoke_launcher.py
       - name: Test RC464 launcher newline regression
