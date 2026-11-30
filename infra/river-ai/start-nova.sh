@@ -23,7 +23,7 @@ MODEL_URL="${RIVERSSAI_MODEL_URL:-http://127.0.0.1:11434}"
 MODEL="${RIVERSSAI_MODEL:-qwen2.5:3b}"
 BACKEND="${RIVERSSAI_MODEL_BACKEND:-}"
 if [[ -z "$BACKEND" ]]; then
-  if [[ "$MODEL_URL" == *":8080"* ]]; then BACKEND="llama.cpp"; else BACKEND="ollama"; fi
+  if [[ "$MODEL_URL" == *":8080"* || "$MODEL_URL" == *":8081"* || "$MODEL_URL" == *"/v1" ]]; then BACKEND="llama.cpp"; else BACKEND="ollama"; fi
 fi
 export RIVERSSAI_MODEL_BACKEND="$BACKEND"
 
@@ -77,7 +77,7 @@ import json,sys,urllib.request
 try:
  d=json.loads(urllib.request.urlopen(sys.argv[1].rstrip('/')+'/v1/models',timeout=3).read())
  names=[x.get('id','') for x in d.get('data',[]) if isinstance(x,dict)]
- sys.exit(0 if not sys.argv[2] or sys.argv[2] in names else 1)
+ sys.exit(0 if not sys.argv[2] or any(n==sys.argv[2] or n.startswith(sys.argv[2]+":") for n in names) else 1)
 except Exception:sys.exit(1)
 PY
   then
