@@ -1,7 +1,7 @@
 """Single-command local RiverSSAI runtime assembly (synthetic allowlisted tasks only).
 
-Requires externally issued HS256 user and worker JWTs; no token minting, provider,
-production deployment, or real-effect task execution is implemented here.
+Local development bootstrap supplies short-lived synthetic HS256 identities. This
+runtime is loopback-only and does not implement production or real-effect tasks.
 """
 from __future__ import annotations
 
