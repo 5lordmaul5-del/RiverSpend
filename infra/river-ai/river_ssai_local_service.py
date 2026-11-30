@@ -79,6 +79,13 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
             self.end_headers()
             self.wfile.write(raw)
 
+        def _verify_user(self, token):
+            try:
+                return user_verifier(token)
+            except Exception as exc:
+                print(f"RiverSSAI identity verification failed: {type(exc).__name__}", file=sys.stderr, flush=True)
+                return None
+
         def _bearer(self):
             values = self.headers.get_all("Authorization", [])
             if len(values) != 1:
@@ -134,7 +141,7 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                 return
             if path == "/v1/ai/memory/search":
                 token = self._bearer()
-                if token is None or user_verifier(token) is None:
+                if token is None or self._verify_user(token) is None:
                     self._send(401, {"error": "identity_invalid"})
                     return
                 if memory is None:
@@ -152,7 +159,12 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                 if not query.strip() or len(query) > 1000:
                     self._send(400, {"error": "query_invalid"})
                     return
-                results = memory.search(query, limit=8)
+                try:
+                    results = memory.search(query, limit=8)
+                except Exception as exc:
+                    print(f"RiverSSAI memory search failed: {type(exc).__name__}", file=sys.stderr, flush=True)
+                    self._send(503, {"error": "memory_unavailable"})
+                    return
                 self._send(200, {"results": results})
                 return
             parts = path.split("/")
@@ -224,6 +236,10 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
                     mid = memory.save(request["content"], request["tags"])
                 except (TypeError, ValueError):
                     self._send(400, {"error": "memory_invalid"})
+                    return
+                except Exception as exc:
+                    print(f"RiverSSAI memory save failed: {type(exc).__name__}", file=sys.stderr, flush=True)
+                    self._send(503, {"error": "memory_unavailable"})
                     return
                 self._send(201, {"id": mid, "saved": True})
                 return
