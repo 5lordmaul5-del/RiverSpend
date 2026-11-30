@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { readRiverCart, writeRiverCart, updateRiverCartQuantity, removeRiverCartItem, riverCartSubtotal } from '../lib/river-cart.mjs';
+import { readRiverCart, writeRiverCart, updateRiverCartQuantity, removeRiverCartItem, riverCartSubtotal, canIncreaseRiverCartItem } from '../lib/river-cart.mjs';
 
 export default function Carrello() {
   const [items, setItems] = useState([]);
@@ -68,7 +68,7 @@ export default function Carrello() {
                       <div className="mt-3 flex items-center gap-3">
                         <button type="button" aria-label="Diminuisci quantità" disabled={item.quantity <= 1} onClick={() => changeQuantity(item, -1)} className="rounded-lg border px-3 py-2 text-lg font-black disabled:opacity-40">−</button>
                         <span className="min-w-8 text-center font-black">{item.quantity}</span>
-                        <button type="button" aria-label="Aumenta quantità" disabled={Number(item.stock) > 0 && item.quantity >= Number(item.stock)} onClick={() => changeQuantity(item, 1)} className="rounded-lg border px-3 py-2 text-lg font-black disabled:opacity-40">+</button>
+                        <button type="button" aria-label="Aumenta quantità" disabled={!canIncreaseRiverCartItem(item)} onClick={() => changeQuantity(item, 1)} className="rounded-lg border px-3 py-2 text-lg font-black disabled:opacity-40">+</button>
                       </div>
                       <p className="mt-2 font-black text-teal-700">Subtotale: € {(Number(item.price || 0) * item.quantity).toFixed(2)}</p>
                       <button type="button" onClick={() => remove(item)} className="mt-3 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700">Rimuovi</button>
