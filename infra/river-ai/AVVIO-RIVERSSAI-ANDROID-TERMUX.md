@@ -23,7 +23,7 @@ Guida pratica alla prima accensione locale. Non richiede Vercel, Supabase o cred
 Prima dell'avvio, puoi eseguire un controllo rapido dei binari, memoria disponibile e endpoint loopback:
 
 ```bash
-bash termux-preflight.sh
+bash infra/river-ai/termux-preflight.sh
 ```
 
 Il controllo include llama.cpp sulle porte 8080/8081 e l'health RiverSSAI sulla 8765. Non installa nulla e non modifica configurazioni.
