@@ -1,4 +1,4 @@
-"""Small offline contract checks for RC467. No external services or user data."""
+"""Offline contract checks for RC467/RC468; no external services or user data."""
 import json
 from pathlib import Path
 import unittest
@@ -18,17 +18,19 @@ class EcosystemContractTests(unittest.TestCase):
             "module", "action", "request_id", "consent", "mode"
         })
 
-    def test_module_and_mode_allowlists(self):
-        self.assertEqual(self.schema["properties"]["module"]["enum"],
-            ["signals", "shop", "delivery", "fidelity", "video", "games", "cloud", "other"])
+    def test_allowlists_include_rsi_and_ultron(self):
+        modules = self.schema["properties"]["module"]["enum"]
+        self.assertEqual(modules, [
+            "signals", "shop", "delivery", "fidelity", "video", "games",
+            "cloud", "intelligence", "operations", "geo_intelligence",
+            "logistics", "training", "ultron", "other"
+        ])
         self.assertEqual(self.schema["properties"]["mode"]["enum"],
             ["read_only", "suggestion"])
 
     def test_contract_does_not_accept_content_or_plaintext_fields(self):
-        self.assertNotIn("body", self.schema["properties"])
-        self.assertNotIn("message", self.schema["properties"])
-        self.assertNotIn("plaintext", self.schema["properties"])
-        self.assertNotIn("attachment", self.schema["properties"])
+        for forbidden in ("body", "message", "plaintext", "attachment", "command"):
+            self.assertNotIn(forbidden, self.schema["properties"])
 
     def test_metadata_is_bounded(self):
         self.assertEqual(self.schema["properties"]["metadata"]["type"], "object")
