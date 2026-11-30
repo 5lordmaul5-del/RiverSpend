@@ -1,6 +1,7 @@
 """Owner-scoped persistent memory with CRUD, export and bounded retention."""
 from __future__ import annotations
 import sqlite3
+import os
 from pathlib import Path
 from contextlib import contextmanager
 
@@ -15,6 +16,10 @@ class RiverMemory:
             db.execute("CREATE TABLE IF NOT EXISTS river_memory(id INTEGER PRIMARY KEY, owner TEXT NOT NULL, content TEXT NOT NULL, tags TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL DEFAULT (unixepoch()), UNIQUE(owner,content))")
             db.execute("CREATE INDEX IF NOT EXISTS river_memory_owner_id ON river_memory(owner,id)")
             db.commit()
+        try:
+            os.chmod(self.path, 0o600)
+        except OSError:
+            pass
     @contextmanager
     def _db(self):
         db=sqlite3.connect(self.path,timeout=10)
