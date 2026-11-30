@@ -14,6 +14,9 @@ class FakeWorker:
 
 class FakeMemory:
     def search(self, query, limit=8): return [{"query": query, "limit": limit}]
+class BrokenMemory:
+    def search(self, *a, **k): raise RuntimeError("private backend detail")
+    def save(self, *a, **k): raise RuntimeError("private backend detail")
 
 class Tests(unittest.TestCase):
     def setUp(self):
@@ -60,6 +63,23 @@ class Tests(unittest.TestCase):
             with urllib.request.urlopen(req, timeout=3) as r: code = r.status
         except urllib.error.HTTPError as e: code = e.code
         self.assertEqual(code, 400)
+    def test_memory_backend_exception_returns_generic_503(self):
+        server = create_server(FakeIntake(), FakeWorker(), lambda t:"owner", port=0, memory=BrokenMemory())
+        thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
+        base = "http://127.0.0.1:%s" % server.server_port
+        try:
+            req = urllib.request.Request(base+"/v1/ai/memory/search?q=test", headers={"Authorization":"Bearer valid"})
+            try:
+                with urllib.request.urlopen(req,timeout=3) as r: code=r.status; body=r.read()
+            except urllib.error.HTTPError as e: code=e.code; body=e.read()
+            self.assertEqual(code,503); self.assertNotIn(b"private backend detail",body)
+            req=urllib.request.Request(base+"/v1/ai/memory",data=b'{"content":"x","tags":[]}',headers={"Authorization":"Bearer valid","Content-Type":"application/json"},method="POST")
+            try:
+                with urllib.request.urlopen(req,timeout=3) as r: code=r.status; body=r.read()
+            except urllib.error.HTTPError as e: code=e.code; body=e.read()
+            self.assertEqual(code,503); self.assertNotIn(b"private backend detail",body)
+        finally:
+            server.shutdown(); server.server_close(); thread.join()
     def test_invalid_bind_and_worker_limits(self):
         with self.assertRaises(ValueError): create_server(FakeIntake(), FakeWorker(), lambda t:"owner", host="0.0.0.0")
         with self.assertRaises(ValueError): create_server(FakeIntake(), FakeWorker(), lambda t:"owner", max_workers=0)
