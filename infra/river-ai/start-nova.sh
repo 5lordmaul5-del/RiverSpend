@@ -13,6 +13,17 @@ import sys
 if sys.version_info < (3,11):
     raise SystemExit("RiverSSAI requires Python 3.11+.")
 PY
+# Preserve non-secret model selection from the existing local config across identity refresh.
+if [[ -f .riverssai-dev.env ]]; then
+  set -a
+  source .riverssai-dev.env
+  set +a
+fi
+# Stable defaults can be overridden by environment or the local config.
+export RIVERSSAI_MODEL_BACKEND="${RIVERSSAI_MODEL_BACKEND:-}"
+export RIVERSSAI_MODEL_URL="${RIVERSSAI_MODEL_URL:-http://127.0.0.1:8081}"
+export RIVERSSAI_MODEL="${RIVERSSAI_MODEL:-}"
+
 echo "Refreshing local-only synthetic RiverSSAI identity..."
 python3 bootstrap-local-dev.py
 set -a
