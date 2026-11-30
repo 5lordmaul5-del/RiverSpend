@@ -98,3 +98,5 @@ jobs:
         run: python3 -m unittest discover -s infra/river-ai -p test_rc484_memory_validation.py
       - name: Run consolidated memory lifecycle checks
         run: python3 -m unittest discover -s infra/river-ai -p test_memory_lifecycle_batch.py
+      - name: Run consolidated River Brain memory integration checks
+        run: python3 -m unittest discover -s infra/river-ai -p test_brain_memory_batch.py
