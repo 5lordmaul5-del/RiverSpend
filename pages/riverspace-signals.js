@@ -96,8 +96,12 @@ export default function RiverSpaceSignals() {
       user_id: user.id, caption: statusCaption.trim(), media_path: path, media_type: type
     });
     if (insertError) {
-      if (path) await supabase.storage.from('signals-status-media').remove([path]);
-      setError('Pubblicazione dello stato non riuscita: ' + insertError.message);
+      let cleanupError = null;
+      if (path) {
+        const { error: removeError } = await supabase.storage.from('signals-status-media').remove([path]);
+        cleanupError = removeError;
+      }
+      setError('Pubblicazione dello stato non riuscita: ' + insertError.message + (cleanupError ? ' · Pulizia file fallita: ' + cleanupError.message : ''));
     } else {
       setStatusCaption(''); setStatusFile(null);
       await loadStatuses();
