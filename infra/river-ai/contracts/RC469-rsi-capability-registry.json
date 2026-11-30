@@ -1,0 +1,12 @@
+{
+  "version": "RC469",
+  "purpose": "Bounded capability registry for RSI/ULTRON analysis and resilience support",
+  "modules": [
+    {"id":"source_review","owner":"RSI","capabilities":["source_quality_assessment","corroboration","uncertainty_annotation"],"input_scope":"authorized public or user-provided material","output":"evidence_summary","side_effects":false},
+    {"id":"scenario_analysis","owner":"RS Operations","capabilities":["tabletop_scenarios","risk_register","readiness_review"],"input_scope":"non-sensitive scenario parameters","output":"scenario_report","side_effects":false},
+    {"id":"geo_context","owner":"RS Geo Intelligence","capabilities":["public_map_context","environmental_context","infrastructure_resilience"],"input_scope":"public or authorized geospatial material","output":"context_report","side_effects":false},
+    {"id":"logistics_resilience","owner":"RS Logistics","capabilities":["supply_continuity","resource_planning","transport_resilience"],"input_scope":"aggregated and authorized data","output":"resilience_report","side_effects":false},
+    {"id":"training_review","owner":"RS Training","capabilities":["exercise_design","learning_objectives","after_action_review"],"input_scope":"training scenarios","output":"training_report","side_effects":false}
+  ],
+  "excluded_capabilities":["target_selection","lethal_action","offensive_operations","covert_individual_surveillance","autonomous_weapon_control","credential_or_secret_collection"]
+}
