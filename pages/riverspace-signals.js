@@ -484,7 +484,18 @@ export default function RiverSpaceSignals() {
         const { error: finishError } = await supabase.from('rs_chat_messages').update({
           attachment_path: attachmentPath, metadata: { ...messageMetadata, upload_status: 'sent' }
         }).eq('id', inserted.id);
-        if (finishError) setError('File caricato, ma non è stato possibile completare il messaggio: ' + finishError.message);
+        if (finishError) {
+          // The object is uploaded but the message row could not be finalized.
+          // Remove the orphaned object and mark the message as failed where possible.
+          const { error: cleanupError } = await supabase.storage.from('signals-private-media').remove([attachmentPath]);
+          const failureDetail = cleanupError
+            ? finishError.message + ' (pulizia file non riuscita: ' + cleanupError.message + ')'
+            : finishError.message;
+          await supabase.from('rs_chat_messages').update({
+            metadata: { ...messageMetadata, upload_status: 'failed', upload_error: failureDetail }
+          }).eq('id', inserted.id);
+          setError('Allegato non completato: ' + failureDetail);
+        }
       }
     }
     setBusy(false); setUploading(false);
