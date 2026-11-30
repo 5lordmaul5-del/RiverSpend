@@ -4,6 +4,14 @@ from pathlib import Path
 from river_memory_owner import RiverMemory
 
 class MemoryLifecycleBatch(unittest.TestCase):
+ def test_existing_database_permissions_are_restricted(self):
+  if os.name!="posix": return
+  with tempfile.TemporaryDirectory() as d:
+   dbpath=Path(d)/"existing.sqlite"
+   dbpath.touch()
+   os.chmod(dbpath,0o644)
+   RiverMemory(str(dbpath))
+   self.assertEqual(stat.S_IMODE(dbpath.stat().st_mode),0o600)
  def test_search_update_delete_and_retention(self):
   with tempfile.TemporaryDirectory() as d:
    dbpath=Path(d)/"db.sqlite"
