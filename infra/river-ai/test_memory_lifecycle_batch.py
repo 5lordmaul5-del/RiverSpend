@@ -1,12 +1,12 @@
 """Consolidated memory lifecycle regression suite."""
-import tempfile,unittest
+import tempfile,unittest,os,stat
 from pathlib import Path
 from river_memory_owner import RiverMemory
 
 class MemoryLifecycleBatch(unittest.TestCase):
  def test_search_update_delete_and_retention(self):
   with tempfile.TemporaryDirectory() as d:
-   m=RiverMemory(str(Path(d)/"db.sqlite"),retention_per_owner=2)
+   dbpath=Path(d)/"db.sqlite"\n   m=RiverMemory(str(dbpath),retention_per_owner=2)\n   if os.name=="posix":\n    self.assertEqual(stat.S_IMODE(dbpath.stat().st_mode),0o600)
    a=m.save("a","alpha topic","one")
    m.save("a","beta topic","two")
    m.save("a","gamma topic","three")
