@@ -91,9 +91,9 @@ def main():
         while not stop.is_set():
             try:
                 worker.run_once(worker_token)
-            except Exception:
-                # Avoid exposing tokens or payloads in console output.
-                pass
+            except Exception as exc:
+                # Avoid exposing tokens or payloads; make failures diagnosable.
+                print(f"RiverSSAI local worker iteration failed: {type(exc).__name__}", flush=True)
             stop.wait(0.25)
 
     thread = threading.Thread(target=worker_loop, name="RiverSSAI-local-worker", daemon=True)
