@@ -29,8 +29,10 @@ jobs:
         run: python3 -m unittest discover -s infra/river-ai -p test_rc417_local_ai.py
       - name: Test local readiness diagnostic
         run: python3 -m unittest discover -s infra/river-ai -p test_rc419_readiness.py
-      - name: Test Nova Doctor backend diagnostics
+      - name: Test Nova Doctor backend diagnostics (RC459)
         run: python3 -m unittest discover -s infra/river-ai -p test_rc459_nova_doctor.py
+      - name: Test Nova Doctor diagnostics regression contract (RC454)
+        run: python3 -m unittest discover -s infra/river-ai -p test_rc454_nova_doctor.py
       - name: Test RC421 live smoke helper contract
         run: python3 -m unittest discover -s infra/river-ai -p test_rc421_live_smoke.py
       - name: Compile live smoke helper
