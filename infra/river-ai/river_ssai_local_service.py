@@ -83,6 +83,9 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(raw)
 
@@ -100,7 +103,10 @@ def create_server(intake, worker_core, user_verifier, host="127.0.0.1", port=0, 
 
         def _body(self, max_bytes=MAX_REQUEST_BYTES):
             lengths = self.headers.get_all("Content-Length", [])
+            content_types = self.headers.get_all("Content-Type", [])
             if len(lengths) != 1 or self.headers.get_all("Transfer-Encoding", []):
+                return None
+            if len(content_types) != 1 or content_types[0].split(";", 1)[0].strip().lower() != "application/json":
                 return None
             length = lengths[0]
             if type(length) is not str or not length.isdigit():
