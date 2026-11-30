@@ -12,14 +12,16 @@ class RiverMemory:
         if type(retention_per_owner) is not int or retention_per_owner<1 or retention_per_owner>10000: raise ValueError("invalid retention")
         self.path=str(Path(path).resolve()); self.retention=retention_per_owner
         Path(self.path).parent.mkdir(parents=True,exist_ok=True)
+        # Tighten an existing database before opening it; newly created files are
+        # tightened immediately after initialization. POSIX failures are surfaced.
+        if os.name == "posix" and Path(self.path).exists():
+            os.chmod(self.path, 0o600)
         with self._db() as db:
             db.execute("CREATE TABLE IF NOT EXISTS river_memory(id INTEGER PRIMARY KEY, owner TEXT NOT NULL, content TEXT NOT NULL, tags TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL DEFAULT (unixepoch()), UNIQUE(owner,content))")
             db.execute("CREATE INDEX IF NOT EXISTS river_memory_owner_id ON river_memory(owner,id)")
             db.commit()
-        try:
+        if os.name == "posix":
             os.chmod(self.path, 0o600)
-        except OSError:
-            pass
     @contextmanager
     def _db(self):
         db=sqlite3.connect(self.path,timeout=10)
