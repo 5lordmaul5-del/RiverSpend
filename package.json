@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
-    "build": "next build"
+    "build": "next build",
+    "start": "next start --hostname 0.0.0.0"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
