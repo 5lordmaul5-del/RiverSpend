@@ -70,3 +70,10 @@ const caddyfile = await readFile(path.join(root, "Caddyfile"), "utf8");
 test("Caddy perimeter emits defensive browser security headers", () => {
   for (const directive of ["X-Content-Type-Options nosniff", "X-Frame-Options DENY", "Referrer-Policy no-referrer", 'Permissions-Policy "camera=(), microphone=(), geolocation=()"', "-Server"]) assert.ok(caddyfile.includes(directive), "missing Caddy header directive: " + directive);
 });
+
+
+test("API temporary filesystem is bounded, non-executable and owned by its runtime UID", () => {
+  const api = block("rivercloud-api");
+  assert.match(api, /tmpfs:\n\s+- \/tmp:rw,noexec,nosuid,size=16m,mode=700,uid=1000,gid=1000/);
+  assert.doesNotMatch(api, /tmpfs:\n\s+- \/tmp\s*$/m);
+});
