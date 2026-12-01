@@ -14,6 +14,7 @@ test("RC-148 disposable worker smoke enforces network, filesystem and resource l
   assert.match(script, /process\.getuid\(\)!==1000/);
   assert.match(script, /networkInterfaces\(\)/);
   assert.match(script, /worker-sandbox-smoke-ok/);
+  assert.match(script, /image="\\$\\{1:-rivercloud-api:ci\\}"/);
   assert.doesNotMatch(script, /docker\.sock|--volume|(^|\s)-v\s/);
 });
 
