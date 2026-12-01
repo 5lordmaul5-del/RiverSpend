@@ -61,6 +61,7 @@ jobs:
             -e RIVERCLOUD_API_HOST=127.0.0.1 \
             -e RIVERCLOUD_API_PORT=8788 \
             -e RIVERCLOUD_TRUSTED_PROXY_IP=127.0.0.1 \
+            -e RIVERCLOUD_ACTOR_ISSUER=https://issuer.example.test \
             -e RIVERCLOUD_ACTOR_PSEUDONYM_SECRET=rivercloud-smoke-actor-secret-32-bytes \
             -e RIVERCLOUD_QUEUE_DIR=/data/state.json \
             rivercloud-api:ci
