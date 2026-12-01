@@ -30,6 +30,6 @@ test("RC-160 accepts Map using intrinsic iterator and rejects malformed maps", (
   Object.defineProperty(nonEnumerable, "operator", { value: "operator", enumerable: false });
   assert.throws(() => validateGroupRoleMap(nonEnumerable), /invalid_group_role_map/);
   assert.throws(() => validateGroupRoleMap({ operator: "root" }), /invalid_group_role_map/);
-  assert.throws(() => validateGroupRoleMap({ "\\n": "operator" }), /invalid_group_role_map/);
+  assert.throws(() => validateGroupRoleMap({ [String.fromCharCode(10)]: "operator" }), /invalid_group_role_map/);
   assert.throws(() => validateGroupRoleMap(Object.fromEntries(Array.from({ length: 101 }, (_, i) => ["g" + i, "viewer"]))), /invalid_group_role_map/);
 });
