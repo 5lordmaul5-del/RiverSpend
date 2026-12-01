@@ -22,3 +22,9 @@ test('conversation list loading pages active membership rows past the Supabase d
   assert.match(loader,/rows\.sort\(/);
   assert.match(loader,/setConversations\(rows\)/);
 });
+
+
+test('ENIGMA remains direct-chat scoped and groups fail closed with explicit notice',()=>{
+  assert.match(page,/activeConversation\?\.conversation_type !== 'group' && isEnigmaConsentActive\(enigmaConsents, active, user\?\.id, otherId\)/);
+  assert.match(page,/ENIGMA multi-dispositivo per gruppi non è ancora implementato/);
+});
