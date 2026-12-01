@@ -54,7 +54,8 @@ export default async function handler(req, res) {
   // Remove expired entries to prevent the per-instance throttle map growing indefinitely.
   for (const [userId, timestamp] of recentRequests) {
     if (now - timestamp > 10 * 60 * 1000) recentRequests.delete(userId);
-  }\n  recentRequests.set(data.user.id, now);
+  }
+  recentRequests.set(data.user.id, now);
 
   const messages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-MAX_HISTORY) : [];
   const safeMessages = messages
