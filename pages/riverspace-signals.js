@@ -73,8 +73,8 @@ export default function RiverSpaceSignals() {
     ? (activeConversation.participant_one === user?.id ? activeConversation.participant_two : activeConversation.participant_one)
     : '';
   const otherProfile = profiles.find(p => p.id === otherId);
-  const enigmaActive = isEnigmaConsentActive(enigmaConsents, active, user?.id, otherId);
-  const myEnigmaConsent = isEnigmaConsentActive(enigmaConsents, active, user?.id);
+  const enigmaActive = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id, otherId);
+  const myEnigmaConsent = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id);
 
   const loadStatuses = useCallback(async () => {
     const { data, error: e } = await supabase.from('rs_chat_statuses')
@@ -573,6 +573,7 @@ export default function RiverSpaceSignals() {
 
   async function enableEnigma() {
     if (!user || !active || enigmaBusy) return;
+    if (activeConversation?.conversation_type === 'group') { setNotice('ENIGMA multi-dispositivo per gruppi non è ancora implementato. I messaggi di questo gruppo non vengono cifrati ENIGMA.'); return; }
     setEnigmaBusy(true); setError('');
     try {
       const device = deviceInfo || await ensureEnigmaDevice(supabase, user.id);
@@ -591,6 +592,7 @@ export default function RiverSpaceSignals() {
 
   async function disableEnigma() {
     if (!user || !active || enigmaBusy) return;
+    if (activeConversation?.conversation_type === 'group') { setNotice('ENIGMA non è attivo nelle chat di gruppo.'); return; }
     setEnigmaBusy(true); setError('');
     const { error: revokeError } = await supabase.from('rs_chat_enigma_consents').update({ revoked_at: new Date().toISOString() })
       .eq('conversation_id', active).eq('user_id', user.id);
