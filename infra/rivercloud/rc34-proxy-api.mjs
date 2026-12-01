@@ -38,13 +38,24 @@ function validateGroupRoleMap(input) {
   return map;
 }
 
+function rawHeaderCount(req, name) {
+  const raw = req.rawHeaders;
+  if (!Array.isArray(raw)) return 0;
+  let count = 0;
+  for (let i = 0; i < raw.length; i += 2) {
+    if (typeof raw[i] === "string" && raw[i].toLowerCase() === name) count++;
+  }
+  return count;
+}
+
 function actorFromHeaders(req, groupRoleMap) {
+  if (rawHeaderCount(req, "x-forwarded-user") !== 1 || rawHeaderCount(req, "x-forwarded-groups") !== 1) return null;
   const user = req.headers["x-forwarded-user"];
   const rawGroups = req.headers["x-forwarded-groups"];
-  if (typeof user !== "string" || !user.trim() || user.length > MAX_USER_LENGTH || /[\r\n\0]/.test(user)) return null;
+  if (typeof user !== "string" || !user.trim() || user.length > MAX_USER_LENGTH || /[\r\n\0,]/.test(user)) return null;
   if (typeof rawGroups !== "string" || !rawGroups.trim() || rawGroups.length > MAX_GROUP_HEADER || /[\r\n\0]/.test(rawGroups)) return null;
   const groups = rawGroups.split(",").map(g => g.trim()).filter(Boolean);
-  if (!groups.length || groups.length > MAX_GROUPS || groups.some(g => g.length > MAX_GROUP_LENGTH || /[\r\n\0]/.test(g))) return null;
+  if (!groups.length || groups.length > MAX_GROUPS || new Set(groups).size !== groups.length || groups.some(g => g.length > MAX_GROUP_LENGTH || /[\r\n\0]/.test(g))) return null;
   const roles = [...new Set(groups.map(g => groupRoleMap.get(g)).filter(Boolean))];
   return { subject: user.trim(), roles, groups };
 }
