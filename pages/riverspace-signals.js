@@ -47,6 +47,10 @@ export default function RiverSpaceSignals() {
   const [groupSearchResults, setGroupSearchResults] = useState([]);
   const [groupSelectedIds, setGroupSelectedIds] = useState([]);
   const [groupSearchBusy, setGroupSearchBusy] = useState(false);
+  const [groupManageOpen, setGroupManageOpen] = useState(false);
+  const [groupManageMembers, setGroupManageMembers] = useState([]);
+  const [groupManageBusy, setGroupManageBusy] = useState(false);
+  const [groupRosterSearch, setGroupRosterSearch] = useState('');
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantMessages, setAssistantMessages] = useState([]);
   const [assistantDraft, setAssistantDraft] = useState('');
@@ -117,21 +121,16 @@ export default function RiverSpaceSignals() {
     setProfiles(data || []);
   }, []);
   useEffect(() => {
-    if (!groupDialogOpen || !user) { setGroupSearchResults([]); return; }
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
-      setGroupSearchBusy(true);
-      let query = supabase.from('profiles').select('id,display_name').neq('id', user.id).order('display_name').range(0,99);
-      if (groupMemberSearch.trim()) query = query.ilike('display_name', '%' + groupMemberSearch.trim() + '%');
-      const { data, error: searchError } = await query;
-      if (!cancelled) {
-        if (searchError) setError('Ricerca membri non riuscita: ' + searchError.message);
-        else setGroupSearchResults(data || []);
-        setGroupSearchBusy(false);
-      }
-    }, 250);
-    return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [groupDialogOpen, user, groupMemberSearch]);
+    if ((!groupDialogOpen && !groupManageOpen) || !user) { setGroupSearchResults([]); return; }
+    setGroupSearchBusy(true);
+    const activeGroupMemberIds = new Set(groupManageMembers.filter(m => !m.left_at).map(m => m.user_id));
+    const matches = profiles.filter(p => p.id !== user.id &&
+      (p.display_name || 'Membro RiverSpend').toLowerCase().includes(groupMemberSearch.trim().toLowerCase()) &&
+      (!groupManageOpen || !activeGroupMemberIds.has(p.id))
+    ).slice(0,100);
+    setGroupSearchResults(matches);
+    setGroupSearchBusy(false);
+  }, [groupDialogOpen, groupManageOpen, user, groupMemberSearch, profiles, groupManageMembers]);
 
 
   const loadConversations = useCallback(async (uid) => {
@@ -441,6 +440,86 @@ export default function RiverSpaceSignals() {
       setActive(conversationId);
     } catch (e) { setError(e.message || 'Creazione chat non riuscita.'); }
     finally { setBusy(false); }
+  }
+
+  async function loadGroupMembers(conversationId) {
+    if (!conversationId) return;
+    let memberships = [], offset = 0;
+    for (;;) {
+      const { data, error: memberError } = await supabase.from('rs_chat_conversation_members')
+        .select('user_id,member_role,joined_at,left_at').eq('conversation_id', conversationId).is('left_at', null)
+        .order('joined_at', { ascending: true }).range(offset, offset + 999);
+      if (memberError) throw memberError;
+      memberships = memberships.concat(data || []);
+      if (!data || data.length < 1000) break;
+      offset += 1000;
+    }
+    const ids = memberships.map(m => m.user_id);
+    const profileRows = [];
+    for (let i=0;i<ids.length;i+=500) {
+      const batch = ids.slice(i,i+500);
+      if (!batch.length) continue;
+      const { data, error: profileError } = await supabase.from('profiles').select('id,display_name').in('id', batch);
+      if (profileError) throw profileError;
+      profileRows.push(...(data || []));
+    }
+    const names = new Map(profileRows.map(p => [p.id,p.display_name]));
+    setGroupManageMembers(memberships.map(m => ({ ...m, display_name: names.get(m.user_id) || 'Membro RiverSpend' })));
+  }
+
+  async function openGroupManagement() {
+    if (!activeConversation || activeConversation.conversation_type !== 'group') return;
+    setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupRosterSearch('');
+    setGroupManageBusy(true); setGroupManageOpen(true); setError('');
+    try { await loadGroupMembers(activeConversation.id); }
+    catch (e) { setError('Caricamento membri gruppo non riuscito: ' + (e.message || 'errore')); }
+    finally { setGroupManageBusy(false); }
+  }
+
+  async function addGroupMembers() {
+    if (!active || !groupSelectedIds.length || groupManageBusy) return;
+    setGroupManageBusy(true); setError('');
+    try {
+      const { error: rpcError } = await supabase.rpc('signals_group_add_members', { p_conversation_id: active, p_member_ids: groupSelectedIds });
+      if (rpcError) throw rpcError;
+      setNotice('Membri aggiunti al gruppo.'); setGroupSelectedIds([]); setGroupMemberSearch('');
+      await Promise.all([loadGroupMembers(active),loadConversations(user.id)]);
+    } catch (e) { setError('Aggiunta membri non riuscita: ' + (e.message || 'errore')); }
+    finally { setGroupManageBusy(false); }
+  }
+
+  async function removeGroupMember(member) {
+    if (!active || !member?.user_id || member.member_role === 'owner' || !window.confirm('Rimuovere ' + member.display_name + ' dal gruppo?')) return;
+    setGroupManageBusy(true); setError('');
+    try {
+      const { error: rpcError } = await supabase.rpc('signals_group_remove_member', { p_conversation_id: active, p_member_id: member.user_id });
+      if (rpcError) throw rpcError;
+      await Promise.all([loadGroupMembers(active),loadConversations(user.id)]);
+      setNotice('Membro rimosso dal gruppo.');
+    } catch (e) { setError('Rimozione membro non riuscita: ' + (e.message || 'errore')); }
+    finally { setGroupManageBusy(false); }
+  }
+
+  async function setGroupMemberRole(member, role) {
+    if (!active || !member?.user_id || !['admin','member'].includes(role) || !window.confirm('Modificare il ruolo di ' + member.display_name + '?')) return;
+    setGroupManageBusy(true); setError('');
+    try {
+      const { error: rpcError } = await supabase.rpc('signals_group_set_role', { p_conversation_id: active, p_member_id: member.user_id, p_role: role });
+      if (rpcError) throw rpcError;
+      await loadGroupMembers(active); setNotice('Ruolo aggiornato.');
+    } catch (e) { setError('Modifica ruolo non riuscita: ' + (e.message || 'errore')); }
+    finally { setGroupManageBusy(false); }
+  }
+
+  async function leaveGroup() {
+    if (!active || !window.confirm('Vuoi uscire da questo gruppo?')) return;
+    setGroupManageBusy(true); setError('');
+    try {
+      const { error: rpcError } = await supabase.rpc('signals_group_leave', { p_conversation_id: active });
+      if (rpcError) throw rpcError;
+      await loadConversations(user.id); setActive(''); setGroupManageOpen(false); setNotice('Hai lasciato il gruppo.');
+    } catch (e) { setError('Uscita dal gruppo non riuscita: ' + (e.message || 'errore')); }
+    finally { setGroupManageBusy(false); }
   }
 
   async function createSignalsGroup() {
@@ -803,7 +882,8 @@ export default function RiverSpaceSignals() {
                 <div className="relative">
                   <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Altre opzioni" aria-expanded={moreMenuOpen} className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 text-xl text-slate-700">⋮</button>
                   {moreMenuOpen && <div className="absolute right-0 top-11 z-40 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1 text-sm text-slate-800 shadow-2xl">
-                    {[
+                    {activeConversation?.conversation_type === 'group' && <button type="button" onClick={() => { setMoreMenuOpen(false); openGroupManagement(); }} className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left font-semibold hover:bg-teal-50"><span className="text-lg">⚙️</span><span>Gestisci gruppo</span></button>}
+                  {[
                       ['👥','Crea gruppo','__CREATE_GROUP__'],
                       ['📱','Collega un dispositivo','Apri Signals sul secondo dispositivo e completa il collegamento ENIGMA.'],
                       ['🛟','Centro assistenza','Centro assistenza RiverSignals in preparazione.'],
@@ -903,6 +983,41 @@ export default function RiverSpaceSignals() {
           <div className="flex items-center justify-between px-3 pb-2 text-[10px] text-slate-500"><span>Versione Base · risposte AI reali se il provider è configurato</span><Link href="/river-ai" className="font-semibold text-teal-800 underline">RiverSSAI 10.0</Link></div>
         </section>}
         <button type="button" onClick={() => setAssistantOpen(v => !v)} aria-label="Apri RiverSSAI Base" title="RiverSSAI Base" className="grid h-12 w-12 place-items-center rounded-full border-2 border-amber-300 bg-[#073b4c] text-2xl text-white shadow-xl">🤖</button>
+      </div>}
+      {groupManageOpen && activeConversation?.conversation_type === 'group' && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-manage-title">
+        <section className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
+          <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-manage-title" className="font-bold">Gestisci {activeConversation.group_name || 'gruppo'}</h2><button type="button" onClick={() => setGroupManageOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
+          <div className="overflow-y-auto p-4 space-y-3">
+            <div className="text-xs font-semibold text-teal-800">Membri attivi: {groupManageMembers.length}</div>
+            {groupManageBusy && <div className="text-sm text-slate-500">Aggiornamento…</div>}
+            <input value={groupRosterSearch} onChange={e => setGroupRosterSearch(e.target.value)} placeholder="Filtra membri del gruppo…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+            <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200">
+              {groupManageMembers.filter(m => (m.display_name || '').toLowerCase().includes(groupRosterSearch.toLowerCase())).map(m => {
+                const currentRole = groupManageMembers.find(x => x.user_id === user?.id)?.member_role;
+                const canRemove = (currentRole === 'owner' || currentRole === 'admin') && m.member_role !== 'owner' && m.user_id !== user?.id && (currentRole === 'owner' || m.member_role === 'member');
+                return <div key={m.user_id} className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2 last:border-0">
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{m.display_name}{m.user_id === user?.id ? ' (tu)' : ''}</span><span className="text-xs text-slate-500">{m.member_role}</span>
+                  {currentRole === 'owner' && m.member_role !== 'owner' && <select disabled={groupManageBusy} value={m.member_role} onChange={e => setGroupMemberRole(m,e.target.value)} className="rounded-lg border px-2 py-1 text-xs"><option value="member">Membro</option><option value="admin">Admin</option></select>}
+                  {canRemove && <button type="button" disabled={groupManageBusy} onClick={() => removeGroupMember(m)} className="rounded-lg border border-red-200 px-2 py-1 text-xs text-red-700 disabled:opacity-40">Rimuovi</button>}
+                </div>;
+              })}
+              {!groupManageMembers.length && !groupManageBusy && <div className="p-3 text-xs text-slate-500">Nessun membro disponibile.</div>}
+            </div>
+            {(groupManageMembers.find(m => m.user_id === user?.id)?.member_role === 'owner' || groupManageMembers.find(m => m.user_id === user?.id)?.member_role === 'admin') && <section className="space-y-2 border-t border-slate-100 pt-3">
+              <h3 className="text-sm font-bold text-slate-800">Aggiungi membri</h3>
+              <input value={groupMemberSearch} onChange={e => setGroupMemberSearch(e.target.value)} placeholder="Cerca persone da aggiungere…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+              <div className="text-xs text-teal-800">Selezionati: {groupSelectedIds.length}</div>
+              <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-200">
+                {groupSearchResults.map(p => <label key={p.id} className="flex cursor-pointer items-center gap-3 border-b border-slate-100 px-3 py-2 text-sm last:border-0"><input type="checkbox" checked={groupSelectedIds.includes(p.id)} onChange={e => setGroupSelectedIds(ids => e.target.checked ? [...new Set([...ids,p.id])] : ids.filter(id => id!==p.id))} /><span className="truncate">{p.display_name || 'Membro RiverSpend'}</span></label>)}
+                {!groupSearchBusy && !groupSearchResults.length && <div className="p-3 text-xs text-slate-500">Nessuna persona trovata.</div>}
+              </div>
+              <button type="button" disabled={groupManageBusy || !groupSelectedIds.length} onClick={addGroupMembers} className="w-full rounded-xl bg-teal-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-40">Aggiungi selezionati</button>
+            </section>}
+            {groupManageMembers.find(m => m.user_id === user?.id)?.member_role !== 'owner' && <button type="button" disabled={groupManageBusy} onClick={leaveGroup} className="w-full rounded-xl border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 disabled:opacity-40">Esci dal gruppo</button>}
+            {groupManageMembers.find(m => m.user_id === user?.id)?.member_role === 'owner' && <p className="text-xs text-slate-500">Il proprietario deve trasferire la proprietà prima di poter uscire.</p>}
+          </div>
+          <footer className="flex justify-end border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupManageOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Chiudi</button></footer>
+        </section>
       </div>}
       {groupDialogOpen && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-title">
         <section className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
