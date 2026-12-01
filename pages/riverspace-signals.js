@@ -397,29 +397,15 @@ export default function RiverSpaceSignals() {
   }
 
   async function startChat(person) {
-    if (!user) return;
+    if (!user || !person?.id) return;
     setBusy(true); setError(''); setNotice('');
-    const [one, two] = [user.id, person.id].sort();
-    const { data: existing, error: findError } = await supabase.from('rs_chat_conversations')
-      .select('id,participant_one,participant_two,created_at,last_message_at')
-      .eq('participant_one', one).eq('participant_two', two).maybeSingle();
-    if (findError) { setError(findError.message); setBusy(false); return; }
-    let conversation = existing;
-    if (!conversation) {
-      const { data, error: insertError } = await supabase.from('rs_chat_conversations')
-        .insert({ created_by: user.id, participant_one: one, participant_two: two })
-        .select('id,participant_one,participant_two,created_at,last_message_at').single();
-      if (insertError) {
-        const { data: retry } = await supabase.from('rs_chat_conversations')
-          .select('id,participant_one,participant_two,created_at,last_message_at')
-          .eq('participant_one', one).eq('participant_two', two).maybeSingle();
-        if (!retry) { setError(insertError.message); setBusy(false); return; }
-        conversation = retry;
-      } else conversation = data;
-    }
-    await loadConversations(user.id);
-    setActive(conversation.id);
-    setBusy(false);
+    try {
+      const { data: conversationId, error: createError } = await supabase.rpc('signals_create_direct', { p_peer_id: person.id });
+      if (createError) throw createError;
+      await loadConversations(user.id);
+      setActive(conversationId);
+    } catch (e) { setError(e.message || 'Creazione chat non riuscita.'); }
+    finally { setBusy(false); }
   }
 
   async function enableEnigma() {
