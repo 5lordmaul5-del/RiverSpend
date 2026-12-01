@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { RIVER_FACTORY_TEAMS, getTeam } from "../../lib/riverFactory/teamRegistry.mjs";
+import { createWorkItem, transitionWorkItem } from "../../lib/riverFactory/workLedger.mjs";
+import { runWorkCycle } from "../../lib/riverFactory/commander.mjs";
+test("registry contains seven specialized teams",()=>{assert.equal(RIVER_FACTORY_TEAMS.length,7);assert.ok(getTeam("qa"));});
+test("ledger validates transitions",()=>{const item=createWorkItem({id:"x",title:"task"});assert.equal(transitionWorkItem(item,"planned").status,"planned");assert.throws(()=>transitionWorkItem(item,"completed"));});
+test("commander blocks safely if adapters absent",async()=>{const item=createWorkItem({id:"x",title:"task"});const result=await runWorkCycle(item);assert.equal(result.reason,"executor_missing");assert.equal(result.item.status,"blocked");});
+test("commander completes when injected execution and verification pass",async()=>{const item=createWorkItem({id:"x",title:"task"});const result=await runWorkCycle(item,{execute:async()=>({ok:true}),verify:async()=>({passed:true}),maxAttempts:2});assert.equal(result.item.status,"completed");});
+test("commander retries a failed verification within attempt limit",async()=>{const item=createWorkItem({id:"x",title:"task"});let n=0;const result=await runWorkCycle(item,{execute:async()=>({n:++n}),verify:async()=>({passed:n===2}),maxAttempts:2});assert.equal(result.item.status,"completed");assert.equal(n,2);});
