@@ -79,6 +79,7 @@ as $function$
     join public.rs_chat_conversations c on c.id = m.conversation_id
     where m.conversation_id = p_conversation_id
       and m.user_id = p_user_id
+      and p_user_id = auth.uid()
       and m.left_at is null
       and (
         c.conversation_type <> 'group'
@@ -107,6 +108,11 @@ as $function$
       )
   );
 $function$;
+
+revoke all on function public.signals_is_active_member(uuid, uuid) from public, anon;
+grant execute on function public.signals_is_active_member(uuid, uuid) to authenticated;
+revoke all on function public.signals_is_active_member_text(text, uuid) from public, anon;
+grant execute on function public.signals_is_active_member_text(text, uuid) to authenticated;
 
 -- A one-time unlock is required to create and administer group conversations.
 create or replace function public.signals_create_group(p_name text, p_member_ids uuid[])
