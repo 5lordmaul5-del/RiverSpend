@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 const MODEL = process.env.RIVER_SIGNALS_BASE_MODEL || process.env.RIVER_AI_MODEL || "openai/gpt-oss-20b";
 const MAX_HISTORY = 10;
 const MAX_CHARS = 1600;
+const MAX_TOTAL_CHARS = 12000;
 const recentRequests = new Map();
 
 const BASE_PROMPT = [
@@ -50,7 +51,7 @@ export default async function handler(req, res) {
     res.setHeader("Retry-After", "3");
     return json(res, 429, { error: "Attendi qualche secondo prima di inviare un'altra richiesta." });
   }
-  recentRequests.set(data.user.id, now);
+  // Remove expired entries to prevent the per-instance throttle map growing indefinitely.\n  for (const [userId, timestamp] of recentRequests) {\n    if (now - timestamp > 10 * 60 * 1000) recentRequests.delete(userId);\n  }\n  recentRequests.set(data.user.id, now);
 
   const messages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-MAX_HISTORY) : [];
   const safeMessages = messages
