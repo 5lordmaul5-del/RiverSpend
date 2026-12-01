@@ -78,20 +78,33 @@ export function buildSignedDelivery(envelope,{endpoint,secret,now=Date.now()}={}
  return {method:"POST",endpoint,headers:{"content-type":"application/json","x-rivercloud-audit-timestamp":timestamp,"x-rivercloud-audit-nonce":nonce,"x-rivercloud-audit-signature":"sha256="+signature},body};
 }
 export async function verifySignedDelivery(delivery,{secret,now=Date.now(),maxSkewMs=300000,consumeReplay}={}) {
- if(!delivery||typeof delivery!=="object"||Array.isArray(delivery)||Object.keys(delivery).length!==4||["method","endpoint","headers","body"].some(k=>!Object.hasOwn(delivery,k))||Object.keys(delivery).some(k=>!["method","endpoint","headers","body"].includes(k))||delivery.method!=="POST"||!validEndpoint(delivery.endpoint)||typeof delivery.body!=="string"||Buffer.byteLength(delivery.body)>MAX_BODY)return {valid:false,reason:"invalid_delivery"};
+ const safeDelivery=snapshotObject(delivery,["method","endpoint","headers","body"]);
+ if(!safeDelivery||safeDelivery.method!=="POST"||!validEndpoint(safeDelivery.endpoint)||typeof safeDelivery.body!=="string"||Buffer.byteLength(safeDelivery.body)>MAX_BODY)return {valid:false,reason:"invalid_delivery"};
  if(typeof secret!=="string"||secret.length<32||!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(maxSkewMs)||maxSkewMs<1000||maxSkewMs>600000||typeof consumeReplay!=="function")return {valid:false,reason:"invalid_verifier_config"};
- const headers=delivery.headers;if(!headers||typeof headers!=="object"||Array.isArray(headers)||(Object.getPrototypeOf(headers)!==Object.prototype&&Object.getPrototypeOf(headers)!==null))return {valid:false,reason:"invalid_headers"};
- if(!Object.hasOwn(headers,"content-type")||headers["content-type"]!=="application/json")return {valid:false,reason:"invalid_content_type"};
- const headerKeys=Object.keys(headers);if(headerKeys.some(k=>!["content-type","x-rivercloud-audit-timestamp","x-rivercloud-audit-nonce","x-rivercloud-audit-signature"].includes(k)))return {valid:false,reason:"unexpected_headers"};
- if(headerKeys.length!==4||["content-type","x-rivercloud-audit-timestamp","x-rivercloud-audit-nonce","x-rivercloud-audit-signature"].some(k=>!Object.hasOwn(headers,k)))return {valid:false,reason:"invalid_headers"};
+ const allowedHeaderKeys=["content-type","x-rivercloud-audit-timestamp","x-rivercloud-audit-nonce","x-rivercloud-audit-signature"];
+ let headers;
+ try {
+  const value=safeDelivery.headers;
+  if(!value||typeof value!=="object"||Array.isArray(value)||(Object.getPrototypeOf(value)!==Object.prototype&&Object.getPrototypeOf(value)!==null)||Object.getOwnPropertySymbols(value).length)return {valid:false,reason:"invalid_headers"};
+  const keys=Reflect.ownKeys(value);
+  if(keys.some(k=>typeof k==="string"&&!allowedHeaderKeys.includes(k)))return {valid:false,reason:"unexpected_headers"};
+  if(keys.length!==4||allowedHeaderKeys.some(k=>!keys.includes(k)))return {valid:false,reason:"invalid_headers"};
+  headers=Object.create(null);
+  for(const key of keys){
+   const descriptor=Object.getOwnPropertyDescriptor(value,key);
+   if(!descriptor||!descriptor.enumerable||!Object.hasOwn(descriptor,"value"))return {valid:false,reason:"invalid_headers"};
+   headers[key]=descriptor.value;
+  }
+ }catch{return {valid:false,reason:"invalid_headers"};}
+ if(headers["content-type"]!=="application/json")return {valid:false,reason:"invalid_content_type"};
  const timestamp=headers["x-rivercloud-audit-timestamp"],nonce=headers["x-rivercloud-audit-nonce"],signature=headers["x-rivercloud-audit-signature"];
  if(typeof timestamp!=="string"||!/^\d{1,16}$/.test(timestamp)||String(Number(timestamp))!==timestamp||!Number.isSafeInteger(Number(timestamp))||Math.abs(now-Number(timestamp))>maxSkewMs)return {valid:false,reason:"timestamp_out_of_window"};
  if(typeof nonce!=="string"||!/^[a-f0-9]{32}$/.test(nonce))return {valid:false,reason:"invalid_nonce"};
  if(typeof signature!=="string"||!/^sha256=[a-f0-9]{64}$/.test(signature))return {valid:false,reason:"invalid_signature"};
- let envelope;try{envelope=JSON.parse(delivery.body);}catch{return {valid:false,reason:"invalid_body"};}
- if(JSON.stringify(envelope)!==delivery.body)return {valid:false,reason:"noncanonical_body"};
+ let envelope;try{envelope=JSON.parse(safeDelivery.body);}catch{return {valid:false,reason:"invalid_body"};}
+ if(JSON.stringify(envelope)!==safeDelivery.body)return {valid:false,reason:"noncanonical_body"};
  const envelopeCheck=verifyAuditEnvelope(envelope);if(!envelopeCheck.valid)return envelopeCheck;
- const expected=createHmac("sha256",secret).update(timestamp+"."+nonce+"."+delivery.body).digest(),actual=Buffer.from(signature.slice(7),"hex");
+ const expected=createHmac("sha256",secret).update(timestamp+"."+nonce+"."+safeDelivery.body).digest(),actual=Buffer.from(signature.slice(7),"hex");
  if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return {valid:false,reason:"signature_mismatch"};
  try{const accepted=await consumeReplay({nonce,timestamp:Number(timestamp),sinkId:envelope.sinkId,envelopeHash:envelope.hash});if(accepted!==true)return {valid:false,reason:"replay_rejected"};}catch{return {valid:false,reason:"replay_store_error"};}
  return {valid:true,envelopeHash:envelope.hash};
