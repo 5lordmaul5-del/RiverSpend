@@ -5,7 +5,7 @@ import {
   paypalAccessToken,
   paypalRequest,
   findPayPalCapture
-} from '../../../../lib/signals-lifetime-paypal';
+} from '../../../../../lib/signals-lifetime-paypal';
 
 function verifyPurchaseUnit(order, purchaseId) {
   return (order?.purchase_units || []).find((unit) =>
