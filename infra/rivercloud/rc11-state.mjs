@@ -11,6 +11,7 @@ const MAX_STATE_EVENTS=10000;
 const MAX_STATE_AUDIT_RECORDS=10000;
 const MAX_STATE_LIFECYCLE_JOBS=5000;
 const MAX_STATE_APPROVAL_EVENTS=10000;
+const MAX_STATE_REVOCATIONS=5000;
 
 async function assertPrivateDirectory(dir){
  const stat=await lstat(dir);
@@ -30,7 +31,7 @@ function validateState(s){
  if(!s||s.schema!==1||!Array.isArray(s.jobs)||!Array.isArray(s.approvals)||!Array.isArray(s.events))throw new Error("invalid_state_schema");
  for(const collection of [s.jobs,s.approvals,s.events])if(collection.some(item=>!item||typeof item!=="object"||Array.isArray(item)))throw new Error("invalid_state_record");
  if(s.jobs.length>MAX_STATE_JOBS||s.approvals.length>MAX_STATE_APPROVALS||s.events.length>MAX_STATE_EVENTS)throw new Error("state_collection_capacity_exceeded");
- for(const [name,limit] of [["auditRecords",MAX_STATE_AUDIT_RECORDS],["auditLogRecords",MAX_STATE_AUDIT_RECORDS],["lifecycleJobs",MAX_STATE_LIFECYCLE_JOBS],["approvalEvents",MAX_STATE_APPROVAL_EVENTS]]){
+ for(const [name,limit] of [["auditRecords",MAX_STATE_AUDIT_RECORDS],["auditLogRecords",MAX_STATE_AUDIT_RECORDS],["lifecycleJobs",MAX_STATE_LIFECYCLE_JOBS],["approvalEvents",MAX_STATE_APPROVAL_EVENTS],["revocations",MAX_STATE_REVOCATIONS]]){
   if(s[name]!==undefined){
    // Lifecycle readers preserve malformed core extensions for integrity diagnostics; lifecycle mutations fail closed.
    if((name==="auditRecords"||name==="lifecycleJobs")&&!Array.isArray(s[name]))continue;
