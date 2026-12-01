@@ -72,7 +72,7 @@ services:
         ipv4_address: 172.31.250.4
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:rw,noexec,nosuid,size=16m,mode=700,uid=1000,gid=1000
     cap_drop:
       - ALL
     security_opt:
