@@ -55,3 +55,37 @@ export async function queuePlan(file, input, actorContext = null) {
 export async function listQueue(file) {
   return (await readState(file)).jobs;
 }
+
+
+const MAX_REVOCATIONS=5000;
+function validateActorRef(value){if(typeof value!=="string"||!/^[a-f0-9]{64}$/i.test(value))throw new Error("invalid_actor_ref");return value.toLowerCase();}
+export async function listRevocations(file){const state=await readState(file);return Array.isArray(state.revocations)?state.revocations.map(item=>({...item})):[];}
+export async function isActorRevoked(file,actorRef){const ref=validateActorRef(actorRef);return (await listRevocations(file)).some(item=>item.actorRef===ref);}
+export async function revokeActor(file,{actorRef,reason="",revokedBy,roles}={}){
+ const target=validateActorRef(actorRef),by=validateActorRef(revokedBy);
+ if(typeof reason!=="string"||reason.length>256||/[\r\n\0]/.test(reason))throw new Error("invalid_revocation_reason");
+ const actor=validateActorContext({actorRef:by,roles});
+ return transactState(file,state=>{
+  if(!Array.isArray(state.revocations))state.revocations=[];
+  const existing=state.revocations.find(item=>item.actorRef===target);
+  if(existing)return {revocation:existing,duplicate:true};
+  if(state.revocations.length>=MAX_REVOCATIONS)throw new Error("revocation_capacity_exceeded");
+  const record={actorRef:target,reason:reason.trim(),revokedAt:new Date().toISOString(),revokedBy:actor.actorRef,revokerRoles:actor.roles};
+  state.revocations.unshift(record);
+  state.events.push({event:"actor_revoked",actorRef:target,revokedBy:actor.actorRef,at:record.revokedAt});
+  return {revocation:record,duplicate:false};
+ });
+}
+export async function unrevokeActor(file,{actorRef,revokedBy,roles}={}){
+ const target=validateActorRef(actorRef),by=validateActorRef(revokedBy);
+ const actor=validateActorContext({actorRef:by,roles});
+ return transactState(file,state=>{
+  if(!Array.isArray(state.revocations))state.revocations=[];
+  const index=state.revocations.findIndex(item=>item.actorRef===target);
+  if(index<0)return {removed:false,duplicate:true};
+  const record=state.revocations.splice(index,1)[0];
+  const at=new Date().toISOString();
+  state.events.push({event:"actor_unrevoked",actorRef:target,revokedBy:actor.actorRef,at});
+  return {removed:true,duplicate:false,record};
+ });
+}
