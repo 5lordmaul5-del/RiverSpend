@@ -5,7 +5,7 @@ test("executor runs bounded allowlisted test command",async()=>{const d=await mk
 test("executor escalates and reports timeout for a slow test process",async()=>{
  const d=await mkdtemp(join(tmpdir(),"riverexec-"));
  try {
-  await writeFile(join(d,"slow.test.mjs"),"import test from 'node:test';test('slow',()=>new Promise(resolve=>setTimeout(resolve,5000)));\\n");
+  await writeFile(join(d,"slow.test.mjs"),"import test from 'node:test';test('slow',()=>new Promise(resolve=>setTimeout(resolve,5000)));\n");
   const exec=createRuntimeExecutor({cwd:d,timeoutMs:1200});
   const r=await exec({command:"node --test"});
   assert.equal(r.failure,"timeout");
