@@ -62,8 +62,21 @@ function actorFromHeaders(req, groupRoleMap) {
 }
 
 
-function createActorRef(subject, secret) {
-  return createHmac("sha256", secret).update("rivercloud-actor-v1\0").update(subject).digest("hex");
+function createActorRef(issuer, subject, secret) {
+  return createHmac("sha256", secret)
+    .update("rivercloud-actor-v1\0")
+    .update(issuer)
+    .update("\0")
+    .update(subject)
+    .digest("hex");
+}
+
+function validateActorIssuer(value) {
+  if (typeof value !== "string" || !value || value !== value.trim() || value.length > 2048) throw new Error("actor_issuer_invalid");
+  let parsed;
+  try { parsed = new URL(value); } catch { throw new Error("actor_issuer_invalid"); }
+  if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password || parsed.search || parsed.hash) throw new Error("actor_issuer_invalid");
+  return value;
 }
 
 function validateRevocationInput(input, allowReason) {
@@ -123,12 +136,14 @@ export function createProxyApiServer({
   trustedProxyAddress = "172.31.250.3",
   groupRoleMap = DEFAULT_GROUP_ROLE_MAP,
   actorPseudonymSecret = process.env.RIVERCLOUD_ACTOR_PSEUDONYM_SECRET || "",
+  actorIssuer = process.env.RIVERCLOUD_ACTOR_ISSUER || "",
   storeFile = path.resolve(process.env.RIVERCLOUD_QUEUE_DIR || "./queue-data/state.json")
 } = {}) {
   if (!["127.0.0.1", "::1", "0.0.0.0"].includes(host)) throw new Error("invalid_api_bind_host");
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("invalid_port");
   if (typeof trustedProxyAddress !== "string" || !trustedProxyAddress.trim() || trustedProxyAddress.length > 64) throw new Error("invalid_trusted_proxy");
   if (typeof actorPseudonymSecret !== "string" || actorPseudonymSecret.length < 32 || actorPseudonymSecret.startsWith("CHANGE_ME")) throw new Error("actor_pseudonym_secret_required");
+  const trustedActorIssuer = validateActorIssuer(actorIssuer);
   const rolesByGroup = validateGroupRoleMap(groupRoleMap);
 
   const server = http.createServer(async (req, res) => {
@@ -139,7 +154,7 @@ export function createProxyApiServer({
       const actor = actorFromHeaders(req, rolesByGroup);
       if (!actor) return respond(res, 401, { error: "identity_required" });
       if (!actor.roles.length) return respond(res, 403, { error: "role_not_mapped" });
-      const actorRef = createActorRef(actor.subject, actorPseudonymSecret);
+      const actorRef = createActorRef(trustedActorIssuer, actor.subject, actorPseudonymSecret);
       if (await isActorRevoked(storeFile, actorRef)) return respond(res, 403, { error: "actor_revoked" });
 
       const url = new URL(req.url || "/", "http://rivercloud.internal");
@@ -177,7 +192,6 @@ export function createProxyApiServer({
       }
       if (route.method === "POST" && url.pathname === "/api/plan") {
         const input = await readBody(req);
-        const actorRef = createActorRef(actor.subject, actorPseudonymSecret);
         const result = await queuePlan(storeFile, input, { actorRef, roles: actor.roles });
         const responseJob = result.duplicate
           ? { id: result.job.id, digest: result.job.digest, state: result.job.state }
