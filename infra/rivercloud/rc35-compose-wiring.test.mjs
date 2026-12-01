@@ -26,6 +26,7 @@ test("RC-35 API is reachable only through the internal path-mapped proxy",()=>{
  assert.match(api,/rivercloud-api:/);
  assert.doesNotMatch(api,/ports:/);
  assert.match(api,/RIVERCLOUD_TRUSTED_PROXY_IP: 172\.31\.250\.3/);
+ assert.match(api,/RIVERCLOUD_ACTOR_ISSUER: \$\{RIVERCLOUD_OIDC_ISSUER_URL\}/);
  assert.match(api,/RIVERCLOUD_API_HOST: 0\.0\.0\.0/);
  assert.match(api,/RIVERCLOUD_API_PORT: "8788"/);
 });
