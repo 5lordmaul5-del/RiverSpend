@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { AGENTS_REGISTRY, GENERAL_ASSISTANT } from "../../../lib/riverSSAI/agentsRegistry.mjs";
 import { selectTeam } from "../../../lib/riverSSAI/router.mjs";
+import { executeTool, listTools } from "../../../lib/riverSSAI/toolRegistry.mjs";
 
 const MODEL_DEFAULT = "openai/gpt-oss-20b";
 const MAX_AGENTS = 4; // limite operativo iniziale per il piano Groq attuale
@@ -32,6 +33,10 @@ ISTRUZIONI OPERATIVE:
 - Per i calcoli, mostra formule e passaggi controllabili, conserva la precisione durante i passaggi e arrotonda soltanto il risultato finale. Se il calcolo è finanziario, indica le ipotesi e distingui stima da preventivo.
 - Non descrivere come memoria permanente la sola cronologia della chat. La cronologia locale dell'app, la memoria persistente del database e il contesto inviato al modello sono funzioni distinte. Non promettere recupero su un altro dispositivo o in una nuova sessione senza aver verificato che i dati siano salvati e recuperabili.
 - Non inventare caratteristiche tecniche, servizi, modelli, fonti, risultati di test o stato dei progetti. Se non hai accesso a un'informazione, dichiaralo chiaramente.`;
+
+function bodyToolInvocation(body) {
+  return Boolean(body && typeof body === "object" && body.toolInvocation && typeof body.toolInvocation === "object" && !Array.isArray(body.toolInvocation));
+}
 
 function json(res, status, body) {
   return res.status(status).json(body);
@@ -128,6 +133,14 @@ export default async function handler(req, res) {
     .maybeSingle();
   if (ownerError || ownerAccess?.tier !== "nova_ultra_power_mega") {
     return json(res, 403, { error: "Nova Ultra Power Mega è riservata esclusivamente al proprietario RiverSpend." });
+  }
+
+  // Safe, explicit read-only tool invocation path. Tools are never auto-run from chat text.
+  if (bodyToolInvocation(req.body)) {
+    const invocation = req.body.toolInvocation;
+    if (invocation.action === "list") return json(res, 200, { tools: listTools() });
+    const toolResult = executeTool(invocation.name, invocation.args, { permissions: ["read"] });
+    return json(res, toolResult.ok ? 200 : 400, { toolResult });
   }
 
   const body = req.body || {};
