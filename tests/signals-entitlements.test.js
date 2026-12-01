@@ -1,0 +1,57 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  SIGNALS_LIFETIME_PRODUCT,
+  isFreeSignalsMessage,
+  isSignalsPremiumFeature,
+  canUseSignalsFeature
+} = require('../lib/signals-entitlements');
+
+test('la licenza Signals è un acquisto unico da un euro in euro', () => {
+  assert.deepEqual(SIGNALS_LIFETIME_PRODUCT, {
+    code: 'SIGNALS_LIFETIME',
+    priceCents: 100,
+    currency: 'EUR',
+    priceLabel: '1 €',
+    title: 'RiverSpaceSignals · Sblocco a vita'
+  });
+});
+
+test('il piano gratuito consente soltanto chat dirette di testo, foto e video', () => {
+  for (const messageType of ['text', 'image', 'video']) {
+    assert.equal(isFreeSignalsMessage({ conversationType: 'direct', messageType }), true);
+  }
+  for (const messageType of ['audio', 'file', 'document', 'sticker', 'location']) {
+    assert.equal(isFreeSignalsMessage({ conversationType: 'direct', messageType }), false);
+  }
+  assert.equal(isFreeSignalsMessage({ conversationType: 'group', messageType: 'text' }), false);
+});
+
+test('il piano gratuito non può usare ENIGMA o richieste di denaro come testo ordinario', () => {
+  assert.equal(isFreeSignalsMessage({
+    conversationType: 'direct', messageType: 'text', metadata: { enigma: true }
+  }), false);
+  assert.equal(isFreeSignalsMessage({
+    conversationType: 'direct', messageType: 'text', metadata: { kind: 'money_intent' }
+  }), false);
+});
+
+test('le funzioni premium sono riconosciute e restano bloccate senza licenza', () => {
+  for (const feature of [
+    'group_chats','statuses','voice_messages','documents','stickers','location_sharing',
+    'money_requests','enigma','river_ai','field_tools','area51','audio_calls','video_calls'
+  ]) {
+    assert.equal(isSignalsPremiumFeature(feature), true);
+    assert.equal(canUseSignalsFeature(feature, false), false);
+    assert.equal(canUseSignalsFeature(feature, true), true);
+  }
+});
+
+test('la chat base non viene bloccata dal paywall', () => {
+  assert.equal(canUseSignalsFeature('direct_messages', false), true);
+  assert.equal(canUseSignalsFeature('photos', false), true);
+  assert.equal(canUseSignalsFeature('videos', false), true);
+  assert.equal(isSignalsPremiumFeature('direct_messages'), false);
+});
