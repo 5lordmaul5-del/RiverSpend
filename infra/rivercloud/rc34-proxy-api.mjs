@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { queuePlan, listQueue, listRevocations, isActorRevoked, revokeActor, unrevokeActor } from "./queue.mjs";
 import { hasPermission } from "./rc13-identity.mjs";
 import { rejectDuplicateObjectKeys } from "./json-duplicate-keys.mjs";
+import { validateGroupRoleMap } from "./rc34-group-role-map.mjs";
 
 const MAX_BODY = 8192;
 const MAX_GROUPS = 20;
@@ -25,17 +26,6 @@ export const DEFAULT_GROUP_ROLE_MAP = Object.freeze({
 
 function normalizeAddress(value) {
   return typeof value === "string" && value.startsWith("::ffff:") ? value.slice(7) : value;
-}
-
-function validateGroupRoleMap(input) {
-  const entries = input instanceof Map ? [...input.entries()] : input && typeof input === "object" && !Array.isArray(input) ? Object.entries(input) : null;
-  if (!entries || entries.length > 100) throw new Error("invalid_group_role_map");
-  const map = new Map();
-  for (const [group, role] of entries) {
-    if (typeof group !== "string" || !group.trim() || group.length > MAX_GROUP_LENGTH || /[\r\n\0]/.test(group) || !KNOWN_ROLES.has(role)) throw new Error("invalid_group_role_map");
-    map.set(group, role);
-  }
-  return map;
 }
 
 function rawHeaderCount(req, name) {
