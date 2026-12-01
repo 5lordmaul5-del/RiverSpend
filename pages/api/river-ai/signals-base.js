@@ -58,6 +58,11 @@ export default async function handler(req, res) {
   recentRequests.set(data.user.id, now);
 
   const messages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-MAX_HISTORY) : [];
+  const totalChars = messages.reduce((total, message) => total + (typeof message?.content === "string" ? message.content.length : 0), 0);
+  if (totalChars > MAX_TOTAL_CHARS) {
+    return json(res, 400, { error: "La conversazione è troppo lunga. Riduci il testo e riprova." });
+  }
+
   const safeMessages = messages
     .filter((message) => message && ["user", "assistant"].includes(message.role) && typeof message.content === "string")
     .map((message) => ({ role: message.role, content: message.content.slice(0, MAX_CHARS) }));
