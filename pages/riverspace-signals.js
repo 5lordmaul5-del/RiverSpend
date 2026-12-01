@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 import SignalsFieldTools from '../components/SignalsFieldTools';
 import SignalsArea51 from '../components/SignalsArea51';
-import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext } from '../lib/signals-enigma';
+import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
 
 export default function RiverSpaceSignals() {
   const [user, setUser] = useState(null);
@@ -63,8 +63,8 @@ export default function RiverSpaceSignals() {
     ? (activeConversation.participant_one === user?.id ? activeConversation.participant_two : activeConversation.participant_one)
     : '';
   const otherProfile = profiles.find(p => p.id === otherId);
-  const enigmaActive = Boolean(user && active && enigmaConsents.some(x => x.user_id === user.id && !x.revoked_at) && enigmaConsents.some(x => x.user_id === otherId && !x.revoked_at));
-  const myEnigmaConsent = enigmaConsents.some(x => x.user_id === user?.id && !x.revoked_at);
+  const enigmaActive = isEnigmaConsentActive(enigmaConsents, active, user?.id, otherId);
+  const myEnigmaConsent = isEnigmaConsentActive(enigmaConsents, active, user?.id);
 
   const loadStatuses = useCallback(async () => {
     const { data, error: e } = await supabase.from('rs_chat_statuses')
