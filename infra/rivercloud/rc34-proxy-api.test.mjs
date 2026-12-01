@@ -171,3 +171,45 @@ test("RC-147 rejects duplicate or comma-joined forwarded identity headers", asyn
     assert.deepEqual((await jobs.json()).jobs, []);
   });
 });
+
+
+test("RC-151 admin actor revocation persists across API restart and can be lifted", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "rc151-revoke-"));
+  const storeFile = path.join(root, "state.json");
+  const targetRef = createHmac("sha256", actorSecret).update("rivercloud-actor-v1\0").update("operator-2").digest("hex");
+  const adminHeaders = headers("admin-1", "admin"), targetHeaders = headers("operator-2", "operator");
+  const openServer = async () => {
+    const server = createProxyApiServer({ trustedProxyAddress: "127.0.0.1", groupRoleMap, actorPseudonymSecret: actorSecret, storeFile });
+    await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
+    return { server, url: "http://127.0.0.1:" + server.address().port };
+  };
+  const closeServer = async server => { server.closeAllConnections?.(); await new Promise(resolve => server.close(resolve)); };
+  try {
+    let current = await openServer();
+    try {
+      assert.equal((await fetch(current.url + "/api/health", { headers: targetHeaders })).status, 200);
+      const denied = await fetch(current.url + "/api/actors/revoke", { method: "POST", headers: { ...targetHeaders, "content-type": "application/json" }, body: JSON.stringify({ actorRef: targetRef }) });
+      assert.equal(denied.status, 403);
+      const revoked = await fetch(current.url + "/api/actors/revoke", { method: "POST", headers: { ...adminHeaders, "content-type": "application/json" }, body: JSON.stringify({ actorRef: targetRef, reason: "test-only revocation" }) });
+      assert.equal(revoked.status, 202);
+      assert.equal((await revoked.json()).duplicate, false);
+      const list = await fetch(current.url + "/api/actors/revocations", { headers: adminHeaders });
+      assert.equal(list.status, 200);
+      assert.equal((await list.json()).revocations[0].actorRef, targetRef);
+      const blocked = await fetch(current.url + "/api/health", { headers: targetHeaders });
+      assert.equal(blocked.status, 403);
+      assert.equal((await blocked.json()).error, "actor_revoked");
+    } finally { await closeServer(current.server); }
+
+    current = await openServer();
+    try {
+      const blockedAfterRestart = await fetch(current.url + "/api/jobs", { headers: targetHeaders });
+      assert.equal(blockedAfterRestart.status, 403);
+      const restored = await fetch(current.url + "/api/actors/unrevoke", { method: "POST", headers: { ...adminHeaders, "content-type": "application/json" }, body: JSON.stringify({ actorRef: targetRef }) });
+      assert.equal(restored.status, 200);
+      assert.equal((await restored.json()).removed, true);
+      assert.equal((await fetch(current.url + "/api/health", { headers: targetHeaders })).status, 200);
+      assert.deepEqual((await (await fetch(current.url + "/api/actors/revocations", { headers: adminHeaders })).json()).revocations, []);
+    } finally { await closeServer(current.server); }
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
