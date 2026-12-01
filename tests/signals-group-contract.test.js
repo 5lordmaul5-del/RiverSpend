@@ -5,6 +5,9 @@ import { join } from 'node:path';
 
 const root=process.cwd();
 const migrationDir=join(root,'supabase','migrations');
+const foundation=readFileSync(join(migrationDir,'20261201090000_signals_group_conversation_foundation.sql'),'utf8');
+const membershipAccess=readFileSync(join(migrationDir,'20261201090100_signals_membership_access_policies.sql'),'utf8');
+const initialGroupProvisioning=readFileSync(join(migrationDir,'20261201090200_signals_group_provisioning_rpc.sql'),'utf8');
 const provisioning=readFileSync(join(migrationDir,'20261201090900_signals_group_unbounded_provisioning.sql'),'utf8');
 const readMedia=readFileSync(join(migrationDir,'20261201091000_signals_group_media_and_read_receipts.sql'),'utf8');
 const realtime=readFileSync(join(migrationDir,'20261201093000_signals_realtime_subscriptions.sql'),'utf8');
@@ -12,6 +15,21 @@ const hardening=readFileSync(join(migrationDir,'20261201103000_signals_group_man
 const rosterPolicy=readFileSync(join(migrationDir,'20261201104000_signals_group_roster_read_policy.sql'),'utf8');
 const membershipRealtime=readFileSync(join(migrationDir,'20261201105000_signals_membership_and_receipts_realtime.sql'),'utf8');
 const ui=readFileSync(join(root,'pages','riverspace-signals.js'),'utf8');
+
+
+test('membership access and initial group RPC migrations follow their required foundation',()=>{
+  assert.match(foundation,/add column if not exists conversation_type/);
+  assert.match(foundation,/create table if not exists public\.rs_chat_conversation_members/);
+  assert.match(membershipAccess,/signals_is_active_member/);
+  assert.match(initialGroupProvisioning,/conversation_type='direct'/);
+  const order=[
+    '20261201090000_signals_group_conversation_foundation.sql',
+    '20261201090100_signals_membership_access_policies.sql',
+    '20261201090200_signals_group_provisioning_rpc.sql',
+    '20261201090900_signals_group_unbounded_provisioning.sql'
+  ].map(name=>Number(name.slice(0,14)));
+  assert.ok(order.every((value,index)=>index===0||order[index-1]<value),'foundation must precede membership policies and group provisioning');
+});
 
 test('group provisioning removes artificial size cap and preserves direct-only uniqueness',()=>{
   assert.match(provisioning,/DROP CONSTRAINT IF EXISTS rs_chat_pair_unique/i);
