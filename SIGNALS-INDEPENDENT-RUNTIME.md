@@ -11,14 +11,14 @@ realtime, and storage still require a configured Supabase project.
 ## Start
 1. Copy `.env.signals.example` to `.env.signals`.
 2. Fill in the two Supabase public configuration values.
-3. Run: `docker compose -f compose.signals.yml up --build -d`
+3. Run: `docker compose --env-file .env.signals -f compose.signals.yml up --build -d`
 4. Open: `http://localhost:3000/riverspace-signals`
 
 ## Stop
-`docker compose -f compose.signals.yml down`
+`docker compose --env-file .env.signals -f compose.signals.yml down`
 
 ## Important
-- The build-stage placeholder values are invalid and only enable Next.js page generation.
+- Configuration values are passed as Docker build arguments; because Next.js public variables are embedded at build time, changing them requires rebuilding the image.
 - Never put a Supabase service-role key in the browser-facing environment.
 - This container path does not provision Supabase, alter data, deploy to Vercel,
   or provide a live service until an operator starts it with valid configuration.
