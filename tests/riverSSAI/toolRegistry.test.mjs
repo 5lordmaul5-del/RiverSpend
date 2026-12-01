@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { executeTool, listTools, TOOL_REGISTRY_LIMITS } from "../lib/riverSSAI/toolRegistry.mjs";
+import { executeTool, listTools, TOOL_REGISTRY_LIMITS } from "../../lib/riverSSAI/toolRegistry.mjs";
 
 test("registry exposes only the safe preview tool", () => {
   assert.deepEqual(listTools().map(x => x.name), ["text_preview"]);
