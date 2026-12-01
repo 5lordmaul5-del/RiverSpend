@@ -8,6 +8,10 @@ fi
 
 cd "$(dirname "$0")"
 
+if ! command -v node >/dev/null 2>&1; then
+  echo "Node.js is required for safe OIDC configuration validation; install it manually before continuing." >&2
+  exit 1
+fi
 if [ ! -f .env ]; then
   cp .env.example .env
   chmod 600 .env
