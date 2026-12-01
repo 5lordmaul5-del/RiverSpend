@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { classifyAction, authorizeAction, evaluateTaskPolicy } from "../../lib/riverFactory/policy.mjs";
+import { assignTask, planTask, planBatch } from "../../lib/riverFactory/planner.mjs";
+test("policy blocks guarded actions unless explicitly approved",()=>{assert.equal(classifyAction("deploy"),"approval_required");assert.equal(authorizeAction("deploy"),false);assert.equal(authorizeAction("deploy",true),true);});
+test("safe task is ready and auto-assigned",()=>{const p=planTask({id:"a",title:"write tests for feature"});assert.equal(p.status,"ready");assert.equal(p.assignedTeam,"qa");});
+test("guarded task waits for approval",()=>{const p=planTask({id:"b",title:"deploy release",actions:["deploy"]});assert.equal(p.status,"awaiting_approval");assert.deepEqual(p.policy.approvalRequired,["deploy"]);});
+test("assigner routes security work to fortress",()=>{assert.equal(assignTask({title:"security audit"}).id,"fortress");});
+test("batch rejects duplicate IDs",()=>{assert.throws(()=>planBatch([{id:"a",title:"one"},{id:"a",title:"two"}]));});
+test("empty action list is safe",()=>{assert.equal(evaluateTaskPolicy({actions:[]}).allowed,true);});
