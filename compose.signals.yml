@@ -3,9 +3,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.signals
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
     container_name: riverspace-signals
     restart: unless-stopped
     ports:
       - "3000:3000"
-    env_file:
-      - .env.signals
