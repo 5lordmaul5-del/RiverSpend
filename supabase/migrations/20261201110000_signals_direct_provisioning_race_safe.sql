@@ -33,7 +33,9 @@ BEGIN
  IF v_id IS NULL THEN
   SELECT id INTO v_id
   FROM public.rs_chat_conversations
-  WHERE participant_one=v_one AND participant_two=v_two AND conversation_type='direct';
+  WHERE LEAST(participant_one,participant_two)=v_one
+    AND GREATEST(participant_one,participant_two)=v_two
+    AND conversation_type='direct';
  END IF;
  IF v_id IS NULL THEN
   RAISE EXCEPTION 'direct conversation provisioning failed';

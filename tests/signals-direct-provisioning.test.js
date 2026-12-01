@@ -12,6 +12,7 @@ test('direct provisioning uses the partial expression index as an atomic race ar
   assert.match(migration,/WHERE conversation_type='direct'\s+DO NOTHING/i);
   assert.match(migration,/RETURNING id INTO v_id/i);
   assert.match(migration,/IF v_id IS NULL THEN\s+SELECT id INTO v_id/i);
+  assert.match(migration,/WHERE LEAST\(participant_one,participant_two\)=v_one\s+AND GREATEST\(participant_one,participant_two\)=v_two/i);
   assert.match(migration,/conversation_type='direct'/i);
 });
 
