@@ -27,7 +27,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-only-invalid-key
-      - name: Start container and smoke-test route
+      - name: Start container and assert route response
         shell: bash
         run: |
           set -euo pipefail
@@ -35,9 +35,12 @@ jobs:
           trap 'docker logs signals-smoke || true; docker rm -f signals-smoke >/dev/null 2>&1 || true' EXIT
           for i in $(seq 1 40); do
             if curl -fsS http://127.0.0.1:3000/riverspace-signals -o /tmp/signals-page.html; then
-              grep -q "RiverSpace" /tmp/signals-page.html || true
-              echo "HTTP smoke test passed: /riverspace-signals responded."
-              exit 0
+              if grep -q "RiverSpace" /tmp/signals-page.html; then
+                echo "HTTP and page-content smoke assertions passed."
+                exit 0
+              fi
+              echo "Route responded, but expected RiverSpace content was missing."
+              exit 1
             fi
             sleep 2
           done
