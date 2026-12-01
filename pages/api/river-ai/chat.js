@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { AGENTS_REGISTRY, GENERAL_ASSISTANT } from "../../../lib/riverSSAI/agentsRegistry.mjs";
 import { selectTeam } from "../../../lib/riverSSAI/router.mjs";
-import { isToolInvocation, dispatchToolInvocation } from "../../../lib/riverSSAI/apiToolPath.mjs";
+import { authorizedToolRequest } from "../../../lib/riverSSAI/authBoundary.mjs";
 
 const MODEL_DEFAULT = "openai/gpt-oss-20b";
 const MAX_AGENTS = 4; // limite operativo iniziale per il piano Groq attuale
@@ -112,30 +112,18 @@ export default async function handler(req, res) {
 
   const authHeader = req.headers.authorization || "";
   const accessToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
-  if (!accessToken) return json(res, 401, { error: "Accesso richiesto." });
 
   const adminClient = createClient(supabaseUrl, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false }
   });
-  const { data: authData, error: authError } = await adminClient.auth.getUser(accessToken);
-  const user = authData?.user;
-  if (authError || !user) return json(res, 401, { error: "Sessione non valida. Accedi di nuovo." });
-
-  const { data: ownerAccess, error: ownerError } = await adminClient
-    .from("river_ai_owner_access")
-    .select("tier")
-    .eq("singleton", true)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (ownerError || ownerAccess?.tier !== "nova_ultra_power_mega") {
-    return json(res, 403, { error: "Nova Ultra Power Mega è riservata esclusivamente al proprietario RiverSpend." });
+  // Shared auth/owner boundary, covered by four isolated tests.
+  if (req.body?.toolInvocation && typeof req.body.toolInvocation === "object") {
+    const result = await authorizedToolRequest(adminClient, accessToken, req.body);
+    return json(res, result.status, result.body);
   }
-
-  // Safe, explicit read-only tool invocation path. Tools are never auto-run from chat text.
-  if (isToolInvocation(req.body)) {
-    const dispatched = dispatchToolInvocation(req.body.toolInvocation);
-    return json(res, dispatched.status, dispatched.body);
-  }
+  const auth = await (await import("../../../lib/riverSSAI/authBoundary.mjs")).authorizeToolRequest(adminClient, accessToken);
+  if (auth.status !== 200) return json(res, auth.status, auth.body);
+  const user = auth.user;
 
   const body = req.body || {};
   const messages = Array.isArray(body.messages) ? body.messages.slice(-MAX_HISTORY) : [];
