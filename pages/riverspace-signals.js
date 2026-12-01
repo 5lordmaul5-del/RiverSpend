@@ -152,13 +152,26 @@ export default function RiverSpaceSignals() {
       offset += 1000;
     }
     if (!ids.length) { setConversations([]); return; }
-    const { data, error: e } = await supabase.from('rs_chat_conversations')
-      .select('id,participant_one,participant_two,conversation_type,group_name,created_at,last_message_at')
-      .in('id', ids)
-      .order('last_message_at', { ascending: false, nullsFirst: false })
-      .order('created_at', { ascending: false });
-    if (e) throw e;
-    setConversations(data || []);
+
+    // Batch the conversation lookup as well: PostgREST applies its row limit
+    // to the result, not only to the membership query.
+    const rows = [];
+    for (let i = 0; i < ids.length; i += 500) {
+      const batch = ids.slice(i, i + 500);
+      const { data, error: e } = await supabase.from('rs_chat_conversations')
+        .select('id,participant_one,participant_two,conversation_type,group_name,created_at,last_message_at')
+        .in('id', batch)
+        .order('last_message_at', { ascending: false, nullsFirst: false })
+        .order('created_at', { ascending: false });
+      if (e) throw e;
+      rows.push(...(data || []));
+    }
+    rows.sort((a, b) => {
+      const messageTime = row => row.last_message_at ? Date.parse(row.last_message_at) : -1;
+      const byMessage = messageTime(b) - messageTime(a);
+      return byMessage || Date.parse(b.created_at) - Date.parse(a.created_at);
+    });
+    setConversations(rows);
   }, []);
 
   const refreshUnreadCounts = useCallback(async (uid) => {
