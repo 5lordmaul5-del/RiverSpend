@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { AGENTS_REGISTRY, GENERAL_ASSISTANT } from "../../../lib/riverSSAI/agentsRegistry.mjs";
 import { selectTeam } from "../../../lib/riverSSAI/router.mjs";
-import { authorizedToolRequest } from "../../../lib/riverSSAI/authBoundary.mjs";
+import { authorizedToolRequest, authorizeToolRequest } from "../../../lib/riverSSAI/authBoundary.mjs";
 
 const MODEL_DEFAULT = "openai/gpt-oss-20b";
 const MAX_AGENTS = 4; // limite operativo iniziale per il piano Groq attuale
@@ -121,7 +121,7 @@ export default async function handler(req, res) {
     const result = await authorizedToolRequest(adminClient, accessToken, req.body);
     return json(res, result.status, result.body);
   }
-  const auth = await (await import("../../../lib/riverSSAI/authBoundary.mjs")).authorizeToolRequest(adminClient, accessToken);
+  const auth = await authorizeToolRequest(adminClient, accessToken);
   if (auth.status !== 200) return json(res, auth.status, auth.body);
   const user = auth.user;
 
