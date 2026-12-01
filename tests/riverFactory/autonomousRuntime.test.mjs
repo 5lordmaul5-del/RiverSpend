@@ -189,3 +189,14 @@ test("process lock reclaims an aged incomplete owner record", async () => {
     await release();
   } finally { await rm(d, { recursive: true, force: true }); }
 });
+
+test("completed task ID cannot be reused with changed task content", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-id-conflict-"));
+  try {
+    const p = join(d, "ledger.jsonl"); let calls = 0;
+    const run = await startAutonomousRuntime({ ledgerPath: p, maxRetries: 0, execute: async () => { calls++; return { testsPassed: true, acceptancePassed: true }; } });
+    assert.equal((await run({ id: "same-id", title: "original task" })).status, "completed");
+    assert.deepEqual(await run({ id: "same-id", title: "different task" }), { status: "blocked", reason: "task_id_conflict" });
+    assert.equal(calls, 1);
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
