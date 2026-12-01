@@ -41,3 +41,22 @@ test('membership helper functions cannot be used to probe another account', () =
   assert.match(sql, /revoke all on function public\.signals_is_active_member\(uuid, uuid\) from public, anon/i);
   assert.match(sql, /revoke all on function public\.signals_is_active_member_text\(text, uuid\) from public, anon/i);
 });
+
+
+test('client free-tier send path checks media size, type and upload failure state', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(ui, /file\.size > 10 \* 1024 \* 1024/);
+  assert.match(ui, /file\.size > 50 \* 1024 \* 1024/);
+  assert.match(ui, /isFreeSignalsMessage\([\s\S]*conversationType:[\s\S]*messageType/);
+  assert.match(ui, /upload_status: 'failed'/);
+  assert.match(ui, /upload_status: 'sent'/);
+});
+
+test('lifetime purchase capture is account-scoped, amount-verified and idempotent', () => {
+  const api = fs.readFileSync(path.join(__dirname, '..', 'pages', 'api', 'signals', 'upgrade', 'paypal', 'capture-order.js'), 'utf8');
+  assert.match(api, /\.eq\('user_id', user\.id\)/);
+  assert.match(api, /Math\.round\(capturedAmount \* 100\) !== 100/);
+  assert.match(api, /capturedCurrency !== 'EUR'/);
+  assert.match(api, /onConflict: 'idempotency_key'/);
+  assert.match(api, /signals-lifetime-capture-/);
+});
