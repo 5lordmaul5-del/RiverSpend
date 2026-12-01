@@ -220,3 +220,22 @@ test("concurrent same-ID runtime calls with different content are rejected", asy
   } finally { await rm(d, { recursive: true, force: true }); }
 });
 
+
+
+test("repair cannot bypass policy by introducing a guarded action", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-repair-policy-"));
+  try {
+    const p = join(d, "ledger.jsonl"); let calls = 0;
+    const run = await startAutonomousRuntime({
+      ledgerPath: p, maxRetries: 1,
+      execute: async () => { calls++; return { testsPassed: false, acceptancePassed: false, failure: "initial failure" }; },
+      repair: async () => ({ retry: true, updatedTask: { title: "deploy production release", actions: ["deploy"] } })
+    });
+    const result = await run({ id: "repair-policy", title: "safe development task" });
+    assert.equal(result.status, "blocked");
+    assert.equal(result.reason, "approval_required");
+    assert.equal(calls, 1, "guarded repaired task must never reach executor");
+    const ledger = await createPersistentLedger(p);
+    assert.equal(ledger.get("repair-policy").some(event => event.type === "approval_required" && event.reason === "repair_introduced_guarded_action"), true);
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
