@@ -41,6 +41,12 @@ export default function RiverSpaceSignals() {
   const [moneyAmount, setMoneyAmount] = useState('');
   const [moneyReason, setMoneyReason] = useState('');
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [groupDialogOpen, setGroupDialogOpen] = useState(false);
+  const [groupNameDraft, setGroupNameDraft] = useState('');
+  const [groupMemberSearch, setGroupMemberSearch] = useState('');
+  const [groupSearchResults, setGroupSearchResults] = useState([]);
+  const [groupSelectedIds, setGroupSelectedIds] = useState([]);
+  const [groupSearchBusy, setGroupSearchBusy] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantMessages, setAssistantMessages] = useState([]);
   const [assistantDraft, setAssistantDraft] = useState('');
@@ -110,6 +116,23 @@ export default function RiverSpaceSignals() {
     if (e) throw e;
     setProfiles(data || []);
   }, []);
+  useEffect(() => {
+    if (!groupDialogOpen || !user) { setGroupSearchResults([]); return; }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setGroupSearchBusy(true);
+      let query = supabase.from('profiles').select('id,display_name').neq('id', user.id).order('display_name').range(0,99);
+      if (groupMemberSearch.trim()) query = query.ilike('display_name', '%' + groupMemberSearch.trim() + '%');
+      const { data, error: searchError } = await query;
+      if (!cancelled) {
+        if (searchError) setError('Ricerca membri non riuscita: ' + searchError.message);
+        else setGroupSearchResults(data || []);
+        setGroupSearchBusy(false);
+      }
+    }, 250);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [groupDialogOpen, user, groupMemberSearch]);
+
 
   const loadConversations = useCallback(async (uid) => {
     const { data: memberships, error: membershipError } = await supabase.from('rs_chat_conversation_members')
@@ -129,12 +152,24 @@ export default function RiverSpaceSignals() {
   const refreshUnreadCounts = useCallback(async (uid) => {
     if (!uid) { setUnreadCounts({}); return; }
     const { data, error: e } = await supabase.from('rs_chat_messages')
-      .select('conversation_id').neq('sender_id', uid).is('read_at', null);
+      .select('id,conversation_id').neq('sender_id', uid).is('read_at', null);
     if (e) { console.warn('Unread count refresh:', e.message); return; }
+    const groupIds = new Set(conversations.filter(c => c.conversation_type === 'group').map(c => c.id));
+    const groupUnreadIds = (data || []).filter(row => groupIds.has(row.conversation_id)).map(row => row.id);
+    let readGroupIds = new Set();
+    if (groupUnreadIds.length) {
+      const { data: receipts, error: receiptError } = await supabase.from('rs_chat_message_reads')
+        .select('message_id').eq('user_id', uid).in('message_id', groupUnreadIds);
+      if (receiptError) { console.warn('Group read receipts:', receiptError.message); }
+      else readGroupIds = new Set((receipts || []).map(row => row.message_id));
+    }
     const counts = {};
-    for (const row of data || []) counts[row.conversation_id] = (counts[row.conversation_id] || 0) + 1;
+    for (const row of data || []) {
+      if (groupIds.has(row.conversation_id) && readGroupIds.has(row.id)) continue;
+      counts[row.conversation_id] = (counts[row.conversation_id] || 0) + 1;
+    }
     setUnreadCounts(counts);
-  }, []);
+  }, [conversations]);
 
   const loadMessages = useCallback(async (conversationId) => {
     if (!conversationId) return setMessages([]);
@@ -149,7 +184,7 @@ export default function RiverSpaceSignals() {
     if (user?.id) {
       const unreadIds = (data || []).filter(message => message.sender_id !== user.id && !message.read_at).map(message => message.id);
       if (unreadIds.length) {
-        const { error: readError } = await supabase.from('rs_chat_messages').update({ read_at: new Date().toISOString() }).in('id', unreadIds).eq('conversation_id', conversationId);
+        const { error: readError } = await supabase.rpc('signals_mark_messages_read', { p_conversation_id: conversationId, p_message_ids: unreadIds });
         if (readError) console.warn('Signals read receipt update:', readError.message);
         else refreshUnreadCounts(user.id).catch(() => {});
       }
@@ -408,6 +443,20 @@ export default function RiverSpaceSignals() {
     finally { setBusy(false); }
   }
 
+  async function createSignalsGroup() {
+    if (!user || !groupNameDraft.trim() || !groupSelectedIds.length || busy) return;
+    setBusy(true); setError('');
+    try {
+      const { data, error: groupError } = await supabase.rpc('signals_create_group', { p_name: groupNameDraft.trim(), p_member_ids: groupSelectedIds });
+      if (groupError) throw groupError;
+      await loadConversations(user.id);
+      setActive(data);
+      setNotice('Gruppo creato con ' + (groupSelectedIds.length + 1) + ' membri.');
+      setGroupDialogOpen(false); setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]);
+    } catch (e) { setError('Creazione gruppo non riuscita: ' + (e.message || 'errore')); }
+    finally { setBusy(false); }
+  }
+
   async function enableEnigma() {
     if (!user || !active || enigmaBusy) return;
     setEnigmaBusy(true); setError('');
@@ -630,7 +679,7 @@ export default function RiverSpaceSignals() {
   }
 
   const filteredPeople = useMemo(() => {
-    const existingContacts = new Set(conversations.map(c => c.participant_one === user?.id ? c.participant_two : c.participant_one));
+    const existingContacts = new Set(conversations.filter(c => c.conversation_type !== 'group').map(c => c.participant_one === user?.id ? c.participant_two : c.participant_one));
     return profiles.filter(p => !existingContacts.has(p.id) &&
       (p.display_name || 'Membro RiverSpend').toLowerCase().includes(search.toLowerCase())
     );
@@ -723,11 +772,12 @@ export default function RiverSpaceSignals() {
           <div className="p-3">
             <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Le tue conversazioni</div>
             {conversations.map(c => {
-              const id = c.participant_one === user.id ? c.participant_two : c.participant_one;
+              const id = c.conversation_type === 'group' ? '' : c.participant_one === user.id ? c.participant_two : c.participant_one;
               const person = profiles.find(p => p.id === id);
+              const label = c.conversation_type === 'group' ? (c.group_name || 'Gruppo RiverSpace') : (person?.display_name || 'Membro RiverSpend');
               return <button key={c.id} onClick={() => setActive(c.id)} className={`mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left ${active === c.id ? 'bg-teal-50 ring-1 ring-teal-200' : 'hover:bg-slate-50'}`}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-100 text-lg">👤</span>
-                <span className="min-w-0"><span className="block truncate font-semibold">{person?.display_name || 'Membro RiverSpend'}</span><span className="text-xs text-slate-500">Apri conversazione</span></span>{(unreadCounts[c.id] || 0) > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? '👥' : '👤'}</span>
+                <span className="min-w-0"><span className="block truncate font-semibold">{label}</span><span className="text-xs text-slate-500">{c.conversation_type === 'group' ? 'Gruppo · apri conversazione' : 'Apri conversazione'}</span></span>{(unreadCounts[c.id] || 0) > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}
               </button>;
             })}
             <div className="mb-2 mt-5 text-xs font-bold uppercase tracking-wider text-slate-400">Trova persone</div>
@@ -761,7 +811,7 @@ export default function RiverSpaceSignals() {
                       ['🛡️','Info sulla privacy','ENIGMA è beta e richiede il consenso di entrambi.'],
                       ['🚩','Segnalazioni persone e canali','Le segnalazioni richiedono ancora un flusso dedicato.'],
                       ['ℹ️','Info App','RiverSignals · RiverSpend']
-                    ].map(([icon,label,detail]) => <button key={label} type="button" onClick={async () => { setMoreMenuOpen(false); if (label === 'Crea gruppo') { const groupName = window.prompt('Nome del gruppo (max 80 caratteri):'); if (!groupName?.trim()) return; const choices = profiles.map((p,i) => (i+1)+'. '+(p.display_name || p.id)).join('\n'); const selected = window.prompt('Inserisci i numeri dei membri separati da virgola (massimo 999):\n'+choices); if (!selected?.trim()) return; const indexes = selected.split(',').map(x => Number(x.trim())).filter(x => Number.isInteger(x) && x>0 && x<=profiles.length); const ids = [...new Set(indexes.map(i => profiles[i-1]?.id).filter(Boolean))]; if (!ids.length) { setError('Seleziona almeno un membro valido.'); return; } try { setBusy(true); const { data, error: groupError } = await supabase.rpc('signals_create_group', { p_name: groupName.trim(), p_member_ids: ids }); if (groupError) throw groupError; await loadConversations(user.id); setActive(data); setNotice('Gruppo creato.'); } catch (e) { setError('Creazione gruppo non riuscita: '+(e.message || 'errore')); } finally { setBusy(false); } } else setNotice(detail); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50"><span className="text-lg">{icon}</span><span>{label}</span></button>)}
+                    ].map(([icon,label,detail]) => <button key={label} type="button" onClick={async () => { setMoreMenuOpen(false); if (label === 'Crea gruppo') { setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); } else setNotice(detail); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50"><span className="text-lg">{icon}</span><span>{label}</span></button>)}
                     <button type="button" onClick={() => { setMoreMenuOpen(false); setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50"><span className="text-lg">🚨</span><span>AREA51 · TOP SECRET</span></button>
                   </div>}
                 </div>
@@ -853,6 +903,26 @@ export default function RiverSpaceSignals() {
           <div className="flex items-center justify-between px-3 pb-2 text-[10px] text-slate-500"><span>Versione Base · risposte AI reali se il provider è configurato</span><Link href="/river-ai" className="font-semibold text-teal-800 underline">RiverSSAI 10.0</Link></div>
         </section>}
         <button type="button" onClick={() => setAssistantOpen(v => !v)} aria-label="Apri RiverSSAI Base" title="RiverSSAI Base" className="grid h-12 w-12 place-items-center rounded-full border-2 border-amber-300 bg-[#073b4c] text-2xl text-white shadow-xl">🤖</button>
+      </div>}
+      {groupDialogOpen && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-title">
+        <section className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
+          <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-title" className="font-bold">Crea gruppo RiverSpace</h2><button type="button" onClick={() => setGroupDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
+          <div className="space-y-3 overflow-y-auto p-4">
+            <input value={groupNameDraft} onChange={e => setGroupNameDraft(e.target.value)} maxLength={80} placeholder="Nome gruppo (max 80 caratteri)" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+            <input value={groupMemberSearch} onChange={e => setGroupMemberSearch(e.target.value)} placeholder="Cerca membri per nome…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+            <div className="text-xs font-semibold text-teal-800">Selezionati: {groupSelectedIds.length} · totale gruppo: {groupSelectedIds.length+1}</div>
+            {groupSearchBusy && <div className="text-xs text-slate-500">Ricerca…</div>}
+            <div className="max-h-60 overflow-y-auto rounded-xl border border-slate-200">
+              {groupSearchResults.map(p => <label key={p.id} className="flex cursor-pointer items-center gap-3 border-b border-slate-100 px-3 py-2 text-sm last:border-0">
+                <input type="checkbox" checked={groupSelectedIds.includes(p.id)} onChange={e => setGroupSelectedIds(ids => e.target.checked ? [...new Set([...ids,p.id])] : ids.filter(id => id!==p.id))} />
+                <span className="truncate">{p.display_name || 'Membro RiverSpend'}</span>
+              </label>)}
+              {!groupSearchBusy && !groupSearchResults.length && <div className="p-3 text-xs text-slate-500">Nessun membro trovato.</div>}
+            </div>
+            <p className="text-xs text-slate-500">La ricerca mostra fino a 100 risultati per volta. Puoi cambiare ricerca e mantenere le selezioni; il provisioning non impone un limite numerico artificiale ai membri.</p>
+          </div>
+          <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : 'Crea gruppo'}</button></footer>
+        </section>
       </div>}
       <footer className="hidden shrink-0 flex-wrap items-center justify-center gap-4 py-2 text-xs text-slate-500 md:flex"><span>RiverSpaceSignals · RiverSpend · Comunicazioni private</span><button type="button" onClick={() => window.dispatchEvent(new Event("riverspend:open-cookie-settings"))} className="underline underline-offset-2">Privacy e cookie</button><Link href="/" className="underline underline-offset-2">Torna al sito RiverSpend</Link></footer>
     </main>
