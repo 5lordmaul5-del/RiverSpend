@@ -69,7 +69,9 @@ test("placeholder .env example fails config validation and bootstrap wires valid
   assert.equal(parsed.ok, true);
   assert.equal(validateRiverCloudOidcConfig(parsed.env).ok, false);
   const bootstrap = await readFile(new URL("./bootstrap.sh", import.meta.url), "utf8");
+  assert.match(bootstrap, /command -v node/);
   assert.match(bootstrap, /chmod 600 \.env/);
+  assert.match(bootstrap, /docker compose --env-file \.env config \/>dev/);
   assert.match(bootstrap, /node \.\/oidc-config\.mjs \.env/);
   assert.ok(bootstrap.indexOf("node ./oidc-config.mjs .env") < bootstrap.indexOf("docker compose up -d"));
 });
