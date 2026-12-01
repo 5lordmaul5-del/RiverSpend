@@ -69,7 +69,7 @@ test("ledger recovers a torn final journal record without losing earlier entries
     assert.equal(l.get("valid").length, 1);
     assert.equal(l.get("torn").length, 0);
     const recovered = await (await import("node:fs/promises")).readFile(p, "utf8");
-    assert.ok(recovered.endsWith("\\n"));
+    assert.ok(recovered.endsWith("\n"));
     assert.equal(recovered.includes("torn"), false);
   } finally { await rm(d, { recursive: true, force: true }); }
 });
