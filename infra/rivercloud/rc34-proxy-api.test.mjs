@@ -276,3 +276,12 @@ test("RC-158 actor pseudonyms are scoped to a validated HTTPS issuer", async () 
   assert.match(refB, /^[a-f0-9]{64}$/);
   assert.notEqual(refA, refB, "same subject under different issuers must not share revocation identity");
 });
+
+
+test("RC-160 API rejects group-role accessors without evaluating them",()=>{
+ let getterCalls=0;
+ const hostile={};
+ Object.defineProperty(hostile,"operator",{enumerable:true,get(){getterCalls++;return "operator";}});
+ assert.throws(()=>createProxyApiServer({actorPseudonymSecret:actorSecret,actorIssuer:"https://issuer.example.test",groupRoleMap:hostile}),/invalid_group_role_map/);
+ assert.equal(getterCalls,0);
+});
