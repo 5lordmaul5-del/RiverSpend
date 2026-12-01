@@ -56,3 +56,12 @@ test("RC-54 proxy peer defaults and Compose override match the private API netwo
 
 
 test("RC-62 API image initializes the queue data volume with private permissions",()=>{assert.match(dockerfile,/RUN mkdir -p \/data && chown node:node \/data && chmod 700 \/data/);});
+
+
+test("RC-154 OAuth2 Proxy explicitly strips inbound auth headers before forwarding its identity",()=>{
+ const proxy=block("oauth2-proxy");
+ assert.match(proxy,/OAUTH2_PROXY_SKIP_AUTH_STRIP_HEADERS: "true"/);
+ assert.match(proxy,/OAUTH2_PROXY_PASS_USER_HEADERS: "true"/);
+ assert.match(proxy,/OAUTH2_PROXY_TRUSTED_PROXY_IPS: 172\\.30\\.250\\.2\\/32/);
+ assert.doesNotMatch(proxy,/OAUTH2_PROXY_SKIP_AUTH_STRIP_HEADERS: "false"/);
+});
