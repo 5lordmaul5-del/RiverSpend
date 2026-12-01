@@ -106,6 +106,14 @@ test("blocked result reports actual attempts when repair stops early", async () 
     assert.equal(r.status, "blocked");
     assert.equal(r.attempts, 1);
     assert.equal(calls, 1);
+    const resumed = await startAutonomousRuntime({
+      ledgerPath: join(d, "ledger.jsonl"),
+      execute: async () => { calls++; return { testsPassed: true, acceptancePassed: true }; },
+      maxRetries: 5
+    });
+    const restartResult = await resumed({ id: "stop-repair", title: "safe task" });
+    assert.equal(restartResult.reason, "terminal_block");
+    assert.equal(calls, 1);
   } finally { await rm(d, { recursive: true, force: true }); }
 });
 
@@ -150,5 +158,13 @@ test("non-retryable executor failure skips repair and further attempts", async (
     assert.equal(result.attempts, 1);
     assert.equal(calls, 1);
     assert.equal(repairs, 0);
+    const resumed = await startAutonomousRuntime({
+      ledgerPath: join(d, "ledger.jsonl"),
+      execute: async () => { calls++; return { testsPassed: true, acceptancePassed: true }; },
+      maxRetries: 5
+    });
+    const restartResult = await resumed({ id: "nonretry", title: "safe task" });
+    assert.equal(restartResult.reason, "terminal_block");
+    assert.equal(calls, 1);
   } finally { await rm(d, { recursive: true, force: true }); }
 });
