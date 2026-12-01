@@ -178,9 +178,9 @@ test("RC-153 rejects empty forwarded group-list members without queueing", async
     const port = new URL(url).port;
     const malformedGroups = ["operator,,admin", ",operator", "operator,", "operator, "];
     for (const groups of malformedGroups) {
-      const request = "GET /api/health HTTP/1.1\\r\\nHost: localhost\\r\\nX-Forwarded-User: operator-1\\r\\nX-Forwarded-Groups: " + groups + "\\r\\nConnection: close\\r\\n\\r\\n";
+      const request = "GET /api/health HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-User: operator-1\r\nX-Forwarded-Groups: " + groups + "\r\nConnection: close\r\n\r\n";
       const response = await rawRequest(port, request);
-      assert.match(response.split("\\r\\n")[0], / 401 /);
+      assert.match(response.split("\r\n")[0], / 401 /);
     }
     const jobs = await fetch(url + "/api/jobs", { headers: headers("operator-1", "operator") });
     assert.deepEqual((await jobs.json()).jobs, []);
