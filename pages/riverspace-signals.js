@@ -471,13 +471,15 @@ export default function RiverSpaceSignals() {
     const paypalOrderId = url.searchParams.get('token');
     const purchaseId = url.searchParams.get('purchase_id');
     if (status === 'cancel') {
-      const { data: sessionData } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
-      const token = sessionData?.session?.access_token;
-      if (token && purchaseId && upgradeReturnHandledRef.current !== 'cancel:' + purchaseId) {
+      if (purchaseId && upgradeReturnHandledRef.current !== 'cancel:' + purchaseId) {
         upgradeReturnHandledRef.current = 'cancel:' + purchaseId;
-        fetch('/api/signals/upgrade/paypal/cancel', {
-          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-          body: JSON.stringify({ purchaseId })
+        supabase.auth.getSession().then(({ data: sessionData }) => {
+          const token = sessionData?.session?.access_token;
+          if (!token) return;
+          return fetch('/api/signals/upgrade/paypal/cancel', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+            body: JSON.stringify({ purchaseId })
+          });
         }).catch(() => {});
       }
       setUpgradeMessage('Pagamento annullato. Nessun addebito è stato eseguito.');
