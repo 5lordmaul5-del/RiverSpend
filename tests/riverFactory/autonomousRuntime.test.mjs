@@ -200,3 +200,23 @@ test("completed task ID cannot be reused with changed task content", async () =>
     assert.equal(calls, 1);
   } finally { await rm(d, { recursive: true, force: true }); }
 });
+test("concurrent same-ID runtime calls with different content are rejected", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-concurrent-id-conflict-"));
+  try {
+    let calls = 0, releaseExecution, startedResolve;
+    const started = new Promise(resolve => { startedResolve = resolve; });
+    const hold = new Promise(resolve => { releaseExecution = resolve; });
+    const run = await startAutonomousRuntime({
+      ledgerPath: join(d, "ledger.jsonl"), maxRetries: 0,
+      execute: async () => { calls++; startedResolve(); await hold; return { testsPassed: true, acceptancePassed: true }; }
+    });
+    const first = run({ id: "concurrent-conflict", title: "original task" });
+    await started;
+    const second = await run({ id: "concurrent-conflict", title: "different task" });
+    assert.deepEqual(second, { status: "blocked", reason: "task_id_conflict" });
+    releaseExecution();
+    assert.equal((await first).status, "completed");
+    assert.equal(calls, 1);
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
+
