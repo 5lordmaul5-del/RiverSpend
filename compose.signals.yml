@@ -1,0 +1,11 @@
+services:
+  signals:
+    build:
+      context: .
+      dockerfile: Dockerfile.signals
+    container_name: riverspace-signals
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env.signals
