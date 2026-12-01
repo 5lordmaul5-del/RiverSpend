@@ -631,13 +631,18 @@ export default function RiverSpaceSignals() {
   }
 
   async function startChat(person) {
-    if (!user || !person?.id) return;
+    if (!user || !person?.id || person.id === user.id || busy) return;
     setBusy(true); setError(''); setNotice('');
+    let conversationId = null;
     try {
-      const { data: conversationId, error: createError } = await supabase.rpc('signals_create_direct', { p_peer_id: person.id });
+      const { data, error: createError } = await supabase.rpc('signals_create_direct', { p_peer_id: person.id });
       if (createError) throw createError;
-      await loadConversations(user.id);
+      conversationId = data;
+      if (!conversationId) throw new Error('Il server non ha restituito l’identificativo della chat.');
+      // Switch to the confirmed conversation even if refreshing the sidebar later fails.
       setActive(conversationId);
+      try { await loadConversations(user.id); }
+      catch (refreshError) { setNotice('Chat creata e aperta; elenco chat da aggiornare: ' + (refreshError.message || 'errore')); }
     } catch (e) { setError(e.message || 'Creazione chat non riuscita.'); }
     finally { setBusy(false); }
   }
