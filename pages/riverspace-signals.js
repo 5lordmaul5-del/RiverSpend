@@ -139,6 +139,16 @@ export default function RiverSpaceSignals() {
       .order('created_at', { ascending: true })
       .limit(300);
     if (e) throw e;
+    // Mark incoming messages as read as soon as the active conversation is loaded.
+    // This is scoped to the signed-in user and the currently open conversation.
+    if (user?.id) {
+      const unreadIds = (data || []).filter(message => message.sender_id !== user.id && !message.read_at).map(message => message.id);
+      if (unreadIds.length) {
+        const { error: readError } = await supabase.from('rs_chat_messages').update({ read_at: new Date().toISOString() }).in('id', unreadIds).eq('conversation_id', conversationId);
+        if (readError) console.warn('Signals read receipt update:', readError.message);
+        else refreshUnreadCounts(user.id).catch(() => {});
+      }
+    }
     const media = {};
     const decoded = await Promise.all((data || []).map(async message => {
       const row = { ...message, displayBody: message.body };
