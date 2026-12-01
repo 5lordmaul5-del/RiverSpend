@@ -1,4 +1,4 @@
-import { createSignalsAdminClient, getSignalsUser } from '../../../../lib/signals-lifetime-paypal';
+import { createSignalsAdminClient, getSignalsUser } from '../../../../../lib/signals-lifetime-paypal';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
