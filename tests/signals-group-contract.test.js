@@ -7,6 +7,7 @@ const root=process.cwd();
 const migrationDir=join(root,'supabase','migrations');
 const provisioning=readFileSync(join(migrationDir,'20261201090900_signals_group_unbounded_provisioning.sql'),'utf8');
 const readMedia=readFileSync(join(migrationDir,'20261201091000_signals_group_media_and_read_receipts.sql'),'utf8');
+const realtime=readFileSync(join(migrationDir,'20261201093000_signals_realtime_subscriptions.sql'),'utf8');
 const ui=readFileSync(join(root,'pages','riverspace-signals.js'),'utf8');
 
 test('group provisioning removes artificial size cap and preserves direct-only uniqueness',()=>{
@@ -39,6 +40,14 @@ test('membership-based media authorization and per-member group read receipts ar
   assert.match(readMedia,/metadata->>'upload_status'='failed'/);
   assert.match(ui,/rpc\('signals_mark_messages_read'/);
   assert.match(ui,/rs_chat_message_reads/);
+});
+
+test('Signals statuses and ENIGMA consent tables are included in realtime publication',()=>{
+  assert.match(realtime,/supabase_realtime/);
+  assert.match(realtime,/rs_chat_statuses/);
+  assert.match(realtime,/rs_chat_enigma_consents/);
+  assert.match(ui,/signals-statuses-/);
+  assert.match(ui,/signals-enigma-consent-/);
 });
 
 test('migration version prefixes are unique',()=>{
