@@ -32,7 +32,7 @@ test('membership-based media authorization and per-member group read receipts ar
   assert.match(readMedia,/signals-private-media/);
   assert.match(readMedia,/rs_chat_message_reads/);
   assert.match(readMedia,/signals_mark_messages_read/);
-  assert.match(readMedia,/conversation_type='group'/);
+  assert.match(readMedia,/v_type='group'/);
   assert.match(readMedia,/GRANT UPDATE \(attachment_path,metadata\)/);
   assert.match(readMedia,/metadata->>'upload_status'='failed'/);
   assert.match(ui,/rpc\('signals_mark_messages_read'/);
