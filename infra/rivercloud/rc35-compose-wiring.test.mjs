@@ -72,3 +72,11 @@ test("RC-155 OIDC nonce verification is explicitly enabled rather than skipped b
  assert.match(proxy,/OAUTH2_PROXY_INSECURE_OIDC_SKIP_NONCE: \"false\"/);
  assert.doesNotMatch(proxy,/OAUTH2_PROXY_INSECURE_OIDC_SKIP_NONCE: \"true\"/);
 });
+
+
+// RC-157: enforce browser transport downgrade protection on the HTTPS ingress.
+test("RC-157 Caddy ingress sets one-year HSTS without implicitly covering other subdomains",async()=>{
+ const caddyfile=await readFile(path.join(root,"Caddyfile"),"utf8");
+ assert.match(caddyfile,/^\s*Strict-Transport-Security \"max-age=31536000\"\s*$/m);
+ assert.doesNotMatch(caddyfile,/Strict-Transport-Security[^\n]*includeSubDomains/i);
+});
