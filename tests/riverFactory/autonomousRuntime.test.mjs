@@ -239,3 +239,50 @@ test("repair cannot bypass policy by introducing a guarded action", async () => 
     assert.equal(ledger.get("repair-policy").some(event => event.type === "approval_required" && event.reason === "repair_introduced_guarded_action"), true);
   } finally { await rm(d, { recursive: true, force: true }); }
 });
+
+
+test("runtime restart replays persisted repair snapshot before next retry", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-repair-recovery-"));
+  try {
+    const p = join(d, "ledger.jsonl");
+    const original = { id: "repair-recovery", title: "safe task" };
+    const repairedTask = { ...original, repairContext: "persisted correction" };
+    const ledger = await createPersistentLedger(p);
+    await ledger.append({ id: original.id, type: "task_started", task: original });
+    await ledger.append({ id: original.id, type: "attempt", attempt: 0, taskSnapshot: original });
+    await ledger.append({ id: original.id, type: "failure", attempt: 0, result: { failure: "simulated crash window" } });
+    await ledger.append({ id: original.id, type: "repair", attempt: 0, repaired: { retry: true, repairContext: repairedTask.repairContext }, taskBefore: original, taskAfter: repairedTask });
+
+    let observed;
+    const run = await startAutonomousRuntime({
+      ledgerPath: p, maxRetries: 1,
+      execute: async task => { observed = task.repairContext; return { testsPassed: true, acceptancePassed: true }; }
+    });
+    const result = await run(original);
+    assert.equal(result.status, "completed");
+    assert.equal(observed, "persisted correction");
+    const reopened = await createPersistentLedger(p);
+    assert.equal(reopened.get(original.id).find(event => event.type === "attempt" && event.attempt === 1).taskSnapshot.repairContext, "persisted correction");
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
+
+test("runtime restart replays legacy repair journal entries without task snapshots", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-legacy-repair-recovery-"));
+  try {
+    const p = join(d, "ledger.jsonl");
+    const original = { id: "legacy-repair-recovery", title: "safe task" };
+    const ledger = await createPersistentLedger(p);
+    await ledger.append({ id: original.id, type: "task_started", task: original });
+    await ledger.append({ id: original.id, type: "attempt", attempt: 0 });
+    await ledger.append({ id: original.id, type: "failure", attempt: 0, result: { failure: "simulated crash window" } });
+    await ledger.append({ id: original.id, type: "repair", attempt: 0, repaired: { retry: true, repairContext: "legacy correction" } });
+
+    let observed;
+    const run = await startAutonomousRuntime({
+      ledgerPath: p, maxRetries: 1,
+      execute: async task => { observed = task.repairContext; return { testsPassed: true, acceptancePassed: true }; }
+    });
+    assert.equal((await run(original)).status, "completed");
+    assert.equal(observed, "legacy correction");
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
