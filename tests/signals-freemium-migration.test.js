@@ -20,7 +20,9 @@ test('migration enforces premium rules in database policies, not only in the use
   assert.match(sql, /rs_chat_messages_insert_sender[\s\S]*message_type in \('text','image','video'\)/);
   assert.match(sql, /signals_create_group[\s\S]*SIGNALS_LIFETIME_UNLOCK_REQUIRED/);
   assert.match(sql, /Signals members can upload conversation media[\s\S]*metadata->>'mimetype'/);
-  assert.match(sql, /Signals status media upload own[\s\S]*signals_has_lifetime_unlock/);\n  assert.match(sql, /metadata->>'size'[\s\S]*10485760/);\n  assert.match(sql, /metadata->>'size'[\s\S]*52428800/);
+  assert.match(sql, /Signals status media upload own[\s\S]*signals_has_lifetime_unlock/);
+  assert.match(sql, /metadata->>'size'[\s\S]*10485760/);
+  assert.match(sql, /metadata->>'size'[\s\S]*52428800/);
   assert.match(sql, /Participants can set their own Enigma consent[\s\S]*signals_has_lifetime_unlock/);
 });
 
