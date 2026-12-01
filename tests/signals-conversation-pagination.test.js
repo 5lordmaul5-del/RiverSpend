@@ -17,5 +17,8 @@ test('conversation list loading pages active membership rows past the Supabase d
   assert.match(loader,/offset \+= 1000/);
   assert.match(loader,/memberships\.length < 1000/);
   assert.match(loader,/\.is\('left_at', null\)/);
-  assert.match(loader,/ids\.slice\(i, i \+ 500\)/);\n  assert.match(loader,/\.in\('id', batch\)/);\n  assert.match(loader,/rows\.sort\(/);\n  assert.match(loader,/setConversations\(rows\)/);
+  assert.match(loader,/ids\.slice\(i, i \+ 500\)/);
+  assert.match(loader,/\.in\('id', batch\)/);
+  assert.match(loader,/rows\.sort\(/);
+  assert.match(loader,/setConversations\(rows\)/);
 });
