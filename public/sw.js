@@ -31,7 +31,10 @@ self.addEventListener('notificationclick', (event) => {
   })());
 });
 
-// PWA update handshake: the page can ask a waiting worker to activate.
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'RS_PWA_SKIP_WAITING') self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
 });
