@@ -188,8 +188,17 @@ export default async function handler(req, res) {
         riverpay_payment_order_id: paymentOrder.id,
         treasury_movement_id: movementId
       }
-    }).eq('id', purchase.id).eq('user_id', user.id).eq('status', 'pending');
+    }).eq('id', purchase.id).eq('user_id', user.id).eq('status', 'pending').select('id').maybeSingle();
     if (activateError) throw activateError;
+    if (!data) {
+      // A concurrent capture may have finalized this purchase. Re-read the owner-scoped state.
+      const { data: finalState, error: finalStateError } = await admin.from('signals_lifetime_unlocks')
+        .select('status,provider_capture_id').eq('id', purchase.id).eq('user_id', user.id).maybeSingle();
+      if (finalStateError) throw finalStateError;
+      if (finalState?.status !== 'active' || finalState.provider_capture_id !== String(found.capture.id)) {
+        return res.status(409).json({ error: 'La licenza non è stata attivata; verifica il pagamento prima di riprovare.' });
+      }
+    }
 
     return res.status(200).json({
       ok: true,
