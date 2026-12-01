@@ -19,7 +19,7 @@ test("runtime resumes a blocked task and is idempotent after completion", async 
     let run = await startAutonomousRuntime({ ledgerPath: p, execute: async () => ({ testsPassed: false, acceptancePassed: false, failure: "initial failure" }), maxRetries: 0 });
     assert.equal((await run({ id: "resume-1", title: "safe task" })).status, "blocked");
     let calls = 0;
-    run = await startAutonomousRuntime({ ledgerPath: p, execute: async () => { calls++; return { testsPassed: true, acceptancePassed: true, evidence: ["verified"] }; }, maxRetries: 0 });
+    run = await startAutonomousRuntime({ ledgerPath: p, execute: async () => { calls++; return { testsPassed: true, acceptancePassed: true, evidence: ["verified"] }; }, maxRetries: 1 });
     assert.equal((await run({ id: "resume-1", title: "safe task" })).status, "completed");
     assert.equal((await run({ id: "resume-1", title: "safe task" })).recovered, true);
     assert.equal(calls, 1);
@@ -121,5 +121,34 @@ test("runtime instances coalesce the same task id against the same ledger path",
     assert.equal(a.status, "completed");
     assert.equal(b.status, "completed");
     assert.equal(calls, 1);
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
+
+test("retry budget is cumulative across runtime restarts", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-budget-"));
+  try {
+    const p = join(d, "ledger.jsonl");
+    let calls = 0;
+    let run = await startAutonomousRuntime({ ledgerPath: p, execute: async () => { calls++; return { testsPassed: false, acceptancePassed: false, failure: "failed" }; }, maxRetries: 0 });
+    assert.equal((await run({ id: "budget", title: "safe task" })).status, "blocked");
+    run = await startAutonomousRuntime({ ledgerPath: p, execute: async () => { calls++; return { testsPassed: false, acceptancePassed: false, failure: "failed" }; }, maxRetries: 0 });
+    assert.equal((await run({ id: "budget", title: "safe task" })).reason, "retry_limit_exceeded");
+    assert.equal(calls, 1);
+    run = await startAutonomousRuntime({ ledgerPath: p, execute: async () => { calls++; return { testsPassed: true, acceptancePassed: true }; }, maxRetries: 1 });
+    assert.equal((await run({ id: "budget", title: "safe task" })).status, "completed");
+    assert.equal(calls, 2);
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
+
+test("non-retryable executor failure skips repair and further attempts", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-nonretry-"));
+  try {
+    let calls = 0, repairs = 0;
+    const run = await startAutonomousRuntime({ ledgerPath: join(d, "ledger.jsonl"), execute: async () => { calls++; return { testsPassed: false, acceptancePassed: false, failure: "denied", retryable: false }; }, repair: async () => { repairs++; return { retry: true }; }, maxRetries: 3 });
+    const result = await run({ id: "nonretry", title: "safe task" });
+    assert.equal(result.status, "blocked");
+    assert.equal(result.attempts, 1);
+    assert.equal(calls, 1);
+    assert.equal(repairs, 0);
   } finally { await rm(d, { recursive: true, force: true }); }
 });
