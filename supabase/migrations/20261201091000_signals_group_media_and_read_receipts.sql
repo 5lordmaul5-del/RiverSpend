@@ -44,10 +44,10 @@ REVOKE ALL ON FUNCTION public.signals_mark_messages_read(uuid,uuid[]) FROM publi
 GRANT EXECUTE ON FUNCTION public.signals_mark_messages_read(uuid,uuid[]) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.signals_is_active_member_text(p_conversation_id_text text,p_user_id uuid)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $signals_member$
  SELECT EXISTS (SELECT 1 FROM public.rs_chat_conversation_members m
   WHERE m.conversation_id::text=p_conversation_id_text AND m.user_id=p_user_id AND m.left_at IS NULL);
-$;
+$signals_member$;
 REVOKE ALL ON FUNCTION public.signals_is_active_member_text(text,uuid) FROM public;
 GRANT EXECUTE ON FUNCTION public.signals_is_active_member_text(text,uuid) TO authenticated;
 
@@ -57,10 +57,10 @@ DROP POLICY IF EXISTS "Signals participants can upload conversation media" ON st
 DROP POLICY IF EXISTS "Signals participants can delete own conversation media" ON storage.objects;
 CREATE POLICY "Signals members can read conversation media"
  ON storage.objects FOR SELECT TO authenticated
- USING (bucket_id='signals-private-media' AND public.signals_is_active_member_text((storage.foldername(name))[1],auth.uid()));
+ USING (bucket_id='signals-private-media' AND public.signals_is_active_member_text((storage.foldername(name))[1],auth.uid()) AND (storage.foldername(name))[2]=(auth.uid())::text);
 CREATE POLICY "Signals members can upload conversation media"
  ON storage.objects FOR INSERT TO authenticated
- WITH CHECK (bucket_id='signals-private-media' AND public.signals_is_active_member((storage.foldername(name))[1]::uuid,auth.uid()));
+ WITH CHECK (bucket_id='signals-private-media' AND public.signals_is_active_member_text((storage.foldername(name))[1],auth.uid()) AND (storage.foldername(name))[2]=(auth.uid())::text);
 CREATE POLICY "Signals members can delete conversation media"
  ON storage.objects FOR DELETE TO authenticated
  USING (bucket_id='signals-private-media' AND public.signals_is_active_member((storage.foldername(name))[1]::uuid,auth.uid()));
