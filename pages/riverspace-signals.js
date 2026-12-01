@@ -116,9 +116,15 @@ export default function RiverSpaceSignals() {
   }
 
   const loadPeople = useCallback(async (uid) => {
-    const { data, error: e } = await supabase.from('profiles').select('id,display_name').neq('id', uid).order('display_name');
-    if (e) throw e;
-    setProfiles(data || []);
+    const rows=[]; let offset=0;
+    for (;;) {
+      const { data, error: e } = await supabase.from('profiles').select('id,display_name').neq('id', uid).order('display_name').range(offset, offset+999);
+      if (e) throw e;
+      rows.push(...(data || []));
+      if (!data || data.length<1000) break;
+      offset+=1000;
+    }
+    setProfiles(rows);
   }, []);
   useEffect(() => {
     if ((!groupDialogOpen && !groupManageOpen) || !user) { setGroupSearchResults([]); return; }
