@@ -349,8 +349,8 @@ create policy "Signals members can upload conversation media" on storage.objects
     and (storage.foldername(name))[2]=auth.uid()::text
     and (
       public.signals_has_lifetime_unlock(auth.uid())
-      or lower(coalesce(metadata->>'mimetype','')) like 'image/%'
-      or lower(coalesce(metadata->>'mimetype','')) like 'video/%'
+      or (lower(coalesce(metadata->>'mimetype','')) like 'image/%' and coalesce((metadata->>'size')::bigint,0) <= 10485760)
+      or (lower(coalesce(metadata->>'mimetype','')) like 'video/%' and coalesce((metadata->>'size')::bigint,0) <= 52428800)
     )
   );
 drop policy if exists "Signals members can read conversation media" on storage.objects;
@@ -360,8 +360,8 @@ create policy "Signals members can read conversation media" on storage.objects
     and public.signals_is_active_member_text((storage.foldername(name))[1], auth.uid())
     and (
       public.signals_has_lifetime_unlock(auth.uid())
-      or lower(coalesce(metadata->>'mimetype','')) like 'image/%'
-      or lower(coalesce(metadata->>'mimetype','')) like 'video/%'
+      or (lower(coalesce(metadata->>'mimetype','')) like 'image/%' and coalesce((metadata->>'size')::bigint,0) <= 10485760)
+      or (lower(coalesce(metadata->>'mimetype','')) like 'video/%' and coalesce((metadata->>'size')::bigint,0) <= 52428800)
     )
   );
 drop policy if exists "Signals members can delete conversation media" on storage.objects;
