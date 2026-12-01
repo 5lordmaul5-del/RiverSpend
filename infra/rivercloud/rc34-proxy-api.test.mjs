@@ -13,7 +13,7 @@ const actorSecret = "test-actor-pseudonym-secret-32-bytes";
 
 async function withServer(options, run) {
   const root = await mkdtemp(path.join(os.tmpdir(), "rc34-"));
-  const server = createProxyApiServer({ actorPseudonymSecret: actorSecret, storeFile: path.join(root, "state.json"), ...options });
+  const server = createProxyApiServer({ actorPseudonymSecret: actorSecret, actorIssuer: "https://issuer.example.test", storeFile: path.join(root, "state.json"), ...options });
   try {
     await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, options.host || "127.0.0.1", resolve); });
     const url = "http://127.0.0.1:" + server.address().port;
@@ -76,7 +76,7 @@ test("RC-34 operator may submit plans, but no execution is enabled and retries a
     assert.equal(first.status, 202);
     const firstBody = await first.json();
     assert.match(firstBody.job.actorRef, /^[a-f0-9]{64}$/);
-    assert.equal(firstBody.job.actorRef, createHmac("sha256", actorSecret).update("rivercloud-actor-v1\0").update("operator-1").digest("hex"));
+    assert.equal(firstBody.job.actorRef, createHmac("sha256", actorSecret).update("rivercloud-actor-v1\0").update("https://issuer.example.test").update("\0").update("operator-1").digest("hex"));
     assert.deepEqual(firstBody.job.actorRoles, ["operator"]);
     assert.doesNotMatch(JSON.stringify(firstBody.job), /operator-1/);
     const duplicate = await fetch(url + "/api/plan", { method: "POST", headers: { ...operator, "content-type": "application/json" }, body: JSON.stringify(basePlan) });
@@ -154,7 +154,7 @@ test("RC-54 standalone API default rejects a local caller outside the private pr
 });
 
 
-test("RC-137 rejects missing, short and placeholder actor pseudonym secrets",()=>{assert.throws(()=>createProxyApiServer({actorPseudonymSecret:"short"}),/actor_pseudonym_secret_required/);assert.throws(()=>createProxyApiServer({actorPseudonymSecret:"CHANGE_ME_generate_32_bytes_base64"}),/actor_pseudonym_secret_required/);});
+test("RC-137 rejects missing, short and placeholder actor pseudonym secrets",()=>{assert.throws(()=>createProxyApiServer({actorIssuer:"https://issuer.example.test",actorPseudonymSecret:"short"}),/actor_pseudonym_secret_required/);assert.throws(()=>createProxyApiServer({actorIssuer:"https://issuer.example.test",actorPseudonymSecret:"CHANGE_ME_generate_32_bytes_base64"}),/actor_pseudonym_secret_required/);});
 
 
 test("RC-147 rejects duplicate or comma-joined forwarded identity headers", async () => {
@@ -190,7 +190,7 @@ test("RC-153 rejects empty forwarded group-list members without queueing", async
 test("RC-151 admin actor revocation persists across API restart and can be lifted", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "rc151-revoke-"));
   const storeFile = path.join(root, "state.json");
-  const targetRef = createHmac("sha256", actorSecret).update("rivercloud-actor-v1\0").update("operator-2").digest("hex");
+  const targetRef = createHmac("sha256", actorSecret).update("rivercloud-actor-v1\0").update("https://issuer.example.test").update("\0").update("operator-2").digest("hex");
   const adminHeaders = headers("admin-1", "admin"), targetHeaders = headers("operator-2", "operator");
   const openServer = async () => {
     const server = createProxyApiServer({ trustedProxyAddress: "127.0.0.1", groupRoleMap, actorPseudonymSecret: actorSecret, storeFile });
@@ -252,4 +252,27 @@ test("RC-152 rejects duplicate media type and ambiguous request framing before q
     const jobs = await fetch(url + "/api/jobs", { headers: headers("operator-1", "operator") });
     assert.deepEqual((await jobs.json()).jobs, []);
   });
+});
+
+
+test("RC-158 actor pseudonyms are scoped to a validated HTTPS issuer", async () => {
+  assert.throws(() => createProxyApiServer({ actorIssuer: "http://issuer.example.test", actorPseudonymSecret: actorSecret }), /actor_issuer_invalid/);
+  assert.throws(() => createProxyApiServer({ actorIssuer: "https://issuer.example.test?query", actorPseudonymSecret: actorSecret }), /actor_issuer_invalid/);
+  assert.throws(() => createProxyApiServer({ actorIssuer: "", actorPseudonymSecret: actorSecret }), /actor_issuer_invalid/);
+  async function submitForIssuer(actorIssuer, commit) {
+    let ref;
+    await withServer({ actorIssuer, trustedProxyAddress: "127.0.0.1", groupRoleMap }, async url => {
+      const response = await fetch(url + "/api/plan", { method: "POST", headers: { ...headers("same-subject", "operator"), "content-type": "application/json" }, body: JSON.stringify({ ...basePlan, commit }) });
+      assert.equal(response.status, 202);
+      ref = (await response.json()).job.actorRef;
+    });
+    return ref;
+  }
+  const issuerA = "https://issuer-a.example.test";
+  const issuerB = "https://issuer-b.example.test";
+  const refA = await submitForIssuer(issuerA, "c".repeat(40));
+  const refB = await submitForIssuer(issuerB, "d".repeat(40));
+  assert.match(refA, /^[a-f0-9]{64}$/);
+  assert.match(refB, /^[a-f0-9]{64}$/);
+  assert.notEqual(refA, refB, "same subject under different issuers must not share revocation identity");
 });
