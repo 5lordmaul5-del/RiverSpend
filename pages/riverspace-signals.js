@@ -118,7 +118,7 @@ export default function RiverSpaceSignals() {
   const loadPeople = useCallback(async (uid) => {
     const rows=[]; let offset=0;
     for (;;) {
-      const { data, error: e } = await supabase.from('profiles').select('id,display_name').neq('id', uid).order('display_name').range(offset, offset+999);
+      const { data, error: e } = await supabase.from('profiles').select('id,display_name').neq('id', uid).order('display_name').order('id').range(offset, offset+999);
       if (e) throw e;
       rows.push(...(data || []));
       if (!data || data.length<1000) break;
