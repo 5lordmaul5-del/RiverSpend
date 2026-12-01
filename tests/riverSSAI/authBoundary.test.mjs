@@ -31,7 +31,7 @@ test("case 3: authenticated non-owner returns 403",async()=>{
 test("case 4: owner reaches read-only text_preview tool",async()=>{
  const {c,calls}=client({user:{id:"owner-1"},tier:"nova_ultra_power_mega"});
  const r=await authorizedToolRequest(c,"valid-owner",{toolInvocation:{name:"text_preview",args:{text:"test E2E"}}});
- assert.equal(r.status,200);assert.match(r.body.preview,/test E2E/);
+ assert.equal(r.status,200);assert.match(r.body.toolResult.data.preview,/test E2E/);
  assert.equal(calls.some(x=>x[0]==="from"),true);
 });
 test("owner access query errors fail closed",async()=>{
