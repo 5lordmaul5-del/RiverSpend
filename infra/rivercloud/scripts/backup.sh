@@ -43,7 +43,7 @@ cleanup() {
 trap cleanup EXIT HUP INT TERM
 tar --exclude="*.lock" --exclude="*.tmp-*" -czf "$tmp_plain" -C "$DATA_DIR" .
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-node "$script_dir/backup-encryption.mjs" encrypt "$tmp_plain" "$tmp_archive"
+node "$script_dir/../backup-encryption.mjs" encrypt "$tmp_plain" "$tmp_archive"
 mv "$tmp_archive" "$archive"
 published_archive=yes
 (cd "$BACKUP_DIR" && sha256sum "$base") > "$tmp_checksum"
