@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev --webpack",
     "build": "next build",
-    "start": "next start --hostname 0.0.0.0"
+    "start": "next start --hostname 0.0.0.0",
+    "test:signals": "node --test tests/signals-enigma.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
