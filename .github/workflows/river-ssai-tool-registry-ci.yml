@@ -1,0 +1,24 @@
+name: RiverSSAI Tool Registry CI
+on:
+  push:
+    branches:
+      - feat/river-ssai-tool-registry-step1-2026-12-01
+    paths:
+      - "lib/riverSSAI/toolRegistry.mjs"
+      - "tests/riverSSAI/toolRegistry.test.mjs"
+      - ".github/workflows/river-ssai-tool-registry-ci.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tool-registry-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run registry tests
+        run: node --test tests/riverSSAI/toolRegistry.test.mjs
