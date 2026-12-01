@@ -30,3 +30,8 @@ self.addEventListener('notificationclick', (event) => {
     if (self.clients.openWindow) await self.clients.openWindow(target);
   })());
 });
+
+// PWA update handshake: the page can ask a waiting worker to activate.
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'RS_PWA_SKIP_WAITING') self.skipWaiting();
+});
