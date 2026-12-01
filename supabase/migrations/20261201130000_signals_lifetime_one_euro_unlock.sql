@@ -101,6 +101,7 @@ as $function$
     join public.rs_chat_conversations c on c.id = m.conversation_id
     where m.conversation_id::text = p_conversation_id_text
       and m.user_id = p_user_id
+      and p_user_id = auth.uid()
       and m.left_at is null
       and (
         c.conversation_type <> 'group'
