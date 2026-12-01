@@ -25,7 +25,7 @@ export function validateGroupRoleMap(input) {
   if (!entries || entries.length > MAX_ENTRIES) invalid();
   const map = new Map();
   for (const [group, role] of entries) {
-    if (typeof group !== "string" || !group.trim() || group.length > MAX_GROUP_LENGTH || /[\\r\\n\\0]/.test(group) || !KNOWN_ROLES.has(role)) invalid();
+    if (typeof group !== "string" || !group.trim() || group.length > MAX_GROUP_LENGTH || /[\r\n\0]/.test(group) || !KNOWN_ROLES.has(role)) invalid();
     map.set(group, role);
   }
   return map;
