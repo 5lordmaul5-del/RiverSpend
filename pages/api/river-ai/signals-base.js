@@ -64,8 +64,11 @@ export default async function handler(req, res) {
   }
 
   const safeMessages = messages
-    .filter((message) => message && ["user", "assistant"].includes(message.role) && typeof message.content === "string")
-    .map((message) => ({ role: message.role, content: message.content.slice(0, MAX_CHARS) }));
+    .filter((message) => message && ["user", "assistant"].includes(message.role) && typeof message.content === "string");
+  if (safeMessages.some((message) => message.content.length > MAX_CHARS)) {
+    return json(res, 400, { error: "Uno dei messaggi supera il limite di 1600 caratteri." });
+  }
+  const normalizedMessages = safeMessages.map((message) => ({ role: message.role, content: message.content }));
 
   if (!safeMessages.length || safeMessages[safeMessages.length - 1].role !== "user") {
     return json(res, 400, { error: "Scrivi una richiesta prima di inviare." });
@@ -82,7 +85,7 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         model: MODEL,
-        messages: [{ role: "system", content: BASE_PROMPT }, ...safeMessages],
+        messages: [{ role: "system", content: BASE_PROMPT }, ...normalizedMessages],
         temperature: 0.35,
         max_tokens: 650
       }),
