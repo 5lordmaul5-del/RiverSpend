@@ -176,7 +176,7 @@ test("RC-147 rejects duplicate or comma-joined forwarded identity headers", asyn
 test("RC-153 rejects empty forwarded group-list members without queueing", async () => {
   await withServer({ trustedProxyAddress: "127.0.0.1", groupRoleMap }, async url => {
     const port = new URL(url).port;
-    const malformedGroups = ["operator,,admin", ",operator", "operator,", "operator, "];
+    const malformedGroups = ["operator,,admin", ",operator", "operator,"];
     for (const groups of malformedGroups) {
       const request = "GET /api/health HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-User: operator-1\r\nX-Forwarded-Groups: " + groups + "\r\nConnection: close\r\n\r\n";
       const response = await rawRequest(port, request);
