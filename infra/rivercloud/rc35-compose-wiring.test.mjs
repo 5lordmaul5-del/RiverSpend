@@ -88,3 +88,15 @@ test("RC-158 CI loopback smoke uses only a reserved test issuer",()=>{
  assert.match(workflow,/RIVERCLOUD_ACTOR_ISSUER=https:\/\/issuer\.example\.test/);
  assert.doesNotMatch(workflow,/RIVERCLOUD_ACTOR_ISSUER=https:\/\/issuer\.example\.com/);
 });
+
+
+// RC-159: browser cookie uses the __Host- prefix with Secure, Path=/ and no Domain.
+test("RC-159 OAuth2 Proxy session cookie is host-only and hardened",()=>{
+ const proxy=block("oauth2-proxy");
+ assert.match(proxy,/OAUTH2_PROXY_COOKIE_NAME: "__Host-rivercloud"/);
+ assert.match(proxy,/OAUTH2_PROXY_COOKIE_PATH: "\/"/);
+ assert.match(proxy,/OAUTH2_PROXY_COOKIE_SECURE: "true"/);
+ assert.match(proxy,/OAUTH2_PROXY_COOKIE_HTTPONLY: "true"/);
+ assert.match(proxy,/OAUTH2_PROXY_COOKIE_SAMESITE: lax/);
+ assert.doesNotMatch(proxy,/OAUTH2_PROXY_COOKIE_DOMAIN:/);
+});
