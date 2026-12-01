@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import net from "node:net";
 import { createProxyApiServer } from "./rc34-proxy-api.mjs";
 
 const basePlan = { projectId: "riverspend", branch: "main", target: "staging", commit: "b".repeat(40) };
@@ -25,6 +26,18 @@ async function withServer(options, run) {
 }
 
 const headers = (user, groups) => ({ "x-forwarded-user": user, "x-forwarded-groups": groups });
+
+function rawRequest(port, request) {
+  return new Promise((resolve, reject) => {
+    const socket = net.createConnection({ host: "127.0.0.1", port });
+    let response = "";
+    socket.setTimeout(3000, () => { socket.destroy(); reject(new Error("raw request timeout")); });
+    socket.on("data", chunk => { response += chunk.toString("latin1"); });
+    socket.on("end", () => resolve(response));
+    socket.on("error", reject);
+    socket.on("connect", () => socket.end(request));
+  });
+}
 
 test("RC-34 fails closed when direct caller is not the configured proxy", async () => {
   await withServer({ trustedProxyAddress: "172.31.250.3" }, async url => {
@@ -142,3 +155,19 @@ test("RC-54 standalone API default rejects a local caller outside the private pr
 
 
 test("RC-137 rejects missing, short and placeholder actor pseudonym secrets",()=>{assert.throws(()=>createProxyApiServer({actorPseudonymSecret:"short"}),/actor_pseudonym_secret_required/);assert.throws(()=>createProxyApiServer({actorPseudonymSecret:"CHANGE_ME_generate_32_bytes_base64"}),/actor_pseudonym_secret_required/);});
+
+
+test("RC-147 rejects duplicate or comma-joined forwarded identity headers", async () => {
+  await withServer({ trustedProxyAddress: "127.0.0.1", groupRoleMap }, async url => {
+    const port = new URL(url).port;
+    const duplicateUser = "GET /api/health HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-User: operator-1\r\nX-Forwarded-User: operator-2\r\nX-Forwarded-Groups: RiverCloudOperators\r\nConnection: close\r\n\r\n";
+    const duplicateGroups = "GET /api/health HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-User: operator-1\r\nX-Forwarded-Groups: RiverCloudOperators\r\nX-Forwarded-Groups: RiverCloudAdmins\r\nConnection: close\r\n\r\n";
+    const joinedUser = "GET /api/health HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-User: operator-1,operator-2\r\nX-Forwarded-Groups: RiverCloudOperators\r\nConnection: close\r\n\r\n";
+    for (const request of [duplicateUser, duplicateGroups, joinedUser]) {
+      const response = await rawRequest(port, request);
+      assert.match(response.split("\r\n")[0], / 401 /);
+    }
+    const jobs = await fetch(url + "/api/jobs", { headers: headers("operator-1", "RiverCloudOperators") });
+    assert.deepEqual((await jobs.json()).jobs, []);
+  });
+});
