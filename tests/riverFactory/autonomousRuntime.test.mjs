@@ -108,3 +108,18 @@ test("blocked result reports actual attempts when repair stops early", async () 
     assert.equal(calls, 1);
   } finally { await rm(d, { recursive: true, force: true }); }
 });
+
+test("runtime instances coalesce the same task id against the same ledger path", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-shared-lock-"));
+  try {
+    const p = join(d, "ledger.jsonl");
+    let calls = 0;
+    const execute = async () => { calls++; await new Promise(resolve => setTimeout(resolve, 60)); return { testsPassed: true, acceptancePassed: true }; };
+    const runA = await startAutonomousRuntime({ ledgerPath: p, execute, maxRetries: 0 });
+    const runB = await startAutonomousRuntime({ ledgerPath: p, execute, maxRetries: 0 });
+    const [a, b] = await Promise.all([runA({ id: "shared-lock", title: "safe task" }), runB({ id: "shared-lock", title: "safe task" })]);
+    assert.equal(a.status, "completed");
+    assert.equal(b.status, "completed");
+    assert.equal(calls, 1);
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
