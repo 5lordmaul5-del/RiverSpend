@@ -15,16 +15,16 @@ test('group provisioning removes artificial size cap and preserves direct-only u
   assert.match(provisioning,/DROP CONSTRAINT IF EXISTS rs_chat_pair_unique/i);
   assert.match(provisioning,/WHERE conversation_type='direct'/i);
   assert.match(provisioning,/signals_create_group/);
-  assert.match(provisioning,/auth\.uid\(\)/);
-  assert.match(provisioning,/array_agg\(DISTINCT x ORDER BY x\)/);
-  assert.doesNotMatch(provisioning,/cardinality\(v_members\)\s*>\s*\d+/i);
+  assert.match(provisioning,/auth\\.uid\\(\\)/);
+  assert.match(provisioning,/array_agg\\(DISTINCT x ORDER BY x\\)/);
+  assert.doesNotMatch(provisioning,/cardinality\\(v_members\\)\\s*>\\s*\\d+/i);
 });
 
 test('group picker searches profiles and provisions selected member ids',()=>{
   assert.match(ui,/groupMemberSearch/);
   assert.match(ui,/groupSearchResults/);
   assert.match(ui,/groupSelectedIds/);
-  assert.match(ui,/rpc\('signals_create_group'/);
+  assert.match(ui,/rpc\\('signals_create_group'/);
   assert.match(ui,/Crea gruppo RiverSpace/);
   assert.doesNotMatch(ui,/massimo 999/);
 });
@@ -32,14 +32,14 @@ test('group picker searches profiles and provisions selected member ids',()=>{
 test('membership-based media authorization and per-member group read receipts are present',()=>{
   assert.match(readMedia,/signals_is_active_member/);
   assert.match(readMedia,/signals_is_active_member_text/);
-  assert.match(readMedia,/foldername\(name\)\)\[2\]=\(auth\.uid\(\)\)::text/);
+  assert.match(readMedia,/foldername\\(name\\)\\)\\[2\\]=\\(auth\\.uid\\(\\)\\)::text/);
   assert.match(readMedia,/signals-private-media/);
   assert.match(readMedia,/rs_chat_message_reads/);
   assert.match(readMedia,/signals_mark_messages_read/);
   assert.match(readMedia,/v_type='group'/);
-  assert.match(readMedia,/GRANT UPDATE \(attachment_path,metadata\)/);
+  assert.match(readMedia,/GRANT UPDATE \\(attachment_path,metadata\\)/);
   assert.match(readMedia,/metadata->>'upload_status'='failed'/);
-  assert.match(ui,/rpc\('signals_mark_messages_read'/);
+  assert.match(ui,/rpc\\('signals_mark_messages_read'/);
   assert.match(ui,/rs_chat_message_reads/);
 });
 
@@ -51,11 +51,19 @@ test('Signals statuses and ENIGMA consent tables are included in realtime public
   assert.match(ui,/signals-enigma-consent-/);
 });
 
+function extractFunction(name) {
+  const start=hardening.indexOf('CREATE OR REPLACE FUNCTION public.'+name);
+  assert.notEqual(start,-1,'missing function '+name);
+  const end=hardening.indexOf('$$;',start);
+  assert.notEqual(end,-1,'unterminated function '+name);
+  return hardening.slice(start,end+3);
+}
+
 test('group management RPCs require active group membership and enforce role boundaries',()=>{
-  const add=hardening.match(/CREATE OR REPLACE FUNCTION public\\.signals_group_add_members[\\s\\S]*?END; \\$/\\$/;)[0];
-  const remove=hardening.match(/CREATE OR REPLACE FUNCTION public\\.signals_group_remove_member[\\s\\S]*?END; \\$/\\$/;)[0];
-  const setRole=hardening.match(/CREATE OR REPLACE FUNCTION public\\.signals_group_set_role[\\s\\S]*?END; \\$/\\$/;)[0];
-  const leave=hardening.match(/CREATE OR REPLACE FUNCTION public\\.signals_group_leave[\\s\\S]*?END; \\$/\\$/;)[0];
+  const add=extractFunction('signals_group_add_members');
+  const remove=extractFunction('signals_group_remove_member');
+  const setRole=extractFunction('signals_group_set_role');
+  const leave=extractFunction('signals_group_leave');
   for (const fn of [add,remove,setRole,leave]) {
     assert.match(fn,/SECURITY DEFINER/);
     assert.match(fn,/SET search_path=public,pg_temp/);
@@ -79,12 +87,12 @@ test('group management RPCs require active group membership and enforce role bou
     'signals_group_set_role(uuid,uuid,text)',
     'signals_group_leave(uuid)'
   ]) {
-    assert.match(hardening,new RegExp('REVOKE ALL ON FUNCTION public\\\\.'+signature.replace(/[()]/g,'\\\\test('migration version prefixes are unique',()=>{')+' FROM public'));
-    assert.match(hardening,new RegExp('GRANT EXECUTE ON FUNCTION public\\\\.'+signature.replace(/[()]/g,'\\\\test('migration version prefixes are unique',()=>{')+' TO authenticated'));
+    assert.ok(hardening.includes('REVOKE ALL ON FUNCTION public.'+signature+' FROM public'));
+    assert.ok(hardening.includes('GRANT EXECUTE ON FUNCTION public.'+signature+' TO authenticated'));
   }
 });
 
-test('migration version prefixes are unique',()=>
+test('migration version prefixes are unique',()=>{
   const versions=readdirSync(migrationDir).filter(x=>x.endsWith('.sql')).map(x=>x.slice(0,14));
   assert.equal(versions.length,new Set(versions).size,'Duplicate migration version timestamp detected');
 });
