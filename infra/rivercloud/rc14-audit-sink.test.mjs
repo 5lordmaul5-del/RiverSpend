@@ -142,3 +142,19 @@ test("RC-144 event accessors, sparse arrays and cyclic audit data fail closed",(
  const cyclic={};cyclic.self=cyclic;
  assert.throws(()=>createAuditEnvelope({type:"system_event",data:cyclic},{sinkId:"sink-1",actor:"user-1"}),/audit_data_object_invalid/);
 });
+
+
+test("RC-155 rejects signed-delivery accessors without invoking them",async()=>{
+ const d=buildSignedDelivery(envelope(),{endpoint,secret,now});
+ let getterCalls=0;
+ const hostile={...d};
+ Object.defineProperty(hostile,"body",{enumerable:true,get(){getterCalls++;return d.body;}});
+ const result=await verifySignedDelivery(hostile,{secret,now,consumeReplay:acceptReplay});
+ assert.equal(result.reason,"invalid_delivery");
+ assert.equal(getterCalls,0);
+ const headers={...d.headers};
+ Object.defineProperty(headers,"x-rivercloud-audit-signature",{enumerable:true,get(){getterCalls++;return d.headers["x-rivercloud-audit-signature"];}});
+ const headerResult=await verifySignedDelivery({...d,headers},{secret,now,consumeReplay:acceptReplay});
+ assert.equal(headerResult.reason,"invalid_headers");
+ assert.equal(getterCalls,0);
+});
