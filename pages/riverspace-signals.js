@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import SignalsFieldTools from '../components/SignalsFieldTools';
 import SignalsArea51 from '../components/SignalsArea51';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
+import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 
 export default function RiverSpaceSignals() {
   const [user, setUser] = useState(null);
@@ -64,6 +65,13 @@ export default function RiverSpaceSignals() {
   const [deviceInfo, setDeviceInfo] = useState(null);
   const [enigmaConsents, setEnigmaConsents] = useState([]);
   const [enigmaBusy, setEnigmaBusy] = useState(false);
+  const [lifetimeUnlocked, setLifetimeUnlocked] = useState(false);
+  const [entitlementReady, setEntitlementReady] = useState(false);
+  const [entitlementLoading, setEntitlementLoading] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [upgradeBusy, setUpgradeBusy] = useState(false);
+  const [upgradeMessage, setUpgradeMessage] = useState('');
+  const upgradeReturnHandledRef = useRef('');
   const recorderRef = useRef(null);
   const messagesEndRef = useRef(null);
   const mediaUrlsRef = useRef({});
@@ -76,7 +84,50 @@ export default function RiverSpaceSignals() {
   const enigmaActive = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id, otherId);
   const myEnigmaConsent = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id);
 
+  function openLifetimeUpgrade(feature) {
+    setUpgradeMessage(feature
+      ? feature + ' è una funzione Signals Premium. Con 1 € una sola volta sblocchi tutto per sempre.'
+      : 'Sblocca per sempre tutte le funzioni avanzate di RiverSpaceSignals con un unico pagamento di 1 €.');
+    setUpgradeOpen(true);
+  }
+
+  function requireLifetimeUnlock(feature) {
+    if (lifetimeUnlocked) return true;
+    openLifetimeUpgrade(feature);
+    return false;
+  }
+
+  async function beginLifetimePurchase() {
+    if (upgradeBusy) return;
+    setUpgradeBusy(true); setUpgradeMessage('');
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = sessionData?.session?.access_token;
+      if (!token) throw new Error('Accedi al tuo account Signals prima di acquistare la licenza.');
+      const response = await fetch('/api/signals/upgrade/paypal/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({})
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result?.error || 'Pagamento Signals non disponibile.');
+      if (result.unlocked || result.alreadyUnlocked) {
+        setLifetimeUnlocked(true); setUpgradeOpen(false);
+        setNotice('Licenza RiverSpaceSignals a vita già attiva su questo account.');
+        return;
+      }
+      if (!result.approvalUrl) throw new Error('PayPal non ha restituito il link di pagamento.');
+      window.location.assign(result.approvalUrl);
+    } catch (e) {
+      setUpgradeMessage(e?.message || 'Non è stato possibile avviare il pagamento.');
+    } finally {
+      setUpgradeBusy(false);
+    }
+  }
+
   const loadStatuses = useCallback(async () => {
+    if (!lifetimeUnlocked) { setStatuses([]); return; }
     const { data, error: e } = await supabase.from('rs_chat_statuses')
       .select('id,user_id,caption,media_path,media_type,created_at,expires_at')
       .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false });
@@ -88,9 +139,10 @@ export default function RiverSpaceSignals() {
       return { ...row, mediaUrl: signed?.signedUrl || '' };
     }));
     setStatuses(media);
-  }, []);
+  }, [lifetimeUnlocked]);
 
   async function publishStatus() {
+    if (!requireLifetimeUnlock('Stati e aggiornamenti')) return;
     if (!user || (!statusCaption.trim() && !statusFile) || statusBusy) return;
     setStatusBusy(true); setError('');
     let path = null;
@@ -270,7 +322,7 @@ export default function RiverSpaceSignals() {
     const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
     setIsInstalled(standalone);
     if (window.location.search.includes('install=1') && !standalone) setInstallPanelOpen(true);
-    if (new URLSearchParams(window.location.search).get('tools') === '1') setFieldToolsOpen(true);
+    if (new URLSearchParams(window.location.search).get('tools') === '1') setNotice('Gli strumenti avanzati si sbloccano con la licenza Signals a vita.');
     const installReady = () => setInstallPrompt(window.__riverspendInstallPrompt || null);
     setInstallPrompt(window.__riverspendInstallPrompt || null);
     window.addEventListener('beforeinstallprompt', beforeInstall);
@@ -351,17 +403,116 @@ export default function RiverSpaceSignals() {
   }, []);
 
   useEffect(() => {
-    if (!user) { setProfiles([]); setConversations([]); setMessages([]); setActive(''); setDeviceInfo(null); setUnreadCounts({}); return; }
-    ensureEnigmaDevice(supabase, user.id).then(setDeviceInfo).catch(e => setError('ENIGMA non inizializzato: ' + (e.message || 'errore dispositivo')));
+    if (!user) {
+      setProfiles([]); setConversations([]); setMessages([]); setActive('');
+      setDeviceInfo(null); setUnreadCounts({}); setStatuses([]);
+      setLifetimeUnlocked(false); setEntitlementReady(false); setEntitlementLoading(false);
+      return;
+    }
+    let alive = true;
+    setEntitlementReady(false); setEntitlementLoading(true);
+    (async () => {
+      try {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        const token = sessionData?.session?.access_token;
+        if (!token) throw new Error('Sessione non disponibile per verificare la licenza.');
+        const response = await fetch('/api/signals/entitlement', {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result?.error || 'Verifica licenza Signals non riuscita.');
+        if (!alive) return;
+        setLifetimeUnlocked(result.unlocked === true);
+        setEntitlementReady(true);
+      } catch (e) {
+        if (alive) {
+          setLifetimeUnlocked(false);
+          setEntitlementReady(true);
+          setUpgradeMessage(e?.message || 'Verifica licenza non disponibile.');
+        }
+      } finally {
+        if (alive) setEntitlementLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
     let alive = true;
     (async () => {
       try {
         setError('');
-        await Promise.all([loadPeople(user.id), loadConversations(user.id), loadStatuses(), refreshUnreadCounts(user.id)]);
+        await Promise.all([loadPeople(user.id), loadConversations(user.id), refreshUnreadCounts(user.id)]);
       } catch (e) { if (alive) setError(e.message || 'Errore nel caricamento di Signals.'); }
     })();
     return () => { alive = false; };
-  }, [user, loadPeople, loadConversations, loadStatuses, refreshUnreadCounts]);
+  }, [user, loadPeople, loadConversations, refreshUnreadCounts]);
+
+  useEffect(() => {
+    if (!user || !lifetimeUnlocked) {
+      setDeviceInfo(null);
+      setStatuses([]);
+      return;
+    }
+    let alive = true;
+    ensureEnigmaDevice(supabase, user.id)
+      .then(device => { if (alive) setDeviceInfo(device); })
+      .catch(e => { if (alive) setError('ENIGMA non inizializzato: ' + (e.message || 'errore dispositivo')); });
+    loadStatuses().catch(e => { if (alive) setError('Stati Signals non caricati: ' + (e.message || 'errore')); });
+    return () => { alive = false; };
+  }, [user, lifetimeUnlocked, loadStatuses]);
+
+  useEffect(() => {
+    if (!user || typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    const status = url.searchParams.get('signals_upgrade');
+    const paypalOrderId = url.searchParams.get('token');
+    const purchaseId = url.searchParams.get('purchase_id');
+    if (status === 'cancel') {
+      const { data: sessionData } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+      const token = sessionData?.session?.access_token;
+      if (token && purchaseId && upgradeReturnHandledRef.current !== 'cancel:' + purchaseId) {
+        upgradeReturnHandledRef.current = 'cancel:' + purchaseId;
+        fetch('/api/signals/upgrade/paypal/cancel', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ purchaseId })
+        }).catch(() => {});
+      }
+      setUpgradeMessage('Pagamento annullato. Nessun addebito è stato eseguito.');
+      setUpgradeOpen(true);
+      url.searchParams.delete('signals_upgrade'); url.searchParams.delete('purchase_id');
+      window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+      return;
+    }
+    if (status === 'success' && paypalOrderId && upgradeReturnHandledRef.current !== paypalOrderId) {
+      upgradeReturnHandledRef.current = paypalOrderId;
+      (async () => {
+        setUpgradeBusy(true);
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const token = sessionData?.session?.access_token;
+          if (!token) throw new Error('Accedi di nuovo per confermare la licenza Signals.');
+          const response = await fetch('/api/signals/upgrade/paypal/capture-order', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+            body: JSON.stringify({ paypalOrderId })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || result.unlocked !== true) throw new Error(result?.error || 'PayPal non ha confermato il pagamento.');
+          setLifetimeUnlocked(true); setUpgradeOpen(false);
+          setNotice('Signals Premium sbloccato per tutta la vita su questo account. Grazie!');
+        } catch (e) {
+          setUpgradeMessage(e?.message || 'Conferma pagamento non riuscita.');
+          setUpgradeOpen(true);
+        } finally {
+          setUpgradeBusy(false);
+          url.searchParams.delete('signals_upgrade'); url.searchParams.delete('token');
+          window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+        }
+      })();
+    }
+  }, [user]);
 
   useEffect(() => {
     if (!active) { setMessages([]); setEnigmaConsents([]); return; }
@@ -562,6 +713,7 @@ export default function RiverSpaceSignals() {
   }
 
   async function createSignalsGroup() {
+    if (!requireLifetimeUnlock('Chat di gruppo')) return;
     if (!user || !groupNameDraft.trim() || !groupSelectedIds.length || busy) return;
     setBusy(true); setError('');
     try {
@@ -576,6 +728,7 @@ export default function RiverSpaceSignals() {
   }
 
   async function enableEnigma() {
+    if (!requireLifetimeUnlock('Cifratura ENIGMA')) return;
     if (!user || !active || enigmaBusy) return;
     if (activeConversation?.conversation_type === 'group') { setNotice('ENIGMA multi-dispositivo per gruppi non è ancora implementato. I messaggi di questo gruppo non vengono cifrati ENIGMA.'); return; }
     setEnigmaBusy(true); setError('');
@@ -612,6 +765,11 @@ export default function RiverSpaceSignals() {
     if ((!body && !file) || !active || !user || busy) return;
     setBusy(true); setError('');
     const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file';
+    if (!lifetimeUnlocked && !isFreeSignalsMessage({ conversationType: activeConversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) {
+      setError('Questa funzione è riservata a Signals Premium. Sblocca tutto con 1 € una sola volta.');
+      openLifetimeUpgrade('Questo tipo di messaggio');
+      return;
+    }
     const safeName = file ? file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) : null;
     const attachmentPath = file ? active + '/' + user.id + '/' + Date.now() + '-' + (enigmaActive ? 'enigma.bin' : safeName) : null;
     const fallbackBody = messageType === 'image' ? 'Immagine' : messageType === 'audio' ? 'Messaggio vocale' : messageType === 'video' ? 'Video messaggio' : 'Documento';
@@ -671,6 +829,7 @@ export default function RiverSpaceSignals() {
   }
 
   async function startMediaRecording(kind) {
+    if (kind === 'audio' && !requireLifetimeUnlock('Messaggi vocali')) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setError('Registrazione non supportata da questo browser.'); return; }
     try {
       setError('');
@@ -693,6 +852,7 @@ export default function RiverSpaceSignals() {
   }
   function stopMediaRecording() { if (recorderRef.current?.state === 'recording') recorderRef.current.stop(); }
   async function sendLocation() {
+    if (!requireLifetimeUnlock('Condivisione posizione')) return;
     if (!navigator.geolocation || !active || !user || busy) return;
     setBusy(true); setError('');
     navigator.geolocation.getCurrentPosition(async position => {
@@ -719,6 +879,7 @@ export default function RiverSpaceSignals() {
   }
 
   async function sendSticker(sticker) {
+    if (!requireLifetimeUnlock('Sticker')) return;
     if (!active || !user || busy) return;
     setBusy(true); setError('');
     let body = sticker;
@@ -742,6 +903,7 @@ export default function RiverSpaceSignals() {
 
   async function sendMoneyIntent(e) {
     e.preventDefault();
+    if (!requireLifetimeUnlock('Invia e richiedi denaro')) return;
     const amount = Number(String(moneyAmount).replace(',', '.'));
     if (!active || !user || busy || !Number.isFinite(amount) || amount <= 0 || amount > 10000) return;
     const labels = { send: '💸 Proposta di invio denaro', request: '💰 Richiesta di denaro', donate: '🎁 Proposta di donazione', receive_donation: '🙏 Richiesta di donazione' };
@@ -769,6 +931,7 @@ export default function RiverSpaceSignals() {
 
   async function sendAssistantMessage(e) {
     e?.preventDefault?.();
+    if (!requireLifetimeUnlock('RiverSSAI dentro Signals')) return;
     const content = assistantDraft.trim();
     if (!content || assistantBusy) return;
     const nextMessages = [...assistantMessages, { role: 'user', content }].slice(-10);
