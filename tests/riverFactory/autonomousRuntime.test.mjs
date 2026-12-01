@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, readFile } from "node:fs/promises";
+import { mkdtemp, rm, readFile, mkdir, writeFile, utimes } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn } from "node:child_process";
-import { createPersistentLedger } from "../../lib/riverFactory/persistentLedger.mjs";
+import { createPersistentLedger, acquireFileLock } from "../../lib/riverFactory/persistentLedger.mjs";
 import { startAutonomousRuntime } from "../../lib/riverFactory/autonomousRuntime.mjs";
 
 function runNode(code, env = {}) {
@@ -173,5 +173,19 @@ test("task execution is serialized across separate Node processes", async () => 
     const reopened = await createPersistentLedger(p);
     assert.equal(reopened.get("cross-process-task").filter(x => x.type === "completed").length, 1);
     assert.equal(reopened.get("cross-process-task").filter(x => x.type === "attempt").length, 1);
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
+
+
+test("process lock reclaims an aged incomplete owner record", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-stale-lock-"));
+  try {
+    const lockPath = join(d, "stale.lock");
+    await mkdir(lockPath, { mode: 0o700 });
+    await writeFile(join(lockPath, "owner.json"), "{");
+    const old = new Date(Date.now() - 5000);
+    await utimes(lockPath, old, old);
+    const release = await acquireFileLock(lockPath, { timeoutMs: 2000 });
+    await release();
   } finally { await rm(d, { recursive: true, force: true }); }
 });
