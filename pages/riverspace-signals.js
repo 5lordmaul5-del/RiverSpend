@@ -140,10 +140,17 @@ export default function RiverSpaceSignals() {
 
 
   const loadConversations = useCallback(async (uid) => {
-    const { data: memberships, error: membershipError } = await supabase.from('rs_chat_conversation_members')
-      .select('conversation_id').eq('user_id', uid).is('left_at', null);
-    if (membershipError) throw membershipError;
-    const ids = (memberships || []).map(row => row.conversation_id);
+    const ids = [];
+    let offset = 0;
+    for (;;) {
+      const { data: memberships, error: membershipError } = await supabase.from('rs_chat_conversation_members')
+        .select('conversation_id').eq('user_id', uid).is('left_at', null)
+        .order('conversation_id').range(offset, offset + 999);
+      if (membershipError) throw membershipError;
+      ids.push(...(memberships || []).map(row => row.conversation_id));
+      if (!memberships || memberships.length < 1000) break;
+      offset += 1000;
+    }
     if (!ids.length) { setConversations([]); return; }
     const { data, error: e } = await supabase.from('rs_chat_conversations')
       .select('id,participant_one,participant_two,conversation_type,group_name,created_at,last_message_at')
