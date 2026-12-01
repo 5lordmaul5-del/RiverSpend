@@ -1,5 +1,10 @@
 name: RiverCommander Factory Core CI
 on:
+  pull_request:
+    paths:
+      - "lib/riverFactory/**"
+      - "tests/riverFactory/**"
+      - ".github/workflows/rivercommander-factory-core-ci.yml"
   push:
     branches:
       - feat/rivercommander-software-factory-core-2026-12-01
