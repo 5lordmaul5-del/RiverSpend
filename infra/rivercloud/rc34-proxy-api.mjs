@@ -77,6 +77,16 @@ function validateRevocationInput(input, allowReason) {
 }
 
 async function readBody(req) {
+  // Reject ambiguous framing/media-type headers before interpreting the body.
+  // Node's parser rejects most framing conflicts, but the API also checks the
+  // raw header multiplicity so duplicate Content-Type cannot select one value.
+  const contentTypeCount = rawHeaderCount(req, "content-type");
+  const contentLengthCount = rawHeaderCount(req, "content-length");
+  const transferEncodingCount = rawHeaderCount(req, "transfer-encoding");
+  if (contentTypeCount !== 1 || contentLengthCount > 1 || transferEncodingCount > 1 ||
+      (contentLengthCount > 0 && transferEncodingCount > 0)) {
+    throw Object.assign(new Error("request_headers_ambiguous"), { status: 400 });
+  }
   const contentType = String(req.headers["content-type"] || "").toLowerCase();
   if (contentType.split(";")[0].trim() !== "application/json") throw Object.assign(new Error("json_required"), { status: 415 });
   let size = 0;
