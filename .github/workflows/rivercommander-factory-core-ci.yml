@@ -19,4 +19,4 @@ jobs:
         with:
           node-version: 22
       - name: Test RiverCommander core
-        run: node --test tests/riverFactory/factoryCore.test.mjs
+        run: node --test tests/riverFactory/*.test.mjs
