@@ -8,6 +8,7 @@ const migrationDir=join(root,'supabase','migrations');
 const provisioning=readFileSync(join(migrationDir,'20261201090900_signals_group_unbounded_provisioning.sql'),'utf8');
 const readMedia=readFileSync(join(migrationDir,'20261201091000_signals_group_media_and_read_receipts.sql'),'utf8');
 const realtime=readFileSync(join(migrationDir,'20261201093000_signals_realtime_subscriptions.sql'),'utf8');
+const hardening=readFileSync(join(migrationDir,'20261201103000_signals_group_management_authorization_hardening.sql'),'utf8');
 const ui=readFileSync(join(root,'pages','riverspace-signals.js'),'utf8');
 
 test('group provisioning removes artificial size cap and preserves direct-only uniqueness',()=>{
@@ -50,7 +51,40 @@ test('Signals statuses and ENIGMA consent tables are included in realtime public
   assert.match(ui,/signals-enigma-consent-/);
 });
 
-test('migration version prefixes are unique',()=>{
+test('group management RPCs require active group membership and enforce role boundaries',()=>{
+  const add=hardening.match(/CREATE OR REPLACE FUNCTION public\\.signals_group_add_members[\\s\\S]*?END; \\$/\\$/;)[0];
+  const remove=hardening.match(/CREATE OR REPLACE FUNCTION public\\.signals_group_remove_member[\\s\\S]*?END; \\$/\\$/;)[0];
+  const setRole=hardening.match(/CREATE OR REPLACE FUNCTION public\\.signals_group_set_role[\\s\\S]*?END; \\$/\\$/;)[0];
+  const leave=hardening.match(/CREATE OR REPLACE FUNCTION public\\.signals_group_leave[\\s\\S]*?END; \\$/\\$/;)[0];
+  for (const fn of [add,remove,setRole,leave]) {
+    assert.match(fn,/SECURITY DEFINER/);
+    assert.match(fn,/SET search_path=public,pg_temp/);
+  }
+  assert.match(add,/conversation_type='group'/);
+  assert.match(add,/v_role IS NULL OR v_role NOT IN/);
+  assert.match(add,/array_agg\\(DISTINCT x ORDER BY x\\)/);
+  assert.match(remove,/conversation_type='group'/);
+  assert.match(remove,/v_role IS NULL OR v_role NOT IN/);
+  assert.match(remove,/v_target_role IS NULL/);
+  assert.match(remove,/only owner can remove admins/);
+  assert.match(setRole,/p_role IS NULL OR p_role NOT IN/);
+  assert.match(setRole,/conversation_type='group'/);
+  assert.match(setRole,/member_role='owner'/);
+  assert.match(leave,/conversation_type='group'/);
+  assert.match(leave,/v_role IS NULL/);
+  assert.match(leave,/owner must transfer ownership before leaving/);
+  for (const signature of [
+    'signals_group_add_members(uuid,uuid[])',
+    'signals_group_remove_member(uuid,uuid)',
+    'signals_group_set_role(uuid,uuid,text)',
+    'signals_group_leave(uuid)'
+  ]) {
+    assert.match(hardening,new RegExp('REVOKE ALL ON FUNCTION public\\\\.'+signature.replace(/[()]/g,'\\\\test('migration version prefixes are unique',()=>{')+' FROM public'));
+    assert.match(hardening,new RegExp('GRANT EXECUTE ON FUNCTION public\\\\.'+signature.replace(/[()]/g,'\\\\test('migration version prefixes are unique',()=>{')+' TO authenticated'));
+  }
+});
+
+test('migration version prefixes are unique',()=>
   const versions=readdirSync(migrationDir).filter(x=>x.endsWith('.sql')).map(x=>x.slice(0,14));
   assert.equal(versions.length,new Set(versions).size,'Duplicate migration version timestamp detected');
 });
