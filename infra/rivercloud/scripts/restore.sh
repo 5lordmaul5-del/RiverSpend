@@ -55,7 +55,7 @@ case "$base" in
     cleanup() { rm -rf "$tmpdir"; }
     trap cleanup EXIT HUP INT TERM
     decrypted="$tmpdir/restore.tar.gz"
-    node "$script_dir/backup-encryption.mjs" decrypt "$archive" "$decrypted"
+    node "$script_dir/../backup-encryption.mjs" decrypt "$archive" "$decrypted"
     python3 "$script_dir/restore-safe.py" "$decrypted" "$RIVERCLOUD_RESTORE_TARGET"
     ;;
   *)
