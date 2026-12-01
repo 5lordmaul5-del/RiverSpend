@@ -31,3 +31,11 @@ test('migration restricts entitlement reads to the authenticated owner and grant
   assert.match(sql, /grant select on public\.signals_lifetime_unlocks to authenticated/i);
   assert.match(sql, /using \(user_id = auth\.uid\(\) and status = 'active'\)/i);
 });
+
+test('membership helper functions cannot be used to probe another account', () => {
+  const file = path.join(__dirname, '..', 'supabase', 'migrations', '20261201130000_signals_lifetime_one_euro_unlock.sql');
+  const sql = fs.readFileSync(file, 'utf8');
+  assert.equal((sql.match(/p_user_id = auth\.uid\(\)/g) || []).length, 2);
+  assert.match(sql, /revoke all on function public\.signals_is_active_member\(uuid, uuid\) from public, anon/i);
+  assert.match(sql, /revoke all on function public\.signals_is_active_member_text\(text, uuid\) from public, anon/i);
+});
