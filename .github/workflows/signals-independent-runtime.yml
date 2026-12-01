@@ -15,12 +15,18 @@ on:
       - pages/**
       - components/**
       - styles/**
+      - lib/**
+      - supabase/migrations/**
+      - tests/**
       - .github/workflows/signals-independent-runtime.yml
 jobs:
   docker-build-and-smoke:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: docker/setup-buildx-action@v3
       - name: Build container with connected Supabase public config
         run: docker build -f Dockerfile.signals -t riverspace-signals-smoke --build-arg NEXT_PUBLIC_SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL" --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" .
@@ -46,3 +52,5 @@ jobs:
           done
           echo "Container failed to respond to /riverspace-signals within 80 seconds."
           exit 1
+      - name: Run ENIGMA functional crypto tests
+        run: npm run test:signals
