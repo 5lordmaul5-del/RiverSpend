@@ -6,7 +6,7 @@
     "dev": "next dev --webpack",
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
-    "test:signals": "node --test tests/signals-enigma.test.js tests/signals-group-contract.test.js tests/signals-direct-provisioning.test.js"
+    "test:signals": "node --test tests/signals-enigma.test.js tests/signals-group-contract.test.js tests/signals-direct-provisioning.test.js tests/signals-conversation-pagination.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
