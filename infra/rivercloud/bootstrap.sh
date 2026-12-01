@@ -10,7 +10,8 @@ cd "$(dirname "$0")"
 
 if [ ! -f .env ]; then
   cp .env.example .env
-  echo "Created .env. Edit RIVERCLOUD_DOMAIN before continuing."
+  chmod 600 .env
+  echo "Created private .env. Edit the OIDC and secret values, then rerun bootstrap."
   exit 0
 fi
 
@@ -24,6 +25,8 @@ if ! docker compose version >/dev/null 2>&1; then
   exit 1
 fi
 
+node ./oidc-config.mjs .env
+docker compose --env-file .env config >/dev/null
 docker info >/dev/null
-docker compose up -d
+docker compose --env-file .env up -d
 docker compose ps
