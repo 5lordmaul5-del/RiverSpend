@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { prepareTeamWork, runSpecialist, runSpecialistPipeline } from "../../lib/riverFactory/specialistFunctions.mjs";
+test("all seven teams expose distinct functional preparation",()=>{for(const id of ["architect","builder","qa","fortress","fix","integrator","ops"])assert.equal(prepareTeamWork(id,{id:"t",title:"task"}).role,id);});
+test("QA requires tests and acceptance evidence",()=>{assert.equal(prepareTeamWork("qa",{title:"x"},{testsPassed:true,acceptancePassed:false}).passed,false);assert.equal(prepareTeamWork("qa",{title:"x"},{testsPassed:true,acceptancePassed:true}).passed,true);});
+test("security role includes policy",()=>{assert.equal(prepareTeamWork("fortress",{title:"ship",actions:["deploy"]}).policy.allowed,false);});
+test("handler injection executes a specialist",async()=>{const x=await runSpecialist("builder",{id:"t",title:"build"},{handlers:{builder:async({prepared})=>({ok:prepared.role==="builder"})}});assert.equal(x.status,"executed");assert.equal(x.result.ok,true);});
+test("pipeline reports prepared when adapters absent",async()=>{const x=await runSpecialistPipeline({id:"t",title:"safe work"});assert.equal(x.status,"prepared");assert.equal(x.results.length,7);});
+test("pipeline stops when execution required but adapters absent",async()=>{const x=await runSpecialistPipeline({id:"t",title:"safe work"},{requireExecution:true});assert.equal(x.status,"blocked");assert.equal(x.reason,"specialist_adapter_missing");});
+test("guarded task is held before pipeline",async()=>{const x=await runSpecialistPipeline({id:"t",title:"release",actions:["deploy"]});assert.equal(x.status,"awaiting_approval");assert.equal(x.results,undefined);});
