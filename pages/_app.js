@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import '../styles/globals.css';
@@ -19,6 +19,7 @@ const APP_MANIFESTS = [
 
 export default function App({ Component, pageProps }) {
   const [pwaUpdateReady, setPwaUpdateReady] = useState(false);
+  const reloadAfterUpdate = useRef(false);
   const router = useRouter();
   const selectedApp = APP_MANIFESTS.find((app) => router.pathname === app.match || router.pathname.startsWith(app.match + '/'));
   const manifestHref = selectedApp ? selectedApp.href : '/manifest-shop.json?v=5';
@@ -51,7 +52,7 @@ export default function App({ Component, pageProps }) {
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
       </Head>
-      {pwaUpdateReady && router.pathname.startsWith('/riverspace-signals') && <div role="status" style={{position:'fixed',bottom:16,left:12,right:12,zIndex:9999,maxWidth:520,margin:'0 auto',padding:14,borderRadius:16,background:'#073b4c',color:'#fff',boxShadow:'0 8px 24px rgba(0,0,0,.25)',display:'flex',alignItems:'center',justifyContent:'space-between',gap:12}}><span style={{fontSize:14,fontWeight:600}}>Nuova versione Signals disponibile</span><button type="button" onClick={() => { const registrationPromise=navigator.serviceWorker.getRegistration('/'); registrationPromise.then(registration=>{ if(registration?.waiting){reloadAfterUpdate=true;registration.waiting.postMessage({type:'RS_PWA_SKIP_WAITING'});} else window.location.reload(); }); }} style={{background:'#fff',color:'#073b4c',border:0,borderRadius:999,padding:'9px 14px',fontWeight:800}}>Aggiorna</button></div>}
+      {pwaUpdateReady && router.pathname.startsWith('/riverspace-signals') && <div role="status" style={{position:'fixed',bottom:16,left:12,right:12,zIndex:9999,maxWidth:520,margin:'0 auto',padding:14,borderRadius:16,background:'#073b4c',color:'#fff',boxShadow:'0 8px 24px rgba(0,0,0,.25)',display:'flex',alignItems:'center',justifyContent:'space-between',gap:12}}><span style={{fontSize:14,fontWeight:600}}>Nuova versione Signals disponibile</span><button type="button" onClick={() => { const registrationPromise=navigator.serviceWorker.getRegistration('/'); registrationPromise.then(registration=>{ if(registration?.waiting){reloadAfterUpdate.current=true;registration.waiting.postMessage({type:'RS_PWA_SKIP_WAITING'});} else window.location.reload(); }); }} style={{background:'#fff',color:'#073b4c',border:0,borderRadius:999,padding:'9px 14px',fontWeight:800}}>Aggiorna</button></div>}
       <Component {...pageProps} />
       <AnalyticsTracker />
       <CookieConsent />
