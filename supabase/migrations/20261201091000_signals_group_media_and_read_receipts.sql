@@ -57,10 +57,10 @@ DROP POLICY IF EXISTS "Signals participants can upload conversation media" ON st
 DROP POLICY IF EXISTS "Signals participants can delete own conversation media" ON storage.objects;
 CREATE POLICY "Signals members can read conversation media"
  ON storage.objects FOR SELECT TO authenticated
- USING (bucket_id='signals-private-media' AND public.signals_is_active_member_text((storage.foldername(name))[1],auth.uid()) AND (storage.foldername(name))[2]=(auth.uid())::text);
+ USING (bucket_id='signals-private-media' AND public.signals_is_active_member_text((storage.foldername(name))[1],auth.uid()));
 CREATE POLICY "Signals members can upload conversation media"
  ON storage.objects FOR INSERT TO authenticated
  WITH CHECK (bucket_id='signals-private-media' AND public.signals_is_active_member_text((storage.foldername(name))[1],auth.uid()) AND (storage.foldername(name))[2]=(auth.uid())::text);
 CREATE POLICY "Signals members can delete conversation media"
  ON storage.objects FOR DELETE TO authenticated
- USING (bucket_id='signals-private-media' AND public.signals_is_active_member((storage.foldername(name))[1]::uuid,auth.uid()));
+ USING (bucket_id='signals-private-media' AND public.signals_is_active_member_text((storage.foldername(name))[1],auth.uid()) AND (storage.foldername(name))[2]=(auth.uid())::text);
