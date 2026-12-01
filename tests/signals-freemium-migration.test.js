@@ -71,3 +71,14 @@ test('send path uploads before message persistence, cleans failed uploads and pr
   assert.match(send, /setDraft\(''\); setAttachment\(null\)/);
   assert.match(send, /Testo e allegato restano nel composer/);
 });
+
+test('direct chat creation guards duplicate taps and opens server-confirmed chat before sidebar refresh', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const start = ui.indexOf('async function startChat(person)');
+  const end = ui.indexOf('async function loadGroupMembers(', start);
+  const fn = ui.slice(start, end);
+  assert.match(fn, /person\.id === user\.id \|\| busy/);
+  assert.match(fn, /supabase\.rpc\('signals_create_direct'/);
+  assert.ok(fn.indexOf('setActive(conversationId)') < fn.indexOf('await loadConversations(user.id)'));
+  assert.match(fn, /Chat creata e aperta; elenco chat da aggiornare/);
+});
