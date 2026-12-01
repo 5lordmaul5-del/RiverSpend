@@ -3,9 +3,11 @@ on:
   push:
     branches:
       - feat/signals-independent-runtime-2026-12-01
+      - feat/signals-lifetime-one-euro-unlock-2026-12-01
   pull_request:
     branches:
       - fix/signals-complete-2026-11-22
+      - feat/signals-independent-runtime-2026-12-01
     paths:
       - Dockerfile.signals
       - compose.signals.yml
