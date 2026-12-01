@@ -17,6 +17,7 @@ test('ENIGMA consent is strictly scoped to the active conversation', () => {
   assert.equal(isEnigmaConsentActive(stale, 'new-chat', 'alice', 'bob'), false);
   assert.equal(isEnigmaConsentActive(stale, 'old-chat', 'alice', 'bob'), true);
   assert.equal(isEnigmaConsentActive(stale, 'old-chat', 'alice'), true);
+  assert.equal(isEnigmaConsentActive(stale, 'old-chat', 'alice', ''), false);
   assert.equal(isEnigmaConsentActive([{ ...stale[1], revoked_at: '2026-12-01T00:00:00Z' }, stale[0]], 'old-chat', 'alice', 'bob'), false);
 });
 
