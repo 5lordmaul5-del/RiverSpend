@@ -59,7 +59,7 @@ export default function RiverSpaceSignals() {
   const mediaUrlsRef = useRef({});
 
   const activeConversation = conversations.find(c => c.id === active);
-  const otherId = activeConversation
+  const otherId = activeConversation && activeConversation.conversation_type !== 'group'
     ? (activeConversation.participant_one === user?.id ? activeConversation.participant_two : activeConversation.participant_one)
     : '';
   const otherProfile = profiles.find(p => p.id === otherId);
@@ -759,7 +759,7 @@ export default function RiverSpaceSignals() {
             <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
               <button onClick={() => setActive('')} className="rounded-lg px-2 py-1 text-xl md:hidden" aria-label="Torna ai contatti">‹</button>
               <span className="grid h-10 w-10 place-items-center rounded-full bg-teal-100">👤</span>
-              <div><div className="font-bold">{otherProfile?.display_name || 'Membro RiverSpend'}</div><div className="text-xs text-emerald-600">Conversazione privata</div></div>
+              <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="text-xs text-emerald-600">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : 'Conversazione privata'}</div></div>
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
                 <button type="button" onClick={() => setNotice('Le chiamate audio e video richiedono ancora l’integrazione WebRTC e i test tra due dispositivi.')} aria-label="Chiama" title="Chiama" className="grid h-9 w-9 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800">📞</button>
                 <button type="button" onClick={() => setNotice('La videochiamata sarà attivata dopo l’integrazione WebRTC.')} aria-label="Videochiama" title="Videochiama" className="grid h-9 w-9 place-items-center rounded-full bg-teal-50 text-lg text-teal-800">🎥</button>
@@ -782,7 +782,7 @@ export default function RiverSpaceSignals() {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-amber-200 bg-amber-50 px-2 py-1.5">
-              <div className="min-w-0 flex-1 truncate text-[11px] text-amber-950">{enigmaActive ? '🔐 ENIGMA Beta attivo · cifratura ECDH/AES-GCM su questa chat' : myEnigmaConsent ? '🔐 Hai chiesto ENIGMA: in attesa del consenso dell’altra persona' : '🛡️ Chat normale · ENIGMA Beta è facoltativo e richiede il consenso di entrambi'}</div>
+              <div className="min-w-0 flex-1 truncate text-[11px] text-amber-950">{activeConversation?.conversation_type === 'group' ? '🛡️ Chat di gruppo · ENIGMA individuale non disponibile nei gruppi' : enigmaActive ? '🔐 ENIGMA Beta attivo · cifratura ECDH/AES-GCM su questa chat' : myEnigmaConsent ? '🔐 Hai chiesto ENIGMA: in attesa del consenso dell’altra persona' : '🛡️ Chat normale · ENIGMA Beta è facoltativo e richiede il consenso di entrambi'}</div>
               {enigmaActive
                 ? <button type="button" disabled={enigmaBusy} onClick={disableEnigma} className="shrink-0 rounded-full border border-amber-700 px-2.5 py-1 text-[11px] font-semibold text-amber-900">Disattiva ENIGMA</button>
                 : <button type="button" disabled={enigmaBusy || !deviceInfo} onClick={enableEnigma} className="shrink-0 rounded-full bg-[#073b4c] px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50">{enigmaBusy ? 'Attendo…' : myEnigmaConsent ? 'Consenso inviato' : 'Attiva ENIGMA'}</button>}
