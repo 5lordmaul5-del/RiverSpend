@@ -9,6 +9,7 @@ const provisioning=readFileSync(join(migrationDir,'20261201090900_signals_group_
 const readMedia=readFileSync(join(migrationDir,'20261201091000_signals_group_media_and_read_receipts.sql'),'utf8');
 const realtime=readFileSync(join(migrationDir,'20261201093000_signals_realtime_subscriptions.sql'),'utf8');
 const hardening=readFileSync(join(migrationDir,'20261201103000_signals_group_management_authorization_hardening.sql'),'utf8');
+const rosterPolicy=readFileSync(join(migrationDir,'20261201104000_signals_group_roster_read_policy.sql'),'utf8');
 const ui=readFileSync(join(root,'pages','riverspace-signals.js'),'utf8');
 
 test('group provisioning removes artificial size cap and preserves direct-only uniqueness',()=>{
@@ -92,7 +93,18 @@ test('group management RPCs require active group membership and enforce role bou
   }
 });
 
-test('migration version prefixes are unique',()=>{
+test('group roster read access is membership-scoped and picker loads profiles in pages',()=>{
+  assert.match(rosterPolicy,/signals_is_active_member\\(conversation_id,auth\\.uid\\(\\)\\)/);
+  assert.match(rosterPolicy,/FOR SELECT TO authenticated/);
+  assert.match(ui,/range\\(offset, offset\\+999\\)/);
+  assert.match(ui,/signals_group_add_members/);
+  assert.match(ui,/signals_group_remove_member/);
+  assert.match(ui,/signals_group_set_role/);
+  assert.match(ui,/signals_group_leave/);
+  assert.match(ui,/Gestisci gruppo/);
+});
+
+test('migration version prefixes are unique',()=>
   const versions=readdirSync(migrationDir).filter(x=>x.endsWith('.sql')).map(x=>x.slice(0,14));
   assert.equal(versions.length,new Set(versions).size,'Duplicate migration version timestamp detected');
 });
