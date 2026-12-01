@@ -71,9 +71,10 @@ test("placeholder .env example fails config validation and bootstrap wires valid
   const bootstrap = await readFile(new URL("./bootstrap.sh", import.meta.url), "utf8");
   assert.match(bootstrap, /command -v node/);
   assert.match(bootstrap, /chmod 600 \.env/);
-  assert.match(bootstrap, /docker compose --env-file \.env config \/>dev/);
+  assert.ok(bootstrap.includes("docker compose --env-file .env config >/dev/null"));
   assert.match(bootstrap, /node \.\/oidc-config\.mjs \.env/);
-  assert.ok(bootstrap.indexOf("node ./oidc-config.mjs .env") < bootstrap.indexOf("docker compose up -d"));
+  assert.ok(bootstrap.indexOf("node ./oidc-config.mjs .env") < bootstrap.indexOf("docker compose --env-file .env up -d"));
+  assert.ok(bootstrap.indexOf("docker compose --env-file .env config >/dev/null") < bootstrap.indexOf("docker compose --env-file .env up -d"));
 });
 
 test("Compose trust boundary keeps public ingress, OIDC proxy and API on distinct peers", async () => {
