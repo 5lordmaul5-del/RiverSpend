@@ -94,9 +94,9 @@ test('group management RPCs require active group membership and enforce role bou
 });
 
 test('group roster read access is membership-scoped and picker loads profiles in pages',()=>{
-  assert.match(rosterPolicy,/signals_is_active_member\\(conversation_id,auth\\.uid\\(\\)\\)/);
+  assert.ok(rosterPolicy.includes('signals_is_active_member(conversation_id,auth.uid())'));
   assert.match(rosterPolicy,/FOR SELECT TO authenticated/);
-  assert.match(ui,/range\\(offset, offset\\+999\\)/);
+  assert.ok(ui.includes('range(offset, offset+999)'));
   assert.match(ui,/signals_group_add_members/);
   assert.match(ui,/signals_group_remove_member/);
   assert.match(ui,/signals_group_set_role/);
@@ -104,7 +104,7 @@ test('group roster read access is membership-scoped and picker loads profiles in
   assert.match(ui,/Gestisci gruppo/);
 });
 
-test('migration version prefixes are unique',()=>
+test('migration version prefixes are unique',()=>{
   const versions=readdirSync(migrationDir).filter(x=>x.endsWith('.sql')).map(x=>x.slice(0,14));
   assert.equal(versions.length,new Set(versions).size,'Duplicate migration version timestamp detected');
 });
