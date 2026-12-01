@@ -54,8 +54,9 @@ function actorFromHeaders(req, groupRoleMap) {
   const rawGroups = req.headers["x-forwarded-groups"];
   if (typeof user !== "string" || !user.trim() || user.length > MAX_USER_LENGTH || /[\r\n\0,]/.test(user)) return null;
   if (typeof rawGroups !== "string" || !rawGroups.trim() || rawGroups.length > MAX_GROUP_HEADER || /[\r\n\0]/.test(rawGroups)) return null;
-  const groups = rawGroups.split(",").map(g => g.trim()).filter(Boolean);
-  if (!groups.length || groups.length > MAX_GROUPS || new Set(groups).size !== groups.length || groups.some(g => g.length > MAX_GROUP_LENGTH || /[\r\n\0]/.test(g))) return null;
+  const groups = rawGroups.split(",").map(g => g.trim());
+  // Empty list members are malformed identity input; do not silently discard them.
+  if (!groups.length || groups.some(g => !g) || groups.length > MAX_GROUPS || new Set(groups).size !== groups.length || groups.some(g => g.length > MAX_GROUP_LENGTH || /[\r\n\0]/.test(g))) return null;
   const roles = [...new Set(groups.map(g => groupRoleMap.get(g)).filter(Boolean))];
   return { subject: user.trim(), roles, groups };
 }
