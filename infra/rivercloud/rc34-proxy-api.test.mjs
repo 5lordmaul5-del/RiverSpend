@@ -193,7 +193,7 @@ test("RC-151 admin actor revocation persists across API restart and can be lifte
   const targetRef = createHmac("sha256", actorSecret).update("rivercloud-actor-v1\0").update("https://issuer.example.test").update("\0").update("operator-2").digest("hex");
   const adminHeaders = headers("admin-1", "admin"), targetHeaders = headers("operator-2", "operator");
   const openServer = async () => {
-    const server = createProxyApiServer({ trustedProxyAddress: "127.0.0.1", groupRoleMap, actorPseudonymSecret: actorSecret, storeFile });
+    const server = createProxyApiServer({ trustedProxyAddress: "127.0.0.1", groupRoleMap, actorPseudonymSecret: actorSecret, actorIssuer: "https://issuer.example.test", storeFile });
     await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
     return { server, url: "http://127.0.0.1:" + server.address().port };
   };
