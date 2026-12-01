@@ -30,7 +30,7 @@ test('group picker searches profiles and provisions selected member ids',()=>{
 test('membership-based media authorization and per-member group read receipts are present',()=>{
   assert.match(readMedia,/signals_is_active_member/);
   assert.match(readMedia,/signals_is_active_member_text/);
-  assert.match(readMedia,/(storage.foldername\(name\)\)\[2\]=\(auth.uid\)\)::text/);
+  assert.match(readMedia,/foldername\\(name\\)\\)\\[2\\]=\\(auth\\.uid\\(\\)\\)::text/);
   assert.match(readMedia,/signals-private-media/);
   assert.match(readMedia,/rs_chat_message_reads/);
   assert.match(readMedia,/signals_mark_messages_read/);
