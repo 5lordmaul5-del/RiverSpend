@@ -35,5 +35,6 @@ test("proxy uses bounded trust and secure cookies without skip-auth rules",()=>{
  assert.match(proxyBlock,/OAUTH2_PROXY_COOKIE_HTTPONLY: "true"/);
  assert.match(proxyBlock,/OAUTH2_PROXY_COOKIE_SAMESITE: lax/);
  assert.match(proxyBlock,/OAUTH2_PROXY_ALLOWED_GROUPS:/);
- assert.doesNotMatch(proxyBlock,/skip-auth-route|skip-auth-regex|OAUTH2_PROXY_SKIP_AUTH/);
+ assert.doesNotMatch(proxyBlock,/skip-auth-route|skip-auth-regex|OAUTH2_PROXY_SKIP_AUTH_ROUTE|OAUTH2_PROXY_SKIP_AUTH_REGEX/);
+ assert.match(proxyBlock,/OAUTH2_PROXY_SKIP_AUTH_STRIP_HEADERS: "true"/);
 });
