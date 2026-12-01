@@ -49,7 +49,8 @@ test('client free-tier send path checks media size, type and upload failure stat
   assert.match(ui, /file\.size > 50 \* 1024 \* 1024/);
   assert.match(ui, /isFreeSignalsMessage\([\s\S]*conversationType:[\s\S]*messageType/);
   assert.match(ui, /upload_status: 'uploading'/);
-  assert.match(ui, /upload_status: 'sent'/);\n  assert.match(ui, /Testo e allegato restano nel composer/);
+  assert.match(ui, /upload_status: 'sent'/);
+  assert.match(ui, /Testo e allegato restano nel composer/);
 });
 
 test('lifetime purchase capture is account-scoped, amount-verified and idempotent', () => {
