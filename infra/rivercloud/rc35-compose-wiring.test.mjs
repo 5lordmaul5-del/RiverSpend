@@ -62,6 +62,6 @@ test("RC-154 OAuth2 Proxy explicitly strips inbound auth headers before forwardi
  const proxy=block("oauth2-proxy");
  assert.match(proxy,/OAUTH2_PROXY_SKIP_AUTH_STRIP_HEADERS: "true"/);
  assert.match(proxy,/OAUTH2_PROXY_PASS_USER_HEADERS: "true"/);
- assert.match(proxy,/OAUTH2_PROXY_TRUSTED_PROXY_IPS: 172\\.30\\.250\\.2\\/32/);
+ assert.ok(proxy.includes("OAUTH2_PROXY_TRUSTED_PROXY_IPS: 172.30.250.2/32"));
  assert.doesNotMatch(proxy,/OAUTH2_PROXY_SKIP_AUTH_STRIP_HEADERS: "false"/);
 });
