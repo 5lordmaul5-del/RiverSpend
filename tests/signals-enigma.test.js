@@ -4,10 +4,21 @@ import { webcrypto } from 'node:crypto';
 import { File } from 'node:buffer';
 import {
   ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText,
-  encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext
+  encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive
 } from '../lib/signals-enigma.js';
 
 const DB_NAME = 'riverspace-signals-enigma';
+
+test('ENIGMA consent is strictly scoped to the active conversation', () => {
+  const stale = [
+    { conversation_id: 'old-chat', user_id: 'alice', revoked_at: null },
+    { conversation_id: 'old-chat', user_id: 'bob', revoked_at: null }
+  ];
+  assert.equal(isEnigmaConsentActive(stale, 'new-chat', 'alice', 'bob'), false);
+  assert.equal(isEnigmaConsentActive(stale, 'old-chat', 'alice', 'bob'), true);
+  assert.equal(isEnigmaConsentActive(stale, 'old-chat', 'alice'), true);
+  assert.equal(isEnigmaConsentActive([{ ...stale[1], revoked_at: '2026-12-01T00:00:00Z' }, stale[0]], 'old-chat', 'alice', 'bob'), false);
+});
 
 function fakeIndexedDB() {
   const databases = new Map();
