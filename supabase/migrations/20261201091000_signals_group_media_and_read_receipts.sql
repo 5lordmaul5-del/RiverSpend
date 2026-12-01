@@ -14,6 +14,8 @@ GRANT SELECT ON public.rs_chat_message_reads TO authenticated;
 
 -- Read receipts are updated through a validated SECURITY DEFINER function.
 DROP POLICY IF EXISTS rs_chat_messages_update_recipient_read ON public.rs_chat_messages;
+DROP POLICY IF EXISTS rs_chat_messages_delete_sender_failed_attachment ON public.rs_chat_messages;
+CREATE POLICY rs_chat_messages_delete_sender_failed_attachment ON public.rs_chat_messages FOR DELETE TO authenticated USING (sender_id=auth.uid() AND public.signals_is_active_member(conversation_id,auth.uid()));
 REVOKE UPDATE ON public.rs_chat_messages FROM public, anon, authenticated;
 GRANT UPDATE (attachment_path,metadata) ON public.rs_chat_messages TO authenticated;
 CREATE OR REPLACE FUNCTION public.signals_mark_messages_read(p_conversation_id uuid,p_message_ids uuid[])
