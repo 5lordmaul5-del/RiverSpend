@@ -20,6 +20,7 @@ test("durable queue is idempotent and worker processes task once", async () => {
     const reopened = await createPersistentLedger(p);
     assert.equal(reopened.get("queue-1").some(event => event.type === "worker_done" && event.status === "completed"), true);
     assert.equal((await enqueueTask(p, { id: "queue-1", title: "safe task" })).status, "already_processed");
+    assert.equal((await enqueueTask(p, { id: "queue-1", title: "different task" })).status, "task_id_conflict");
   } finally { await rm(d, { recursive: true, force: true }); }
 });
 
@@ -69,7 +70,7 @@ test("blocked queue item requires explicit resume and can complete with a new re
     assert.equal(first.result.status, "blocked");
     assert.equal((await enqueueTask(p, { id: "resume-queue", title: "safe task" })).status, "blocked_requires_resume");
     assert.equal((await runWorkerOnce({ ledgerPath: p, runTask: failingRuntime })).status, "idle");
-    const resumed = await enqueueTask(p, { id: "resume-queue", title: "safe task" }, { resumeBlocked: true });
+    const resumed = await enqueueTask(p, { id: "resume-queue", title: "revised task" }, { resumeBlocked: true });
     assert.equal(resumed.status, "resumed");
     let successes = 0;
     const passingRuntime = await startAutonomousRuntime({
@@ -82,6 +83,7 @@ test("blocked queue item requires explicit resume and can complete with a new re
     const ledger = await createPersistentLedger(p);
     assert.equal(ledger.get("resume-queue").filter(e => e.type === "worker_blocked").length, 1);
     assert.equal(ledger.get("resume-queue").filter(e => e.type === "worker_done" && e.status === "completed").length, 1);
-    assert.equal((await enqueueTask(p, { id: "resume-queue", title: "safe task" }, { resumeBlocked: true })).status, "already_processed");
+    assert.equal((await enqueueTask(p, { id: "resume-queue", title: "revised task" }, { resumeBlocked: true })).status, "already_processed");
+    assert.equal((await enqueueTask(p, { id: "resume-queue", title: "safe task" }, { resumeBlocked: true })).status, "task_id_conflict");
   } finally { await rm(d, { recursive: true, force: true }); }
 });
