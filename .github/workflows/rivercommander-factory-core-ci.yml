@@ -1,0 +1,22 @@
+name: RiverCommander Factory Core CI
+on:
+  push:
+    branches:
+      - feat/rivercommander-software-factory-core-2026-12-01
+    paths:
+      - "lib/riverFactory/**"
+      - "tests/riverFactory/**"
+      - ".github/workflows/rivercommander-factory-core-ci.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  factory-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test RiverCommander core
+        run: node --test tests/riverFactory/factoryCore.test.mjs
