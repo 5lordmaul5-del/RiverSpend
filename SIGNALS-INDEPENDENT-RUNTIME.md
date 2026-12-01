@@ -1,26 +1,16 @@
 # RiverSpaceSignals — independent runtime path
 
-This path runs the existing Next.js app in a Docker container without Vercel.
-It is **not** a replacement for the Supabase backend: authentication, database,
-realtime, and storage still require a configured Supabase project.
+This path runs RiverSpaceSignals in Docker independently of Vercel and connects its public client configuration to the existing RiverSpend Supabase project.
 
-## Prerequisites
+## Requirements
 - Docker Engine + Compose
-- Supabase project URL and publishable/legacy anon key
 
 ## Start
-1. Copy `.env.signals.example` to `.env.signals`.
-2. Fill in the two Supabase public configuration values.
-3. Run: `docker compose --env-file .env.signals -f compose.signals.yml up --build -d`
-4. Open: `http://localhost:3000/riverspace-signals`
+1. Copy `.env.signals.example` to `.env.signals` (these values are public client configuration).
+2. Run: `docker compose --env-file .env.signals -f compose.signals.yml up --build -d`.
+3. Open `http://localhost:3000/riverspace-signals`.
 
 ## Stop
 `docker compose --env-file .env.signals -f compose.signals.yml down`
 
-## Important
-- Configuration values are passed as Docker build arguments; because Next.js public variables are embedded at build time, changing them requires rebuilding the image.
-- Never put a Supabase service-role key in the browser-facing environment.
-- This container path does not provision Supabase, alter data, deploy to Vercel,
-  or provide a live service until an operator starts it with valid configuration.
-- Production runtime requires a valid Supabase URL/key. Missing runtime values
-  are surfaced as a configuration error instead of being silently treated as valid.
+The URL and publishable key are public client values, not server secrets. Never place the Supabase service-role key in the browser or this file. Supabase already contains Signals-related tables and private media buckets; actual auth, realtime, file access, and two-user behavior still require functional runtime testing. This branch does not deploy or change production data.
