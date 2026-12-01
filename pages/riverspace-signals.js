@@ -770,71 +770,57 @@ export default function RiverSpaceSignals() {
 
   async function sendMessage(e) {
     e.preventDefault();
-    const body = draft.trim();
-    const file = attachment;
-    if ((!body && !file) || !active || !user || busy) return;
-    setBusy(true); setError('');
-    const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file';
+    const body = draft.trim(), file = attachment, conversationId = active, conversation = activeConversation;
+    if ((!body && !file) || !conversationId || !user || busy) return;
+    const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'file';
     if (file && ((messageType === 'image' && file.size > 10 * 1024 * 1024) || (messageType === 'video' && file.size > 50 * 1024 * 1024))) {
-      setBusy(false);
-      setError(messageType === 'image' ? 'Foto troppo grande: limite Signals 10 MB per immagine.' : 'Video troppo grande: limite Signals 50 MB per video.');
-      return;
+      setError(messageType === 'image' ? 'Foto troppo grande: limite Signals 10 MB per immagine.' : 'Video troppo grande: limite Signals 50 MB per video.'); return;
     }
-    if (file && !['image','video'].includes(messageType) && !lifetimeUnlocked) {
-      setBusy(false); setError('Nel piano gratuito sono consentite solo foto e video.'); openLifetimeUpgrade('Allegati avanzati'); return;
-    }
-    if (!lifetimeUnlocked && !isFreeSignalsMessage({ conversationType: activeConversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) {
-      setError('Questa funzione è riservata a Signals Premium. Sblocca tutto con 1 € una sola volta.');
-      openLifetimeUpgrade('Questo tipo di messaggio');
-      return;
-    }
-    const safeName = file ? file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) : null;
-    const attachmentPath = file ? active + '/' + user.id + '/' + Date.now() + '-' + (enigmaActive ? 'enigma.bin' : safeName) : null;
-    const fallbackBody = messageType === 'image' ? 'Immagine' : messageType === 'audio' ? 'Messaggio vocale' : messageType === 'video' ? 'Video messaggio' : 'Documento';
-    let storedBody = body || fallbackBody, uploadFile = file;
+    if (file && !['image','video'].includes(messageType) && !lifetimeUnlocked) { setError('Nel piano gratuito sono consentite solo foto e video.'); openLifetimeUpgrade('Allegati avanzati'); return; }
+    if (!lifetimeUnlocked && !isFreeSignalsMessage({ conversationType: conversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) { setError('Questa funzione è riservata a Signals Premium.'); openLifetimeUpgrade('Questo tipo di messaggio'); return; }
+    setBusy(true); setUploading(Boolean(file)); setError('');
+    let storedBody = body || (messageType === 'image' ? 'Immagine' : 'Video messaggio'), uploadFile = file;
     let messageMetadata = file ? { upload_status: 'uploading' } : {};
     let storedName = file?.name || null, storedMime = file?.type || null, storedSize = file?.size || null;
-    if (enigmaActive) {
-      try {
+    let uploadedPath = null;
+    const safeName = file ? file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) : null;
+    const attachmentPath = file ? conversationId + '/' + user.id + '/' + crypto.randomUUID() + '-' + safeName : null;
+    try {
+      if (enigmaActive) {
         const { data: peerKeys, error: peerKeyError } = await supabase.from('rs_chat_device_keys').select('device_id').eq('user_id', otherId).order('updated_at', { ascending: false });
         if (peerKeyError) throw peerKeyError;
         const peerDeviceId = peerKeys?.[0]?.device_id;
         if (!peerDeviceId) throw new Error('Il destinatario deve aprire Signals su un dispositivo per configurare ENIGMA.');
-        storedBody = await encryptEnigmaText(supabase, user.id, active, otherId, peerDeviceId, storedBody);
-        messageMetadata = { enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId, upload_status: file ? 'uploading' : 'sent' };
+        storedBody = await encryptEnigmaText(supabase, user.id, conversationId, otherId, peerDeviceId, storedBody);
+        messageMetadata = { enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId };
         if (file) {
-          const encrypted = await encryptEnigmaFile(supabase, user.id, active, otherId, peerDeviceId, file);
+          const encrypted = await encryptEnigmaFile(supabase, user.id, conversationId, otherId, peerDeviceId, file);
           uploadFile = new File([encrypted.blob], 'enigma.bin', { type: 'application/octet-stream' });
-          messageMetadata.enigma_file = encrypted.envelope;
-          storedName = 'enigma.bin'; storedMime = 'application/octet-stream'; storedSize = uploadFile.size;
+          messageMetadata.enigma_file = encrypted.envelope; storedName = 'enigma.bin'; storedMime = uploadFile.type; storedSize = uploadFile.size;
         }
-      } catch (e) { setBusy(false); setError('ENIGMA non pronto: ' + (e.message || 'errore di cifratura')); return; }
-    }
-    const { data: inserted, error: insertError } = await supabase.from('rs_chat_messages').insert({
-      conversation_id: active, sender_id: user.id, body: storedBody,
-      message_type: messageType, attachment_path: null,
-      attachment_name: storedName, attachment_mime: storedMime,
-      attachment_size: storedSize, metadata: messageMetadata
-    }).select('id').single();
-    if (insertError) { setBusy(false); setError(insertError.message); return; }
-    setDraft(''); setAttachment(null);
-    await Promise.all([loadMessages(active), loadConversations(user.id)]);
-    if (file) {
-      setUploading(true);
-      const { error: uploadError } = await supabase.storage.from('signals-private-media')
-        .upload(attachmentPath, uploadFile, { contentType: uploadFile.type || 'application/octet-stream', upsert: false });
-      if (uploadError) {
-        await supabase.from('rs_chat_messages').update({ metadata: { ...messageMetadata, upload_status: 'failed', upload_error: uploadError.message } }).eq('id', inserted.id);
-        setError('Il messaggio è visibile ma il file non è stato caricato: ' + uploadError.message);
-      } else {
-        const { error: finishError } = await supabase.from('rs_chat_messages').update({
-          attachment_path: attachmentPath, metadata: { ...messageMetadata, upload_status: 'sent' }
-        }).eq('id', inserted.id);
-        if (finishError) setError('File caricato, ma non è stato possibile completare il messaggio: ' + finishError.message);
       }
-    }
-    setBusy(false); setUploading(false);
-    await Promise.all([loadMessages(active), loadConversations(user.id)]);
+      // Upload first: never create a visible message pointing to a missing object.
+      if (file) {
+        const { error: uploadError } = await supabase.storage.from('signals-private-media').upload(attachmentPath, uploadFile, { contentType: uploadFile.type || 'application/octet-stream', upsert: false });
+        if (uploadError) throw uploadError;
+        uploadedPath = attachmentPath;
+      }
+      const { data: inserted, error: insertError } = await supabase.from('rs_chat_messages').insert({
+        conversation_id: conversationId, sender_id: user.id, body: storedBody,
+        message_type: messageType, attachment_path: uploadedPath,
+        attachment_name: storedName, attachment_mime: storedMime,
+        attachment_size: storedSize, metadata: file ? { ...messageMetadata, upload_status: 'sent' } : messageMetadata
+      }).select('id').single();
+      if (insertError) throw insertError;
+      setDraft(''); setAttachment(null);
+      await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
+    } catch (sendError) {
+      if (uploadedPath) {
+        const { error: cleanupError } = await supabase.storage.from('signals-private-media').remove([uploadedPath]);
+        if (cleanupError) console.warn('Signals orphan media cleanup:', cleanupError.message);
+      }
+      setError('Invio non riuscito. Testo e allegato restano nel composer: ' + (sendError?.message || 'errore'));
+    } finally { setBusy(false); setUploading(false); }
   }
 
   async function removeFailedAttachmentMessage(message) {
