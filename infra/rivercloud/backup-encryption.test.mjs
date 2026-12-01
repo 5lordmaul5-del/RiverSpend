@@ -5,9 +5,10 @@ import { randomBytes } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { encryptFile, decryptFile } from "./backup-encryption.mjs";
 
-const safeRestore = path.join(path.dirname(new URL(import.meta.url).pathname), "scripts", "restore-safe.py");
+const safeRestore = path.join(path.dirname(fileURLToPath(import.meta.url)), "scripts", "restore-safe.py");
 
 test("RC-149 streaming encryption roundtrip and authenticated integrity failure cleanup", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "rc149-encryption-"));
