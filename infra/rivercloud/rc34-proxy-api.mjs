@@ -2,7 +2,7 @@ import http from "node:http";
 import { createHmac } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { queuePlan, listQueue } from "./queue.mjs";
+import { queuePlan, listQueue, listRevocations, isActorRevoked, revokeActor, unrevokeActor } from "./queue.mjs";
 import { hasPermission } from "./rc13-identity.mjs";
 import { rejectDuplicateObjectKeys } from "./json-duplicate-keys.mjs";
 
@@ -13,7 +13,7 @@ const MAX_USER_LENGTH = 256;
 const MAX_GROUP_LENGTH = 128;
 const KNOWN_ROLES = new Set(["owner", "admin", "operator", "auditor", "viewer"]);
 const POLICY_ERRORS = new Set(["invalid_request", "project_not_allowlisted", "target_not_allowed", "immutable_commit_sha_required", "branch_not_allowlisted", "profile_not_allowed"]);
-const CAPACITY_ERRORS = new Set(["queue_capacity_exceeded", "state_file_too_large", "state_lock_timeout"]);
+const CAPACITY_ERRORS = new Set(["queue_capacity_exceeded", "state_file_too_large", "state_lock_timeout", "revocation_capacity_exceeded"]);
 
 export const DEFAULT_GROUP_ROLE_MAP = Object.freeze({
   RiverCloudOwners: "owner",
@@ -60,6 +60,21 @@ function actorFromHeaders(req, groupRoleMap) {
   return { subject: user.trim(), roles, groups };
 }
 
+
+function createActorRef(subject, secret) {
+  return createHmac("sha256", secret).update("rivercloud-actor-v1\\0").update(subject).digest("hex");
+}
+
+function validateRevocationInput(input, allowReason) {
+  if (!input || typeof input !== "object" || Array.isArray(input) || Object.getPrototypeOf(input) !== Object.prototype) throw Object.assign(new Error("invalid_revocation_request"), { status: 400 });
+  const keys = Object.keys(input);
+  const allowed = allowReason ? ["actorRef", "reason"] : ["actorRef"];
+  if (!keys.length || keys.some(key => !allowed.includes(key)) || !keys.includes("actorRef")) throw Object.assign(new Error("invalid_revocation_request"), { status: 400 });
+  if (typeof input.actorRef !== "string" || !/^[a-f0-9]{64}$/i.test(input.actorRef)) throw Object.assign(new Error("invalid_actor_ref"), { status: 400 });
+  const reason = allowReason ? (input.reason ?? "") : "";
+  if (typeof reason !== "string" || reason.length > 256 || /[\\r\\n\\0]/.test(reason)) throw Object.assign(new Error("invalid_revocation_reason"), { status: 400 });
+  return { actorRef: input.actorRef.toLowerCase(), reason: reason.trim() };
+}
 
 async function readBody(req) {
   const contentType = String(req.headers["content-type"] || "").toLowerCase();
@@ -113,12 +128,17 @@ export function createProxyApiServer({
       const actor = actorFromHeaders(req, rolesByGroup);
       if (!actor) return respond(res, 401, { error: "identity_required" });
       if (!actor.roles.length) return respond(res, 403, { error: "role_not_mapped" });
+      const actorRef = createActorRef(actor.subject, actorPseudonymSecret);
+      if (await isActorRevoked(storeFile, actorRef)) return respond(res, 403, { error: "actor_revoked" });
 
       const url = new URL(req.url || "/", "http://rivercloud.internal");
       const routes = new Map([
         ["/api/health", { method: "GET", permission: "read_status" }],
         ["/api/jobs", { method: "GET", permission: "read_jobs" }],
-        ["/api/plan", { method: "POST", permission: "manage_projects" }]
+        ["/api/plan", { method: "POST", permission: "manage_projects" }],
+        ["/api/actors/revocations", { method: "GET", permission: "manage_users" }],
+        ["/api/actors/revoke", { method: "POST", permission: "manage_users" }],
+        ["/api/actors/unrevoke", { method: "POST", permission: "manage_users" }]
       ]);
       const route = routes.get(url.pathname);
       if (!route) return respond(res, 404, { error: "not_found" });
