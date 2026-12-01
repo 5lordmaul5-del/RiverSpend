@@ -48,4 +48,17 @@ except (OSError, UnicodeError, ValueError):
 PY
 [ ! -e "$RIVERCLOUD_RESTORE_TARGET" ] || { echo "restore target must not already exist" >&2; exit 2; }
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-exec python3 "$script_dir/restore-safe.py" "$archive" "$RIVERCLOUD_RESTORE_TARGET" "$archive.sha256"
+case "$base" in
+  *.enc)
+    : "${RIVERCLOUD_BACKUP_ENCRYPTION_KEY:?Set RIVERCLOUD_BACKUP_ENCRYPTION_KEY to decrypt this archive}"
+    tmpdir=$(mktemp -d)
+    cleanup() { rm -rf "$tmpdir"; }
+    trap cleanup EXIT HUP INT TERM
+    decrypted="$tmpdir/restore.tar.gz"
+    node "$script_dir/backup-encryption.mjs" decrypt "$archive" "$decrypted"
+    python3 "$script_dir/restore-safe.py" "$decrypted" "$RIVERCLOUD_RESTORE_TARGET"
+    ;;
+  *)
+    python3 "$script_dir/restore-safe.py" "$archive" "$RIVERCLOUD_RESTORE_TARGET" "$archive.sha256"
+    ;;
+esac
