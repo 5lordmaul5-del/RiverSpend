@@ -175,7 +175,7 @@ export default async function handler(req, res) {
       if (allocationError) throw allocationError;
     }
 
-    const { error: activateError } = await admin.from('signals_lifetime_unlocks').update({
+    const { data: activated, error: activateError } = await admin.from('signals_lifetime_unlocks').update({
       status: 'active',
       provider_capture_id: String(found.capture.id),
       paid_at: new Date().toISOString(),
@@ -190,7 +190,7 @@ export default async function handler(req, res) {
       }
     }).eq('id', purchase.id).eq('user_id', user.id).eq('status', 'pending').select('id').maybeSingle();
     if (activateError) throw activateError;
-    if (!data) {
+    if (!activated) {
       // A concurrent capture may have finalized this purchase. Re-read the owner-scoped state.
       const { data: finalState, error: finalStateError } = await admin.from('signals_lifetime_unlocks')
         .select('status,provider_capture_id').eq('id', purchase.id).eq('user_id', user.id).maybeSingle();
