@@ -112,9 +112,14 @@ export default function RiverSpaceSignals() {
   }, []);
 
   const loadConversations = useCallback(async (uid) => {
+    const { data: memberships, error: membershipError } = await supabase.from('rs_chat_conversation_members')
+      .select('conversation_id').eq('user_id', uid).is('left_at', null);
+    if (membershipError) throw membershipError;
+    const ids = (memberships || []).map(row => row.conversation_id);
+    if (!ids.length) { setConversations([]); return; }
     const { data, error: e } = await supabase.from('rs_chat_conversations')
-      .select('id,participant_one,participant_two,created_at,last_message_at')
-      .or('participant_one.eq.' + uid + ',participant_two.eq.' + uid)
+      .select('id,participant_one,participant_two,conversation_type,group_name,created_at,last_message_at')
+      .in('id', ids)
       .order('last_message_at', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false });
     if (e) throw e;
@@ -763,14 +768,14 @@ export default function RiverSpaceSignals() {
                   <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Altre opzioni" aria-expanded={moreMenuOpen} className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 text-xl text-slate-700">⋮</button>
                   {moreMenuOpen && <div className="absolute right-0 top-11 z-40 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1 text-sm text-slate-800 shadow-2xl">
                     {[
-                      ['👥','Crea gruppo','La creazione dei gruppi richiede ancora il flusso dedicato.'],
+                      ['👥','Crea gruppo','__CREATE_GROUP__'],
                       ['📱','Collega un dispositivo','Apri Signals sul secondo dispositivo e completa il collegamento ENIGMA.'],
                       ['🛟','Centro assistenza','Centro assistenza RiverSignals in preparazione.'],
                       ['✉️','Invia un feedback','Feedback RiverSignals: funzione di invio da collegare.'],
                       ['🛡️','Info sulla privacy','ENIGMA è beta e richiede il consenso di entrambi.'],
                       ['🚩','Segnalazioni persone e canali','Le segnalazioni richiedono ancora un flusso dedicato.'],
                       ['ℹ️','Info App','RiverSignals · RiverSpend']
-                    ].map(([icon,label,detail]) => <button key={label} type="button" onClick={() => { setMoreMenuOpen(false); setNotice(detail); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50"><span className="text-lg">{icon}</span><span>{label}</span></button>)}
+                    ].map(([icon,label,detail]) => <button key={label} type="button" onClick={async () => { setMoreMenuOpen(false); if (label === 'Crea gruppo') { const groupName = window.prompt('Nome del gruppo (max 80 caratteri):'); if (!groupName?.trim()) return; const choices = profiles.map((p,i) => (i+1)+'. '+(p.display_name || p.id)).join('\\n'); const selected = window.prompt('Inserisci i numeri dei membri separati da virgola (massimo 999):\\n'+choices); if (!selected?.trim()) return; const indexes = selected.split(',').map(x => Number(x.trim())).filter(x => Number.isInteger(x) && x>0 && x<=profiles.length); const ids = [...new Set(indexes.map(i => profiles[i-1]?.id).filter(Boolean))]; if (!ids.length) { setError('Seleziona almeno un membro valido.'); return; } try { setBusy(true); const { data, error: groupError } = await supabase.rpc('signals_create_group', { p_name: groupName.trim(), p_member_ids: ids }); if (groupError) throw groupError; await loadConversations(user.id); setActive(data); setNotice('Gruppo creato.'); } catch (e) { setError('Creazione gruppo non riuscita: '+(e.message || 'errore')); } finally { setBusy(false); } } else setNotice(detail); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50"><span className="text-lg">{icon}</span><span>{label}</span></button>)}
                     <button type="button" onClick={() => { setMoreMenuOpen(false); setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50"><span className="text-lg">🚨</span><span>AREA51 · TOP SECRET</span></button>
                   </div>}
                 </div>
