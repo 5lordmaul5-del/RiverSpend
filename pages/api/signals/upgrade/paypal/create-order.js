@@ -5,7 +5,7 @@ import {
   paypalAccessToken,
   paypalRequest,
   findPayPalApprovalUrl
-} from '../../../../lib/signals-lifetime-paypal';
+} from '../../../../../lib/signals-lifetime-paypal';
 
 const PRICE = { amount: '1.00', currency: 'EUR', cents: 100 };
 
