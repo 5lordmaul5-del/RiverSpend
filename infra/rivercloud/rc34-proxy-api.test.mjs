@@ -235,13 +235,13 @@ test("RC-152 rejects duplicate media type and ambiguous request framing before q
     const port = new URL(url).port;
     const body = JSON.stringify(basePlan);
     const length = Buffer.byteLength(body);
-    const prefix = "POST /api/plan HTTP/1.1\\r\\nHost: localhost\\r\\nX-Forwarded-User: operator-1\\r\\nX-Forwarded-Groups: operator\\r\\n";
-    const duplicateContentType = prefix + "Content-Type: application/json\\r\\nContent-Type: text/plain\\r\\nContent-Length: " + length + "\\r\\nConnection: close\\r\\n\\r\\n" + body;
-    const duplicateContentLength = prefix + "Content-Type: application/json\\r\\nContent-Length: " + length + "\\r\\nContent-Length: " + length + "\\r\\nConnection: close\\r\\n\\r\\n" + body;
-    const contentLengthAndTransferEncoding = prefix + "Content-Type: application/json\\r\\nContent-Length: " + length + "\\r\\nTransfer-Encoding: chunked\\r\\nConnection: close\\r\\n\\r\\n" + length.toString(16) + "\\r\\n" + body + "\\r\\n0\\r\\n\\r\\n";
+    const prefix = "POST /api/plan HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-User: operator-1\r\nX-Forwarded-Groups: operator\r\n";
+    const duplicateContentType = prefix + "Content-Type: application/json\r\nContent-Type: text/plain\r\nContent-Length: " + length + "\r\nConnection: close\r\n\r\n" + body;
+    const duplicateContentLength = prefix + "Content-Type: application/json\r\nContent-Length: " + length + "\r\nContent-Length: " + length + "\r\nConnection: close\r\n\r\n" + body;
+    const contentLengthAndTransferEncoding = prefix + "Content-Type: application/json\r\nContent-Length: " + length + "\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n" + length.toString(16) + "\r\n" + body + "\r\n0\r\n\r\n";
     for (const request of [duplicateContentType, duplicateContentLength, contentLengthAndTransferEncoding]) {
       const response = await rawRequest(port, request);
-      assert.match(response.split("\\r\\n")[0], / 400 /);
+      assert.match(response.split("\r\n")[0], / 400 /);
     }
     const jobs = await fetch(url + "/api/jobs", { headers: headers("operator-1", "operator") });
     assert.deepEqual((await jobs.json()).jobs, []);
