@@ -88,6 +88,8 @@ export async function verifySignedDelivery(delivery,{secret,now=Date.now(),maxSk
   if(!value||typeof value!=="object"||Array.isArray(value)||(Object.getPrototypeOf(value)!==Object.prototype&&Object.getPrototypeOf(value)!==null)||Object.getOwnPropertySymbols(value).length)return {valid:false,reason:"invalid_headers"};
   const keys=Reflect.ownKeys(value);
   if(keys.some(k=>typeof k==="string"&&!allowedHeaderKeys.includes(k)))return {valid:false,reason:"unexpected_headers"};
+  if(keys.some(k=>typeof k!=="string"))return {valid:false,reason:"invalid_headers"};
+  if(!keys.includes("content-type"))return {valid:false,reason:"invalid_content_type"};
   if(keys.length!==4||allowedHeaderKeys.some(k=>!keys.includes(k)))return {valid:false,reason:"invalid_headers"};
   headers=Object.create(null);
   for(const key of keys){
