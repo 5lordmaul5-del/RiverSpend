@@ -218,11 +218,15 @@ export default function RiverSpaceSignals() {
     const decoded = await Promise.all((data || []).map(async message => {
       const row = { ...message, displayBody: message.body };
       if (isEnigmaCiphertext(message.body)) {
-        try {
-          const peerId = message.sender_id === user?.id ? otherId : message.sender_id;
-          const peerDeviceId = message.sender_id === user?.id ? message.metadata?.enigma_recipient_device_id : message.metadata?.enigma_sender_device_id;
-          row.displayBody = await decryptEnigmaText(supabase, user.id, conversationId, peerId, peerDeviceId, message.body);
-        } catch { row.displayBody = '🔒 Messaggio ENIGMA: impossibile decifrare su questo dispositivo.'; }
+        if (conversations.find(c => c.id === conversationId)?.conversation_type === 'group') {
+          row.displayBody = '🔒 Messaggio cifrato di gruppo non supportato da questa versione: contenuto non decifrato.';
+        } else {
+          try {
+            const peerId = message.sender_id === user?.id ? otherId : message.sender_id;
+            const peerDeviceId = message.sender_id === user?.id ? message.metadata?.enigma_recipient_device_id : message.metadata?.enigma_sender_device_id;
+            row.displayBody = await decryptEnigmaText(supabase, user.id, conversationId, peerId, peerDeviceId, message.body);
+          } catch { row.displayBody = '🔒 Messaggio ENIGMA: impossibile decifrare su questo dispositivo.'; }
+        }
       }
       if (message.attachment_path) {
         const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
