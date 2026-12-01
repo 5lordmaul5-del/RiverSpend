@@ -231,7 +231,7 @@ export default function RiverSpaceSignals() {
       if (message.attachment_path) {
         const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
         if (!signedError && signed?.signedUrl) {
-          if (message.metadata?.enigma && message.metadata?.enigma_file) {
+          if (message.metadata?.enigma && message.metadata?.enigma_file && conversations.find(c => c.id === conversationId)?.conversation_type !== 'group') {
             try {
               const response = await fetch(signed.signedUrl);
               if (!response.ok) throw new Error('Download cifrato non riuscito');
