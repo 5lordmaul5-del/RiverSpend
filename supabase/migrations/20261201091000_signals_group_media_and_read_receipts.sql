@@ -43,13 +43,21 @@ END; $$;
 REVOKE ALL ON FUNCTION public.signals_mark_messages_read(uuid,uuid[]) FROM public;
 GRANT EXECUTE ON FUNCTION public.signals_mark_messages_read(uuid,uuid[]) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.signals_is_active_member_text(p_conversation_id_text text,p_user_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $
+ SELECT EXISTS (SELECT 1 FROM public.rs_chat_conversation_members m
+  WHERE m.conversation_id::text=p_conversation_id_text AND m.user_id=p_user_id AND m.left_at IS NULL);
+$;
+REVOKE ALL ON FUNCTION public.signals_is_active_member_text(text,uuid) FROM public;
+GRANT EXECUTE ON FUNCTION public.signals_is_active_member_text(text,uuid) TO authenticated;
+
 -- Storage paths are conversation-id prefixed. Authorization now follows active membership.
 DROP POLICY IF EXISTS "Signals participants can read conversation media" ON storage.objects;
 DROP POLICY IF EXISTS "Signals participants can upload conversation media" ON storage.objects;
 DROP POLICY IF EXISTS "Signals participants can delete own conversation media" ON storage.objects;
 CREATE POLICY "Signals members can read conversation media"
  ON storage.objects FOR SELECT TO authenticated
- USING (bucket_id='signals-private-media' AND public.signals_is_active_member((storage.foldername(name))[1]::uuid,auth.uid()));
+ USING (bucket_id='signals-private-media' AND public.signals_is_active_member_text((storage.foldername(name))[1],auth.uid()));
 CREATE POLICY "Signals members can upload conversation media"
  ON storage.objects FOR INSERT TO authenticated
  WITH CHECK (bucket_id='signals-private-media' AND public.signals_is_active_member((storage.foldername(name))[1]::uuid,auth.uid()));
