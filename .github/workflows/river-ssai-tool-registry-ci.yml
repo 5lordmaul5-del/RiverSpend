@@ -2,10 +2,13 @@ name: RiverSSAI Tool Registry CI
 on:
   push:
     branches:
-      - feat/river-ssai-tool-registry-step1-2026-12-01
+      - feat/river-ssai-api-tool-path-tests-2026-12-01
     paths:
       - "lib/riverSSAI/toolRegistry.mjs"
       - "tests/riverSSAI/toolRegistry.test.mjs"
+      - "lib/riverSSAI/apiToolPath.mjs"
+      - "tests/riverSSAI/apiToolPath.test.mjs"
+      - "pages/api/river-ai/chat.js"
       - ".github/workflows/river-ssai-tool-registry-ci.yml"
   workflow_dispatch:
 permissions:
@@ -21,4 +24,4 @@ jobs:
         with:
           node-version: 22
       - name: Run registry tests
-        run: node --test tests/riverSSAI/toolRegistry.test.mjs
+        run: node --test tests/riverSSAI/toolRegistry.test.mjs tests/riverSSAI/apiToolPath.test.mjs
