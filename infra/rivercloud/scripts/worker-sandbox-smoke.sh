@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-image="\${1:-rivercloud-api:ci}"
+image="${1:-rivercloud-api:ci}"
 name="rivercloud-worker-sandbox-$$"
 cleanup() {
   docker rm -f "$name" >/dev/null 2>&1 || true
