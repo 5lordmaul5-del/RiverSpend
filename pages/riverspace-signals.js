@@ -384,6 +384,15 @@ export default function RiverSpaceSignals() {
     return () => { supabase.removeChannel(channel); };
   }, [user, loadConversations]);
 
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase.channel('signals-membership-' + user.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_chat_conversation_members', filter: 'user_id=eq.' + user.id }, () => {
+        loadConversations(user.id).catch(e => setError(e.message));
+      }).subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user, loadConversations]);
+
 
   useEffect(() => {
     if (!user) return;
@@ -454,7 +463,7 @@ export default function RiverSpaceSignals() {
     for (;;) {
       const { data, error: memberError } = await supabase.from('rs_chat_conversation_members')
         .select('user_id,member_role,joined_at,left_at').eq('conversation_id', conversationId).is('left_at', null)
-        .order('joined_at', { ascending: true }).range(offset, offset + 999);
+        .order('joined_at', { ascending: true }).order('user_id', { ascending: true }).range(offset, offset + 999);
       if (memberError) throw memberError;
       memberships = memberships.concat(data || []);
       if (!data || data.length < 1000) break;
