@@ -62,7 +62,7 @@ function actorFromHeaders(req, groupRoleMap) {
 
 
 function createActorRef(subject, secret) {
-  return createHmac("sha256", secret).update("rivercloud-actor-v1\\0").update(subject).digest("hex");
+  return createHmac("sha256", secret).update("rivercloud-actor-v1\0").update(subject).digest("hex");
 }
 
 function validateRevocationInput(input, allowReason) {
@@ -72,7 +72,7 @@ function validateRevocationInput(input, allowReason) {
   if (!keys.length || keys.some(key => !allowed.includes(key)) || !keys.includes("actorRef")) throw Object.assign(new Error("invalid_revocation_request"), { status: 400 });
   if (typeof input.actorRef !== "string" || !/^[a-f0-9]{64}$/i.test(input.actorRef)) throw Object.assign(new Error("invalid_actor_ref"), { status: 400 });
   const reason = allowReason ? (input.reason ?? "") : "";
-  if (typeof reason !== "string" || reason.length > 256 || /[\\r\\n\\0]/.test(reason)) throw Object.assign(new Error("invalid_revocation_reason"), { status: 400 });
+  if (typeof reason !== "string" || reason.length > 256 || /[\r\n\0]/.test(reason)) throw Object.assign(new Error("invalid_revocation_reason"), { status: 400 });
   return { actorRef: input.actorRef.toLowerCase(), reason: reason.trim() };
 }
 
@@ -151,9 +151,22 @@ export function createProxyApiServer({
       if (route.method === "GET" && url.pathname === "/api/jobs") {
         return respond(res, 200, { jobs: await listQueue(storeFile) });
       }
+      if (route.method === "GET" && url.pathname === "/api/actors/revocations") {
+        return respond(res, 200, { revocations: await listRevocations(storeFile) });
+      }
+      if (route.method === "POST" && url.pathname === "/api/actors/revoke") {
+        const input = validateRevocationInput(await readBody(req), true);
+        const result = await revokeActor(storeFile, { actorRef: input.actorRef, reason: input.reason, revokedBy: actorRef, roles: actor.roles });
+        return respond(res, result.duplicate ? 200 : 202, { revocation: result.revocation, duplicate: result.duplicate });
+      }
+      if (route.method === "POST" && url.pathname === "/api/actors/unrevoke") {
+        const input = validateRevocationInput(await readBody(req), false);
+        const result = await unrevokeActor(storeFile, { actorRef: input.actorRef, revokedBy: actorRef, roles: actor.roles });
+        return respond(res, 200, { removed: result.removed, duplicate: result.duplicate });
+      }
       if (route.method === "POST" && url.pathname === "/api/plan") {
         const input = await readBody(req);
-        const actorRef = createHmac("sha256", actorPseudonymSecret).update("rivercloud-actor-v1\0").update(actor.subject).digest("hex");
+        const actorRef = createActorRef(actor.subject, actorPseudonymSecret);
         const result = await queuePlan(storeFile, input, { actorRef, roles: actor.roles });
         const responseJob = result.duplicate
           ? { id: result.job.id, digest: result.job.digest, state: result.job.state }
