@@ -68,6 +68,8 @@ export default function RiverSpaceSignals() {
   const [lifetimeUnlocked, setLifetimeUnlocked] = useState(false);
   const [entitlementReady, setEntitlementReady] = useState(false);
   const [entitlementLoading, setEntitlementLoading] = useState(false);
+  const [paymentsAvailable, setPaymentsAvailable] = useState(false);
+  const [paymentMessage, setPaymentMessage] = useState('');
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [upgradeBusy, setUpgradeBusy] = useState(false);
   const [upgradeMessage, setUpgradeMessage] = useState('');
@@ -99,6 +101,7 @@ export default function RiverSpaceSignals() {
 
   async function beginLifetimePurchase() {
     if (upgradeBusy) return;
+    if (!paymentsAvailable) { setUpgradeMessage(paymentMessage || 'Pagamento non ancora attivato.'); return; }
     setUpgradeBusy(true); setUpgradeMessage('');
     try {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -407,6 +410,7 @@ export default function RiverSpaceSignals() {
       setProfiles([]); setConversations([]); setMessages([]); setActive('');
       setDeviceInfo(null); setUnreadCounts({}); setStatuses([]);
       setLifetimeUnlocked(false); setEntitlementReady(false); setEntitlementLoading(false);
+      setPaymentsAvailable(false); setPaymentMessage('');
       return;
     }
     let alive = true;
@@ -424,10 +428,14 @@ export default function RiverSpaceSignals() {
         if (!response.ok) throw new Error(result?.error || 'Verifica licenza Signals non riuscita.');
         if (!alive) return;
         setLifetimeUnlocked(result.unlocked === true);
+        setPaymentsAvailable(result.paymentsAvailable === true);
+        setPaymentMessage(result.paymentMessage || '');
         setEntitlementReady(true);
       } catch (e) {
         if (alive) {
           setLifetimeUnlocked(false);
+          setPaymentsAvailable(false);
+          setPaymentMessage(e?.message || 'Verifica licenza non disponibile.');
           setEntitlementReady(true);
           setUpgradeMessage(e?.message || 'Verifica licenza non disponibile.');
         }
@@ -1217,7 +1225,7 @@ export default function RiverSpaceSignals() {
         </section>}
         <button type="button" onClick={() => { if (requireLifetimeUnlock('RiverSSAI dentro Signals')) setAssistantOpen(v => !v); }} aria-label="Apri RiverSSAI Base" title={lifetimeUnlocked ? 'RiverSSAI Base' : 'RiverSSAI Base · Premium'} className="grid h-12 w-12 place-items-center rounded-full border-2 border-amber-300 bg-[#073b4c] text-2xl text-white shadow-xl">{lifetimeUnlocked ? '🤖' : '🔒'}</button>
       </div>}
-      {groupManageOpen && activeConversation?.conversation_type === 'group' && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-manage-title">
+      {groupManageOpen && lifetimeUnlocked && activeConversation?.conversation_type === 'group' && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-manage-title">
         <section className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
           <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-manage-title" className="font-bold">Gestisci {activeConversation.group_name || 'gruppo'}</h2><button type="button" onClick={() => setGroupManageOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
           <div className="overflow-y-auto p-4 space-y-3">
@@ -1252,7 +1260,7 @@ export default function RiverSpaceSignals() {
           <footer className="flex justify-end border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupManageOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Chiudi</button></footer>
         </section>
       </div>}
-      {groupDialogOpen && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-title">
+      {groupDialogOpen && lifetimeUnlocked && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-title">
         <section className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
           <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-title" className="font-bold">Crea gruppo RiverSpace</h2><button type="button" onClick={() => setGroupDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
           <div className="space-y-3 overflow-y-auto p-4">
@@ -1270,6 +1278,27 @@ export default function RiverSpaceSignals() {
             <p className="text-xs text-slate-500">La ricerca mostra fino a 100 risultati per volta. Puoi cambiare ricerca e mantenere le selezioni; il provisioning non impone un limite numerico artificiale ai membri.</p>
           </div>
           <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : 'Crea gruppo'}</button></footer>
+        </section>
+      </div>}
+      {upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
+        <section className="w-full max-w-md rounded-3xl border border-amber-300 bg-white p-6 shadow-2xl">
+          <div className="text-4xl">🌊</div>
+          <h2 id="signals-upgrade-title" className="mt-2 text-2xl font-black text-[#073b4c]">Signals Premium · per sempre</h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">Il piano gratuito resta sempre disponibile: chat private uno-a-uno, testo, foto e video.</p>
+          <div className="mt-4 rounded-2xl bg-amber-50 p-4">
+            <div className="text-3xl font-black text-amber-950">1 € <span className="text-sm font-semibold">una volta sola</span></div>
+            <div className="mt-1 text-xs leading-relaxed text-amber-900">Sblocca a vita, in tutto il mondo, tutte le funzioni avanzate previste per Signals. Nessun abbonamento e nessun rinnovo.</div>
+          </div>
+          <ul className="mt-4 space-y-1.5 text-sm text-slate-700">
+            <li>✓ Chat di gruppo e gestione membri</li>
+            <li>✓ Stati, messaggi vocali, documenti, sticker e posizione</li>
+            <li>✓ ENIGMA, strumenti avanzati, AREA51 e funzioni AI</li>
+          </ul>
+          {upgradeMessage && <p role="status" className="mt-3 rounded-xl bg-slate-100 p-3 text-xs text-slate-700">{upgradeMessage}</p>}
+          {!paymentsAvailable && <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{paymentMessage || 'Il pagamento non è ancora attivato sul conto RiverSpend.'}</p>}
+          <button type="button" disabled={upgradeBusy || entitlementLoading || !paymentsAvailable} onClick={beginLifetimePurchase} className="mt-4 w-full rounded-xl bg-[#073b4c] px-4 py-3 font-black text-white disabled:opacity-50">{upgradeBusy ? 'Apro il pagamento…' : !paymentsAvailable ? 'Pagamento non ancora disponibile' : 'Sblocca Signals per 1 € con PayPal'}</button>
+          <p className="mt-2 text-center text-[10px] leading-relaxed text-slate-500">Licenza associata al tuo account RiverSpend, non al telefono. L’accesso Premium si attiva solo dopo la conferma del pagamento.</p>
+          <button type="button" onClick={() => setUpgradeOpen(false)} className="mt-3 w-full py-2 text-sm font-semibold text-slate-500">Continua con Signals gratis</button>
         </section>
       </div>}
       <footer className="hidden shrink-0 flex-wrap items-center justify-center gap-4 py-2 text-xs text-slate-500 md:flex"><span>RiverSpaceSignals · RiverSpend · Comunicazioni private</span><button type="button" onClick={() => window.dispatchEvent(new Event("riverspend:open-cookie-settings"))} className="underline underline-offset-2">Privacy e cookie</button><Link href="/" className="underline underline-offset-2">Torna al sito RiverSpend</Link></footer>
