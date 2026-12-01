@@ -10,6 +10,7 @@ const readMedia=readFileSync(join(migrationDir,'20261201091000_signals_group_med
 const realtime=readFileSync(join(migrationDir,'20261201093000_signals_realtime_subscriptions.sql'),'utf8');
 const hardening=readFileSync(join(migrationDir,'20261201103000_signals_group_management_authorization_hardening.sql'),'utf8');
 const rosterPolicy=readFileSync(join(migrationDir,'20261201104000_signals_group_roster_read_policy.sql'),'utf8');
+const membershipRealtime=readFileSync(join(migrationDir,'20261201105000_signals_membership_and_receipts_realtime.sql'),'utf8');
 const ui=readFileSync(join(root,'pages','riverspace-signals.js'),'utf8');
 
 test('group provisioning removes artificial size cap and preserves direct-only uniqueness',()=>{
@@ -102,6 +103,9 @@ test('group roster read access is membership-scoped and picker loads profiles in
   assert.match(ui,/signals_group_set_role/);
   assert.match(ui,/signals_group_leave/);
   assert.match(ui,/Gestisci gruppo/);
+  assert.match(ui,/signals-membership-/);
+  assert.match(membershipRealtime,/rs_chat_conversation_members/);
+  assert.match(membershipRealtime,/rs_chat_message_reads/);
 });
 
 test('migration version prefixes are unique',()=>{
