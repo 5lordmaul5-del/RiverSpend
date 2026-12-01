@@ -1130,6 +1130,7 @@ export default function RiverSpaceSignals() {
               </div>
             </div>
             {lifetimeUnlocked ? (
+              <>
             <div className="flex shrink-0 items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-amber-200 bg-amber-50 px-2 py-1.5">
               <div className="min-w-0 flex-1 truncate text-[11px] text-amber-950">{activeConversation?.conversation_type === 'group' ? '🛡️ Chat di gruppo · ENIGMA individuale non disponibile nei gruppi' : enigmaActive ? '🔐 ENIGMA Beta attivo · cifratura ECDH/AES-GCM su questa chat' : myEnigmaConsent ? '🔐 Hai chiesto ENIGMA: in attesa del consenso dell’altra persona' : '🛡️ Chat normale · ENIGMA Beta è facoltativo e richiede il consenso di entrambi'}</div>
               {enigmaActive
@@ -1137,6 +1138,7 @@ export default function RiverSpaceSignals() {
                 : <button type="button" disabled={enigmaBusy || !deviceInfo || activeConversation?.conversation_type === 'group'} onClick={enableEnigma} className="shrink-0 rounded-full bg-[#073b4c] px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50">{activeConversation?.conversation_type === 'group' ? 'ENIGMA solo chat dirette' : enigmaBusy ? 'Attendo…' : myEnigmaConsent ? 'Consenso inviato' : 'Attiva ENIGMA'}</button>}
             </div>
             <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 pb-2 text-[10px] leading-relaxed text-amber-950">ENIGMA è una beta non sottoposta ad audit indipendente: le chiavi sono conservate nel browser di ciascun dispositivo e non esiste ancora una verifica dell’impronta con il contatto. Non cancellare i dati del browser o disinstallare prima di aver protetto le chiavi.</p>
+              </>
             ) : (
               <div className="shrink-0 flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-3 py-2">
                 <div className="min-w-0"><div className="text-xs font-bold text-amber-950">🔒 ENIGMA · cifratura avanzata</div><div className="text-[10px] text-amber-900">Disponibile con la licenza a vita Signals.</div></div>
