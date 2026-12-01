@@ -26,22 +26,56 @@ export default function App({ Component, pageProps }) {
   const themeColor = selectedApp ? selectedApp.color : '#06b6d4';
 
   useEffect(() => {
-    let reloadAfterUpdate = false;
-    // Capture Chrome's install event at the app shell, before route-specific pages mount.
     const captureInstall = (event) => {
       event.preventDefault();
       window.__riverspendInstallPrompt = event;
       window.dispatchEvent(new Event('riverspend:install-ready'));
     };
+    const onControllerChange = () => {
+      if (reloadAfterUpdate.current) {
+        reloadAfterUpdate.current = false;
+        window.location.reload();
+      }
+    };
     window.addEventListener('beforeinstallprompt', captureInstall);
-    // Keep the existing notification service worker active and make the site install-friendly.
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((error) => {
-        console.warn('RiverSpend service worker registration failed:', error);
-      });
+      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).then((registration) => {
+        if (registration.waiting && navigator.serviceWorker.controller) setPwaUpdateReady(true);
+        registration.addEventListener('updatefound', () => {
+          const installing = registration.installing;
+          if (!installing) return;
+          installing.addEventListener('statechange', () => {
+            if (installing.state === 'installed' && navigator.serviceWorker.controller) setPwaUpdateReady(true);
+          });
+        });
+        registration.update().catch(() => {});
+        const onVisible = () => {
+          if (document.visibilityState === 'visible') registration.update().catch(() => {});
+        };
+        document.addEventListener('visibilitychange', onVisible);
+        registration.__rsVisibilityHandler = onVisible;
+      }).catch((error) => console.warn('RiverSpend service worker registration failed:', error));
     }
-    return () => window.removeEventListener('beforeinstallprompt', captureInstall);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', captureInstall);
+      if ('serviceWorker' in navigator) navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+    };
   }, []);
+
+  const applyPwaUpdate = async () => {
+    try {
+      const registration = await navigator.serviceWorker.getRegistration('/');
+      if (registration?.waiting) {
+        reloadAfterUpdate.current = true;
+        registration.waiting.postMessage({ type: 'RS_PWA_SKIP_WAITING' });
+      } else {
+        window.location.reload();
+      }
+    } catch (_) {
+      window.location.reload();
+    }
+  };
 
   return (
     <>
@@ -52,7 +86,7 @@ export default function App({ Component, pageProps }) {
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
       </Head>
-      {pwaUpdateReady && router.pathname.startsWith('/riverspace-signals') && <div role="status" style={{position:'fixed',bottom:16,left:12,right:12,zIndex:9999,maxWidth:520,margin:'0 auto',padding:14,borderRadius:16,background:'#073b4c',color:'#fff',boxShadow:'0 8px 24px rgba(0,0,0,.25)',display:'flex',alignItems:'center',justifyContent:'space-between',gap:12}}><span style={{fontSize:14,fontWeight:600}}>Nuova versione Signals disponibile</span><button type="button" onClick={() => { const registrationPromise=navigator.serviceWorker.getRegistration('/'); registrationPromise.then(registration=>{ if(registration?.waiting){reloadAfterUpdate.current=true;registration.waiting.postMessage({type:'RS_PWA_SKIP_WAITING'});} else window.location.reload(); }); }} style={{background:'#fff',color:'#073b4c',border:0,borderRadius:999,padding:'9px 14px',fontWeight:800}}>Aggiorna</button></div>}
+      {pwaUpdateReady && router.pathname.startsWith('/riverspace-signals') && <div role="status" style={{position:'fixed',bottom:16,left:12,right:12,zIndex:9999,maxWidth:520,margin:'0 auto',padding:14,borderRadius:16,background:'#073b4c',color:'#fff',boxShadow:'0 8px 24px rgba(0,0,0,.25)',display:'flex',alignItems:'center',justifyContent:'space-between',gap:12}}><span style={{fontSize:14,fontWeight:600}}>Nuova versione Signals disponibile</span><button type="button" onClick={applyPwaUpdate} style={{background:'#fff',color:'#073b4c',border:0,borderRadius:999,padding:'9px 14px',fontWeight:800}}>Aggiorna</button></div>}
       <Component {...pageProps} />
       <AnalyticsTracker />
       <CookieConsent />
