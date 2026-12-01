@@ -65,3 +65,8 @@ test("Docker build context excludes secret, runtime state and common artifact pa
   const lines = dockerignore.split(String.fromCharCode(10)).map(line => line.trim());
   for (const pattern of required) assert.ok(lines.includes(pattern), `missing Docker context exclusion: ${pattern}`);
 });
+
+const caddyfile = await readFile(path.join(root, "Caddyfile"), "utf8");
+test("Caddy perimeter emits defensive browser security headers", () => {
+  for (const directive of ["X-Content-Type-Options nosniff", "X-Frame-Options DENY", "Referrer-Policy no-referrer", 'Permissions-Policy "camera=(), microphone=(), geolocation=()"', "-Server"]) assert.ok(caddyfile.includes(directive), "missing Caddy header directive: " + directive);
+});
