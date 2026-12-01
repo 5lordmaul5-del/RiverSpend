@@ -775,6 +775,14 @@ export default function RiverSpaceSignals() {
     if ((!body && !file) || !active || !user || busy) return;
     setBusy(true); setError('');
     const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file';
+    if (file && ((messageType === 'image' && file.size > 10 * 1024 * 1024) || (messageType === 'video' && file.size > 50 * 1024 * 1024))) {
+      setBusy(false);
+      setError(messageType === 'image' ? 'Foto troppo grande: limite Signals 10 MB per immagine.' : 'Video troppo grande: limite Signals 50 MB per video.');
+      return;
+    }
+    if (file && !['image','video'].includes(messageType) && !lifetimeUnlocked) {
+      setBusy(false); setError('Nel piano gratuito sono consentite solo foto e video.'); openLifetimeUpgrade('Allegati avanzati'); return;
+    }
     if (!lifetimeUnlocked && !isFreeSignalsMessage({ conversationType: activeConversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) {
       setError('Questa funzione è riservata a Signals Premium. Sblocca tutto con 1 € una sola volta.');
       openLifetimeUpgrade('Questo tipo di messaggio');
