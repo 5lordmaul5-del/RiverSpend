@@ -8,6 +8,7 @@ const root=path.dirname(fileURLToPath(import.meta.url));
 const compose=await readFile(path.join(root,"docker-compose.yml"),"utf8");
 const dockerfile=await readFile(path.join(root,"Dockerfile"),"utf8");
 const apiSource=await readFile(path.join(root,"rc34-proxy-api.mjs"),"utf8");
+const workflow=await readFile(path.join(root,"../../.github/workflows/rivercloud-tests.yml"),"utf8");
 const services=[...compose.matchAll(/^  ([a-z0-9-]+):\n([\s\S]*?)(?=^  [a-z0-9-]+:\n|^networks:\n|^volumes:\n)/gm)].map(m=>({name:m[1],body:m[2]}));
 const block=name=>services.find(s=>s.name===name)?.body||"";
 
@@ -80,4 +81,10 @@ test("RC-157 Caddy ingress sets one-year HSTS without implicitly covering other 
  const caddyfile=await readFile(path.join(root,"Caddyfile"),"utf8");
  assert.match(caddyfile,/^\s*Strict-Transport-Security \"max-age=31536000\"\s*$/m);
  assert.doesNotMatch(caddyfile,/Strict-Transport-Security[^\n]*includeSubDomains/i);
+});
+
+
+test("RC-158 CI loopback smoke uses only a reserved test issuer",()=>{
+ assert.match(workflow,/RIVERCLOUD_ACTOR_ISSUER=https:\/\/issuer\.example\.test/);
+ assert.doesNotMatch(workflow,/RIVERCLOUD_ACTOR_ISSUER=https:\/\/issuer\.example\.com/);
 });
