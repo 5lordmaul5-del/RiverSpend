@@ -28,7 +28,7 @@ jobs:
       - name: Run RiverCloud Node tests
         run: node --test infra/rivercloud/*.test.mjs
       - name: Validate bootstrap shell syntax
-        run: sh -n infra/rivercloud/bootstrap.sh
+        run: sh -n infra/rivercloud/bootstrap.sh infra/rivercloud/scripts/worker-sandbox-smoke.sh
       - name: Validate backup/restore and Python extractor syntax
         run: |
           sh -n infra/rivercloud/scripts/backup.sh infra/rivercloud/scripts/restore.sh
@@ -48,6 +48,8 @@ jobs:
             echo "Unexpected package manager present in runtime image"
             exit 1
           fi
+      - name: Test disposable worker sandbox boundary
+        run: sh infra/rivercloud/scripts/worker-sandbox-smoke.sh rivercloud-api:ci
       - name: Run isolated container smoke test (loopback only)
         run: |
           set -eu
