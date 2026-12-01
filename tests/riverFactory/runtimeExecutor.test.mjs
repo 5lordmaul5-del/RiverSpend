@@ -37,7 +37,7 @@ test("executor timeout kills descendant processes too", async () => {
   const marker = join(d, "descendant-marker");
   try {
     const childCode = `setTimeout(()=>require('fs').writeFileSync(${JSON.stringify(marker)},'alive'),2200)`;
-    const script = `import { spawn } from 'node:child_process';import test from 'node:test';test('slow with descendant',()=>{spawn(process.execPath,['-e',${JSON.stringify(childCode)}],{stdio:'ignore'});return new Promise(resolve=>setTimeout(resolve,5000));});\\n`;
+    const script = `import { spawn } from 'node:child_process';import test from 'node:test';test('slow with descendant',()=>{spawn(process.execPath,['-e',${JSON.stringify(childCode)}],{stdio:'ignore'});return new Promise(resolve=>setTimeout(resolve,5000));});\n`;
     await writeFile(join(d, "slow.test.mjs"), script);
     const exec = createRuntimeExecutor({ cwd: d, timeoutMs: 1200 });
     const r = await exec({ command: "node --test" });
