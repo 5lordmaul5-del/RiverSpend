@@ -56,3 +56,55 @@ test("repair context is fed into the next execution attempt", async () => {
     assert.equal(r.status, "completed"); assert.equal(seen, "corrected");
   } finally { await rm(d, { recursive: true, force: true }); }
 });
+
+test("ledger recovers a torn final journal record without losing earlier entries", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-"));
+  try {
+    const p = join(d, "ledger.jsonl");
+    let l = await createPersistentLedger(p);
+    await l.append({ id: "valid", type: "started" });
+    const { appendFile } = await import("node:fs/promises");
+    await appendFile(p, '{"id":"torn","type":');
+    l = await createPersistentLedger(p);
+    assert.equal(l.get("valid").length, 1);
+    assert.equal(l.get("torn").length, 0);
+    const recovered = await (await import("node:fs/promises")).readFile(p, "utf8");
+    assert.ok(recovered.endsWith("\\n"));
+    assert.equal(recovered.includes("torn"), false);
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
+
+test("ledger serializes concurrent appends and preserves every record", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-"));
+  try {
+    const p = join(d, "ledger.jsonl"), l = await createPersistentLedger(p);
+    await Promise.all(Array.from({ length: 40 }, (_, i) => l.append({ id: "batch", type: "event", n: i })));
+    const reopened = await createPersistentLedger(p);
+    assert.equal(reopened.get("batch").length, 40);
+    assert.deepEqual(reopened.get("batch").map(x => x.n).sort((x,y)=>x-y), Array.from({length:40},(_,i)=>i));
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
+
+test("runtime coalesces concurrent invocations for the same task id", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-"));
+  try {
+    let calls = 0;
+    const run = await startAutonomousRuntime({ ledgerPath: join(d, "ledger.jsonl"), execute: async () => { calls++; await new Promise(resolve => setTimeout(resolve, 50)); return { testsPassed: true, acceptancePassed: true }; }, maxRetries: 0 });
+    const [one, two] = await Promise.all([run({ id: "same-task", title: "safe task" }), run({ id: "same-task", title: "safe task" })]);
+    assert.equal(one.status, "completed");
+    assert.equal(two.status, "completed");
+    assert.equal(calls, 1);
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
+
+test("blocked result reports actual attempts when repair stops early", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-"));
+  try {
+    let calls = 0;
+    const run = await startAutonomousRuntime({ ledgerPath: join(d, "ledger.jsonl"), execute: async () => { calls++; return { testsPassed: false, acceptancePassed: false, failure: "no" }; }, repair: async () => ({ retry: false }), maxRetries: 3 });
+    const r = await run({ id: "stop-repair", title: "safe task" });
+    assert.equal(r.status, "blocked");
+    assert.equal(r.attempts, 1);
+    assert.equal(calls, 1);
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
