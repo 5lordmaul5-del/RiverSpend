@@ -65,6 +65,7 @@ def main():
     r.add_argument("--capability", action="append", default=[])
     h = sub.add_parser("heartbeat")
     h.add_argument("--worker", required=True)
+    h.add_argument("--lease-seconds", type=int, default=900)
     c = sub.add_parser("claim")
     c.add_argument("--worker", required=True)
     c.add_argument("--module", required=True, choices=sorted(MODULES))
@@ -102,7 +103,14 @@ def main():
             worker = workers.get(args.worker)
             if worker is None:
                 raise SystemExit("Worker non registrato.")
+            if args.lease_seconds < 30 or args.lease_seconds > 86400:
+                raise SystemExit("Lease ammessa tra 30 e 86400 secondi.")
             worker.update(last_seen=now, state="online")
+            for task in tasks:
+                if task.get("status") == "running" and task.get("worker") == args.worker:
+                    task["lease_until"] = now + args.lease_seconds
+                    task["updated_at"] = now
+            write(TASKS, tasks_data)
             write(WORKERS, workers_data)
             event("worker.heartbeat", worker=args.worker)
             print("heartbeat: OK")
@@ -132,6 +140,8 @@ def main():
                 raise SystemExit("Task non trovato.")
             if task.get("status") != "running" or task.get("worker") != args.worker:
                 raise SystemExit("Il task non è assegnato a questo worker.")
+            if task.get("lease_until", 0) < now:
+                raise SystemExit("Lease scaduta: il worker deve richiedere una nuova assegnazione.")
             task.update(status="done" if args.cmd == "complete" else "failed",
                         result=args.result[:4000] if args.cmd == "complete" else "",
                         note=args.reason[:2000] if args.cmd == "fail" else "",
