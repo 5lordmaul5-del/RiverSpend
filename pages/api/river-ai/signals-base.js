@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 const MODEL = process.env.RIVER_SIGNALS_BASE_MODEL || process.env.RIVER_AI_MODEL || "openai/gpt-oss-20b";
 const MAX_HISTORY = 10;
 const MAX_CHARS = 1600;
+const MAX_TOTAL_CHARS = 12000;
 const recentRequests = new Map();
 
 const BASE_PROMPT = [
@@ -43,6 +44,21 @@ export default async function handler(req, res) {
   const { data, error } = await admin.auth.getUser(token);
   if (error || !data?.user) return json(res, 401, { error: "Sessione non valida. Accedi di nuovo a RiverSignals." });
 
+  // RiverSSAI inside Signals is a lifetime-tier feature. The server checks
+  // the entitlement on every request; a UI flag can never grant access.
+  const { data: unlock, error: unlockError } = await admin
+    .from("signals_lifetime_unlocks")
+    .select("id")
+    .eq("user_id", data.user.id)
+    .eq("product_code", "SIGNALS_LIFETIME")
+    .eq("status", "active")
+    .maybeSingle();
+  if (unlockError) {
+    console.error("Signals entitlement lookup failed:", unlockError.message);
+    return json(res, 503, { error: "Verifica licenza Signals temporaneamente non disponibile." });
+  }
+  if (!unlock) return json(res, 403, { error: "RiverSSAI dentro Signals richiede la licenza Premium a vita da 2 €." });
+
   // Best-effort per-instance throttle; the provider also applies its own quota and rate limits.
   const now = Date.now();
   const last = recentRequests.get(data.user.id) || 0;
@@ -50,12 +66,24 @@ export default async function handler(req, res) {
     res.setHeader("Retry-After", "3");
     return json(res, 429, { error: "Attendi qualche secondo prima di inviare un'altra richiesta." });
   }
+  // Remove expired entries to prevent the per-instance throttle map growing indefinitely.
+  for (const [userId, timestamp] of recentRequests) {
+    if (now - timestamp > 10 * 60 * 1000) recentRequests.delete(userId);
+  }
   recentRequests.set(data.user.id, now);
 
   const messages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-MAX_HISTORY) : [];
+  const totalChars = messages.reduce((total, message) => total + (typeof message?.content === "string" ? message.content.length : 0), 0);
+  if (totalChars > MAX_TOTAL_CHARS) {
+    return json(res, 400, { error: "La conversazione è troppo lunga. Riduci il testo e riprova." });
+  }
+
   const safeMessages = messages
-    .filter((message) => message && ["user", "assistant"].includes(message.role) && typeof message.content === "string")
-    .map((message) => ({ role: message.role, content: message.content.slice(0, MAX_CHARS) }));
+    .filter((message) => message && ["user", "assistant"].includes(message.role) && typeof message.content === "string");
+  if (safeMessages.some((message) => message.content.length > MAX_CHARS)) {
+    return json(res, 400, { error: "Uno dei messaggi supera il limite di 1600 caratteri." });
+  }
+  const normalizedMessages = safeMessages.map((message) => ({ role: message.role, content: message.content }));
 
   if (!safeMessages.length || safeMessages[safeMessages.length - 1].role !== "user") {
     return json(res, 400, { error: "Scrivi una richiesta prima di inviare." });
@@ -72,7 +100,7 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         model: MODEL,
-        messages: [{ role: "system", content: BASE_PROMPT }, ...safeMessages],
+        messages: [{ role: "system", content: BASE_PROMPT }, ...normalizedMessages],
         temperature: 0.35,
         max_tokens: 650
       }),
