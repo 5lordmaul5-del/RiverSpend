@@ -20,6 +20,9 @@ test("RC-168 disposable worker smoke enforces network, filesystem and resource l
     "tmpfs_noexec_not_enforced", 'statfsSync("/dev/shm")', "worker-sandbox-smoke-ok"
   ]) assert.ok(script.includes(marker), "missing runtime enforcement probe: " + marker);
   assert.ok(script.includes('image="${1:-rivercloud-api:ci}"'));
+  assert.ok(script.includes('split(/\s+/)'));
+  assert.ok(script.includes('.split("\n")'));
+  assert.ok(script.includes('"#!/bin/sh\nexit 0\n"'));
   assert.equal(script.includes("docker.sock"), false);
   assert.equal(script.includes("--volume"), false);
   assert.equal(script.includes(" -v "), false);
