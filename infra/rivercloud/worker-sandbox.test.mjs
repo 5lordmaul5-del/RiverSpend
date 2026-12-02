@@ -7,7 +7,7 @@ import { runSandboxJob } from "./worker-sandbox.mjs";
 
 const imageId = "sha256:" + "a".repeat(64);
 const inspect = network => JSON.stringify([{
-  Config: { User: "1000:1000", WorkingDir: "/workspace" },
+  Config: { User: "1000:1000", WorkingDir: "/workspace", Entrypoint: ["node"], Cmd: ["-e", "setInterval(() => {}, 1000)"] },
   HostConfig: {
     NetworkMode: network,
     IpcMode: "private",
@@ -17,9 +17,13 @@ const inspect = network => JSON.stringify([{
     MemorySwap: 134217728,
     NanoCpus: 250000000,
     PidsLimit: 64,
+    ShmSize: 16777216,
     CapDrop: ["ALL"],
     SecurityOpt: ["no-new-privileges:true"],
-    Tmpfs: { "/workspace": "rw,noexec", "/tmp": "rw,noexec" },
+    Tmpfs: {
+      "/workspace": "rw,noexec,nosuid,nodev,size=8m,mode=700,uid=1000,gid=1000",
+      "/tmp": "rw,noexec,nosuid,nodev,size=16m,mode=700,uid=1000,gid=1000"
+    },
     Binds: [],
     Mounts: [],
     Devices: [],
@@ -30,7 +34,10 @@ const inspect = network => JSON.stringify([{
       { Name: "core", Soft: 0, Hard: 0 }
     ]
   },
-  Mounts: []
+  Mounts: [
+    { Type: "tmpfs", Destination: "/workspace" },
+    { Type: "tmpfs", Destination: "/tmp" }
+  ]
 }]);
 
 async function fixture(t, options = {}) {
@@ -52,8 +59,7 @@ async function fixture(t, options = {}) {
     "  cp) exit 0 ;;",
     "  inspect) printf '%s\\n' '" + inspect(options.network || "none").replace(/'/g, "'\\''") + "' ;;",
     "  start) exit 0 ;;",
-    "  wait) printf '%s\\n' '" + (options.exitCode ?? 0) + "' ;;",
-    "  logs) printf '%s\\n' 'sandbox-ok' ;;",
+    "  exec) printf '%s\\n' 'sandbox-ok'; exit " + (options.exitCode ?? 0) + " ;;",
     "  rm) exit 0 ;;",
     "  *) exit 91 ;;",
     "esac"
@@ -86,6 +92,7 @@ test("runs an allowlisted node test profile with immutable image and no host mou
   const create = calls.split("\n").find(line => line.includes(" create "));
   assert.ok(create);
   assert.doesNotMatch(create.slice(create.indexOf(" create ") + 8), /--mount|-v |docker\.sock/);
+  assert.match(calls, /exec --user 1000:1000/);
   assert.match(calls, /rm -f/);
 });
 
@@ -114,6 +121,19 @@ test("rejects symlinks in a workspace before copying it", async t => {
     /worker_workspace_symlink_rejected/
   );
   assert.equal(await readFile(f.calls, "utf8").catch(() => ""), "");
+});
+
+test("rejects hidden and credential-shaped workspace entries", async t => {
+  for (const name of [".env", ".ssh", "id_rsa"]) {
+    const f = await fixture(t);
+    await writeFile(path.join(f.workspace, name), "test-only", { mode: 0o600 });
+    await assert.rejects(
+      runSandboxJob({ image: "rivercloud-api:ci", workspace: f.workspace, profile: "node-tests" }),
+      /worker_workspace_entry_not_allowed/
+    );
+    assert.equal(await readFile(f.calls, "utf8").catch(() => ""), "");
+    await rm(f.root, { recursive: true, force: true });
+  }
 });
 
 test("rejects an oversized workspace file before contacting Docker", async t => {

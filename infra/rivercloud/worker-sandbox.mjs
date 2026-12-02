@@ -130,9 +130,10 @@ async function snapshotWorkspace(source) {
     entries.sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
       const name = entry.name;
-      if (!/^[A-Za-z0-9._-]{1,128}$/.test(name) || name === "." || name === ".." ||
-          name === ".git" || name === "node_modules" ||
-          /^\.env(?:\.|$)/i.test(name) || /\.(?:pem|key|p12|pfx)$/i.test(name)) {
+      if (!/^[A-Za-z0-9._-]{1,128}$/.test(name) || name.startsWith(".") ||
+          name === "node_modules" ||
+          /^(?:id_(?:rsa|dsa|ecdsa|ed25519)|authorized_keys|known_hosts|credentials|service-account(?:\.json)?)$/i.test(name) ||
+          /\.(?:pem|key|p12|pfx)$/i.test(name)) {
         throw new Error("worker_workspace_entry_not_allowed");
       }
       const relative = prefix ? prefix + "/" + name : name;
@@ -196,13 +197,24 @@ function verifyContainerPolicy(info) {
   const fsize = limit("fsize");
   const core = limit("core");
   const security = Array.isArray(host?.SecurityOpt) ? host.SecurityOpt : [];
+  const workspaceTmpfs = host?.Tmpfs?.["/workspace"] || "";
+  const tempTmpfs = host?.Tmpfs?.["/tmp"] || "";
+  const mountDestinations = mounts.map(item => item?.Destination).sort();
+  const mountsSafe = mounts.every(item => item?.Type === "tmpfs" &&
+    ["/workspace", "/tmp"].includes(item.Destination)) &&
+    (mounts.length === 0 || mountDestinations.join(",") === "/tmp,/workspace");
   if (!host || !config || config.User !== "1000:1000" || config.WorkingDir !== "/workspace" ||
+      !Array.isArray(config.Entrypoint) || config.Entrypoint[0] !== "node" ||
+      !Array.isArray(config.Cmd) || config.Cmd[0] !== "-e" ||
       host.NetworkMode !== "none" || host.IpcMode !== "private" || host.ReadonlyRootfs !== true ||
       host.Privileged !== false || host.Memory !== MEMORY || host.MemorySwap !== MEMORY ||
-      host.NanoCpus !== 250_000_000 || host.PidsLimit !== 64 ||
+      host.NanoCpus !== 250_000_000 || host.PidsLimit !== 64 || host.ShmSize !== 16 * 1024 * 1024 ||
       !Array.isArray(host.CapDrop) || !host.CapDrop.includes("ALL") ||
       !security.some(value => value === "no-new-privileges" || value === "no-new-privileges:true") ||
-      tmpfs.join(",") !== "/tmp,/workspace" || mounts.length !== 0 ||
+      tmpfs.join(",") !== "/tmp,/workspace" ||
+      !["rw", "noexec", "nosuid", "nodev", "size=8m", "uid=1000", "gid=1000"].every(flag => workspaceTmpfs.includes(flag)) ||
+      !["rw", "noexec", "nosuid", "nodev", "size=16m", "uid=1000", "gid=1000"].every(flag => tempTmpfs.includes(flag)) ||
+      !mountsSafe ||
       (Array.isArray(host.Binds) && host.Binds.length !== 0) ||
       (Array.isArray(host.Mounts) && host.Mounts.length !== 0) ||
       (Array.isArray(host.Devices) && host.Devices.length !== 0) ||
@@ -252,37 +264,38 @@ export async function runSandboxJob(input = {}) {
       "--ulimit", "nofile=256:256", "--ulimit", "fsize=8388608:8388608",
       "--ulimit", "core=0:0", "--log-opt", "max-size=1m", "--log-opt", "max-file=1",
       "--user", "1000:1000", "--workdir", "/workspace", "--entrypoint", "node",
-      inspectedImage, ...selected.args
+      inspectedImage, "-e", "setInterval(() => {}, 1000)"
     ];
     containerId = requireDockerSuccess(await runDocker(createArgs), "container_create");
     if (!/^[a-f0-9]{12,64}$/.test(containerId)) throw new Error("worker_container_id_invalid");
+    const beforeStart = requireDockerSuccess(await runDocker(["inspect", containerId]), "container_inspect_before_start");
+    let inspected;
+    try { inspected = JSON.parse(beforeStart)[0]; } catch { throw new Error("worker_container_inspect_invalid"); }
+    verifyContainerPolicy(inspected);
+    requireDockerSuccess(await runDocker(["start", containerId]), "container_start");
+    const afterStart = requireDockerSuccess(await runDocker(["inspect", containerId]), "container_inspect_after_start");
+    try { inspected = JSON.parse(afterStart)[0]; } catch { throw new Error("worker_container_inspect_invalid"); }
+    verifyContainerPolicy(inspected);
     requireDockerSuccess(
       await runDocker(["cp", path.join(snapshot.path, "."), containerId + ":/workspace/"]),
       "workspace_copy"
     );
-    const inspectRaw = requireDockerSuccess(await runDocker(["inspect", containerId]), "container_inspect");
-    let inspected;
-    try { inspected = JSON.parse(inspectRaw)[0]; } catch { throw new Error("worker_container_inspect_invalid"); }
-    verifyContainerPolicy(inspected);
-    requireDockerSuccess(await runDocker(["start", containerId]), "container_start");
-    const waited = await runDocker(["wait", containerId], { timeoutMs: selected.timeoutMs, maxOutputBytes: 1024 });
-    const timedOut = waited.timedOut || waited.aborted;
-    if (waited.error) throw new Error("worker_docker_unavailable:container_wait:" + waited.error.code);
-    const waitText = waited.stdout.trim();
-    const exitCode = timedOut ? null : /^\d+$/.test(waitText) ? Number(waitText) : null;
-    if (!timedOut && exitCode === null) throw new Error("worker_container_exit_status_invalid");
-    const logs = await runDocker(["logs", containerId], { timeoutMs: 15_000, maxOutputBytes: MAX_OUTPUT_BYTES });
-    if (logs.error || logs.code !== 0) throw new Error("worker_container_logs_unavailable");
-    const output = logs.stdout + logs.stderr;
+    const execution = await runDocker(
+      ["exec", "--user", "1000:1000", containerId, "node", ...selected.args],
+      { timeoutMs: selected.timeoutMs, maxOutputBytes: MAX_OUTPUT_BYTES }
+    );
+    if (execution.error) throw new Error("worker_docker_unavailable:container_exec:" + execution.error.code);
+    const timedOut = execution.timedOut || execution.aborted;
+    const output = execution.stdout + execution.stderr;
     return Object.freeze({
-      ok: !timedOut && exitCode === 0,
+      ok: !timedOut && execution.code === 0,
       profile,
-      imageId: inspectedImage,
-      exitCode,
+      imageId: inspected.Config.Image || inspectedImage,
+      exitCode: timedOut ? null : execution.code,
       timedOut,
       outputDigest: createHash("sha256").update(output).digest("hex"),
-      outputBytes: logs.outputBytes,
-      outputTruncated: logs.outputTruncated,
+      outputBytes: execution.outputBytes,
+      outputTruncated: execution.outputTruncated,
       files: snapshot.files,
       workspaceBytes: snapshot.bytes,
       durationMs: Date.now() - startedAt
