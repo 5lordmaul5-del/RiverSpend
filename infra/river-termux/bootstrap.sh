@@ -37,6 +37,7 @@ git clone --filter=blob:none "$REPO_URL" "$REPO_DIR"
 install -m 700 "$SCRIPT_DIR/riverctl" "$WORKSPACE/bin/riverctl"
 install -m 600 "$SCRIPT_DIR/modules.registry" "$WORKSPACE/bin/modules.registry"
 install -m 600 "$SCRIPT_DIR/task-ledger.py" "$WORKSPACE/bin/task-ledger.py"
+install -m 600 "$SCRIPT_DIR/coordinator.py" "$WORKSPACE/bin/coordinator.py"
 install -m 700 "$SCRIPT_DIR/doctor.sh" "$WORKSPACE/bin/river-doctor"
 install -m 700 "$SCRIPT_DIR/status.sh" "$WORKSPACE/bin/river-status"
 
@@ -48,6 +49,7 @@ Comando centrale:
   ./bin/riverctl status
   ./bin/riverctl repo status
   ./bin/riverctl repo log
+  ./bin/riverctl coordinator status
   ./bin/riverctl task list
 Comandi legacy:
   ./bin/river-doctor
