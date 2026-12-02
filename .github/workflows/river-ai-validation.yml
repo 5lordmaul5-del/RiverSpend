@@ -26,6 +26,7 @@ on:
       - "lib/riverSSAI/**"
       - "lib/riverFactory/**"
       - "scripts/river-worker-e2e.mjs"
+      - "scripts/river-compose-smoke.sh"
       - "pages/api/river-ai/chat.js"
       - "scripts/river-ai/**"
       - ".github/workflows/river-ai-validation.yml"
