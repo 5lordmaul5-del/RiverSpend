@@ -238,7 +238,7 @@ export function createProxyApiServer({
         ["/api/actors/revoke", { method: "POST", permission: "manage_users" }],
         ["/api/actors/unrevoke", { method: "POST", permission: "manage_users" }],
         ["/api/lifecycle/jobs", { method: "GET", permission: "read_jobs" }],
-        ["/api/lifecycle/jobs", { method: "POST", permission: "manage_projects" }],
+        ["/api/lifecycle/jobs/create", { method: "POST", permission: "manage_projects" }],
         ["/api/lifecycle/approvals/issue", { method: "POST", permission: "approve_jobs" }],
         ["/api/lifecycle/approvals/consume", { method: "POST", permission: "approve_jobs" }]
       ]);
@@ -259,7 +259,7 @@ export function createProxyApiServer({
         const jobs = lifecycle.jobs.map(job => ({ id: job.id, digest: job.digest, state: job.state, createdAt: job.createdAt, updatedAt: job.updatedAt }));
         return respond(res, 200, { jobs, integrity: { valid: true, auditRecords: lifecycle.auditRecords.length } });
       }
-      if (route.method === "POST" && url.pathname === "/api/lifecycle/jobs") {
+      if (route.method === "POST" && url.pathname === "/api/lifecycle/jobs/create") {
         const plan = validateLifecyclePlan(await readBody(req));
         const digest = digestLifecyclePlan(plan);
         const jobId = digest.slice(0, 32);
