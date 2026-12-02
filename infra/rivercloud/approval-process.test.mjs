@@ -15,6 +15,7 @@ const plan = { jobId: "process-race", projectId: "riverspend", profile: "node-te
 const digest = digestLifecyclePlan(plan);
 const binding = { ...plan, digest };
 const secret = "s".repeat(40);
+const approverActor = { actorRef: "a".repeat(64), roles: ["admin"] };
 
 function child(code, args = []) {
   return new Promise((resolve, reject) => {
@@ -31,8 +32,8 @@ test("separate processes race one approval and only one consumes it", async () =
   const root = await mkdtemp(path.join(os.tmpdir(), "rc26-approval-process-"));
   try {
     await createLifecycleJobAtomic(path.join(root, "lifecycle.json"), { jobId: plan.jobId, digest, plan });
-    const issued = await issueApproval({ storeDir: root, binding, secret, approver: "unverified-test-label" });
-    const code = `import { consumeApproval } from ${JSON.stringify(approvalModuleUrl)}; try { await consumeApproval({storeDir:process.argv[1],binding:JSON.parse(process.argv[2]),secret:process.argv[3],token:process.argv[4],consumerIdentity:"worker-"+process.pid}); } catch(e) { if(e.message==="approval_missing_or_used") process.exit(2); throw e; }`;
+    const issued = await issueApproval({ storeDir: root, binding, secret, approverActor });
+    const code = `import { consumeApproval } from ${JSON.stringify(approvalModuleUrl)}; const consumerActor={actorRef:process.pid.toString(16).padStart(64,"0"),roles:["operator"]}; try { await consumeApproval({storeDir:process.argv[1],binding:JSON.parse(process.argv[2]),secret:process.argv[3],token:process.argv[4],consumerActor}); } catch(e) { if(e.message==="approval_missing_or_used") process.exit(2); throw e; }`;
     const args = [root, JSON.stringify(binding), secret, issued.token];
     const runs = await Promise.all(Array.from({ length: 6 }, () => child(code, args)));
     assert.equal(runs.filter(r => r.status === 0).length, 1, runs.map(r => r.err).join("\n"));

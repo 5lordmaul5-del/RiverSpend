@@ -2,6 +2,7 @@
 // Actor labels are not authenticated here; OIDC/RBAC integration remains a separate gate.
 import { transactState, readState } from "./rc11-state.mjs";
 import { createHash } from "node:crypto";
+import { exactDataObject } from "./engine.mjs";
 const STATES = ["pending", "approved", "rejected", "prepared", "running", "completed", "failed", "cancelled"];
 const transitions = {
   pending: new Set(["rejected", "cancelled"]),
@@ -16,6 +17,25 @@ const MAX_LIFECYCLE_JOBS = 5000;
 const MAX_AUDIT_RECORDS = 10000;
 const MAX_LIFECYCLE_APPROVALS = 10000;
 const MAX_LIFECYCLE_EVENTS = 10000;
+const APPROVAL_ROLES = new Set(["owner", "admin", "operator"]);
+const ALL_ROLES = new Set(["owner", "admin", "operator", "auditor", "viewer"]);
+function validActorRef(value) { return typeof value === "string" && /^[a-f0-9]{64}$/.test(value); }
+function normalizedApprovalRoles(value) {
+  try {
+    if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype || Object.getOwnPropertySymbols(value).length) return null;
+    const keys = Reflect.ownKeys(value);
+    if (value.length < 1 || value.length > 5 || keys.length !== value.length + 1 || !keys.includes("length")) return null;
+    const roles = [];
+    for (let i = 0; i < value.length; i++) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(i));
+      if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, "value") || typeof descriptor.value !== "string" || !ALL_ROLES.has(descriptor.value)) return null;
+      roles.push(descriptor.value);
+    }
+    const sorted = [...new Set(roles)].sort();
+    if (sorted.length !== roles.length || JSON.stringify(sorted) !== JSON.stringify(roles) || !sorted.some(role => APPROVAL_ROLES.has(role))) return null;
+    return sorted;
+  } catch { return null; }
+}
 function ensureLifecycleJobs(state) { if (state.lifecycleJobs === undefined) state.lifecycleJobs = []; else if (!Array.isArray(state.lifecycleJobs)) throw new Error('lifecycle_jobs_schema_invalid'); return state.lifecycleJobs; }
 function ensureAuditRecords(state) { if (state.auditRecords === undefined) state.auditRecords = []; else if (!Array.isArray(state.auditRecords)) throw new Error('audit_records_schema_invalid'); return state.auditRecords; }
 const sensitive = /password|secret|token|authorization|cookie|private.?key|credential|api.?key/i;
@@ -82,11 +102,12 @@ export function verifyAtomicAudit(records) {
         pendingApprovalTransition = null;
       }
     } else if (r.event === "approval_issued") {
-      if (!HASH.test(String(d.approvalId ?? "")) || !safeId.test(String(d.jobId ?? "")) || !HASH.test(String(d.digest ?? "")) || typeof d.approver !== "string" || !d.approver.trim() || !Number.isSafeInteger(d.expiresAt) || d.expiresAt <= Date.parse(r.at) || states.get(d.jobId) !== "pending" || digests.get(d.jobId) !== String(d.digest).toLowerCase() || approvals.has(d.approvalId)) return { valid: false, reason: "approval_issue_invalid" };
-      approvals.set(d.approvalId, { jobId: d.jobId, digest: String(d.digest).toLowerCase(), approver: d.approver, expiresAt: d.expiresAt, used: false });
+      const approverRoles = normalizedApprovalRoles(d.approverRoles);
+      if (!HASH.test(String(d.approvalId ?? "")) || !safeId.test(String(d.jobId ?? "")) || !HASH.test(String(d.digest ?? "")) || !validActorRef(d.approver) || !approverRoles || !Number.isSafeInteger(d.expiresAt) || d.expiresAt <= Date.parse(r.at) || states.get(d.jobId) !== "pending" || digests.get(d.jobId) !== String(d.digest).toLowerCase() || approvals.has(d.approvalId)) return { valid: false, reason: "approval_issue_invalid" };
+      approvals.set(d.approvalId, { jobId: d.jobId, digest: String(d.digest).toLowerCase(), approver: d.approver, approverRoles, expiresAt: d.expiresAt, used: false });
     } else if (r.event === "approval_consumed") {
-      const approval = approvals.get(d.approvalId);
-      if (!HASH.test(String(d.approvalId ?? "")) || !safeId.test(String(d.jobId ?? "")) || !HASH.test(String(d.digest ?? "")) || typeof d.consumer !== "string" || !d.consumer.trim() || !approval || approval.used || approval.jobId !== d.jobId || approval.digest !== String(d.digest).toLowerCase() || approval.expiresAt <= Date.parse(r.at) || approval.approver === d.consumer || states.get(d.jobId) !== "pending" || digests.get(d.jobId) !== String(d.digest).toLowerCase()) return { valid: false, reason: "approval_consume_invalid" };
+      const approval = approvals.get(d.approvalId), consumerRoles = normalizedApprovalRoles(d.consumerRoles);
+      if (!HASH.test(String(d.approvalId ?? "")) || !safeId.test(String(d.jobId ?? "")) || !HASH.test(String(d.digest ?? "")) || !validActorRef(d.consumer) || !consumerRoles || !approval || approval.used || approval.jobId !== d.jobId || approval.digest !== String(d.digest).toLowerCase() || approval.expiresAt <= Date.parse(r.at) || approval.approver === d.consumer || states.get(d.jobId) !== "pending" || digests.get(d.jobId) !== String(d.digest).toLowerCase()) return { valid: false, reason: "approval_consume_invalid" };
       approval.used = true;
       pendingApprovalTransition = { jobId: d.jobId, consumer: d.consumer };
     } else return { valid: false, reason: "event_type_invalid" };
@@ -143,13 +164,15 @@ export async function transitionLifecycleJobAtomic(file, { jobId, to, actor = "s
   });
 }
 
-export async function storeApprovalForLifecycleAtomic(file, record) {
-  if (!record || !/^[a-f0-9]{64}$/i.test(String(record.tokenId ?? "")) ||
-      !safeId.test(String(record.jobId ?? "")) || record.binding?.jobId !== record.jobId ||
-      !/^[a-f0-9]{64}$/i.test(String(record.binding?.digest ?? "")) ||
+export async function storeApprovalForLifecycleAtomic(file, input) {
+  const record = exactDataObject(input, ["tokenId", "jobId", "binding", "expiresAt", "nonce", "approver", "approverRoles"]);
+  const binding = record && exactDataObject(record.binding, ["jobId", "digest"]);
+  const approverRoles = record && normalizedApprovalRoles(record.approverRoles);
+  if (!record || !binding || !/^[a-f0-9]{64}$/.test(String(record.tokenId ?? "")) ||
+      !safeId.test(String(record.jobId ?? "")) || binding.jobId !== record.jobId ||
+      !HASH.test(String(binding.digest ?? "")) || !validActorRef(record.approver) || !approverRoles ||
       !Number.isSafeInteger(record.expiresAt) || record.expiresAt <= Date.now() ||
-      typeof record.nonce !== "string" || !record.nonce ||
-      typeof record.approver !== "string" || !record.approver.trim() || record.approver.length > 256) {
+      typeof record.nonce !== "string" || !/^[a-f0-9]{64}$/.test(record.nonce)) {
     throw new Error("invalid_approval");
   }
   return transactState(file, state => {
@@ -158,7 +181,7 @@ export async function storeApprovalForLifecycleAtomic(file, record) {
     if (state.events.length >= MAX_LIFECYCLE_EVENTS) throw new Error('approval_event_capacity_exceeded');
     if (state.approvals.some(a => a.tokenId === record.tokenId)) throw new Error("approval_exists");
     const job = jobs.find(j => j.id === record.jobId);
-    if (!job || job.state !== "pending" || String(job.digest).toLowerCase() !== String(record.binding.digest).toLowerCase()) {
+    if (!job || job.state !== "pending" || String(job.digest).toLowerCase() !== String(binding.digest).toLowerCase()) {
       throw new Error("approval_job_not_pending_or_digest_mismatch");
     }
     const audit = verifyAtomicAudit(ensureAuditRecords(state));
@@ -169,35 +192,37 @@ export async function storeApprovalForLifecycleAtomic(file, record) {
     if (state.approvals.some(a => a.jobId === job.id && !a.used && a.expiresAt > Date.now())) {
       throw new Error("approval_already_issued");
     }
-    state.approvals.push({ ...record, used: false });
+    const stored = { ...record, binding: { jobId: binding.jobId, digest: String(binding.digest).toLowerCase() }, approver: record.approver.toLowerCase(), approverRoles };
+    state.approvals.push({ ...stored, used: false });
     state.events.push({ event: "approval_issued", jobId: job.id, at: new Date().toISOString() });
-    appendAtomicAuditBatch(state, [{ event: "approval_issued", details: { approvalId: record.tokenId, jobId: job.id, digest: job.digest, approver: record.approver, expiresAt: record.expiresAt } }]);
+    appendAtomicAuditBatch(state, [{ event: "approval_issued", details: { approvalId: record.tokenId, jobId: job.id, digest: job.digest, approver: stored.approver, approverRoles, expiresAt: record.expiresAt } }]);
     return record.tokenId;
   });
 }
 
-export async function consumeApprovalAndTransitionAtomic(file, {
-  tokenId, binding, consumerIdentity, verifyApproval
-} = {}) {
-  if (!/^[a-f0-9]{64}$/i.test(String(tokenId ?? "")) || !binding ||
-      !safeId.test(String(binding.jobId ?? "")) || !/^[a-f0-9]{64}$/i.test(String(binding.digest ?? "")) ||
-      typeof consumerIdentity !== "string" || !consumerIdentity.trim() || consumerIdentity.length > 256 ||
-      typeof verifyApproval !== "function") {
+export async function consumeApprovalAndTransitionAtomic(file, input) {
+  const request = exactDataObject(input, ["tokenId", "binding", "consumerActorRef", "consumerRoles", "verifyApproval"]);
+  const binding = request && exactDataObject(request.binding, ["jobId", "digest"]);
+  const consumerRoles = request && normalizedApprovalRoles(request.consumerRoles);
+  if (!request || !binding || !/^[a-f0-9]{64}$/i.test(String(request.tokenId ?? "")) ||
+      !safeId.test(String(binding.jobId ?? "")) || !HASH.test(String(binding.digest ?? "")) ||
+      !validActorRef(request.consumerActorRef) || !consumerRoles || typeof request.verifyApproval !== "function") {
     throw new Error("invalid_approval_consume_request");
   }
+  const consumerActorRef = request.consumerActorRef;
   return transactState(file, state => {
     const jobs = ensureLifecycleJobs(state); ensureAuditRecords(state);
     if (!Array.isArray(state.approvals) || !Array.isArray(state.events)) throw new Error('approval_state_schema_invalid');
     if (state.events.length >= MAX_LIFECYCLE_EVENTS) throw new Error('approval_event_capacity_exceeded');
-    const approval = state.approvals.find(a => a.tokenId === tokenId);
+    const approval = state.approvals.find(a => a.tokenId === request.tokenId);
     if (!approval || approval.used) throw new Error("approval_missing_or_used");
     if (!Number.isSafeInteger(approval.expiresAt) || approval.expiresAt <= Date.now()) throw new Error("approval_expired");
     if (approval.jobId !== binding.jobId || approval.binding?.jobId !== binding.jobId ||
         String(approval.binding?.digest ?? "").toLowerCase() !== String(binding.digest).toLowerCase()) {
       throw new Error("approval_binding_mismatch");
     }
-    if (approval.approver === consumerIdentity) throw new Error("self_approval_not_allowed");
-    if (verifyApproval(approval) !== true) throw new Error("approval_binding_mismatch");
+    if (approval.approver === consumerActorRef) throw new Error("self_approval_not_allowed");
+    if (request.verifyApproval(approval) !== true) throw new Error("approval_binding_mismatch");
     const job = jobs.find(j => j.id === binding.jobId);
     if (!job) throw new Error("job_not_found");
     if (job.state !== "pending" || String(job.digest).toLowerCase() !== String(binding.digest).toLowerCase()) {
@@ -213,10 +238,10 @@ export async function consumeApprovalAndTransitionAtomic(file, {
     job.state = "approved";
     job.updatedAt = at;
     appendAtomicAuditBatch(state, [
-      { event: "approval_consumed", details: { approvalId: tokenId, jobId: job.id, digest: job.digest, consumer: consumerIdentity } },
-      { event: "job_transition", details: { jobId: job.id, from, to: "approved", actor: consumerIdentity, note: "approval_consumed", digest: job.digest } }
+      { event: "approval_consumed", details: { approvalId: request.tokenId, jobId: job.id, digest: job.digest, consumer: consumerActorRef, consumerRoles } },
+      { event: "job_transition", details: { jobId: job.id, from, to: "approved", actor: consumerActorRef, note: "approval_consumed", digest: job.digest } }
     ]);
-    return { approved: true, jobId: job.id, jobState: job.state, approver: approval.approver, consumerIdentity };
+    return { approved: true, jobId: job.id, jobState: job.state, approverActorRef: approval.approver, consumerActorRef };
   });
 }
 
@@ -244,7 +269,7 @@ export async function readAtomicLifecycle(file) {
       if (approvals.length !== Object.keys(integrity.approvals).length) integrity = { valid: false, reason: "approval_audit_count_mismatch" };
       else for (const stored of approvals) {
         const audited = integrity.approvals[stored?.tokenId];
-        if (!stored || !HASH.test(String(stored.tokenId ?? "")) || !audited || stored.jobId !== audited.jobId || String(stored.binding?.digest ?? "").toLowerCase() !== audited.digest || stored.approver !== audited.approver || stored.expiresAt !== audited.expiresAt || stored.used !== audited.used) { integrity = { valid: false, reason: "approval_audit_mismatch" }; break; }
+        if (!stored || !HASH.test(String(stored.tokenId ?? "")) || !audited || stored.jobId !== audited.jobId || String(stored.binding?.digest ?? "").toLowerCase() !== audited.digest || stored.approver !== audited.approver || JSON.stringify(stored.approverRoles) !== JSON.stringify(audited.approverRoles) || stored.expiresAt !== audited.expiresAt || stored.used !== audited.used) { integrity = { valid: false, reason: "approval_audit_mismatch" }; break; }
       }
     }
   }
