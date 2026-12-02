@@ -58,7 +58,7 @@ async function fixture(t, options = {}) {
     "  create) printf '%s\\n' 'abcdef1234567890' ;;",
     "  inspect) printf '%s\\n' '" + inspect(options.network || "none").replace(/'/g, "'\\''") + "' ;;",
     "  start) exit 0 ;;",
-    "  exec) if [ \"$2\" = \"-i\" ]; then cat >/dev/null; printf '%s\\n' 'workspace-ready'; exit 0; fi; printf '%s\\n' 'sandbox-ok'; exit " + (options.exitCode ?? 0) + " ;;",
+    "  exec) if [ \"$2\" = \"-i\" ]; then cat >/dev/null; printf '%s\\n' 'workspace-ready'; exit 0; fi; " + (options.execDelay ? "exec sleep 10; " : "") + "printf '%s\\n' 'sandbox-ok'; exit " + (options.exitCode ?? 0) + " ;;",
     "  kill) exit " + (options.killExitCode ?? 0) + " ;;",
     "  rm) exit " + (options.cleanupExitCode ?? 0) + " ;;",
     "  *) exit 91 ;;",
@@ -163,4 +163,60 @@ test("does not report success when the sandbox container cannot be removed", asy
   const calls = await readFile(f.calls, "utf8");
   assert.match(calls, / kill /);
   assert.equal((calls.match(/ rm -f /g) || []).length, 2);
+});
+
+
+test("rejects accessor-bearing sandbox requests without invoking getters", async t => {
+  const f = await fixture(t);
+  let getterCalls = 0;
+  const input = { image: "rivercloud-api:ci", workspace: f.workspace };
+  Object.defineProperty(input, "profile", {
+    enumerable: true,
+    get() { getterCalls++; return "node-tests"; }
+  });
+  await assert.rejects(runSandboxJob(input), /worker_sandbox_request_invalid/);
+  assert.equal(getterCalls, 0);
+  assert.equal(await readFile(f.calls, "utf8").catch(() => ""), "");
+});
+
+test("rejects an already-aborted request before contacting Docker", async t => {
+  const f = await fixture(t);
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    runSandboxJob({
+      image: "rivercloud-api:ci",
+      workspace: f.workspace,
+      profile: "node-tests",
+      signal: controller.signal
+    }),
+    /worker_execution_aborted:before_snapshot/
+  );
+  assert.equal(await readFile(f.calls, "utf8").catch(() => ""), "");
+});
+
+test("aborts an active sandbox command and removes its container", async t => {
+  const f = await fixture(t, { execDelay: true });
+  const controller = new AbortController();
+  const running = runSandboxJob({
+    image: "rivercloud-api:ci",
+    workspace: f.workspace,
+    profile: "node-tests",
+    signal: controller.signal
+  });
+  let calls = "";
+  const deadline = Date.now() + 3000;
+  while (Date.now() < deadline) {
+    calls = await readFile(f.calls, "utf8").catch(() => "");
+    if (calls.includes("exec --user 1000:1000")) break;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  assert.match(calls, /exec --user 1000:1000/);
+  controller.abort();
+  const result = await running;
+  assert.equal(result.ok, false);
+  assert.equal(result.aborted, true);
+  assert.equal(result.timedOut, false);
+  calls = await readFile(f.calls, "utf8");
+  assert.match(calls, /rm -f/);
 });
