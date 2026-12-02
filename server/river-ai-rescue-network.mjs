@@ -67,7 +67,7 @@ async function requestProvider(provider, messages, maxTokens, timeoutMs) {
  * local inference failure and only when their credentials/model are configured.
  * Provider credentials are read from environment variables and never persisted.
  */
-export async function callWithRescue({ localUrl, localModel, messages, maxTokens = 900, localTimeoutMs = 90000, providerTimeoutMs = 45000 }) {
+export async function callWithRescue({ localUrl, localModel, messages, maxTokens = 900, localTimeoutMs = 90000, providerTimeoutMs = 15000 }) {
   let localError;
   try {
     const response = await fetch(localUrl, {
