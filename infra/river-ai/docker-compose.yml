@@ -96,6 +96,8 @@ services:
         condition: service_healthy
       river-ai:
         condition: service_healthy
+      river-ai:
+        condition: service_healthy
     networks: [river-private, provider-egress]
   river-ai:
     build:
