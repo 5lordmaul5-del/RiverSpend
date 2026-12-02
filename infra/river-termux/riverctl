@@ -1,7 +1,9 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
 
-VERSION="0.1.0"
+VERSION="0.2.0"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+MODULE_REGISTRY="${RIVERCTL_MODULE_REGISTRY:-${SCRIPT_DIR}/modules.registry}"
 WORKSPACE="${RIVERSPEND_HOME:-${HOME}/RiverSpendLab}"
 REPO="${RIVERSPEND_REPO:-${WORKSPACE}/RiverSpend}"
 
@@ -29,6 +31,9 @@ Uso:
   riverctl repo log [numero]
   riverctl repo diff
   riverctl repo remotes
+  riverctl modules
+  riverctl check
+  riverctl policy
   riverctl self-test
 
 Comandi informativi e in sola lettura. Non esegue push, merge, deploy,
@@ -85,6 +90,44 @@ repo_cmd() {
   esac
 }
 
+modules() {
+  [[ -r "$MODULE_REGISTRY" ]] || die "Registro moduli non leggibile: $MODULE_REGISTRY"
+  printf "%-16s %-20s %-18s %s\n" "MODULO" "AREA" "STATO" "FUNZIONE"
+  while IFS="|" read -r id area path purpose; do
+    [[ -z "${id:-}" || "$id" == #* ]] && continue
+    local state="ASSENTE"
+    [[ -d "$REPO/$path" ]] && state="PRESENTE"
+    printf "%-16s %-20s %-18s %s\n" "$id" "$area" "$state" "$purpose"
+  done < "$MODULE_REGISTRY"
+}
+
+check() {
+  local failures=0
+  printf "Riverctl ecosystem check — inventario statico\n"
+  if [[ -d "$REPO/.git" ]]; then printf "[OK] clone Git locale individuato\n"; else printf "[WARN] clone Git non trovato: %s\n" "$REPO"; failures=$((failures+1)); fi
+  if [[ -r "$MODULE_REGISTRY" ]]; then printf "[OK] registro moduli leggibile\n"; modules; else printf "[FAIL] registro moduli mancante/non leggibile\n"; failures=$((failures+1)); fi
+  printf "\nLimite: presenza cartelle ≠ servizio avviato, test superati o produzione pronta.\n"
+  printf "Esito inventario: %s problema/i strutturali.\n" "$failures"
+  (( failures == 0 ))
+}
+
+policy() {
+  cat <<'POLICY'
+POLITICA OPERATIVA RIVERCTL
+CONSENTITO senza autorizzazione aggiuntiva:
+- inventario locale, diagnostica, lettura Git, test locali isolati;
+- preparazione di report e piani non eseguiti.
+
+BLOCCATO senza autorizzazione esplicita:
+- push, merge, modifica di main o apertura/aggiornamento PR;
+- deploy, cutover, provisioning o modifica infrastruttura remota;
+- accesso/modifica a dati reali, segreti o credenziali;
+- spese, acquisti o attivazione di servizi a pagamento.
+
+Le verifiche statiche non certificano la disponibilità runtime.
+POLICY
+}
+
 self_test() {
   local tmp
   tmp="$(mktemp -d)"
@@ -102,6 +145,9 @@ case "$cmd" in
   doctor) doctor ;;
   status) status ;;
   repo) repo_cmd "$@" ;;
+  modules) modules ;;
+  check) check ;;
+  policy) policy ;;
   self-test) self_test ;;
   *) usage >&2; die "Comando sconosciuto: $cmd" ;;
 esac
