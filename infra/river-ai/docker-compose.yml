@@ -71,6 +71,7 @@ services:
       PGPASSWORD: ${RIVERDB_PASSWORD:?Set RIVERDB_PASSWORD in .env}
       RIVER_AI_LOCAL_URL: http://ollama:11434/v1/chat/completions
       RIVER_AI_LOCAL_MODEL: ${RIVER_AI_LOCAL_MODEL:-qwen2.5:7b}
+      RIVER_AI_RESCUE_ENABLED: ${RIVER_AI_RESCUE_ENABLED:-false}
       RIVER_AI_RESCUE_ORDER: ${RIVER_AI_RESCUE_ORDER:-groq,anthropic,openai,gemini,meta}
       RIVER_AI_GROQ_API_KEY: ${RIVER_AI_GROQ_API_KEY:-}
       RIVER_AI_GROQ_MODEL: ${RIVER_AI_GROQ_MODEL:-}
@@ -93,8 +94,6 @@ services:
       RIVER_AI_WORKER_MAX_TOKENS: ${RIVER_AI_WORKER_MAX_TOKENS:-1200}
     depends_on:
       riverdb:
-        condition: service_healthy
-      river-ai:
         condition: service_healthy
       river-ai:
         condition: service_healthy
@@ -122,6 +121,7 @@ services:
       RIVER_AI_ADMIN_TOKEN: ${RIVER_AI_ADMIN_TOKEN:?Set RIVER_AI_ADMIN_TOKEN in .env}
       RIVER_AI_LOCAL_URL: http://ollama:11434/v1/chat/completions
       RIVER_AI_LOCAL_MODEL: ${RIVER_AI_LOCAL_MODEL:-qwen2.5:7b}
+      RIVER_AI_RESCUE_ENABLED: ${RIVER_AI_RESCUE_ENABLED:-false}
       RIVER_AI_RESCUE_ORDER: ${RIVER_AI_RESCUE_ORDER:-groq,anthropic,openai,gemini,meta}
       RIVER_AI_GROQ_API_KEY: ${RIVER_AI_GROQ_API_KEY:-}
       RIVER_AI_GROQ_MODEL: ${RIVER_AI_GROQ_MODEL:-}
