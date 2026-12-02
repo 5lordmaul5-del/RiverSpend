@@ -1,0 +1,132 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, writeFile, chmod, symlink, rm, readFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { runSandboxJob } from "./worker-sandbox.mjs";
+
+const imageId = "sha256:" + "a".repeat(64);
+const inspect = network => JSON.stringify([{
+  Config: { User: "1000:1000", WorkingDir: "/workspace" },
+  HostConfig: {
+    NetworkMode: network,
+    IpcMode: "private",
+    ReadonlyRootfs: true,
+    Privileged: false,
+    Memory: 134217728,
+    MemorySwap: 134217728,
+    NanoCpus: 250000000,
+    PidsLimit: 64,
+    CapDrop: ["ALL"],
+    SecurityOpt: ["no-new-privileges:true"],
+    Tmpfs: { "/workspace": "rw,noexec", "/tmp": "rw,noexec" },
+    Binds: [],
+    Mounts: [],
+    Devices: [],
+    DeviceRequests: [],
+    Ulimits: [
+      { Name: "nofile", Soft: 256, Hard: 256 },
+      { Name: "fsize", Soft: 8388608, Hard: 8388608 },
+      { Name: "core", Soft: 0, Hard: 0 }
+    ]
+  },
+  Mounts: []
+}]);
+
+async function fixture(t, options = {}) {
+  const root = await mkdtemp(path.join(os.tmpdir(), "rivercloud-worker-test-"));
+  const bin = path.join(root, "bin");
+  const workspace = path.join(root, "workspace");
+  await mkdir(bin, { mode: 0o700 });
+  await mkdir(workspace, { mode: 0o700 });
+  await writeFile(path.join(workspace, "index.mjs"), "export const value = 42;\n", { mode: 0o600 });
+  await writeFile(path.join(workspace, "smoke.test.mjs"), "import test from 'node:test'; import assert from 'node:assert/strict'; import { value } from './index.mjs'; test('sandbox smoke',()=>assert.equal(value,42));\n", { mode: 0o600 });
+  const calls = path.join(root, "calls.log");
+  const script = [
+    "#!/bin/sh",
+    "printf '%s\\n' \"$*\" >> '" + calls + "'",
+    "shift 2",
+    "case \"$1\" in",
+    "  image) printf '%s\\n' '" + imageId + "' ;;",
+    "  create) printf '%s\\n' 'abcdef1234567890' ;;",
+    "  cp) exit 0 ;;",
+    "  inspect) printf '%s\\n' '" + inspect(options.network || "none").replace(/'/g, "'\\''") + "' ;;",
+    "  start) exit 0 ;;",
+    "  wait) printf '%s\\n' '" + (options.exitCode ?? 0) + "' ;;",
+    "  logs) printf '%s\\n' 'sandbox-ok' ;;",
+    "  rm) exit 0 ;;",
+    "  *) exit 91 ;;",
+    "esac"
+  ].join("\n") + "\n";
+  const docker = path.join(bin, "docker");
+  await writeFile(docker, script, { mode: 0o700 });
+  await chmod(docker, 0o700);
+  const oldPath = process.env.PATH;
+  process.env.PATH = bin + path.delimiter + oldPath;
+  t.after(async () => {
+    process.env.PATH = oldPath;
+    await rm(root, { recursive: true, force: true });
+  });
+  return { root, workspace, calls };
+}
+
+test("runs an allowlisted node test profile with immutable image and no host mounts", async t => {
+  const f = await fixture(t);
+  const result = await runSandboxJob({ image: "rivercloud-api:ci", workspace: f.workspace, profile: "node-tests" });
+  assert.equal(result.ok, true);
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.imageId, imageId);
+  assert.equal(result.outputDigest.length, 64);
+  const calls = await readFile(f.calls, "utf8");
+  assert.match(calls, /--network none/);
+  assert.match(calls, /--read-only/);
+  assert.match(calls, /--cap-drop ALL/);
+  assert.match(calls, /--memory=128m/);
+  assert.match(calls, /--pids-limit=64/);
+  assert.doesNotMatch(calls, /--mount|-v |docker\\.sock/);
+  assert.match(calls, /rm -f/);
+});
+
+test("rejects a bridge-network container even when Docker creates it", async t => {
+  const f = await fixture(t, { network: "bridge" });
+  await assert.rejects(
+    runSandboxJob({ image: "rivercloud-api:ci", workspace: f.workspace, profile: "node-tests" }),
+    /worker_sandbox_policy_not_enforced/
+  );
+});
+
+test("rejects unsupported profiles before contacting Docker", async t => {
+  const f = await fixture(t);
+  await assert.rejects(
+    runSandboxJob({ image: "rivercloud-api:ci", workspace: f.workspace, profile: "arbitrary-shell" }),
+    /worker_sandbox_profile_not_allowlisted/
+  );
+  assert.equal(await readFile(f.calls, "utf8").catch(() => ""), "");
+});
+
+test("rejects symlinks in a workspace before copying it", async t => {
+  const f = await fixture(t);
+  await symlink(path.join(f.workspace, "index.mjs"), path.join(f.workspace, "alias.mjs"));
+  await assert.rejects(
+    runSandboxJob({ image: "rivercloud-api:ci", workspace: f.workspace, profile: "node-tests" }),
+    /worker_workspace_symlink_rejected/
+  );
+  assert.equal(await readFile(f.calls, "utf8").catch(() => ""), "");
+});
+
+test("rejects an oversized workspace file before contacting Docker", async t => {
+  const f = await fixture(t);
+  await writeFile(path.join(f.workspace, "large.bin"), Buffer.alloc(1024 * 1024 + 1), { mode: 0o600 });
+  await assert.rejects(
+    runSandboxJob({ image: "rivercloud-api:ci", workspace: f.workspace, profile: "node-tests" }),
+    /worker_workspace_file_not_allowed/
+  );
+  assert.equal(await readFile(f.calls, "utf8").catch(() => ""), "");
+});
+
+test("reports a nonzero process exit without claiming success", async t => {
+  const f = await fixture(t, { exitCode: 7 });
+  const result = await runSandboxJob({ image: "rivercloud-api:ci", workspace: f.workspace, profile: "node-tests" });
+  assert.equal(result.ok, false);
+  assert.equal(result.exitCode, 7);
+});

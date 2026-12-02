@@ -50,10 +50,25 @@ jobs:
           fi
       - name: Test disposable worker sandbox boundary
         run: sh infra/rivercloud/scripts/worker-sandbox-smoke.sh rivercloud-api:ci
+      - name: Execute a fixed test profile in a disposable worker container
+        run: |
+          set -eu
+          workspace="$(mktemp -d)"
+          trap 'rm -rf "$workspace"' EXIT
+          cat > "$workspace/index.mjs" <<'NODE'
+          export const add = (a, b) => a + b;
+          NODE
+          cat > "$workspace/sandbox.test.mjs" <<'NODE'
+          import test from 'node:test';
+          import assert from 'node:assert/strict';
+          import { add } from './index.mjs';
+          test('isolated worker executes the supplied test profile', () => assert.equal(add(19, 23), 42));
+          NODE
+          node infra/rivercloud/worker-sandbox.mjs rivercloud-api:ci "$workspace" node-tests
       - name: Run isolated container smoke test (loopback only, unauthenticated requests fail closed)
         run: |
           set -eu
-          name="rivercloud-api-smoke-${GITHUB_RUN_ID}"
+          name="rivercloud-api-smoke-$GITHUB_RUN_ID"
           docker run -d --name "$name" --network host --read-only \
             --tmpfs /tmp:rw,noexec,nosuid,size=16m,mode=700,uid=1000,gid=1000 \
             --tmpfs /data:rw,noexec,nosuid,size=16m,mode=700,uid=1000,gid=1000 \

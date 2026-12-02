@@ -1,0 +1,311 @@
+import { spawn } from "node:child_process";
+import { constants as fsConstants } from "node:fs";
+import { mkdtemp, mkdir, open, readdir, lstat, realpath, rm, writeFile, chmod } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { createHash, randomBytes } from "node:crypto";
+import { fileURLToPath } from "node:url";
+
+const SOCKET = "unix:///var/run/docker.sock";
+const MEMORY = 128 * 1024 * 1024;
+const MAX_WORKSPACE_BYTES = 8 * 1024 * 1024;
+const MAX_FILE_BYTES = 1024 * 1024;
+const MAX_FILES = 256;
+const MAX_ENTRIES = 512;
+const MAX_OUTPUT_BYTES = 1024 * 1024;
+const PROFILES = Object.freeze({
+  "node-static": Object.freeze({ args: ["--check", "/workspace/index.mjs"], timeoutMs: 60_000 }),
+  "node-tests": Object.freeze({ args: ["--test"], timeoutMs: 240_000 })
+});
+
+function dockerEnv() {
+  const env = {
+    PATH: process.env.PATH || "/usr/bin:/bin",
+    HOME: process.env.HOME || "/tmp",
+    DOCKER_CONFIG: process.env.DOCKER_CONFIG
+  };
+  for (const key of Object.keys(env)) if (env[key] === undefined) delete env[key];
+  return env;
+}
+
+function runDocker(args, { timeoutMs = 15_000, signal, maxOutputBytes = 64 * 1024 } = {}) {
+  return new Promise(resolve => {
+    let child;
+    let timer;
+    let settled = false;
+    let timedOut = false;
+    let aborted = false;
+    let spawnError = null;
+    let stdoutBytes = 0;
+    let stderrBytes = 0;
+    const stdout = [];
+    const stderr = [];
+    const append = (target, chunk, current) => {
+      const room = Math.max(0, maxOutputBytes - current);
+      if (room) target.push(chunk.subarray(0, room));
+      return current + chunk.length;
+    };
+    const finish = (code, closeSignal) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (signal) signal.removeEventListener("abort", onAbort);
+      resolve({
+        code,
+        signal: closeSignal,
+        timedOut,
+        aborted,
+        error: spawnError,
+        stdout: Buffer.concat(stdout).toString("utf8"),
+        stderr: Buffer.concat(stderr).toString("utf8"),
+        outputTruncated: stdoutBytes + stderrBytes > maxOutputBytes,
+        outputBytes: stdoutBytes + stderrBytes
+      });
+    };
+    const onAbort = () => {
+      aborted = true;
+      child?.kill("SIGKILL");
+    };
+    try {
+      child = spawn("docker", ["--host", SOCKET, ...args], {
+        shell: false,
+        stdio: ["ignore", "pipe", "pipe"],
+        env: dockerEnv()
+      });
+    } catch (error) {
+      spawnError = error;
+      finish(null, null);
+      return;
+    }
+    child.stdout.on("data", chunk => { stdoutBytes = append(stdout, chunk, stdoutBytes); });
+    child.stderr.on("data", chunk => { stderrBytes = append(stderr, chunk, stderrBytes); });
+    child.once("error", error => { spawnError = error; });
+    timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGKILL");
+    }, timeoutMs);
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener("abort", onAbort, { once: true });
+    child.once("close", finish);
+  });
+}
+
+function requireDockerSuccess(result, operation) {
+  if (result.error) throw new Error("worker_docker_unavailable:" + operation + ":" + result.error.code);
+  if (result.timedOut) throw new Error("worker_docker_timeout:" + operation);
+  if (result.aborted) throw new Error("worker_execution_aborted:" + operation);
+  if (result.code !== 0) throw new Error("worker_docker_failed:" + operation + ":" + result.stderr.slice(0, 512));
+  return result.stdout.trim();
+}
+
+async function readBounded(handle, limit) {
+  const chunks = [];
+  const buffer = Buffer.alloc(64 * 1024);
+  let total = 0;
+  while (true) {
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, null);
+    if (!bytesRead) break;
+    total += bytesRead;
+    if (total > limit) throw new Error("worker_workspace_file_too_large");
+    chunks.push(Buffer.from(buffer.subarray(0, bytesRead)));
+  }
+  return Buffer.concat(chunks, total);
+}
+
+async function snapshotWorkspace(source) {
+  if (typeof source !== "string" || !source || source.length > 4096) throw new Error("worker_workspace_invalid");
+  const sourceInfo = await lstat(source);
+  if (!sourceInfo.isDirectory() || sourceInfo.isSymbolicLink() ||
+      (typeof process.getuid === "function" && sourceInfo.uid !== process.getuid()) ||
+      (sourceInfo.mode & 0o077) !== 0) throw new Error("worker_workspace_must_be_private_directory");
+  const root = await realpath(source);
+  const snapshot = await mkdtemp(path.join(os.tmpdir(), "rivercloud-worker-snapshot-"));
+  await chmod(snapshot, 0o700);
+  let totalBytes = 0;
+  let fileCount = 0;
+  const names = new Set();
+
+  async function copyDirectory(src, dst, prefix = "") {
+    const entries = await readdir(src, { withFileTypes: true });
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      const name = entry.name;
+      if (!/^[A-Za-z0-9._-]{1,128}$/.test(name) || name === "." || name === ".." ||
+          name === ".git" || name === "node_modules" ||
+          /^\.env(?:\.|$)/i.test(name) || /\.(?:pem|key|p12|pfx)$/i.test(name)) {
+        throw new Error("worker_workspace_entry_not_allowed");
+      }
+      const relative = prefix ? prefix + "/" + name : name;
+      if (relative.length > 512 || names.has(relative) || names.size >= MAX_ENTRIES) {
+        throw new Error("worker_workspace_path_invalid");
+      }
+      names.add(relative);
+      const sourcePath = path.join(src, name);
+      const targetPath = path.join(dst, name);
+      const info = await lstat(sourcePath);
+      if (info.isSymbolicLink()) throw new Error("worker_workspace_symlink_rejected");
+      if (info.isDirectory()) {
+        await mkdir(targetPath, { mode: 0o755 });
+        await copyDirectory(sourcePath, targetPath, relative);
+        continue;
+      }
+      if (!info.isFile() || info.nlink !== 1 || (info.mode & 0o022) !== 0 ||
+          info.size > MAX_FILE_BYTES || ++fileCount > MAX_FILES) {
+        throw new Error("worker_workspace_file_not_allowed");
+      }
+      const handle = await open(sourcePath, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW || 0));
+      try {
+        const before = await handle.stat({ bigint: true });
+        if (!before.isFile() || before.nlink !== 1n || before.size > BigInt(MAX_FILE_BYTES) ||
+            before.dev !== BigInt(info.dev) || before.ino !== BigInt(info.ino)) {
+          throw new Error("worker_workspace_file_changed");
+        }
+        const content = await readBounded(handle, MAX_FILE_BYTES);
+        const after = await handle.stat({ bigint: true });
+        if (after.dev !== before.dev || after.ino !== before.ino || after.size !== before.size ||
+            after.mtimeNs !== before.mtimeNs || BigInt(content.length) !== before.size) {
+          throw new Error("worker_workspace_file_changed");
+        }
+        totalBytes += content.length;
+        if (totalBytes > MAX_WORKSPACE_BYTES) throw new Error("worker_workspace_too_large");
+        await writeFile(targetPath, content, { mode: 0o644, flag: "wx" });
+      } finally {
+        await handle.close();
+      }
+    }
+  }
+
+  try {
+    await copyDirectory(root, snapshot);
+    const copied = await readdir(snapshot, { withFileTypes: true });
+    return { path: snapshot, files: fileCount, bytes: totalBytes, names: copied.map(entry => entry.name) };
+  } catch (error) {
+    await rm(snapshot, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+function verifyContainerPolicy(info) {
+  const host = info?.HostConfig;
+  const config = info?.Config;
+  const mounts = Array.isArray(info?.Mounts) ? info.Mounts : [];
+  const tmpfs = host?.Tmpfs && typeof host.Tmpfs === "object" ? Object.keys(host.Tmpfs).sort() : [];
+  const ulimits = Array.isArray(host?.Ulimits) ? host.Ulimits : [];
+  const limit = name => ulimits.find(item => item?.Name === name);
+  const nofile = limit("nofile");
+  const fsize = limit("fsize");
+  const core = limit("core");
+  const security = Array.isArray(host?.SecurityOpt) ? host.SecurityOpt : [];
+  if (!host || !config || config.User !== "1000:1000" || config.WorkingDir !== "/workspace" ||
+      host.NetworkMode !== "none" || host.IpcMode !== "private" || host.ReadonlyRootfs !== true ||
+      host.Privileged !== false || host.Memory !== MEMORY || host.MemorySwap !== MEMORY ||
+      host.NanoCpus !== 250_000_000 || host.PidsLimit !== 64 ||
+      !Array.isArray(host.CapDrop) || !host.CapDrop.includes("ALL") ||
+      !security.some(value => value === "no-new-privileges" || value === "no-new-privileges:true") ||
+      tmpfs.join(",") !== "/tmp,/workspace" || mounts.length !== 0 ||
+      (Array.isArray(host.Binds) && host.Binds.length !== 0) ||
+      (Array.isArray(host.Mounts) && host.Mounts.length !== 0) ||
+      (Array.isArray(host.Devices) && host.Devices.length !== 0) ||
+      (Array.isArray(host.DeviceRequests) && host.DeviceRequests.length !== 0) ||
+      !nofile || nofile.Soft !== 256 || nofile.Hard !== 256 ||
+      !fsize || fsize.Soft !== MAX_FILE_BYTES * 8 || fsize.Hard !== MAX_FILE_BYTES * 8 ||
+      !core || core.Soft !== 0 || core.Hard !== 0) {
+    throw new Error("worker_sandbox_policy_not_enforced");
+  }
+  return true;
+}
+
+export async function runSandboxJob(input = {}) {
+  const keys = Reflect.ownKeys(input);
+  if (Object.getPrototypeOf(input) !== Object.prototype ||
+      keys.length !== 3 || keys.some(key => typeof key !== "string" ||
+        !["image", "workspace", "profile"].includes(key))) throw new Error("worker_sandbox_request_invalid");
+  const { image, workspace, profile } = input;
+  if (typeof image !== "string" || !/^[A-Za-z0-9._/:@-]{1,255}$/.test(image) ||
+      typeof profile !== "string" || !Object.hasOwn(PROFILES, profile)) throw new Error("worker_sandbox_profile_not_allowlisted");
+  const selected = PROFILES[profile];
+  const snapshot = await snapshotWorkspace(workspace);
+  if (profile === "node-static" && !snapshot.names.includes("index.mjs")) {
+    await rm(snapshot.path, { recursive: true, force: true });
+    throw new Error("worker_static_entrypoint_missing");
+  }
+  if (profile === "node-tests" && !snapshot.names.some(name => /\.test\.mjs$/.test(name))) {
+    await rm(snapshot.path, { recursive: true, force: true });
+    throw new Error("worker_test_files_missing");
+  }
+
+  const name = "rivercloud-worker-" + randomBytes(12).toString("hex");
+  let containerId = null;
+  const startedAt = Date.now();
+  try {
+    const inspectedImage = requireDockerSuccess(
+      await runDocker(["image", "inspect", "--format", "{{.Id}}", image]),
+      "image_inspect"
+    );
+    if (!/^sha256:[a-f0-9]{64}$/.test(inspectedImage)) throw new Error("worker_image_id_invalid");
+    const createArgs = [
+      "create", "--name", name, "--network", "none", "--ipc", "private", "--read-only",
+      "--tmpfs", "/workspace:rw,noexec,nosuid,nodev,size=8m,mode=700,uid=1000,gid=1000",
+      "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=16m,mode=700,uid=1000,gid=1000",
+      "--shm-size=16m", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+      "--memory=128m", "--memory-swap=128m", "--cpus=0.25", "--pids-limit=64",
+      "--ulimit", "nofile=256:256", "--ulimit", "fsize=8388608:8388608",
+      "--ulimit", "core=0:0", "--log-opt", "max-size=1m", "--log-opt", "max-file=1",
+      "--user", "1000:1000", "--workdir", "/workspace", "--entrypoint", "node",
+      inspectedImage, ...selected.args
+    ];
+    containerId = requireDockerSuccess(await runDocker(createArgs), "container_create");
+    if (!/^[a-f0-9]{12,64}$/.test(containerId)) throw new Error("worker_container_id_invalid");
+    requireDockerSuccess(
+      await runDocker(["cp", path.join(snapshot.path, "."), containerId + ":/workspace/"]),
+      "workspace_copy"
+    );
+    const inspectRaw = requireDockerSuccess(await runDocker(["inspect", containerId]), "container_inspect");
+    let inspected;
+    try { inspected = JSON.parse(inspectRaw)[0]; } catch { throw new Error("worker_container_inspect_invalid"); }
+    verifyContainerPolicy(inspected);
+    requireDockerSuccess(await runDocker(["start", containerId]), "container_start");
+    const waited = await runDocker(["wait", containerId], { timeoutMs: selected.timeoutMs, maxOutputBytes: 1024 });
+    const timedOut = waited.timedOut || waited.aborted;
+    if (waited.error) throw new Error("worker_docker_unavailable:container_wait:" + waited.error.code);
+    const waitText = waited.stdout.trim();
+    const exitCode = timedOut ? null : /^\d+$/.test(waitText) ? Number(waitText) : null;
+    if (!timedOut && exitCode === null) throw new Error("worker_container_exit_status_invalid");
+    const logs = await runDocker(["logs", containerId], { timeoutMs: 15_000, maxOutputBytes: MAX_OUTPUT_BYTES });
+    if (logs.error || logs.code !== 0) throw new Error("worker_container_logs_unavailable");
+    const output = logs.stdout + logs.stderr;
+    return Object.freeze({
+      ok: !timedOut && exitCode === 0,
+      profile,
+      imageId: inspectedImage,
+      exitCode,
+      timedOut,
+      outputDigest: createHash("sha256").update(output).digest("hex"),
+      outputBytes: logs.outputBytes,
+      outputTruncated: logs.outputTruncated,
+      files: snapshot.files,
+      workspaceBytes: snapshot.bytes,
+      durationMs: Date.now() - startedAt
+    });
+  } finally {
+    if (containerId) await runDocker(["rm", "-f", containerId], { timeoutMs: 15_000 }).catch(() => {});
+    await rm(snapshot.path, { recursive: true, force: true });
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [, , image, workspace, profile] = process.argv;
+  if (process.argv.length !== 5) {
+    console.error("Usage: node worker-sandbox.mjs <local-image> <private-workspace> <node-static|node-tests>");
+    process.exitCode = 2;
+  } else {
+    try {
+      const result = await runSandboxJob({ image, workspace, profile });
+      console.log(JSON.stringify(result));
+      if (!result.ok) process.exitCode = 1;
+    } catch (error) {
+      console.error("RiverCloud sandbox failed:", error.message);
+      process.exitCode = 1;
+    }
+  }
+}
