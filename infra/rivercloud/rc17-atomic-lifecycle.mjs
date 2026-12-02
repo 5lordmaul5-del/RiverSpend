@@ -1,7 +1,7 @@
 // RC-17: job lifecycle and tamper-evident audit records committed in one state transaction.
 // Actor labels are not authenticated here; OIDC/RBAC integration remains a separate gate.
 import { transactState, readState } from "./rc11-state.mjs";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { exactDataObject } from "./engine.mjs";
 const STATES = ["pending", "approved", "rejected", "prepared", "running", "completed", "failed", "cancelled"];
 const transitions = {
@@ -85,10 +85,23 @@ function redact(value, depth = 0) {
 }
 function digestPayload(payload) { return createHash("sha256").update(JSON.stringify(payload)).digest("hex"); }
 export function digestLifecyclePlan(plan) { return digestPayload(redact(plan)); }
+function leaseDetailsFromAudit(details, at) {
+  const atMs = Date.parse(at);
+  if (!details || !safeId.test(String(details.runnerId ?? "")) ||
+      typeof details.leaseId !== "string" || !/^[a-f0-9]{32}$/.test(details.leaseId) ||
+      typeof details.leaseTokenHash !== "string" || !HASH.test(details.leaseTokenHash) ||
+      !Number.isSafeInteger(details.leaseExpiresAt) || !Number.isFinite(atMs) || details.leaseExpiresAt <= atMs) return null;
+  return { runnerId: details.runnerId, leaseId: details.leaseId,
+    tokenHash: details.leaseTokenHash, expiresAt: details.leaseExpiresAt };
+}
+function sameLease(left, right) {
+  return Boolean(left && right && left.runnerId === right.runnerId && left.leaseId === right.leaseId &&
+    left.tokenHash === right.tokenHash && left.expiresAt === right.expiresAt);
+}
 export function verifyAtomicAudit(records) {
   if (!Array.isArray(records)) return { valid: false, reason: "ledger_not_array" };
   let previous = "GENESIS", pendingApprovalTransition = null;
-  const states = new Map(), digests = new Map(), approvals = new Map();
+  const states = new Map(), digests = new Map(), approvals = new Map(), leases = new Map();
   for (let i = 0; i < records.length; i++) {
     const r = records[i], d = r?.details;
     if (!r || r.sequence !== i + 1 || typeof r.at !== "string" || !Number.isFinite(Date.parse(r.at)) || !d || typeof d !== "object" || Array.isArray(d) || r.previousHash !== previous) return { valid: false, reason: "record_schema_invalid" };
@@ -100,8 +113,26 @@ export function verifyAtomicAudit(records) {
         states.set(d.jobId, "pending"); digests.set(d.jobId, String(d.digest).toLowerCase());
       } else {
         const approvalTransition = pendingApprovalTransition && pendingApprovalTransition.jobId === d.jobId && pendingApprovalTransition.consumer === d.actor && d.from === "pending" && d.to === "approved" && d.note === "approval_consumed";
+        const leaseAcquired = d.from === "approved" && d.to === "prepared" && d.note === "runner_lease_acquired";
+        const leaseStarted = d.from === "prepared" && d.to === "running" && d.note === "runner_execution_started";
+        const leaseFinished = d.from === "running" && (d.to === "completed" || d.to === "failed") && d.note === "runner_execution_" + d.to;
         if (states.get(d.jobId) !== d.from || (!transitions[d.from]?.has(d.to) && !approvalTransition)) return { valid: false, reason: "transition_sequence_invalid" };
         if (d.digest !== undefined && String(d.digest).toLowerCase() !== digests.get(d.jobId)) return { valid: false, reason: "transition_digest_mismatch" };
+        if (leaseAcquired) {
+          const next = leaseDetailsFromAudit(d, r.at);
+          if (!next || d.actor !== "runner:" + next.runnerId || leases.has(d.jobId)) return { valid: false, reason: "runner_lease_audit_invalid" };
+          leases.set(d.jobId, { ...next, status: "prepared" });
+        } else if (leaseStarted) {
+          const current = leases.get(d.jobId), next = leaseDetailsFromAudit(d, r.at);
+          if (!current || current.status !== "prepared" || !sameLease(current, next) || d.actor !== "runner:" + current.runnerId) return { valid: false, reason: "runner_lease_audit_invalid" };
+          leases.set(d.jobId, { ...current, status: "running" });
+        } else if (leaseFinished) {
+          const current = leases.get(d.jobId), next = leaseDetailsFromAudit(d, r.at);
+          if (!current || current.status !== "running" || !sameLease(current, next) || d.actor !== "runner:" + current.runnerId) return { valid: false, reason: "runner_lease_audit_invalid" };
+          leases.set(d.jobId, { ...current, status: d.to });
+        } else if (d.to === "prepared" || d.to === "running" || d.from === "prepared" || d.from === "running") {
+          return { valid: false, reason: "runner_lease_required" };
+        }
         states.set(d.jobId, d.to);
       }
       if (pendingApprovalTransition) {
@@ -118,13 +149,22 @@ export function verifyAtomicAudit(records) {
       if (!HASH.test(String(d.approvalId ?? "")) || !safeId.test(String(d.jobId ?? "")) || !HASH.test(String(d.digest ?? "")) || !validActorRef(d.consumer) || !consumerRoles || !approval || approval.used || approval.jobId !== d.jobId || approval.digest !== String(d.digest).toLowerCase() || approval.expiresAt <= Date.parse(r.at) || approval.approver === d.consumer || states.get(d.jobId) !== "pending" || digests.get(d.jobId) !== String(d.digest).toLowerCase()) return { valid: false, reason: "approval_consume_invalid" };
       approval.used = true;
       pendingApprovalTransition = { jobId: d.jobId, consumer: d.consumer };
+    } else if (r.event === "runner_lease_reclaimed") {
+      const current = leases.get(d.jobId), next = leaseDetailsFromAudit(d, r.at);
+      if (!safeId.test(String(d.jobId ?? "")) || !HASH.test(String(d.digest ?? "")) ||
+          String(d.digest).toLowerCase() !== digests.get(d.jobId) || states.get(d.jobId) !== "prepared" ||
+          !current || current.status !== "prepared" || current.expiresAt > Date.parse(r.at) ||
+          d.previousLeaseId !== current.leaseId || !next || d.actor !== "runner:" + next.runnerId) {
+        return { valid: false, reason: "runner_lease_reclaim_invalid" };
+      }
+      leases.set(d.jobId, { ...next, status: "prepared" });
     } else return { valid: false, reason: "event_type_invalid" };
     const { hash, ...payload } = r;
     if (typeof hash !== "string" || digestPayload(payload) !== hash) return { valid: false, reason: "record_hash_mismatch" };
     previous = hash;
   }
   if (pendingApprovalTransition) return { valid: false, reason: "approval_transition_missing" };
-  return { valid: true, count: records.length, states: Object.fromEntries(states), digests: Object.fromEntries(digests), approvals: Object.fromEntries(approvals) };
+  return { valid: true, count: records.length, states: Object.fromEntries(states), digests: Object.fromEntries(digests), approvals: Object.fromEntries(approvals), leases: Object.fromEntries(leases) };
 }
 function appendAtomicAuditBatch(state, detailsList) {
   const records = ensureAuditRecords(state);
@@ -164,11 +204,75 @@ export async function transitionLifecycleJobAtomic(file, { jobId, to, actor = "s
     const job = jobs.find(j => j.id === jobId);
     if (!job) throw new Error("job_not_found");
     if (to === "approved") throw new Error("approval_required");
+    if (to === "prepared" || to === "running" || job.state === "prepared" || job.state === "running") throw new Error("runner_lease_required");
     if (!STATES.includes(job.state) || !transitions[job.state]?.has(to)) throw new Error("transition_not_allowed");
     const from = job.state, at = new Date().toISOString();
     job.state = to; job.updatedAt = at;
     appendAtomicAudit(state, { jobId, from, to, actor, note });
     return job;
+  });
+}
+
+export async function claimApprovedLifecycleJobAtomic(file, input) {
+  const request = exactDataObject(input, ["jobId", "digest", "runnerId", "leaseTtlMs"]);
+  if (!request || !safeId.test(String(request.jobId ?? "")) || !HASH.test(String(request.digest ?? "")) ||
+      !safeId.test(String(request.runnerId ?? "")) || !Number.isSafeInteger(request.leaseTtlMs) ||
+      request.leaseTtlMs < 1000 || request.leaseTtlMs > 300000) {
+    throw new Error("invalid_worker_lease_request");
+  }
+  const digest = String(request.digest).toLowerCase();
+  const token = randomBytes(32).toString("hex");
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const leaseId = tokenHash.slice(0, 32);
+  return transactState(file, state => {
+    const jobs = ensureLifecycleJobs(state);
+    const audit = verifyAtomicAudit(ensureAuditRecords(state));
+    if (!audit.valid) throw new Error("audit_integrity_failure");
+    const job = jobs.find(item => item.id === request.jobId);
+    if (!job) throw new Error("job_not_found");
+    if (String(job.digest).toLowerCase() !== digest || audit.digests[job.id] !== digest ||
+        audit.states[job.id] !== job.state) throw new Error("worker_job_digest_or_audit_mismatch");
+    let safePlan;
+    try { safePlan = redact(job.plan); } catch { throw new Error("worker_plan_not_allowlisted"); }
+    const plan = exactDataObject(safePlan, ["projectId", "repository", "branch", "commit", "target", "status", "profile"]);
+    if (!plan || JSON.stringify(safePlan) !== JSON.stringify(job.plan) || digestPayload(safePlan) !== digest ||
+        plan.projectId !== "riverspend" || plan.repository !== "5lordmaul5-del/RiverSpend" ||
+        plan.branch !== "main" || !/^[a-f0-9]{40}$/.test(String(plan.commit ?? "")) ||
+        plan.target !== "staging" || plan.status !== "planned_not_queued" ||
+        !["node-static", "node-tests"].includes(plan.profile)) throw new Error("worker_plan_not_allowlisted");
+
+    const now = Date.now();
+    const expiresAt = now + request.leaseTtlMs;
+    const lease = { runnerId: request.runnerId, leaseId, tokenHash, expiresAt, status: "prepared" };
+    if (job.state === "approved") {
+      if (job.executionLease !== undefined || audit.leases[job.id] !== undefined) throw new Error("worker_lease_state_mismatch");
+      job.state = "prepared";
+      job.executionLease = lease;
+      job.updatedAt = new Date(now).toISOString();
+      appendAtomicAudit(state, { jobId: job.id, from: "approved", to: "prepared", actor: "runner:" + request.runnerId,
+        note: "runner_lease_acquired", digest, runnerId: request.runnerId, leaseId, leaseTokenHash: tokenHash, leaseExpiresAt: expiresAt });
+    } else if (job.state === "prepared") {
+      const current = audit.leases[job.id], stored = job.executionLease;
+      if (!current || current.status !== "prepared" || !stored || stored.runnerId !== current.runnerId ||
+          stored.leaseId !== current.leaseId || stored.tokenHash !== current.tokenHash ||
+          stored.expiresAt !== current.expiresAt || stored.status !== current.status) throw new Error("worker_lease_state_mismatch");
+      if (current.expiresAt > now) throw new Error("worker_lease_active");
+      job.executionLease = lease;
+      job.updatedAt = new Date(now).toISOString();
+      appendAtomicAuditBatch(state, [{ event: "runner_lease_reclaimed", details: {
+        jobId: job.id, digest, actor: "runner:" + request.runnerId, runnerId: request.runnerId,
+        previousLeaseId: current.leaseId, leaseId, leaseTokenHash: tokenHash, leaseExpiresAt: expiresAt
+      } }]);
+    } else {
+      throw new Error("worker_job_not_approved");
+    }
+    return {
+      job: { id: job.id, digest: job.digest, state: job.state, plan: {
+        projectId: plan.projectId, repository: plan.repository, branch: plan.branch,
+        commit: plan.commit, target: plan.target, profile: plan.profile
+      } },
+      lease: { runnerId: request.runnerId, leaseId, token, expiresAt }
+    };
   });
 }
 
@@ -270,6 +374,12 @@ export async function readAtomicLifecycle(file) {
       } catch { planValid = false; }
       if (!planValid) { integrity = { valid: false, reason: "plan_digest_mismatch" }; break; }
       if (!job || !safeId.test(String(job.id ?? "")) || jobIds.has(job.id) || integrity.states[job.id] !== job.state || integrity.digests[job.id] !== String(job.digest ?? "").toLowerCase()) { integrity = { valid: false, reason: "job_audit_state_mismatch" }; break; }
+      const auditedLease = integrity.leases?.[job.id], storedLease = job.executionLease;
+      if (auditedLease) {
+        if (!storedLease || storedLease.runnerId !== auditedLease.runnerId || storedLease.leaseId !== auditedLease.leaseId ||
+            storedLease.tokenHash !== auditedLease.tokenHash || storedLease.expiresAt !== auditedLease.expiresAt ||
+            storedLease.status !== auditedLease.status) { integrity = { valid: false, reason: "execution_lease_audit_mismatch" }; break; }
+      } else if (storedLease !== undefined) { integrity = { valid: false, reason: "execution_lease_audit_mismatch" }; break; }
       jobIds.add(job.id);
     }
     if (integrity.valid) {
