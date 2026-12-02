@@ -194,3 +194,28 @@ test("supervisor refuses mutable image tags and missing trust adapters",()=>{
     image,revocationFile:"/tmp/revocations.json",verifyWorkerIdentity:async()=>({})
   }),/worker_supervisor_config_invalid/);
 });
+
+
+test("revocation racing with workspace attestation is rechecked after lease claim",async t=>{
+  const f=await fixture(t),lifecycleFile=path.join(f.root,"lifecycle.json"),revocationFile=path.join(f.root,"queue.json");
+  await initRevocationFile(revocationFile);
+  const {jobId,digest}=await approvedJob(lifecycleFile);
+  const start=createWorkerSupervisor({
+    image,revocationFile,
+    verifyWorkerIdentity:async()=>({
+      actorRef,issuer:"https://issuer.example.test",subject:"worker-1",
+      roles:["worker"],expiresAtMs:Date.now()+600000
+    }),
+    verifyWorkspace:async input=>{
+      await transactState(revocationFile,state=>{state.revocations=[{actorRef,reason:"race test"}];});
+      return {verified:true,repository:input.repository,branch:input.branch,commit:input.commit,workspaceDigest:"c".repeat(64)};
+    }
+  });
+  await assert.rejects(()=>start({
+    storeFile:lifecycleFile,jobId,digest,identityToken:"synthetic-worker-token",workspace:f.workspace
+  }),/worker_actor_revoked/);
+  const lifecycle=await readAtomicLifecycle(lifecycleFile);
+  assert.equal(lifecycle.integrity.valid,true);
+  assert.equal(lifecycle.jobs[0].state,"prepared");
+  assert.equal(await readFile(f.calls,"utf8").catch(()=>"") ,"");
+});
