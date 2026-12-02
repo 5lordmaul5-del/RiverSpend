@@ -36,14 +36,14 @@ services:
     entrypoint: ["ollama"]
     command: ["pull", "${RIVER_AI_LOCAL_MODEL:-qwen2.5:7b}"]
     environment:
-      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_HOST: http://127.0.0.1:11434
+    network_mode: "service:ollama"
     restart: "no"
     depends_on:
       ollama:
         condition: service_healthy
     volumes:
       - ollama_models:/root/.ollama
-    networks: [ollama-egress]
   rivercommander-volume-init:
     image: busybox:1.36
     user: "0:0"
