@@ -36,6 +36,14 @@ function normalizedApprovalRoles(value) {
     return sorted;
   } catch { return null; }
 }
+function snapshotApprovalBinding(input) {
+  const binding = exactDataObject(input, ["jobId", "projectId", "profile", "target", "commit", "digest"]);
+  if (!binding || !safeId.test(String(binding.jobId ?? "")) || binding.projectId !== "riverspend" ||
+      !["node-static", "node-tests"].includes(binding.profile) || binding.target !== "staging" ||
+      typeof binding.commit !== "string" || !/^[a-f0-9]{40}$/i.test(binding.commit) ||
+      typeof binding.digest !== "string" || !HASH.test(binding.digest)) return null;
+  return binding;
+}
 function ensureLifecycleJobs(state) { if (state.lifecycleJobs === undefined) state.lifecycleJobs = []; else if (!Array.isArray(state.lifecycleJobs)) throw new Error('lifecycle_jobs_schema_invalid'); return state.lifecycleJobs; }
 function ensureAuditRecords(state) { if (state.auditRecords === undefined) state.auditRecords = []; else if (!Array.isArray(state.auditRecords)) throw new Error('audit_records_schema_invalid'); return state.auditRecords; }
 const sensitive = /password|secret|token|authorization|cookie|private.?key|credential|api.?key/i;
@@ -166,7 +174,7 @@ export async function transitionLifecycleJobAtomic(file, { jobId, to, actor = "s
 
 export async function storeApprovalForLifecycleAtomic(file, input) {
   const record = exactDataObject(input, ["tokenId", "jobId", "binding", "expiresAt", "nonce", "approver", "approverRoles"]);
-  const binding = record && exactDataObject(record.binding, ["jobId", "digest"]);
+  const binding = record && snapshotApprovalBinding(record.binding);
   const approverRoles = record && normalizedApprovalRoles(record.approverRoles);
   if (!record || !binding || !/^[a-f0-9]{64}$/.test(String(record.tokenId ?? "")) ||
       !safeId.test(String(record.jobId ?? "")) || binding.jobId !== record.jobId ||
@@ -192,7 +200,7 @@ export async function storeApprovalForLifecycleAtomic(file, input) {
     if (state.approvals.some(a => a.jobId === job.id && !a.used && a.expiresAt > Date.now())) {
       throw new Error("approval_already_issued");
     }
-    const stored = { ...record, binding: { jobId: binding.jobId, digest: String(binding.digest).toLowerCase() }, approver: record.approver.toLowerCase(), approverRoles };
+    const stored = { ...record, binding: { jobId: binding.jobId, projectId: binding.projectId, profile: binding.profile, target: binding.target, commit: binding.commit.toLowerCase(), digest: binding.digest.toLowerCase() }, approver: record.approver.toLowerCase(), approverRoles };
     state.approvals.push({ ...stored, used: false });
     state.events.push({ event: "approval_issued", jobId: job.id, at: new Date().toISOString() });
     appendAtomicAuditBatch(state, [{ event: "approval_issued", details: { approvalId: record.tokenId, jobId: job.id, digest: job.digest, approver: stored.approver, approverRoles, expiresAt: record.expiresAt } }]);
@@ -202,7 +210,7 @@ export async function storeApprovalForLifecycleAtomic(file, input) {
 
 export async function consumeApprovalAndTransitionAtomic(file, input) {
   const request = exactDataObject(input, ["tokenId", "binding", "consumerActorRef", "consumerRoles", "verifyApproval"]);
-  const binding = request && exactDataObject(request.binding, ["jobId", "digest"]);
+  const binding = request && snapshotApprovalBinding(request.binding);
   const consumerRoles = request && normalizedApprovalRoles(request.consumerRoles);
   if (!request || !binding || !/^[a-f0-9]{64}$/i.test(String(request.tokenId ?? "")) ||
       !safeId.test(String(binding.jobId ?? "")) || !HASH.test(String(binding.digest ?? "")) ||

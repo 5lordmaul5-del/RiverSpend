@@ -73,7 +73,7 @@ test("approval event ledger fails closed at its capacity", async () => sandbox(a
   const { transactState } = await import("./rc11-state.mjs");
   await transactState(file, state => { state.events = Array.from({ length: 10000 }, () => ({ event: "bounded-test" })); });
   await assert.rejects(() => storeApprovalForLifecycleAtomic(file, {
-    tokenId: "b".repeat(64), jobId: "J13", binding: { jobId: "J13", digest },
+    tokenId: "b".repeat(64), jobId: "J13", binding: { jobId: "J13", projectId: "riverspend", profile: "node-tests", target: "staging", commit: "a".repeat(40), digest },
     expiresAt: Date.now() + 10000, nonce: "b".repeat(64), approver: "a".repeat(64), approverRoles: ["admin"]
   }), /approval_event_capacity_exceeded/);
 }));
