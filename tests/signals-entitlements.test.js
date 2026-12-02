@@ -59,3 +59,12 @@ test('la chat base e le chiamate audio/video restano gratuite', () => {
   assert.equal(isSignalsPremiumFeature('audio_calls'), false);
   assert.equal(isSignalsPremiumFeature('video_calls'), false);
 });
+
+
+test('Signals account activation sends and verifies a six-digit email OTP', () => {
+  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(ui, /supabase\.auth\.signInWithOtp\([\s\S]*shouldCreateUser: true/);
+  assert.match(ui, /supabase\.auth\.verifyOtp\([\s\S]*type: 'email'/);
+  assert.match(ui, /setOtpSent\(true\)/);
+  assert.match(ui, /\^\\d\{6\}\$/);
+});
