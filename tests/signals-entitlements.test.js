@@ -72,12 +72,14 @@ test('Signals account activation sends and verifies a six-digit email OTP', () =
 
 test('Signals audio/video call controls are not paywalled but do not claim WebRTC is ready', () => {
   const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
-  const audioStart = ui.indexOf('aria-label="Chiamate audio non ancora disponibili"');
-  const videoStart = ui.indexOf('aria-label="Videochiamate non ancora disponibili"');
-  assert.ok(audioStart >= 0, 'audio call control is present');
-  assert.ok(videoStart >= 0, 'video call control is present');
-  const audio = ui.slice(audioStart, ui.indexOf('</button>', audioStart));
-  const video = ui.slice(videoStart, ui.indexOf('</button>', videoStart));
+  const audioLabel = ui.indexOf('aria-label="Chiamate audio non ancora disponibili"');
+  const videoLabel = ui.indexOf('aria-label="Videochiamate non ancora disponibili"');
+  assert.ok(audioLabel >= 0, 'audio call control is present');
+  assert.ok(videoLabel >= 0, 'video call control is present');
+  const audioStart = ui.lastIndexOf('<button', audioLabel);
+  const videoStart = ui.lastIndexOf('<button', videoLabel);
+  const audio = ui.slice(audioStart, ui.indexOf('</button>', audioLabel));
+  const video = ui.slice(videoStart, ui.indexOf('</button>', videoLabel));
   assert.doesNotMatch(audio, /requireLifetimeUnlock|Premium|lifetimeUnlocked/);
   assert.doesNotMatch(video, /requireLifetimeUnlock|Premium|lifetimeUnlocked/);
   assert.match(audio, /WebRTC/);
