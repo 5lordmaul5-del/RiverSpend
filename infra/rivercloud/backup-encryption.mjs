@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import { lstat, open, readdir, unlink, link } from "node:fs/promises";
 import { readState, withStateExclusiveLock } from "./rc11-state.mjs";
@@ -31,7 +31,7 @@ async function writeAll(handle, buffer, position) {
 }
 
 async function openRegularInput(filePath) {
-  const handle = await open(filePath, fsConstants.O_RDONLY | OPEN_NOFOLLOW);
+  const handle = await open(filePath, fsConstants.O_RDONLY | OPEN_NOFOLLOW | (fsConstants.O_NONBLOCK || 0));
   const info = await handle.stat();
   if (!info.isFile()) { await handle.close(); throw new Error("backup_input_must_be_regular_file"); }
   return { handle, info };
@@ -284,38 +284,136 @@ export async function encryptTarDirectorySnapshot(sourceDirectory,destinationPat
  },{lockTimeoutMs:10000});
 }
 
-export async function decryptFile(sourcePath, destinationPath, keyBase64) {
+async function readExactAt(handle, length, position) {
+  const buffer = Buffer.alloc(length);
+  let offset = 0;
+  while (offset < length) {
+    const { bytesRead } = await handle.read(buffer, offset, length - offset, position + offset);
+    if (!bytesRead) break;
+    offset += bytesRead;
+  }
+  if (offset !== length) throw new Error("backup_archive_read_truncated");
+  return buffer;
+}
+
+function sameFileVersion(left, right) {
+  return left.dev === right.dev && left.ino === right.ino &&
+    left.size === right.size && left.mtimeNs === right.mtimeNs &&
+    left.ctimeNs === right.ctimeNs && left.nlink === right.nlink;
+}
+
+async function hashOpenedFile(handle, size) {
+  if (size > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("backup_archive_size_unsupported");
+  const digest = createHash("sha256");
+  const buffer = Buffer.allocUnsafe(1024 * 1024);
+  let position = 0n;
+  while (position < size) {
+    const remaining = size - position;
+    const length = Number(remaining > BigInt(buffer.length) ? BigInt(buffer.length) : remaining);
+    const { bytesRead } = await handle.read(buffer, 0, length, Number(position));
+    if (!bytesRead) throw new Error("backup_archive_read_truncated");
+    digest.update(buffer.subarray(0, bytesRead));
+    position += BigInt(bytesRead);
+  }
+  return digest.digest("hex");
+}
+
+async function readChecksumDigest(checksumPath, archivePath) {
+  const { handle, info } = await openRegularInput(checksumPath);
+  try {
+    if (info.size < 1 || info.size > 512) throw new Error("backup_checksum_sidecar_invalid");
+    const before = await handle.stat({ bigint: true });
+    const chunks = [];
+    let total = 0;
+    while (total <= 512) {
+      const buffer = Buffer.alloc(513 - total);
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, total);
+      if (!bytesRead) break;
+      chunks.push(buffer.subarray(0, bytesRead));
+      total += bytesRead;
+      if (total > 512) throw new Error("backup_checksum_sidecar_invalid");
+    }
+    const after = await handle.stat({ bigint: true });
+    if (!sameFileVersion(before, after)) throw new Error("backup_checksum_sidecar_changed");
+    const raw = Buffer.concat(chunks, total).toString("ascii");
+    const match = /^([0-9a-fA-F]{64})[ \\t]+(\\*)?([^\\r\\n]+)\\r?\\n?$/.exec(raw);
+    if (!match || match[3] !== path.basename(archivePath)) {
+      throw new Error("backup_checksum_sidecar_invalid");
+    }
+    return match[1].toLowerCase();
+  } finally {
+    await handle.close().catch(() => {});
+  }
+}
+
+export async function decryptOpenedFile(input, sourcePath, destinationPath, keyBase64, checksumPath = null) {
   const key = parseKey(keyBase64);
-  const { handle: input, info } = await openRegularInput(sourcePath);
+  const initial = await input.stat({ bigint: true });
+  if (!initial.isFile()) throw new Error("backup_input_must_be_regular_file");
+  if (initial.size > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("backup_archive_size_unsupported");
+  const size = Number(initial.size);
+  if (checksumPath !== null) {
+    const rawLimit = process.env.RIVERCLOUD_RESTORE_MAX_ARCHIVE_BYTES ?? String(20 * 1024 ** 3);
+    const maxArchiveBytes = Number(rawLimit);
+    if (!Number.isSafeInteger(maxArchiveBytes) || maxArchiveBytes < 1) {
+      throw new Error("restore limits must be positive integers");
+    }
+    if (size > maxArchiveBytes) throw new Error("archive compressed-size limit exceeded");
+  }
+  if (size < HEADER_LENGTH + TAG_LENGTH) throw new Error("encrypted_backup_format_invalid");
+
+  let expectedDigest = null;
+  if (checksumPath !== null) {
+    expectedDigest = await readChecksumDigest(checksumPath, sourcePath);
+    const actualDigest = await hashOpenedFile(input, initial.size);
+    const afterHash = await input.stat({ bigint: true });
+    if (!sameFileVersion(initial, afterHash)) throw new Error("backup_archive_changed_during_restore");
+    if (actualDigest !== expectedDigest) throw new Error("backup_checksum_verification_failed");
+  }
+
+  const header = await readExactAt(input, HEADER_LENGTH, 0);
+  if (!header.subarray(0, MAGIC.length).equals(MAGIC)) throw new Error("encrypted_backup_format_invalid");
+  const tag = await readExactAt(input, TAG_LENGTH, size - TAG_LENGTH);
+  const nonce = header.subarray(MAGIC.length);
+  const decipher = createDecipheriv("aes-256-gcm", key, nonce);
+  decipher.setAAD(MAGIC);
+  decipher.setAuthTag(tag);
+
   let output;
   let outputCreated = false;
   let completed = false;
   try {
-    if (info.size < HEADER_LENGTH + TAG_LENGTH) throw new Error("encrypted_backup_format_invalid");
-    const header = Buffer.alloc(HEADER_LENGTH);
-    const headerRead = await input.read(header, 0, header.length, 0);
-    if (headerRead.bytesRead !== header.length || !header.subarray(0, MAGIC.length).equals(MAGIC)) throw new Error("encrypted_backup_format_invalid");
-    const tag = Buffer.alloc(TAG_LENGTH);
-    const tagRead = await input.read(tag, 0, tag.length, info.size - TAG_LENGTH);
-    if (tagRead.bytesRead !== tag.length) throw new Error("encrypted_backup_format_invalid");
-    const nonce = header.subarray(MAGIC.length);
-    const decipher = createDecipheriv("aes-256-gcm", key, nonce);
-    decipher.setAAD(MAGIC);
-    decipher.setAuthTag(tag);
     output = await openExclusiveOutput(destinationPath);
     outputCreated = true;
-    const ciphertextLength = info.size - HEADER_LENGTH - TAG_LENGTH;
+    const ciphertextLength = size - HEADER_LENGTH - TAG_LENGTH;
     const inputStream = ciphertextLength > 0
-      ? input.createReadStream({ start: HEADER_LENGTH, end: info.size - TAG_LENGTH - 1 })
+      ? input.createReadStream({ start: HEADER_LENGTH, end: size - TAG_LENGTH - 1, autoClose: false })
       : Readable.from([]);
-    await pipeline(inputStream, decipher, output.createWriteStream({ start: 0 }));
-    await syncOutputFile(destinationPath);
+    await pipeline(inputStream, decipher, output.createWriteStream({ start: 0, autoClose: false }));
+
+    if (expectedDigest !== null) {
+      const beforeFinalHash = await input.stat({ bigint: true });
+      if (!sameFileVersion(initial, beforeFinalHash)) throw new Error("backup_archive_changed_during_restore");
+      const finalDigest = await hashOpenedFile(input, initial.size);
+      const afterFinalHash = await input.stat({ bigint: true });
+      if (!sameFileVersion(initial, afterFinalHash) || finalDigest !== expectedDigest) {
+        throw new Error("backup_archive_changed_during_restore");
+      }
+    }
+    await output.sync();
     completed = true;
   } finally {
-    await input.close().catch(() => {});
     if (output) await output.close().catch(() => {});
-    // A failed decrypt may remove only the output file created by this invocation.
     if (outputCreated && !completed) await unlink(destinationPath).catch(() => {});
+  }
+}
+
+export async function decryptFile(sourcePath, destinationPath, keyBase64, { checksumPath = null } = {}) {
+  const { handle: input } = await openRegularInput(sourcePath);
+  try {
+    await decryptOpenedFile(input, sourcePath, destinationPath, keyBase64, checksumPath);
+  } finally {
+    await input.close().catch(() => {});
   }
 }
 
@@ -323,10 +421,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const args = process.argv.slice(2);
   const [command, ...params] = args;
   const key = process.env.RIVERCLOUD_BACKUP_ENCRYPTION_KEY || "";
-  const expectedArgs = command === "encrypt-tar-snapshot" ? 4 : command === "publish-pair" ? 6 : 3;
+  const expectedArgs = command === "encrypt-tar-snapshot" ? 4 : command === "publish-pair" ? 6 : command === "decrypt-verified" ? 4 : 3;
   if (!command || args.length !== expectedArgs ||
-      !["encrypt", "decrypt", "encrypt-tar-snapshot", "publish-pair"].includes(command)) {
+      !["encrypt", "decrypt", "decrypt-verified", "encrypt-tar-snapshot", "publish-pair"].includes(command)) {
     console.error("Usage: node backup-encryption.mjs <encrypt|decrypt> SOURCE DESTINATION");
+    console.error("   or: node backup-encryption.mjs decrypt-verified ARCHIVE CHECKSUM DESTINATION");
     console.error("   or: node backup-encryption.mjs encrypt-tar-snapshot SOURCE DESTINATION STATE_FILE");
     console.error("   or: node backup-encryption.mjs publish-pair TEMP_ARCHIVE ARCHIVE TEMP_CHECKSUM CHECKSUM BACKUP_DIR");
     process.exitCode = 2;
@@ -334,6 +433,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     try {
       if (command === "encrypt") await encryptFile(params[0], params[1], key);
       else if (command === "decrypt") await decryptFile(params[0], params[1], key);
+      else if (command === "decrypt-verified") await decryptFile(params[0], params[2], key, { checksumPath: params[1] });
       else if (command === "encrypt-tar-snapshot") await encryptTarDirectorySnapshot(params[0], params[1], key, params[2]);
       else await publishBackupPair(...params);
     } catch (error) {
