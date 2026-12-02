@@ -1,20 +1,19 @@
-# RiverTermux — command center for Android
+# RiverTermux + riverctl — centro di comando Android
 
-RiverTermux is a **local development and diagnostics workspace** for RiverSpend. It is designed for Termux on Android and does not pretend that an Android phone is a production server.
+RiverTermux prepara un ambiente locale separato su Android. `riverctl` è il comando centrale per diagnostica e ispezione read-only di RiverSpend.
 
-## Safety model
+## Sicurezza
 
-- Nothing runs until the owner opens Termux and explicitly starts a script.
-- Bootstrap installs only the listed Termux packages and creates a separate workspace at `$HOME/RiverSpendLab`.
-- It does not deploy, merge, change GitHub settings, touch production data, create cloud resources, or read/print secret values.
-- It does not install Docker: Docker Engine is not a supported native Termux service. RiverCloud containers must be built/tested on a suitable Linux host or CI runner.
-- Existing `~/RiverSpendSite` and other project folders are left untouched.
-- The Git clone is placed in a new `$HOME/RiverSpendLab/RiverSpend` directory. If that path already exists, the script stops rather than overwriting it.
+- Nessuna azione parte senza comando esplicito dell'utente.
+- Bootstrap richiede conferma, crea `$HOME/RiverSpendLab` e si ferma se la cartella esiste già.
+- Non modifica `main`, non fa push, merge, deploy, provisioning cloud o operazioni sui dati reali.
+- Non mostra variabili d'ambiente, token o URL remoti Git.
+- Non installa Docker: il telefono è un terminale di controllo/sviluppo, non il server di produzione.
+- Le cartelle preesistenti, inclusa `~/RiverSpendSite`, restano intatte.
 
-## Install on the Android phone
+## Installazione su Termux
 
-1. Install Termux from a trusted source (prefer the official F-Droid or Termux GitHub release; do not mix APK sources).
-2. Open Termux and run:
+Apri Termux e incolla:
 
 ```sh
 pkg install -y git
@@ -23,28 +22,27 @@ cd "$HOME/river-termux-source/infra/river-termux"
 bash bootstrap.sh
 ```
 
-The bootstrap asks before installing packages and creates the workspace. It does not start a server.
+Conferma l'installazione quando richiesto. Lo script installa Git, Node.js LTS, Python, OpenSSH, tmux, jq, curl e rsync, poi crea il clone separato. Non avvia server.
 
-## Daily commands
+## Comandi principali
+
+Dopo l'installazione:
 
 ```sh
 cd "$HOME/RiverSpendLab"
-./bin/river-doctor
-./bin/river-status
+./bin/riverctl help
+./bin/riverctl doctor
+./bin/riverctl status
+./bin/riverctl repo status
+./bin/riverctl repo branch
+./bin/riverctl repo log 10
+./bin/riverctl repo diff
+./bin/riverctl repo remotes
+./bin/riverctl self-test
 ```
 
-- `river-doctor`: read-only checks for Termux, storage, Git, Node, Python and workspace.
-- `river-status`: read-only local status; does not print environment variables or Git remote URLs.
+Tutti i comandi implementati sono informativi e read-only. `repo remotes` mostra soltanto i nomi dei remote, mai gli URL.
 
-To work on the cloned repository:
+## Cosa non fa ancora
 
-```sh
-cd "$HOME/RiverSpendLab/RiverSpend"
-git status --short --branch
-```
-
-Git operations remain manual and visible. Do not paste API keys or passwords into chat, shell history, issue reports or commits.
-
-## Limits
-
-This is the first safe Termux foundation, not the finished self-hosted RiverCloud stack. A phone is a portable control/development terminal, not the production host. Next gates are local test execution, an isolated Linux runner, RiverGit/RiverBuild, and verified backup/restore. No live cutover is implied.
+Non è un orchestratore remoto e non esegue build, test applicativi, push, merge o deployment. Non sostituisce RiverCloud né provisiona un server. Queste capacità saranno aggiunte solo con controlli, autorizzazioni e test isolati. Il collaudo sul dispositivo Android reale è ancora necessario.
