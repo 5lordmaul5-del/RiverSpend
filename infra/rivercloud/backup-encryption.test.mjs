@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile, readFile, stat, mkdir, chmod, readdir } from "node:fs/promises";
-import { randomBytes } from "node:crypto";
+import { mkdtemp, rm, writeFile, readFile, stat, mkdir, chmod, readdir, link } from "node:fs/promises";
+import { createHash, randomBytes } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { addJob, transactState } from "./rc11-state.mjs";
 import { fileURLToPath } from "node:url";
-import { encryptFile, decryptFile, encryptTarDirectory } from "./backup-encryption.mjs";
+import { encryptFile, decryptFile, encryptTarDirectory, publishBackupPair, syncDirectoryPath } from "./backup-encryption.mjs";
 
 const scriptDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "scripts");
 const safeRestore = path.join(scriptDir, "restore-safe.py");
@@ -187,4 +187,122 @@ test("RC-174 tar producer failure removes partial ciphertext and never deletes a
     await assert.rejects(() => encryptTarDirectory(missing, existing, key));
     assert.equal(await readFile(existing, "utf8"), "preserve-existing-file");
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+
+test("RC-176 publishes the checksum marker before the encrypted archive and fsyncs each publication", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "rc176-publish-order-"));
+  try {
+    const backupDir = path.join(root, "backups");
+    await mkdir(backupDir, { mode: 0o700 });
+    await chmod(backupDir, 0o700);
+    const temporaryArchive = path.join(backupDir, ".archive.tmp");
+    const temporaryChecksum = path.join(backupDir, ".checksum.tmp");
+    const archive = path.join(backupDir, "snapshot.tar.gz.enc");
+    const checksum = archive + ".sha256";
+    const payload = Buffer.from("test-only-ciphertext");
+    const digest = createHash("sha256").update(payload).digest("hex");
+    await writeFile(temporaryArchive, payload, { mode: 0o600 });
+    await writeFile(temporaryChecksum, `${digest}  ${path.basename(archive)}\\n`, { mode: 0o600 });
+    const operations = [];
+    await publishBackupPair(temporaryArchive, archive, temporaryChecksum, checksum, backupDir, {
+      linkFile: async (source, destination) => {
+        operations.push(path.basename(destination));
+        return link(source, destination);
+      },
+      syncDirectory: async directory => {
+        operations.push("fsync-directory");
+        return syncDirectoryPath(directory);
+      }
+    });
+    assert.deepEqual(operations, [path.basename(checksum), "fsync-directory", path.basename(archive), "fsync-directory", "fsync-directory"]);
+    assert.deepEqual(await readFile(archive), payload);
+    assert.equal(await readFile(checksum, "utf8"), `${digest}  ${path.basename(archive)}\\n`);
+    assert.deepEqual((await readdir(backupDir)).sort(), [path.basename(archive), path.basename(checksum)].sort());
+    await assert.rejects(() => stat(temporaryArchive));
+    await assert.rejects(() => stat(temporaryChecksum));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("RC-176 failed archive publication removes only its newly linked checksum marker", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "rc176-publish-interrupted-"));
+  try {
+    const backupDir = path.join(root, "backups");
+    await mkdir(backupDir, { mode: 0o700 });
+    await chmod(backupDir, 0o700);
+    const temporaryArchive = path.join(backupDir, ".archive.tmp");
+    const temporaryChecksum = path.join(backupDir, ".checksum.tmp");
+    const archive = path.join(backupDir, "snapshot.tar.gz.enc");
+    const checksum = archive + ".sha256";
+    await writeFile(temporaryArchive, "test-only-ciphertext", { mode: 0o600 });
+    await writeFile(temporaryChecksum, "test-only-checksum", { mode: 0o600 });
+    await assert.rejects(() => publishBackupPair(
+      temporaryArchive, archive, temporaryChecksum, checksum, backupDir,
+      { linkFile: async (source, destination) => {
+        if (destination === archive) {
+          const error = new Error("simulated archive link interruption");
+          error.code = "EIO";
+          throw error;
+        }
+        return link(source, destination);
+      } }
+    ), /simulated archive link interruption/);
+    await assert.rejects(() => stat(archive));
+    await assert.rejects(() => stat(checksum));
+    assert.equal(await readFile(temporaryArchive, "utf8"), "test-only-ciphertext");
+    assert.equal(await readFile(temporaryChecksum, "utf8"), "test-only-checksum");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("RC-176 existing archive is never overwritten and its checksum marker is rolled back", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "rc176-publish-no-clobber-"));
+  try {
+    const backupDir = path.join(root, "backups");
+    await mkdir(backupDir, { mode: 0o700 });
+    await chmod(backupDir, 0o700);
+    const temporaryArchive = path.join(backupDir, ".archive.tmp");
+    const temporaryChecksum = path.join(backupDir, ".checksum.tmp");
+    const archive = path.join(backupDir, "snapshot.tar.gz.enc");
+    const checksum = archive + ".sha256";
+    await writeFile(archive, "pre-existing-archive", { mode: 0o600 });
+    await writeFile(temporaryArchive, "new-ciphertext", { mode: 0o600 });
+    await writeFile(temporaryChecksum, "new-checksum", { mode: 0o600 });
+    await assert.rejects(() => publishBackupPair(temporaryArchive, archive, temporaryChecksum, checksum, backupDir), { code: "EEXIST" });
+    assert.equal(await readFile(archive, "utf8"), "pre-existing-archive");
+    await assert.rejects(() => stat(checksum));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("RC-176 reports uncertain durability without deleting a pair after archive publication", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "rc176-publish-durability-"));
+  try {
+    const backupDir = path.join(root, "backups");
+    await mkdir(backupDir, { mode: 0o700 });
+    await chmod(backupDir, 0o700);
+    const temporaryArchive = path.join(backupDir, ".archive.tmp");
+    const temporaryChecksum = path.join(backupDir, ".checksum.tmp");
+    const archive = path.join(backupDir, "snapshot.tar.gz.enc");
+    const checksum = archive + ".sha256";
+    await writeFile(temporaryArchive, "test-only-ciphertext", { mode: 0o600 });
+    await writeFile(temporaryChecksum, "test-only-checksum", { mode: 0o600 });
+    let syncCount = 0;
+    await assert.rejects(() => publishBackupPair(
+      temporaryArchive, archive, temporaryChecksum, checksum, backupDir,
+      { syncDirectory: async directory => {
+        syncCount += 1;
+        if (syncCount === 2) throw new Error("simulated directory fsync failure");
+        return syncDirectoryPath(directory);
+      } }
+    ), { code: "backup_publication_durability_uncertain" });
+    assert.equal(await readFile(archive, "utf8"), "test-only-ciphertext");
+    assert.equal(await readFile(checksum, "utf8"), "test-only-checksum");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
