@@ -235,6 +235,21 @@ async function snapshotWorkspace(source) {
   }
 }
 
+function digestWorkspaceFiles(files) {
+  const hash = createHash("sha256").update("rivercloud-workspace-v1\\0");
+  for (const file of files) {
+    const name = Buffer.from(file.path, "utf8");
+    const content = Buffer.from(file.data, "base64");
+    if (content.toString("base64") !== file.data) throw new Error("worker_snapshot_encoding_invalid");
+    const nameLength = Buffer.alloc(4);
+    nameLength.writeUInt32BE(name.length);
+    const contentLength = Buffer.alloc(8);
+    contentLength.writeBigUInt64BE(BigInt(content.length));
+    hash.update(nameLength).update(name).update(contentLength).update(content);
+  }
+  return hash.digest("hex");
+}
+
 async function buildWorkspacePayload(snapshotPath) {
   const files = [];
   let totalBytes = 0;
@@ -262,7 +277,16 @@ async function buildWorkspacePayload(snapshotPath) {
     }
   }
   await visit(snapshotPath);
-  return JSON.stringify({ files });
+  return { json: JSON.stringify({ files }), digest: digestWorkspaceFiles(files) };
+}
+
+export async function calculateWorkspaceDigest(workspace) {
+  const snapshot = await snapshotWorkspace(workspace);
+  try {
+    return (await buildWorkspacePayload(snapshot.path)).digest;
+  } finally {
+    await rm(snapshot.path, { recursive: true, force: true });
+  }
 }
 
 function verifyContainerPolicy(info) {
@@ -309,16 +333,20 @@ function verifyContainerPolicy(info) {
 export async function runSandboxJob(input = {}) {
   const keys = Reflect.ownKeys(input);
   const descriptors = Object.getOwnPropertyDescriptors(input);
-  const allowed = ["image", "workspace", "profile", "signal"];
+  const allowed = ["image", "workspace", "profile", "signal", "expectedWorkspaceDigest"];
   if (Object.getPrototypeOf(input) !== Object.prototype ||
-      keys.length < 3 || keys.length > 4 ||
+      keys.length < 3 || keys.length > 5 ||
       keys.some(key => typeof key !== "string" || !allowed.includes(key) ||
         !descriptors[key]?.enumerable || !Object.hasOwn(descriptors[key], "value")) ||
       !["image", "workspace", "profile"].every(key => Object.hasOwn(descriptors, key))) {
     throw new Error("worker_sandbox_request_invalid");
   }
   const values = Object.fromEntries(keys.map(key => [key, descriptors[key].value]));
-  const { image, workspace, profile, signal } = values;
+  const { image, workspace, profile, signal, expectedWorkspaceDigest } = values;
+  if (expectedWorkspaceDigest !== undefined &&
+      (typeof expectedWorkspaceDigest !== "string" || !/^[a-f0-9]{64}$/.test(expectedWorkspaceDigest))) {
+    throw new Error("worker_sandbox_workspace_digest_invalid");
+  }
   if (signal !== undefined && !(signal instanceof AbortSignal)) {
     throw new Error("worker_sandbox_signal_invalid");
   }
@@ -338,6 +366,18 @@ export async function runSandboxJob(input = {}) {
   if (profile === "node-tests" && !snapshot.names.some(name => /\.test\.mjs$/.test(name))) {
     await rm(snapshot.path, { recursive: true, force: true });
     throw new Error("worker_test_files_missing");
+  }
+
+  let payload;
+  try {
+    payload = await buildWorkspacePayload(snapshot.path);
+    if (expectedWorkspaceDigest !== undefined && payload.digest !== expectedWorkspaceDigest) {
+      throw new Error("worker_workspace_attestation_mismatch");
+    }
+    if (signal?.aborted) throw new Error("worker_execution_aborted:before_container_create");
+  } catch (error) {
+    await rm(snapshot.path, { recursive: true, force: true });
+    throw error;
   }
 
   const name = "rivercloud-worker-" + randomBytes(12).toString("hex");
@@ -377,10 +417,9 @@ export async function runSandboxJob(input = {}) {
     try { inspected = JSON.parse(afterStart)[0]; } catch { throw new Error("worker_container_inspect_invalid"); }
     verifyContainerPolicy(inspected);
 
-    const payload = await buildWorkspacePayload(snapshot.path);
     const loaded = await runDocker(
       ["exec", "-i", "--user", "1000:1000", containerId, "node", "-e", WORKSPACE_LOADER],
-      { input: payload, timeoutMs: 15_000, maxOutputBytes: 4096, signal }
+      { input: payload.json, timeoutMs: 15_000, maxOutputBytes: 4096, signal }
     );
     requireDockerSuccess(loaded, "workspace_load");
 
@@ -400,6 +439,7 @@ export async function runSandboxJob(input = {}) {
       timedOut,
       aborted,
       outputDigest: createHash("sha256").update(output).digest("hex"),
+      workspaceDigest: payload.digest,
       outputBytes: execution.outputBytes,
       outputTruncated: execution.outputTruncated,
       files: snapshot.files,
