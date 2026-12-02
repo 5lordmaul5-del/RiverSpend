@@ -129,6 +129,8 @@ test("RC-170 API creates lifecycle jobs and enforces two-person one-use approval
   assert.equal(listed.jobs.find(job => job.id === created.job.id).state, "approved");
 
   const stored = await readState(path.join(root, "lifecycle.json"));
+  assert.equal(stored.lifecycleJobs[0].plan.repository, "5lordmaul5-del/RiverSpend");
+  assert.equal(stored.lifecycleJobs[0].plan.branch, "main");
   assert.equal(JSON.stringify(stored).includes(issued.approval.token), false);
   assert.equal(stored.approvals[0].tokenId, createHash("sha256").update(issued.approval.token).digest("hex"));
   assert.equal(verifyAtomicAudit(stored.auditRecords).valid, true);
