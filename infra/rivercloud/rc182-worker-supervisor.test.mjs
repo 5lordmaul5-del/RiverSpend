@@ -9,6 +9,7 @@ import {
 } from "./rc17-atomic-lifecycle.mjs";
 import { transactState } from "./rc11-state.mjs";
 import { createWorkerSupervisor } from "./rc7-worker.mjs";
+import { calculateWorkspaceDigest } from "./worker-sandbox.mjs";
 
 const actorRef = "f".repeat(64);
 const image = "sha256:" + "a".repeat(64);
@@ -92,7 +93,7 @@ function makeSupervisor(revocationFile,{workspaceResult,roles=["worker"]}={}) {
     },
     verifyWorkspace:async input=>workspaceResult??({
       verified:true,repository:input.repository,branch:input.branch,commit:input.commit,
-      workspaceDigest:"c".repeat(64)
+      workspaceDigest:await calculateWorkspaceDigest(input.workspace)
     })
   });
 }
@@ -208,7 +209,8 @@ test("revocation racing with workspace attestation is rechecked after lease clai
     }),
     verifyWorkspace:async input=>{
       await transactState(revocationFile,state=>{state.revocations=[{actorRef,reason:"race test"}];});
-      return {verified:true,repository:input.repository,branch:input.branch,commit:input.commit,workspaceDigest:"c".repeat(64)};
+      return {verified:true,repository:input.repository,branch:input.branch,commit:input.commit,
+        workspaceDigest:await calculateWorkspaceDigest(input.workspace)};
     }
   });
   await assert.rejects(()=>start({
@@ -217,5 +219,31 @@ test("revocation racing with workspace attestation is rechecked after lease clai
   const lifecycle=await readAtomicLifecycle(lifecycleFile);
   assert.equal(lifecycle.integrity.valid,true);
   assert.equal(lifecycle.jobs[0].state,"prepared");
+  assert.equal(await readFile(f.calls,"utf8").catch(()=>"") ,"");
+});
+
+
+test("workspace changed after checkout attestation is rejected before lease claim",async t=>{
+  const f=await fixture(t),lifecycleFile=path.join(f.root,"lifecycle.json"),revocationFile=path.join(f.root,"queue.json");
+  await initRevocationFile(revocationFile);
+  const {jobId,digest}=await approvedJob(lifecycleFile);
+  const start=createWorkerSupervisor({
+    image,revocationFile,
+    verifyWorkerIdentity:async()=>({
+      actorRef,issuer:"https://issuer.example.test",subject:"worker-1",
+      roles:["worker"],expiresAtMs:Date.now()+600000
+    }),
+    verifyWorkspace:async input=>{
+      const workspaceDigest=await calculateWorkspaceDigest(input.workspace);
+      await writeFile(path.join(input.workspace,"index.mjs"),"export const value = 99;\\n",{mode:0o600});
+      return {verified:true,repository:input.repository,branch:input.branch,commit:input.commit,workspaceDigest};
+    }
+  });
+  await assert.rejects(()=>start({
+    storeFile:lifecycleFile,jobId,digest,identityToken:"synthetic-worker-token",workspace:f.workspace
+  }),/worker_workspace_attestation_failed/);
+  const lifecycle=await readAtomicLifecycle(lifecycleFile);
+  assert.equal(lifecycle.integrity.valid,true);
+  assert.equal(lifecycle.jobs[0].state,"approved");
   assert.equal(await readFile(f.calls,"utf8").catch(()=>"") ,"");
 });
