@@ -22,6 +22,7 @@ test("only Caddy publishes host ports", () => {
   assert.deepEqual(published, ["caddy"]);
   assert.doesNotMatch(compose, /docker\.sock|containerd\.sock/i);
   assert.doesNotMatch(compose, /^\s*privileged:\s*true/m);
+  assert.doesNotMatch(compose, /^\s*network_mode:\s*host/m);
 });
 
 test("API service is internal-only and has bounded runtime controls", () => {
