@@ -10,7 +10,7 @@ ARCHIVE="${1:-}"
 [[ -n "$ARCHIVE" && -f "$ARCHIVE" ]] || { echo "Uso: bash infra/river-ai/restore.sh /percorso/river-backup-....tar.gz.age" >&2; exit 2; }
 [[ -s "$IDENTITY" ]] || { echo "Manca la chiave privata $IDENTITY. Recuperala dalla copia offline." >&2; exit 1; }
 [[ -s "$ARCHIVE.sha256" ]] || { echo "Manca il file SHA-256 associato al backup." >&2; exit 1; }
-for tool in docker age tar sha256sum curl; do command -v "$tool" >/dev/null 2>&1 || { echo "Comando richiesto non trovato: $tool" >&2; exit 1; }; done
+for tool in docker age tar sha256sum; do command -v "$tool" >/dev/null 2>&1 || { echo "Comando richiesto non trovato: $tool" >&2; exit 1; }; done
 if [[ "${RIVER_BACKUP_CONFIRM:-}" != "RESTORE" ]]; then
   if [[ ! -t 0 ]]; then echo "Ripristino distruttivo bloccato. Per autorizzarlo esplicitamente imposta RIVER_BACKUP_CONFIRM=RESTORE." >&2; exit 1; fi
   echo "ATTENZIONE: il ripristino sostituisce i dati correnti di RiverDB e il ledger Commander."
@@ -54,7 +54,7 @@ echo "Riavvio API e worker..."
 "${COMPOSE[@]}" up -d river-ai river-ai-worker rivercommander-worker
 READY=0
 for attempt in $(seq 1 60); do
-  if curl -fsS http://127.0.0.1:8787/health >/dev/null && curl -fsS http://127.0.0.1:8787/ready >/dev/null; then READY=1; break; fi
+  if "${COMPOSE[@]}" exec -T river-ai node -e "Promise.all([fetch('http://127.0.0.1:8787/health'),fetch('http://127.0.0.1:8787/ready')]).then(rs => process.exit(rs.every(r => r.ok) ? 0 : 1)).catch(() => process.exit(1))" >/dev/null 2>&1; then READY=1; break; fi
   sleep 5
 done
 if [[ "$READY" != "1" ]]; then
