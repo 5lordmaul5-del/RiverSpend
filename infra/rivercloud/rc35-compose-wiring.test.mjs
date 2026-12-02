@@ -99,6 +99,8 @@ test("RC-164 API alone receives issuer JWKS egress and ingress services do not",
  const api=block("rivercloud-api"),proxy=block("oauth2-proxy"),caddy=block("caddy"),demo=block("rivercloud-demo");
  assert.match(api,/rivercloud-oidc-egress:/);
  assert.match(compose,/rivercloud-oidc-egress:\n\s+name: rivercloud-oidc-egress/);
+ assert.match(compose,/subnet: 172\.29\.250\.0\/24/);
+ assert.equal((proxy.match(/OAUTH2_PROXY_SET_XAUTHREQUEST:/g)||[]).length,1);
  assert.doesNotMatch(proxy,/rivercloud-oidc-egress:/);
  assert.doesNotMatch(caddy,/rivercloud-oidc-egress:/);
  assert.doesNotMatch(demo,/rivercloud-oidc-egress:/);

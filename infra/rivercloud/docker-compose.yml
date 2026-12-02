@@ -40,7 +40,6 @@ services:
       OAUTH2_PROXY_COOKIE_SECURE: "true"
       OAUTH2_PROXY_COOKIE_HTTPONLY: "true"
       OAUTH2_PROXY_COOKIE_SAMESITE: lax
-      OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
       OAUTH2_PROXY_PASS_USER_HEADERS: "false"
       OAUTH2_PROXY_PASS_BASIC_AUTH: "false"
       OAUTH2_PROXY_SET_XAUTHREQUEST: "false"
@@ -79,7 +78,7 @@ services:
       rivercloud-api:
         ipv4_address: 172.31.250.4
       rivercloud-oidc-egress:
-        ipv4_address: 172.32.250.4
+        ipv4_address: 172.29.250.4
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=16m,mode=700,uid=1000,gid=1000
@@ -115,7 +114,7 @@ networks:
     name: rivercloud-oidc-egress
     ipam:
       config:
-        - subnet: 172.32.250.0/24
+        - subnet: 172.29.250.0/24
 volumes:
   caddy_data:
   caddy_config:

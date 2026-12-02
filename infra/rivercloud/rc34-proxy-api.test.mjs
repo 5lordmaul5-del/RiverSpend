@@ -247,7 +247,7 @@ test("RC-152 rejects duplicate media type and ambiguous request framing before q
     const port = new URL(url).port;
     const body = JSON.stringify(basePlan);
     const length = Buffer.byteLength(body);
-    const prefix = "POST /api/plan HTTP/1.1\\r\\nHost: localhost\\r\\nAuthorization: Bearer " + makeTestToken("operator-1", "operator") + "\\r\\nX-Forwarded-User: operator-1\\r\\nX-Forwarded-Groups: operator\\r\\n";
+    const prefix = "POST /api/plan HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + makeTestToken("operator-1", "operator") + "\r\nX-Forwarded-User: operator-1\r\nX-Forwarded-Groups: operator\r\n";
     const duplicateContentType = prefix + "Content-Type: application/json\r\nContent-Type: text/plain\r\nContent-Length: " + length + "\r\nConnection: close\r\n\r\n" + body;
     const duplicateContentLength = prefix + "Content-Type: application/json\r\nContent-Length: " + length + "\r\nContent-Length: " + length + "\r\nConnection: close\r\n\r\n" + body;
     const contentLengthAndTransferEncoding = prefix + "Content-Type: application/json\r\nContent-Length: " + length + "\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n" + length.toString(16) + "\r\n" + body + "\r\n0\r\n\r\n";
@@ -405,7 +405,7 @@ test("RC-164 API routes bind role and actor attribution to the verified ID token
     assert.equal(plan.status, 202);
     const job = (await plan.json()).job;
     assert.deepEqual(job.actorRoles, ["operator"]);
-    assert.equal(job.actorRef, createHmac("sha256", actorSecret).update("rivercloud-actor-v1\\0").update(issuer).update("\\0").update("operator-1").digest("hex"));
+    assert.equal(job.actorRef, createHmac("sha256", actorSecret).update("rivercloud-actor-v1\0").update(issuer).update("\0").update("operator-1").digest("hex"));
   } finally {
     server.closeAllConnections?.();
     await new Promise(resolve => server.close(resolve));
