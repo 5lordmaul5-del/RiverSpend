@@ -45,11 +45,22 @@ function snapshotEnvData(input) {
     const keys = Reflect.ownKeys(input);
     if (keys.length > MAX_ENV_KEYS || keys.some(key => typeof key !== "string")) return { ok: false, errors: ["env_object_invalid"] };
     const env = Object.create(null);
+    let totalBytes = 0;
     for (const key of keys) {
-      const descriptor = Object.getOwnPropertyDescriptor(input, key);
-      if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, "value") || typeof descriptor.value !== "string") {
+      if (typeof key !== "string" || !/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(key)) {
         return { ok: false, errors: ["env_object_invalid"] };
       }
+      const descriptor = Object.getOwnPropertyDescriptor(input, key);
+      if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, "value") ||
+          typeof descriptor.value !== "string" || descriptor.value.length > MAX_ENV_FILE_BYTES ||
+          /[\\r\\n\\0]/.test(descriptor.value)) {
+        return { ok: false, errors: ["env_object_invalid"] };
+      }
+      const entryBytes = Buffer.byteLength(key, "utf8") + Buffer.byteLength(descriptor.value, "utf8") + 2;
+      if (entryBytes > MAX_ENV_FILE_BYTES - totalBytes) {
+        return { ok: false, errors: ["env_object_invalid"] };
+      }
+      totalBytes += entryBytes;
       env[key] = descriptor.value;
     }
     return { ok: true, env };
