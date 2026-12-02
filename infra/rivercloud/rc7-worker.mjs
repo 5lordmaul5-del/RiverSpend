@@ -98,7 +98,8 @@ function supervisorPlan(job) {
  try{validated=validateWorkerJob({commit:plan.commit,target:plan.target,profile:plan.profile});}
  catch{return null;}
  if(validated.repository!==plan.repository||validated.branch!==plan.branch||
-    validated.projectId!==plan.projectId||validated.status!==plan.status)return null;
+    validated.projectId!==plan.projectId||validated.target!==plan.target||
+    validated.commit!==plan.commit||validated.profile!==plan.profile)return null;
  return Object.freeze({...plan});
 }
 function waitForSupervisorHeartbeat(ms,signal) {

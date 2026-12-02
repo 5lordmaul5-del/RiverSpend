@@ -39,10 +39,10 @@ const inspect = JSON.stringify([{
   Mounts:[{Type:"tmpfs",Destination:"/workspace"},{Type:"tmpfs",Destination:"/tmp"}]
 }]);
 
-async function approvedJob(file) {
-  const digest=digestLifecyclePlan(plan),jobId=digest.slice(0,32);
-  await createLifecycleJobAtomic(file,{jobId,digest,plan,actor:"planner-test"});
-  const binding={jobId,projectId:plan.projectId,profile:plan.profile,target:plan.target,commit:plan.commit,digest};
+async function approvedJob(file, jobPlan=plan) {
+  const digest=digestLifecyclePlan(jobPlan),jobId=digest.slice(0,32);
+  await createLifecycleJobAtomic(file,{jobId,digest,plan:jobPlan,actor:"planner-test"});
+  const binding={jobId,projectId:jobPlan.projectId,profile:jobPlan.profile,target:jobPlan.target,commit:jobPlan.commit,digest};
   await storeApprovalForLifecycleAtomic(file,{
     tokenId,jobId,binding,expiresAt:Date.now()+60000,nonce:"c".repeat(64),
     approver:"d".repeat(64),approverRoles:["admin"]
@@ -119,6 +119,21 @@ test("supervisor executes an approved job only after identity, revocation and wo
   assert.equal(lifecycle.integrity.leases[jobId].runnerId,actorRef);
   assert.equal((await readFile(f.calls,"utf8")).includes("rm -f"),true);
   assert.equal(JSON.stringify(lifecycle).includes("synthetic-worker-token"),false);
+});
+
+test("worker plan lifecycle status is distinct from normalized specification status",async t=>{
+  const f=await fixture(t),lifecycleFile=path.join(f.root,"lifecycle.json"),revocationFile=path.join(f.root,"queue.json");
+  await initRevocationFile(revocationFile);
+  const invalidPlan={...plan,status:"specification_only"};
+  const {jobId,digest}=await approvedJob(lifecycleFile,invalidPlan);
+  const start=makeSupervisor(revocationFile);
+  await assert.rejects(()=>start({
+    storeFile:lifecycleFile,jobId,digest,identityToken:"synthetic-worker-token",workspace:f.workspace
+  }),/worker_plan_not_allowlisted/);
+  const lifecycle=await readAtomicLifecycle(lifecycleFile);
+  assert.equal(lifecycle.integrity.valid,true);
+  assert.equal(lifecycle.jobs[0].state,"approved");
+  assert.equal(await readFile(f.calls,"utf8").catch(()=>""),"");
 });
 
 test("revoked worker cannot claim an approved job",async t=>{
