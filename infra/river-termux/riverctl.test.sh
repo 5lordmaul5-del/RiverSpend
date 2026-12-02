@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 CLI="$(cd "$(dirname "$0")" && pwd)/riverctl"
 bash -n "$CLI"
+python -m py_compile "$(dirname "$CLI")/task-ledger.py" "$(dirname "$CLI")/coordinator.py"
 out="$(bash "$CLI" version)"
 [[ "$out" == "riverctl 0.3.0" ]]
 bash "$CLI" help >/dev/null
@@ -21,6 +22,15 @@ printf '%s' "$claimed" | grep -q '"status": "running"'
 python "$(dirname "$CLI")/task-ledger.py" complete "$task_id" --note "ok" >/dev/null
 python "$(dirname "$CLI")/task-ledger.py" list | grep -q '"status": "done"'
 python "$(dirname "$CLI")/task-ledger.py" events | grep -q '"event": "task.complete"'
+# Coordination lifecycle: register -> claim -> heartbeat -> complete -> status.
+python "$(dirname "$CLI")/task-ledger.py" add --module market --title "Coordinated task" >/dev/null
+python "$(dirname "$CLI")/coordinator.py" register --worker market-ci --module market >/dev/null
+coord_task="$(python "$(dirname "$CLI")/coordinator.py" claim --worker market-ci --module market)"
+coord_id="$(printf '%s' "$coord_task" | python -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+python "$(dirname "$CLI")/coordinator.py" heartbeat --worker market-ci >/dev/null
+python "$(dirname "$CLI")/coordinator.py" complete "$coord_id" --worker market-ci --result "adapter test ok" >/dev/null
+python "$(dirname "$CLI")/coordinator.py" status | grep -q '"done": 2'
+python "$(dirname "$CLI")/coordinator.py" reap --lease-seconds 30 --max-attempts 2 >/dev/null
 rm -rf "$state"
 bash "$CLI" self-test
 set +e
