@@ -79,8 +79,8 @@ test("API temporary filesystem is bounded, non-executable and owned by its runti
 test("API Docker image copies every relative dependency imported by the entrypoint", async () => {
   const dockerfile = await readFile(path.join(root, "Dockerfile"), "utf8");
   const apiSource = await readFile(path.join(root, "rc34-proxy-api.mjs"), "utf8");
-  const copySources = new Set([...dockerfile.matchAll(/^COPY --chown=node:node (infra\/rivercloud\/[^\s]+) /app\/infra\/rivercloud\/[^\s]+$/gm)].map(match => match[1]));
+  const copySources = new Set(dockerfile.split("\n").filter(line => line.startsWith("COPY --chown=node:node ")).map(line => line.split(" ")[2]));
   const imports = [...apiSource.matchAll(/from\s+["'](\.[^"']+)["']/g)].map(match => path.normalize(path.join("infra/rivercloud", match[1])));
-  for (const dependency of imports) assert.ok(copySources.has(dependency), `Dockerfile omits API dependency: ${dependency}`);
+  for (const dependency of imports) assert.ok(copySources.has(dependency), "Dockerfile omits API dependency: " + dependency);
   assert.ok(copySources.has("infra/rivercloud/rc34-proxy-api.mjs"), "Dockerfile omits API entrypoint");
 });
