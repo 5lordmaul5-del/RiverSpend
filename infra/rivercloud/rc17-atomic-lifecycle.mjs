@@ -114,8 +114,8 @@ export function verifyAtomicAudit(records) {
       } else {
         const approvalTransition = pendingApprovalTransition && pendingApprovalTransition.jobId === d.jobId && pendingApprovalTransition.consumer === d.actor && d.from === "pending" && d.to === "approved" && d.note === "approval_consumed";
         const leaseAcquired = d.from === "approved" && d.to === "prepared" && d.note === "runner_lease_acquired";
-        const leaseStarted = d.from === "prepared" && d.to === "running" && d.note === "runner_execution_started";
-        const leaseFinished = d.from === "running" && (d.to === "completed" || d.to === "failed") && d.note === "runner_execution_" + d.to && ((d.to === "completed" && HASH.test(String(d.resultDigest ?? ""))) || (d.to === "failed" && (d.resultDigest === null || HASH.test(String(d.resultDigest)))));
+        const leaseStarted = d.from === "prepared" && d.to === "running" && d.note === "runner_lease_marked_running";
+        const leaseFinished = d.from === "running" && (d.to === "completed" || d.to === "failed") && d.note === "runner_result_recorded_" + d.to && ((d.to === "completed" && HASH.test(String(d.resultDigest ?? ""))) || (d.to === "failed" && (d.resultDigest === null || HASH.test(String(d.resultDigest)))));
         if (states.get(d.jobId) !== d.from || (!transitions[d.from]?.has(d.to) && !approvalTransition)) return { valid: false, reason: "transition_sequence_invalid" };
         if (d.digest !== undefined && String(d.digest).toLowerCase() !== digests.get(d.jobId)) return { valid: false, reason: "transition_digest_mismatch" };
         if (leaseAcquired) {
@@ -335,7 +335,7 @@ export async function startLifecycleJobAtomic(file, input) {
     job.executionLease.status = "running";
     job.updatedAt = at;
     appendAtomicAudit(state, { jobId: job.id, from: "prepared", to: "running",
-      actor: "runner:" + current.runnerId, note: "runner_execution_started", digest: job.digest,
+      actor: "runner:" + current.runnerId, note: "runner_lease_marked_running", digest: job.digest,
       runnerId: current.runnerId, leaseId: current.leaseId, leaseProofHash: current.tokenHash,
       leaseExpiresAt: current.expiresAt });
     return { jobId: job.id, state: job.state, runnerId: current.runnerId, leaseId: current.leaseId, leaseExpiresAt: current.expiresAt };
@@ -376,7 +376,7 @@ export async function finishLifecycleJobAtomic(file, input) {
     job.executionLease.status = request.outcome;
     job.updatedAt = at;
     appendAtomicAudit(state, { jobId: job.id, from: "running", to: request.outcome,
-      actor: "runner:" + current.runnerId, note: "runner_execution_" + request.outcome,
+      actor: "runner:" + current.runnerId, note: "runner_result_recorded_" + request.outcome,
       digest: job.digest, runnerId: current.runnerId, leaseId: current.leaseId,
       leaseProofHash: current.tokenHash, leaseExpiresAt: current.expiresAt,
       resultDigest: request.resultDigest });
