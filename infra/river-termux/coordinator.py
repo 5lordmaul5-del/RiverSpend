@@ -13,7 +13,7 @@ ROOT = pathlib.Path(os.environ.get("RIVERCTL_STATE_DIR", pathlib.Path.home() / "
 TASKS = ROOT / "tasks.json"
 WORKERS = ROOT / "workers.json"
 JOURNAL = ROOT / "events.jsonl"
-LOCK = ROOT / ".coordinator.lock"
+LOCK = ROOT / ".tasks.lock"
 MODULES = {"rivercloud", "riverssai", "rivercommander", "riverapi", "market", "rivertermux"}
 
 def read(path, default):
