@@ -43,6 +43,7 @@ cd "$HOME/RiverSpendLab"
 ./bin/riverctl policy
 ./bin/riverctl task add --module market --title "Verificare catalogo" --priority 2
 ./bin/riverctl task list
+./bin/riverctl task events
 ./bin/riverctl task claim --worker "RiverCommander"
 ./bin/riverctl task complete ID --note "Test conclusi"
 ./bin/riverctl self-test
@@ -55,7 +56,7 @@ Tutti i comandi implementati sono informativi e read-only. `repo remotes` mostra
 - `modules`: inventario dei componenti registrati in `modules.registry` e presenza delle rispettive cartelle nel clone locale.
 - `check`: verifica il clone e il registro, poi stampa l’inventario. È un controllo statico, non un health check dei servizi.
 - `policy`: mostra le operazioni consentite e quelle bloccate senza autorizzazione esplicita.
-- `task add/list/claim/complete/fail`: gestisce una coda JSON locale in `~/RiverSpendLab/state/tasks.json`, con scrittura atomica, permessi privati e lock per evitare aggiornamenti simultanei.
+- `task add/list/claim/complete/fail`: gestisce una coda JSON locale in `~/RiverSpendLab/state/tasks.json` e il giornale `events.jsonl`, con scrittura atomica, permessi privati e lock per evitare aggiornamenti simultanei. Il giornale append-only `events.jsonl` registra creazione, assegnazione e chiusura dei task.
 - I task sono descrizioni di lavoro, non shell command: Riverctl non esegue testo ricevuto dalla coda. La presa in carico non significa che un modulo abbia già eseguito il lavoro.
 - Il registro è intenzionalmente conservativo: una cartella presente non equivale a un modulo funzionante.
 
