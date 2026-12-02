@@ -81,7 +81,7 @@ export function createOidcWorkerIdentityVerifier(config={}) {
     typeof options.actorPseudonymSecret!=="string"||options.actorPseudonymSecret.length<32||
     options.actorPseudonymSecret.startsWith("CHANGE_ME")||
     !Array.isArray(options.workerGroups)||options.workerGroups.length<1||options.workerGroups.length>20||
-    options.workerGroups.some(group=>typeof group!=="string"||!group.trim()||group.length>128||/[\\r\\n\\0,]/.test(group))||
+    options.workerGroups.some(group=>typeof group!=="string"||!group.trim()||group.length>128||/[\r\n\0,]/.test(group))||
     new Set(options.workerGroups).size!==options.workerGroups.length||
     (options.groupsClaim!==undefined&&(typeof options.groupsClaim!=="string"||!/^[A-Za-z0-9_]{1,64}$/.test(options.groupsClaim)))) {
   throw new Error("worker_oidc_config_invalid");
