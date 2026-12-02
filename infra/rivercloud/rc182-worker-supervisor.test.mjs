@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, chmod, rm, readFile } from "node:fs/promises";
+import { createHmac } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -12,7 +13,10 @@ import { createWorkerSupervisor } from "./rc7-worker.mjs";
 import { calculateWorkspaceDigest } from "./worker-sandbox.mjs";
 import { validateWorkerJob } from "./worker-spec.mjs";
 
-const actorRef = "f".repeat(64);
+const actorPseudonymSecret = "test-only-worker-pseudonym-key-32-bytes";
+const issuer = "https://issuer.example.test";
+const subject = "worker-1";
+const actorRef = createHmac("sha256",actorPseudonymSecret).update("rivercloud-actor-v1\\0").update(issuer).update("\\0").update(subject).digest("hex");
 const image = "sha256:" + "a".repeat(64);
 const imageId = "sha256:" + "a".repeat(64);
 const plan = Object.freeze({
@@ -85,12 +89,12 @@ async function fixture(t,{execDelay=false}={}) {
   return {root,workspace,calls};
 }
 
-function makeSupervisor(revocationFile,{workspaceResult,roles=["worker"]}={}) {
+function makeSupervisor(revocationFile,{workspaceResult,roles=["worker"],identityPatch={}}={}) {
   return createWorkerSupervisor({
-    image,revocationFile,
+    image,revocationFile,actorPseudonymSecret,
     verifyWorkerIdentity:async token=>{
       assert.equal(token,"synthetic-worker-token");
-      return {actorRef,issuer:"https://issuer.example.test",subject:"worker-1",roles,expiresAtMs:Date.now()+600000};
+      return {actorRef,issuer,subject,roles,expiresAtMs:Date.now()+600000,...identityPatch};
     },
     verifyWorkspace:async input=>workspaceResult??({
       verified:true,repository:input.repository,branch:input.branch,commit:input.commit,
@@ -221,7 +225,7 @@ test("revocation racing with workspace attestation is rechecked after lease clai
   const start=createWorkerSupervisor({
     image,revocationFile,
     verifyWorkerIdentity:async()=>({
-      actorRef,issuer:"https://issuer.example.test",subject:"worker-1",
+      actorRef,issuer,subject,
       roles:["worker"],expiresAtMs:Date.now()+600000
     }),
     verifyWorkspace:async input=>{
@@ -263,4 +267,35 @@ test("workspace changed after checkout attestation is rejected before lease clai
   assert.equal(lifecycle.integrity.valid,true);
   assert.equal(lifecycle.jobs[0].state,"approved");
   assert.equal(await readFile(f.calls,"utf8").catch(()=>"") ,"");
+});
+
+
+test("worker actor reference is derived from verified issuer and subject",async t=>{
+  for (const identityPatch of [
+    {actorRef:"0".repeat(64)},
+    {issuer:"https://attacker.example.test"},
+    {subject:"different-worker"}
+  ]) {
+    const f=await fixture(t),lifecycleFile=path.join(f.root,"lifecycle.json"),revocationFile=path.join(f.root,"queue.json");
+    await initRevocationFile(revocationFile);
+    const {jobId,digest}=await approvedJob(lifecycleFile);
+    const start=makeSupervisor(revocationFile,{identityPatch});
+    await assert.rejects(()=>start({
+      storeFile:lifecycleFile,jobId,digest,identityToken:"synthetic-worker-token",workspace:f.workspace
+    }),/worker_identity_invalid/);
+    const lifecycle=await readAtomicLifecycle(lifecycleFile);
+    assert.equal(lifecycle.jobs[0].state,"approved");
+    assert.equal(await readFile(f.calls,"utf8").catch(()=>"") ,"");
+  }
+});
+
+test("worker supervisor requires a dedicated pseudonym secret",()=>{
+  assert.throws(()=>createWorkerSupervisor({
+    image,revocationFile:"/tmp/revocations.json",
+    verifyWorkerIdentity:async()=>({}),verifyWorkspace:async()=>true
+  }),/worker_supervisor_config_invalid/);
+  assert.throws(()=>createWorkerSupervisor({
+    image,revocationFile:"/tmp/revocations.json",actorPseudonymSecret:"CHANGE_ME",
+    verifyWorkerIdentity:async()=>({}),verifyWorkspace:async()=>true
+  }),/worker_supervisor_config_invalid/);
 });
