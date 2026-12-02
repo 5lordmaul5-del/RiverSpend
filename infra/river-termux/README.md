@@ -1,6 +1,6 @@
 # RiverTermux + riverctl — centro di comando Android
 
-RiverTermux prepara un ambiente locale separato su Android. `riverctl` è il comando centrale per diagnostica e ispezione read-only di RiverSpend.
+RiverTermux prepara un ambiente locale separato su Android. `riverctl` è il direttore operativo locale: legge un registro dei moduli, esegue inventari strutturali e applica una politica esplicita di sicurezza. Non è ancora un orchestratore distribuito né certifica lo stato runtime.
 
 ## Sicurezza
 
@@ -38,10 +38,20 @@ cd "$HOME/RiverSpendLab"
 ./bin/riverctl repo log 10
 ./bin/riverctl repo diff
 ./bin/riverctl repo remotes
+./bin/riverctl modules
+./bin/riverctl check
+./bin/riverctl policy
 ./bin/riverctl self-test
 ```
 
 Tutti i comandi implementati sono informativi e read-only. `repo remotes` mostra soltanto i nomi dei remote, mai gli URL.
+
+## Direzione operativa v0.2
+
+- `modules`: inventario dei componenti registrati in `modules.registry` e presenza delle rispettive cartelle nel clone locale.
+- `check`: verifica il clone e il registro, poi stampa l’inventario. È un controllo statico, non un health check dei servizi.
+- `policy`: mostra le operazioni consentite e quelle bloccate senza autorizzazione esplicita.
+- Il registro è intenzionalmente conservativo: una cartella presente non equivale a un modulo funzionante.
 
 ## Cosa non fa ancora
 
