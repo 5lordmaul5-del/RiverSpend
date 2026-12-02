@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - release/riverspace-signals-production-2026-12-02
+      - main
   pull_request:
     branches:
       - main
