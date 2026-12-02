@@ -46,7 +46,7 @@ create policy signals_call_signals_send
 drop policy if exists signals_call_signals_delete_received on public.rs_chat_call_signals;
 create policy signals_call_signals_delete_received
   on public.rs_chat_call_signals for delete to authenticated
-  using (recipient_id = auth.uid());
+  using (recipient_id = auth.uid() or (sender_id = auth.uid() and expires_at < now()));
 
 grant select, insert, delete on public.rs_chat_call_signals to authenticated;
 

@@ -36,3 +36,10 @@ test('TURN credentials are generated server-side from an authenticated identity'
   assert.match(api, /SIGNALS_TURN_SHARED_SECRET/);
   assert.doesNotMatch(api, /NEXT_PUBLIC_.*TURN.*SECRET/);
 });
+
+test('pending call signaling events are rehydrated after realtime reconnect', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(page, /Rehydrate short-lived signaling events after a temporary offline period/);
+  assert.match(page, /\.gt\('expires_at', new Date\(\)\.toISOString\(\)\)/);
+  assert.match(page, /processedCallSignalIdsRef/);
+});

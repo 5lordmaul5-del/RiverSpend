@@ -89,6 +89,7 @@ export default function RiverSpaceSignals() {
   const incomingCallRef = useRef(null);
   const callTimeoutRef = useRef(null);
   const incomingTimeoutRef = useRef(null);
+  const processedCallSignalIdsRef = useRef(new Set());
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const remoteAudioRef = useRef(null);
@@ -369,6 +370,8 @@ export default function RiverSpaceSignals() {
 
   async function processCallSignal(signal) {
     if (!signal || signal.sender_id === user?.id) return;
+    if (signal.id && processedCallSignalIdsRef.current.has(signal.id)) return;
+    if (signal.id) processedCallSignalIdsRef.current.add(signal.id);
     const signalCall = {
       callId: signal.call_id,
       conversationId: signal.conversation_id,
@@ -454,7 +457,16 @@ export default function RiverSpaceSignals() {
     const channel = supabase.channel('signals-call-signals-' + user.id)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'rs_chat_call_signals', filter: 'recipient_id=eq.' + user.id }, payload => {
         processCallSignal(payload.new).catch(e => setCallError(e?.message || 'Errore segnalazione chiamata.'));
-      }).subscribe();
+      }).subscribe(status => {
+        if (status !== 'SUBSCRIBED') return;
+        // Rehydrate short-lived signaling events after a temporary offline period.
+        supabase.from('rs_chat_call_signals').select('*').eq('recipient_id', user.id)
+          .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: true }).limit(50)
+          .then(({ data, error: pendingError }) => {
+            if (pendingError) { console.warn('Signals pending call events:', pendingError.message); return; }
+            for (const signal of data || []) processCallSignal(signal).catch(e => setCallError(e?.message || 'Errore segnalazione chiamata.'));
+          });
+      });
     return () => { supabase.removeChannel(channel); };
   }, [user]);
 
