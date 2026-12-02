@@ -96,8 +96,6 @@ services:
         condition: service_healthy
       river-ai:
         condition: service_healthy
-      ollama-model-init:
-        condition: service_completed_successfully
     networks: [river-private, provider-egress]
   river-ai:
     build:
