@@ -27,10 +27,19 @@ export default async function handler(req, res) {
     const response = await fetch(url, { headers: { 'User-Agent': 'RiverWorldLive/1.0' }, signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error('Google News ha risposto con stato ' + response.status);
     const xml = await response.text();
-    const items = [...xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)).slice(0, 20).map(match => {
+    const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].slice(0, 20).map(match => {
       const item = match[1];
-      return { title: tag(item, 'title'), link: tag(item, 'link'), publishedAt: tag(item, 'pubDate') ? new Date(tag(item, 'pubDate')).toISOString() : null, source: tag(item, 'source') };
-    }).filter(item => item.title && item.link && /^https:\\/\\/news\\.google\\.com\\//.test(item.link));
+      const published = tag(item, 'pubDate');
+      let publishedAt = null;
+      if (published) {
+        const parsed = new Date(published);
+        if (!Number.isNaN(parsed.getTime())) publishedAt = parsed.toISOString();
+      }
+      return { title: tag(item, 'title'), link: tag(item, 'link'), publishedAt, source: tag(item, 'source') };
+    }).filter(item => {
+      try { return item.title && item.link && new URL(item.link).hostname === 'news.google.com'; }
+      catch { return false; }
+    });
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
     return res.status(200).json({ provider: 'Google News RSS', topic, items });
   } catch (error) {
