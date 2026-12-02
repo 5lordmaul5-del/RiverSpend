@@ -20,7 +20,7 @@ test('WebRTC call controls start audio/video calls without Premium gating', () =
 });
 
 test('WebRTC signaling migration restricts calls to active direct-conversation members', () => {
-  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261202120000_signals_webrtc_call_signaling.sql'), 'utf8');
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261202163108_signals_webrtc_call_signaling.sql'), 'utf8');
   assert.match(sql, /sender_id = auth\.uid\(\)/);
   assert.match(sql, /recipient_id = auth\.uid\(\)/);
   assert.match(sql, /signals_is_active_member\(conversation_id, recipient_id\)/);
