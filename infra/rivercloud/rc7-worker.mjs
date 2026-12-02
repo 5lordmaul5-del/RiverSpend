@@ -76,12 +76,31 @@ function deriveWorkerActorRef(issuer,subject,secret) {
  return createHmac("sha256",secret).update("rivercloud-actor-v1\0").update(issuer).update("\0").update(subject).digest("hex");
 }
 export function createOidcWorkerIdentityVerifier(config={}) {
- const options=exactDataObject(config,["issuer","audience","actorPseudonymSecret","workerGroups","groupsClaim","fetchImpl","now"]);
+ const required=["issuer","audience","actorPseudonymSecret","workerGroups"];
+ const optional=["groupsClaim","fetchImpl","now"];
+ let options=null;
+ try {
+  if(config&&typeof config==="object"&&!Array.isArray(config)&&
+     (Object.getPrototypeOf(config)===Object.prototype||Object.getPrototypeOf(config)===null)&&
+     Object.getOwnPropertySymbols(config).length===0) {
+   const keys=Reflect.ownKeys(config);
+   if(required.every(key=>keys.includes(key))&&keys.every(key=>typeof key==="string"&&[...required,...optional].includes(key))) {
+    const snapshot=Object.create(null);
+    let valid=true;
+    for(const key of keys) {
+     const descriptor=Object.getOwnPropertyDescriptor(config,key);
+     if(!descriptor||!descriptor.enumerable||!Object.hasOwn(descriptor,"value")) { valid=false; break; }
+     snapshot[key]=descriptor.value;
+    }
+    if(valid) options=snapshot;
+   }
+  }
+ } catch { options=null; }
  if(!options||typeof options.issuer!=="string"||typeof options.audience!=="string"||
     typeof options.actorPseudonymSecret!=="string"||options.actorPseudonymSecret.length<32||
     options.actorPseudonymSecret.startsWith("CHANGE_ME")||
     !Array.isArray(options.workerGroups)||options.workerGroups.length<1||options.workerGroups.length>20||
-    options.workerGroups.some(group=>typeof group!=="string"||!group.trim()||group.length>128||/[\r\n\0,]/.test(group))||
+    options.workerGroups.some(group=>typeof group!=="string"||!group.trim()||group.length>128||/[\\r\\n\\0,]/.test(group))||
     new Set(options.workerGroups).size!==options.workerGroups.length||
     (options.groupsClaim!==undefined&&(typeof options.groupsClaim!=="string"||!/^[A-Za-z0-9_]{1,64}$/.test(options.groupsClaim)))) {
   throw new Error("worker_oidc_config_invalid");
