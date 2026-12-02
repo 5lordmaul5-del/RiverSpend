@@ -118,6 +118,7 @@ jobs:
       RIVER_E2E_REAL_MODEL: "1"
       RIVER_AI_LOCAL_URL: http://127.0.0.1:11434/v1/chat/completions
       RIVER_AI_LOCAL_MODEL: qwen2.5:0.5b
+      RIVER_AI_WORKER_MAX_TOKENS: "256"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
