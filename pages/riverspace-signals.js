@@ -464,7 +464,12 @@ export default function RiverSpaceSignals() {
           .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: true }).limit(50)
           .then(({ data, error: pendingError }) => {
             if (pendingError) { console.warn('Signals pending call events:', pendingError.message); return; }
-            for (const signal of data || []) processCallSignal(signal).catch(e => setCallError(e?.message || 'Errore segnalazione chiamata.'));
+            (async () => {
+              for (const signal of data || []) {
+                try { await processCallSignal(signal); }
+                catch (e) { setCallError(e?.message || 'Errore segnalazione chiamata.'); }
+              }
+            })();
           });
       });
     return () => { supabase.removeChannel(channel); };
