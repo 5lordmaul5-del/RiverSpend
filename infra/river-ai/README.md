@@ -55,7 +55,7 @@ RIVER_AI_META_MODEL=
 RIVER_AI_META_URL=
 ```
 
-The `meta` adapter expects an OpenAI-compatible endpoint supplied by the operator; Meta model weights alone do not provide a hosted API. If all providers fail, RiverSSAI returns a controlled error and the worker records the job failure for its existing retry policy. This is not an Internet-independent failover: external providers cannot help during a complete network outage. Local Ollama remains the offline path.
+The `meta` adapter uses Meta Model API's OpenAI-compatible chat-completions endpoint by default; configure a model ID and API key. This is a hosted API, not a local copy of Meta model weights. If all providers fail, RiverSSAI returns a controlled error and the worker records the job failure for its existing retry policy. This is not an Internet-independent failover: external providers cannot help during a complete network outage. Local Ollama remains the offline path.
 
 ## Backup cifrato
 
