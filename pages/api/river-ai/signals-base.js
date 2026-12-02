@@ -44,6 +44,21 @@ export default async function handler(req, res) {
   const { data, error } = await admin.auth.getUser(token);
   if (error || !data?.user) return json(res, 401, { error: "Sessione non valida. Accedi di nuovo a RiverSignals." });
 
+  // RiverSSAI inside Signals is a lifetime-tier feature. The server checks
+  // the entitlement on every request; a UI flag can never grant access.
+  const { data: unlock, error: unlockError } = await admin
+    .from("signals_lifetime_unlocks")
+    .select("id")
+    .eq("user_id", data.user.id)
+    .eq("product_code", "SIGNALS_LIFETIME")
+    .eq("status", "active")
+    .maybeSingle();
+  if (unlockError) {
+    console.error("Signals entitlement lookup failed:", unlockError.message);
+    return json(res, 503, { error: "Verifica licenza Signals temporaneamente non disponibile." });
+  }
+  if (!unlock) return json(res, 403, { error: "RiverSSAI dentro Signals richiede la licenza Premium a vita da 2 €." });
+
   // Best-effort per-instance throttle; the provider also applies its own quota and rate limits.
   const now = Date.now();
   const last = recentRequests.get(data.user.id) || 0;

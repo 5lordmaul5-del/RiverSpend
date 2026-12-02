@@ -5,11 +5,14 @@ import { supabase } from '../lib/supabase';
 import SignalsFieldTools from '../components/SignalsFieldTools';
 import SignalsArea51 from '../components/SignalsArea51';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
+import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 
 export default function RiverSpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState('');
+  const [emailOtp, setEmailOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
   const [profiles, setProfiles] = useState([]);
   const [statuses, setStatuses] = useState([]);
   const [viewStatus, setViewStatus] = useState(null);
@@ -59,14 +62,37 @@ export default function RiverSpaceSignals() {
   const [fieldToolsOpen, setFieldToolsOpen] = useState(false);
   const [fieldToolsTab, setFieldToolsTab] = useState('nato');
   const [area51Open, setArea51Open] = useState(false);
-  const [loginCooldownUntil, setLoginCooldownUntil] = useState(0);
-  const [loginCooldownSeconds, setLoginCooldownSeconds] = useState(0);
   const [deviceInfo, setDeviceInfo] = useState(null);
   const [enigmaConsents, setEnigmaConsents] = useState([]);
   const [enigmaBusy, setEnigmaBusy] = useState(false);
+  const [lifetimeUnlocked, setLifetimeUnlocked] = useState(false);
+  const [entitlementReady, setEntitlementReady] = useState(false);
+  const [entitlementLoading, setEntitlementLoading] = useState(false);
+  const [paymentsAvailable, setPaymentsAvailable] = useState(false);
+  const [paymentMessage, setPaymentMessage] = useState('');
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [upgradeBusy, setUpgradeBusy] = useState(false);
+  const [upgradeMessage, setUpgradeMessage] = useState('');
+  const upgradeReturnHandledRef = useRef('');
   const recorderRef = useRef(null);
   const messagesEndRef = useRef(null);
   const mediaUrlsRef = useRef({});
+  const [incomingCall, setIncomingCall] = useState(null);
+  const [callInfo, setCallInfo] = useState(null);
+  const [callStatus, setCallStatus] = useState('');
+  const [callError, setCallError] = useState('');
+  const [localStream, setLocalStream] = useState(null);
+  const [remoteStream, setRemoteStream] = useState(null);
+  const [micMuted, setMicMuted] = useState(false);
+  const [cameraOff, setCameraOff] = useState(false);
+  const callRef = useRef(null);
+  const incomingCallRef = useRef(null);
+  const callTimeoutRef = useRef(null);
+  const incomingTimeoutRef = useRef(null);
+  const processedCallSignalIdsRef = useRef(new Set());
+  const localVideoRef = useRef(null);
+  const remoteVideoRef = useRef(null);
+  const remoteAudioRef = useRef(null);
 
   const activeConversation = conversations.find(c => c.id === active);
   const otherId = activeConversation && activeConversation.conversation_type !== 'group'
@@ -76,7 +102,400 @@ export default function RiverSpaceSignals() {
   const enigmaActive = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id, otherId);
   const myEnigmaConsent = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id);
 
+  function openLifetimeUpgrade(feature) {
+    setUpgradeMessage(feature
+      ? feature + ' è una funzione Signals Premium. Con 2 € una sola volta sblocchi tutto per sempre.'
+      : 'Sblocca per sempre tutte le funzioni avanzate di RiverSpaceSignals con un unico pagamento di 2 €.');
+    setUpgradeOpen(true);
+  }
+
+  function requireLifetimeUnlock(feature) {
+    if (lifetimeUnlocked) return true;
+    openLifetimeUpgrade(feature);
+    return false;
+  }
+
+  async function beginLifetimePurchase() {
+    if (upgradeBusy) return;
+    if (!paymentsAvailable) { setUpgradeMessage(paymentMessage || 'Pagamento non ancora attivato.'); return; }
+    setUpgradeBusy(true); setUpgradeMessage('');
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = sessionData?.session?.access_token;
+      if (!token) throw new Error('Accedi al tuo account Signals prima di acquistare la licenza.');
+      const response = await fetch('/api/signals/upgrade/paypal/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({})
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result?.error || 'Pagamento Signals non disponibile.');
+      if (result.unlocked || result.alreadyUnlocked) {
+        setLifetimeUnlocked(true); setUpgradeOpen(false);
+        setNotice('Licenza RiverSpaceSignals a vita già attiva su questo account.');
+        return;
+      }
+      if (!result.approvalUrl) throw new Error('PayPal non ha restituito il link di pagamento.');
+      window.location.assign(result.approvalUrl);
+    } catch (e) {
+      setUpgradeMessage(e?.message || 'Non è stato possibile avviare il pagamento.');
+    } finally {
+      setUpgradeBusy(false);
+    }
+  }
+
+
+  function stopActiveCall(notify = false) {
+    const call = callRef.current;
+    if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
+    if (incomingTimeoutRef.current) clearTimeout(incomingTimeoutRef.current);
+    callTimeoutRef.current = null;
+    incomingTimeoutRef.current = null;
+    if (notify && call) {
+      sendCallSignal(call, 'hangup', {}).catch(() => {});
+    }
+    callRef.current = null;
+    if (call?.pc) {
+      call.pc.onicecandidate = null;
+      call.pc.ontrack = null;
+      call.pc.onconnectionstatechange = null;
+      try { call.pc.close(); } catch {}
+    }
+    for (const stream of [call?.localStream, call?.remoteStream]) {
+      stream?.getTracks?.().forEach(track => { try { track.stop(); } catch {} });
+    }
+    setLocalStream(null);
+    setRemoteStream(null);
+    setCallInfo(null);
+    setCallStatus('');
+    setCallError('');
+    setMicMuted(false);
+    setCameraOff(false);
+  }
+
+  async function sendCallSignal(call, eventType, payload) {
+    if (!call?.conversationId || !call?.peerId || !call?.callId) throw new Error('Sessione chiamata non valida.');
+    const { error: signalError } = await supabase.from('rs_chat_call_signals').insert({
+      conversation_id: call.conversationId,
+      call_id: call.callId,
+      sender_id: user?.id,
+      recipient_id: call.peerId,
+      event_type: eventType,
+      payload: payload || {}
+    });
+    if (signalError) throw signalError;
+  }
+
+  async function createCallPeerConnection(call) {
+    if (typeof RTCPeerConnection === 'undefined') throw new Error('Questo browser non supporta WebRTC.');
+    let iceServers = [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    ];
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (token) {
+        const response = await fetch('/api/signals/turn-credentials', {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        const result = await response.json().catch(() => ({}));
+        if (response.ok && Array.isArray(result.iceServers) && result.iceServers.length) iceServers = result.iceServers;
+      }
+    } catch (turnError) {
+      console.warn('Signals TURN credentials unavailable; using STUN:', turnError?.message || turnError);
+    }
+    const pc = new RTCPeerConnection({ iceServers });
+    call.pc = pc;
+    call.localStream.getTracks().forEach(track => pc.addTrack(track, call.localStream));
+    pc.onicecandidate = event => {
+      if (event.candidate && callRef.current === call) {
+        sendCallSignal(call, 'ice', { candidate: event.candidate.toJSON() })
+          .catch(e => setCallError('Invio del collegamento di rete non riuscito: ' + (e.message || 'errore')));
+      }
+    };
+    pc.ontrack = event => {
+      if (callRef.current !== call) return;
+      const stream = event.streams?.[0] || call.remoteStream || new MediaStream();
+      if (!event.streams?.[0] && event.track && !stream.getTracks().some(track => track.id === event.track.id)) stream.addTrack(event.track);
+      call.remoteStream = stream;
+      setRemoteStream(stream);
+    };
+    pc.onconnectionstatechange = () => {
+      if (callRef.current !== call) return;
+      if (pc.connectionState === 'connected') {
+        if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
+        callTimeoutRef.current = null;
+        setCallStatus('connected');
+        setCallError('');
+      } else if (pc.connectionState === 'failed') {
+        setCallStatus('failed');
+        setCallError('Connessione non riuscita. La rete potrebbe richiedere un server TURN.');
+      } else if (pc.connectionState === 'disconnected') {
+        setCallStatus('reconnecting');
+        if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
+        callTimeoutRef.current = setTimeout(() => {
+          if (callRef.current === call && call.pc?.connectionState === 'disconnected') {
+            setCallError('Connessione interrotta.');
+            stopActiveCall(true);
+          }
+        }, 12000);
+      }
+    };
+    return pc;
+  }
+
+  function createCallId() {
+    if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+    const bytes = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+    return hex.slice(0,8) + '-' + hex.slice(8,12) + '-' + hex.slice(12,16) + '-' + hex.slice(16,20) + '-' + hex.slice(20);
+  }
+
+  function armCallConnectionTimeout(call) {
+    if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
+    callTimeoutRef.current = setTimeout(() => {
+      if (callRef.current === call && call.pc?.connectionState !== 'connected') {
+        setCallError('Non è stato possibile stabilire la connessione. Verifica rete e server TURN.');
+        stopActiveCall(true);
+      }
+    }, 30000);
+  }
+
+  async function startCall(kind) {
+    if (!user || !activeConversation || activeConversation.conversation_type === 'group' || !otherId) {
+      setError('Le chiamate sono disponibili nelle conversazioni private uno-a-uno.');
+      return;
+    }
+    if (callRef.current || incomingCallRef.current) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError('Il dispositivo o il browser non consente l’accesso a microfono e fotocamera. Apri Signals tramite HTTPS.');
+      return;
+    }
+    setError(''); setCallError('');
+    const call = {
+      callId: createCallId(),
+      conversationId: active,
+      peerId: otherId,
+      kind,
+      role: 'caller',
+      pc: null,
+      localStream: null,
+      remoteStream: null,
+      pendingCandidates: []
+    };
+    callRef.current = call;
+    setCallInfo({ kind, peerId: otherId, conversationId: active, role: 'caller' });
+    setCallStatus('outgoing');
+    try {
+      call.localStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true },
+        video: kind === 'video' ? { facingMode: 'user' } : false
+      });
+      if (callRef.current !== call) { call.localStream.getTracks().forEach(track => track.stop()); return; }
+      setLocalStream(call.localStream);
+      await createCallPeerConnection(call);
+      await sendCallSignal(call, 'invite', { kind });
+      callTimeoutRef.current = setTimeout(() => {
+        if (callRef.current === call) {
+          setCallError('Nessuna risposta. La chiamata è terminata.');
+          stopActiveCall(true);
+        }
+      }, 45000);
+    } catch (e) {
+      stopActiveCall(false);
+      setError('Avvio chiamata non riuscito: ' + (e?.message || 'controlla i permessi di microfono e fotocamera.'));
+    }
+  }
+
+  async function acceptIncomingCall() {
+    const incoming = incomingCallRef.current;
+    if (!incoming || callRef.current) return;
+    incomingCallRef.current = null;
+    if (incomingTimeoutRef.current) clearTimeout(incomingTimeoutRef.current);
+    incomingTimeoutRef.current = null;
+    setIncomingCall(null);
+    setActive(incoming.conversationId);
+    setCallError('');
+    const call = {
+      callId: incoming.callId,
+      conversationId: incoming.conversationId,
+      peerId: incoming.peerId,
+      kind: incoming.kind,
+      role: 'callee',
+      pc: null,
+      localStream: null,
+      remoteStream: null,
+      pendingCandidates: []
+    };
+    callRef.current = call;
+    setCallInfo({ kind: call.kind, peerId: call.peerId, conversationId: call.conversationId, role: 'callee' });
+    setCallStatus('connecting');
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microfono e fotocamera richiedono un browser compatibile e HTTPS.');
+      call.localStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true },
+        video: call.kind === 'video' ? { facingMode: 'user' } : false
+      });
+      if (callRef.current !== call) { call.localStream.getTracks().forEach(track => track.stop()); return; }
+      setLocalStream(call.localStream);
+      await createCallPeerConnection(call);
+      await sendCallSignal(call, 'accept', {});
+      armCallConnectionTimeout(call);
+    } catch (e) {
+      await sendCallSignal(call, 'reject', { reason: 'media_permission_denied' }).catch(() => {});
+      stopActiveCall(false);
+      setError('Impossibile accettare la chiamata: ' + (e?.message || 'permessi non concessi.'));
+    }
+  }
+
+  async function rejectIncomingCall() {
+    const incoming = incomingCallRef.current;
+    incomingCallRef.current = null;
+    if (incomingTimeoutRef.current) clearTimeout(incomingTimeoutRef.current);
+    incomingTimeoutRef.current = null;
+    setIncomingCall(null);
+    if (incoming) {
+      await sendCallSignal({
+        callId: incoming.callId,
+        conversationId: incoming.conversationId,
+        peerId: incoming.peerId
+      }, 'reject', {}).catch(() => {});
+    }
+  }
+
+  async function processCallSignal(signal) {
+    if (!signal || signal.sender_id === user?.id) return;
+    if (signal.id && processedCallSignalIdsRef.current.has(signal.id)) return;
+    if (signal.id) processedCallSignalIdsRef.current.add(signal.id);
+    const signalCall = {
+      callId: signal.call_id,
+      conversationId: signal.conversation_id,
+      peerId: signal.sender_id
+    };
+    try {
+      if (signal.event_type === 'invite') {
+        if (incomingCallRef.current?.callId === signal.call_id) return;
+        if (callRef.current || incomingCallRef.current) {
+          await sendCallSignal(signalCall, 'busy', {});
+          return;
+        }
+        const kind = signal.payload?.kind === 'video' ? 'video' : 'audio';
+        const caller = profiles.find(profile => profile.id === signal.sender_id);
+        const incoming = {
+          callId: signal.call_id,
+          conversationId: signal.conversation_id,
+          peerId: signal.sender_id,
+          kind,
+          callerName: caller?.display_name || 'Contatto RiverSpend'
+        };
+        incomingCallRef.current = incoming;
+        setIncomingCall(incoming);
+        incomingTimeoutRef.current = setTimeout(() => {
+          if (incomingCallRef.current?.callId === incoming.callId) rejectIncomingCall().catch(() => {});
+        }, 45000);
+        return;
+      }
+      const call = callRef.current;
+      if (!call || call.callId !== signal.call_id || call.peerId !== signal.sender_id) return;
+      if (signal.event_type === 'reject' || signal.event_type === 'busy' || signal.event_type === 'hangup') {
+        const message = signal.event_type === 'reject' ? 'Chiamata rifiutata.' : signal.event_type === 'busy' ? 'Il contatto è già impegnato in un’altra chiamata.' : 'Chiamata terminata dal contatto.';
+        stopActiveCall(false);
+        setNotice(message);
+        return;
+      }
+      if (signal.event_type === 'accept' && call.role === 'caller') {
+        if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
+        callTimeoutRef.current = null;
+        setCallStatus('connecting');
+        const offer = await call.pc.createOffer();
+        await call.pc.setLocalDescription(offer);
+        await sendCallSignal(call, 'offer', { sdp: call.pc.localDescription });
+        armCallConnectionTimeout(call);
+      } else if (signal.event_type === 'offer' && call.role === 'callee') {
+        await call.pc.setRemoteDescription(new RTCSessionDescription(signal.payload.sdp));
+        for (const candidate of call.pendingCandidates.splice(0)) await call.pc.addIceCandidate(new RTCIceCandidate(candidate));
+        const answer = await call.pc.createAnswer();
+        await call.pc.setLocalDescription(answer);
+        await sendCallSignal(call, 'answer', { sdp: call.pc.localDescription });
+      } else if (signal.event_type === 'answer' && call.role === 'caller') {
+        await call.pc.setRemoteDescription(new RTCSessionDescription(signal.payload.sdp));
+        for (const candidate of call.pendingCandidates.splice(0)) await call.pc.addIceCandidate(new RTCIceCandidate(candidate));
+      } else if (signal.event_type === 'ice' && signal.payload?.candidate) {
+        if (call.pc?.remoteDescription) await call.pc.addIceCandidate(new RTCIceCandidate(signal.payload.candidate));
+        else call.pendingCandidates.push(signal.payload.candidate);
+      }
+    } catch (e) {
+      setCallError('Segnalazione WebRTC non riuscita: ' + (e?.message || 'errore'));
+      stopActiveCall(true);
+    } finally {
+      if (signal.id) {
+        const { error: deleteError } = await supabase.from('rs_chat_call_signals').delete().eq('id', signal.id);
+        if (deleteError) console.warn('Signals call signal cleanup:', deleteError.message);
+      }
+    }
+  }
+
+  function toggleCallMicrophone() {
+    const next = !micMuted;
+    callRef.current?.localStream?.getAudioTracks().forEach(track => { track.enabled = !next; });
+    setMicMuted(next);
+  }
+
+  function toggleCallCamera() {
+    const next = !cameraOff;
+    callRef.current?.localStream?.getVideoTracks().forEach(track => { track.enabled = !next; });
+    setCameraOff(next);
+  }
+
+  useEffect(() => {
+    if (!user) return;
+    // Opportunistically prune expired envelopes belonging to this account.
+    supabase.from('rs_chat_call_signals').delete()
+      .or('sender_id.eq.' + user.id + ',recipient_id.eq.' + user.id)
+      .lt('expires_at', new Date().toISOString())
+      .then(({ error: pruneError }) => { if (pruneError) console.warn('Signals expired call cleanup:', pruneError.message); });
+    const channel = supabase.channel('signals-call-signals-' + user.id)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'rs_chat_call_signals', filter: 'recipient_id=eq.' + user.id }, payload => {
+        processCallSignal(payload.new).catch(e => setCallError(e?.message || 'Errore segnalazione chiamata.'));
+      }).subscribe(status => {
+        if (status !== 'SUBSCRIBED') return;
+        // Rehydrate short-lived signaling events after a temporary offline period.
+        supabase.from('rs_chat_call_signals').select('*').eq('recipient_id', user.id)
+          .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: true }).limit(50)
+          .then(({ data, error: pendingError }) => {
+            if (pendingError) { console.warn('Signals pending call events:', pendingError.message); return; }
+            (async () => {
+              for (const signal of data || []) {
+                try { await processCallSignal(signal); }
+                catch (e) { setCallError(e?.message || 'Errore segnalazione chiamata.'); }
+              }
+            })();
+          });
+      });
+    return () => { supabase.removeChannel(channel); };
+  }, [user]);
+
+  useEffect(() => {
+    if (localVideoRef.current && localStream) localVideoRef.current.srcObject = localStream;
+    if (remoteVideoRef.current && remoteStream) remoteVideoRef.current.srcObject = remoteStream;
+    if (remoteAudioRef.current && remoteStream) remoteAudioRef.current.srcObject = remoteStream;
+  }, [localStream, remoteStream, callInfo?.kind]);
+
+  useEffect(() => () => {
+    if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
+    const call = callRef.current;
+    callRef.current = null;
+    try { call?.pc?.close(); } catch {}
+    for (const stream of [call?.localStream, call?.remoteStream]) stream?.getTracks?.().forEach(track => { try { track.stop(); } catch {} });
+  }, []);
+
   const loadStatuses = useCallback(async () => {
+    if (!lifetimeUnlocked) { setStatuses([]); return; }
     const { data, error: e } = await supabase.from('rs_chat_statuses')
       .select('id,user_id,caption,media_path,media_type,created_at,expires_at')
       .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false });
@@ -88,9 +507,10 @@ export default function RiverSpaceSignals() {
       return { ...row, mediaUrl: signed?.signedUrl || '' };
     }));
     setStatuses(media);
-  }, []);
+  }, [lifetimeUnlocked]);
 
   async function publishStatus() {
+    if (!requireLifetimeUnlock('Stati e aggiornamenti')) return;
     if (!user || (!statusCaption.trim() && !statusFile) || statusBusy) return;
     setStatusBusy(true); setError('');
     let path = null;
@@ -270,7 +690,7 @@ export default function RiverSpaceSignals() {
     const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
     setIsInstalled(standalone);
     if (window.location.search.includes('install=1') && !standalone) setInstallPanelOpen(true);
-    if (new URLSearchParams(window.location.search).get('tools') === '1') setFieldToolsOpen(true);
+    if (new URLSearchParams(window.location.search).get('tools') === '1') setNotice('Gli strumenti avanzati si sbloccano con la licenza Signals a vita.');
     const installReady = () => setInstallPrompt(window.__riverspendInstallPrompt || null);
     setInstallPrompt(window.__riverspendInstallPrompt || null);
     window.addEventListener('beforeinstallprompt', beforeInstall);
@@ -294,18 +714,6 @@ export default function RiverSpaceSignals() {
     setInstallPrompt(null);
     if (choice?.outcome === 'accepted') setInstallPanelOpen(false);
   }
-
-  useEffect(() => {
-    if (!loginCooldownUntil) { setLoginCooldownSeconds(0); return; }
-    const update = () => {
-      const remaining = Math.max(0, Math.ceil((loginCooldownUntil - Date.now()) / 1000));
-      setLoginCooldownSeconds(remaining);
-      if (remaining === 0) setLoginCooldownUntil(0);
-    };
-    update();
-    const timer = window.setInterval(update, 1000);
-    return () => window.clearInterval(timer);
-  }, [loginCooldownUntil]);
 
   useEffect(() => {
     if (!authReady || typeof window === 'undefined') return;
@@ -351,17 +759,128 @@ export default function RiverSpaceSignals() {
   }, []);
 
   useEffect(() => {
-    if (!user) { setProfiles([]); setConversations([]); setMessages([]); setActive(''); setDeviceInfo(null); setUnreadCounts({}); return; }
-    ensureEnigmaDevice(supabase, user.id).then(setDeviceInfo).catch(e => setError('ENIGMA non inizializzato: ' + (e.message || 'errore dispositivo')));
+    if (!user) {
+      stopActiveCall(false);
+      incomingCallRef.current = null;
+      if (incomingTimeoutRef.current) clearTimeout(incomingTimeoutRef.current);
+      incomingTimeoutRef.current = null;
+      setIncomingCall(null);
+      setProfiles([]); setConversations([]); setMessages([]); setActive('');
+      setDeviceInfo(null); setUnreadCounts({}); setStatuses([]);
+      setLifetimeUnlocked(false); setEntitlementReady(false); setEntitlementLoading(false);
+      setPaymentsAvailable(false); setPaymentMessage('');
+      return;
+    }
+    let alive = true;
+    setEntitlementReady(false); setEntitlementLoading(true);
+    (async () => {
+      try {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        const token = sessionData?.session?.access_token;
+        if (!token) throw new Error('Sessione non disponibile per verificare la licenza.');
+        const response = await fetch('/api/signals/entitlement', {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result?.error || 'Verifica licenza Signals non riuscita.');
+        if (!alive) return;
+        setLifetimeUnlocked(result.unlocked === true);
+        setPaymentsAvailable(result.paymentsAvailable === true);
+        setPaymentMessage(result.paymentMessage || '');
+        setEntitlementReady(true);
+      } catch (e) {
+        if (alive) {
+          setLifetimeUnlocked(false);
+          setPaymentsAvailable(false);
+          setPaymentMessage(e?.message || 'Verifica licenza non disponibile.');
+          setEntitlementReady(true);
+          setUpgradeMessage(e?.message || 'Verifica licenza non disponibile.');
+        }
+      } finally {
+        if (alive) setEntitlementLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
     let alive = true;
     (async () => {
       try {
         setError('');
-        await Promise.all([loadPeople(user.id), loadConversations(user.id), loadStatuses(), refreshUnreadCounts(user.id)]);
+        await Promise.all([loadPeople(user.id), loadConversations(user.id), refreshUnreadCounts(user.id)]);
       } catch (e) { if (alive) setError(e.message || 'Errore nel caricamento di Signals.'); }
     })();
     return () => { alive = false; };
-  }, [user, loadPeople, loadConversations, loadStatuses, refreshUnreadCounts]);
+  }, [user, loadPeople, loadConversations, refreshUnreadCounts]);
+
+  useEffect(() => {
+    if (!user || !lifetimeUnlocked) {
+      setDeviceInfo(null);
+      setStatuses([]);
+      return;
+    }
+    let alive = true;
+    ensureEnigmaDevice(supabase, user.id)
+      .then(device => { if (alive) setDeviceInfo(device); })
+      .catch(e => { if (alive) setError('ENIGMA non inizializzato: ' + (e.message || 'errore dispositivo')); });
+    loadStatuses().catch(e => { if (alive) setError('Stati Signals non caricati: ' + (e.message || 'errore')); });
+    return () => { alive = false; };
+  }, [user, lifetimeUnlocked, loadStatuses]);
+
+  useEffect(() => {
+    if (!user || typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    const status = url.searchParams.get('signals_upgrade');
+    const paypalOrderId = url.searchParams.get('token');
+    const purchaseId = url.searchParams.get('purchase_id');
+    if (status === 'cancel') {
+      if (purchaseId && upgradeReturnHandledRef.current !== 'cancel:' + purchaseId) {
+        upgradeReturnHandledRef.current = 'cancel:' + purchaseId;
+        supabase.auth.getSession().then(({ data: sessionData }) => {
+          const token = sessionData?.session?.access_token;
+          if (!token) return;
+          return fetch('/api/signals/upgrade/paypal/cancel', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+            body: JSON.stringify({ purchaseId })
+          });
+        }).catch(() => {});
+      }
+      setUpgradeMessage('Pagamento annullato. Nessun addebito è stato eseguito.');
+      setUpgradeOpen(true);
+      url.searchParams.delete('signals_upgrade'); url.searchParams.delete('purchase_id');
+      window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+      return;
+    }
+    if (status === 'success' && paypalOrderId && upgradeReturnHandledRef.current !== paypalOrderId) {
+      upgradeReturnHandledRef.current = paypalOrderId;
+      (async () => {
+        setUpgradeBusy(true);
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const token = sessionData?.session?.access_token;
+          if (!token) throw new Error('Accedi di nuovo per confermare la licenza Signals.');
+          const response = await fetch('/api/signals/upgrade/paypal/capture-order', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+            body: JSON.stringify({ paypalOrderId })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || result.unlocked !== true) throw new Error(result?.error || 'PayPal non ha confermato il pagamento.');
+          setLifetimeUnlocked(true); setUpgradeOpen(false);
+          setNotice('Signals Premium sbloccato per tutta la vita su questo account. Grazie!');
+        } catch (e) {
+          setUpgradeMessage(e?.message || 'Conferma pagamento non riuscita.');
+          setUpgradeOpen(true);
+        } finally {
+          setUpgradeBusy(false);
+          url.searchParams.delete('signals_upgrade'); url.searchParams.delete('token');
+          window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+        }
+      })();
+    }
+  }, [user]);
 
   useEffect(() => {
     if (!active) { setMessages([]); setEnigmaConsents([]); return; }
@@ -439,44 +958,50 @@ export default function RiverSpaceSignals() {
   async function sendLogin(e) {
     e.preventDefault();
     if (busy) return;
-    if (loginCooldownUntil > Date.now()) {
-      setError('Hai già richiesto un link. Attendi ancora ' + Math.ceil((loginCooldownUntil - Date.now()) / 1000) + ' secondi prima di riprovare.');
-      return;
-    }
-    const cleanEmail = email.trim();
+    const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail) { setError('Inserisci la tua email.'); return; }
     setBusy(true); setError(''); setNotice('');
     try {
-      const { error: authError } = await supabase.auth.signInWithOtp({
-        email: cleanEmail,
-        options: { emailRedirectTo: window.location.origin + '/riverspace-signals?auth_return=1' }
-      });
-      if (authError) throw authError;
-      const until = Date.now() + 60000;
-      setLoginCooldownUntil(until);
-      setNotice('Link di accesso inviato. Aprilo una sola volta: il ritorno è impostato sullo stesso ambiente RiverSignals da cui hai richiesto il link.');
-    } catch (authError) {
-      const message = String(authError?.message || 'Invio link non riuscito.');
-      if (/429|rate limit|too many requests|over_email_send_rate_limit/i.test(message)) {
-        const until = Date.now() + 60000;
-        setLoginCooldownUntil(until);
-        setError('Limite temporaneo di invio email raggiunto. Non è un blocco del tuo account: attendi 60 secondi prima di richiedere un altro link.');
+      if (!otpSent) {
+        const { error: authError } = await supabase.auth.signInWithOtp({
+          email: cleanEmail,
+          options: { shouldCreateUser: true }
+        });
+        if (authError) throw authError;
+        setOtpSent(true);
+        setNotice('Codice di attivazione inviato via email. Inseriscilo qui sotto per entrare in Signals.');
       } else {
-        setError(message);
+        const token = emailOtp.replace(/\s/g, '');
+        if (!/^\d{6}$/.test(token)) throw new Error('Inserisci il codice numerico di 6 cifre ricevuto via email.');
+        const { data, error: verifyError } = await supabase.auth.verifyOtp({
+          email: cleanEmail,
+          token,
+          type: 'email'
+        });
+        if (verifyError) throw verifyError;
+        if (!data?.session || !data?.user) throw new Error('Il codice non ha attivato una sessione valida. Richiedi un nuovo codice.');
+        setNotice('Account attivato. Benvenuto in RiverSpaceSignals.');
       }
+    } catch (authError) {
+      setError(String(authError?.message || 'Attivazione non riuscita.'));
     } finally {
       setBusy(false);
     }
   }
 
   async function startChat(person) {
-    if (!user || !person?.id) return;
+    if (!user || !person?.id || person.id === user.id || busy) return;
     setBusy(true); setError(''); setNotice('');
+    let conversationId = null;
     try {
-      const { data: conversationId, error: createError } = await supabase.rpc('signals_create_direct', { p_peer_id: person.id });
+      const { data, error: createError } = await supabase.rpc('signals_create_direct', { p_peer_id: person.id });
       if (createError) throw createError;
-      await loadConversations(user.id);
+      conversationId = data;
+      if (!conversationId) throw new Error('Il server non ha restituito l’identificativo della chat.');
+      // Switch to the confirmed conversation even if refreshing the sidebar later fails.
       setActive(conversationId);
+      try { await loadConversations(user.id); }
+      catch (refreshError) { setNotice('Chat creata e aperta; elenco chat da aggiornare: ' + (refreshError.message || 'errore')); }
     } catch (e) { setError(e.message || 'Creazione chat non riuscita.'); }
     finally { setBusy(false); }
   }
@@ -562,6 +1087,7 @@ export default function RiverSpaceSignals() {
   }
 
   async function createSignalsGroup() {
+    if (!requireLifetimeUnlock('Chat di gruppo')) return;
     if (!user || !groupNameDraft.trim() || !groupSelectedIds.length || busy) return;
     setBusy(true); setError('');
     try {
@@ -576,6 +1102,7 @@ export default function RiverSpaceSignals() {
   }
 
   async function enableEnigma() {
+    if (!requireLifetimeUnlock('Cifratura ENIGMA')) return;
     if (!user || !active || enigmaBusy) return;
     if (activeConversation?.conversation_type === 'group') { setNotice('ENIGMA multi-dispositivo per gruppi non è ancora implementato. I messaggi di questo gruppo non vengono cifrati ENIGMA.'); return; }
     setEnigmaBusy(true); setError('');
@@ -607,58 +1134,57 @@ export default function RiverSpaceSignals() {
 
   async function sendMessage(e) {
     e.preventDefault();
-    const body = draft.trim();
-    const file = attachment;
-    if ((!body && !file) || !active || !user || busy) return;
-    setBusy(true); setError('');
-    const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file';
-    const safeName = file ? file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) : null;
-    const attachmentPath = file ? active + '/' + user.id + '/' + Date.now() + '-' + (enigmaActive ? 'enigma.bin' : safeName) : null;
-    const fallbackBody = messageType === 'image' ? 'Immagine' : messageType === 'audio' ? 'Messaggio vocale' : messageType === 'video' ? 'Video messaggio' : 'Documento';
-    let storedBody = body || fallbackBody, uploadFile = file;
+    const body = draft.trim(), file = attachment, conversationId = active, conversation = activeConversation;
+    if ((!body && !file) || !conversationId || !user || busy) return;
+    const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'file';
+    if (file && ((messageType === 'image' && file.size > 10 * 1024 * 1024) || (messageType === 'video' && file.size > 50 * 1024 * 1024))) {
+      setError(messageType === 'image' ? 'Foto troppo grande: limite Signals 10 MB per immagine.' : 'Video troppo grande: limite Signals 50 MB per video.'); return;
+    }
+    if (file && !['image','video'].includes(messageType) && !lifetimeUnlocked) { setError('Nel piano gratuito sono consentite solo foto e video.'); openLifetimeUpgrade('Allegati avanzati'); return; }
+    if (!lifetimeUnlocked && !isFreeSignalsMessage({ conversationType: conversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) { setError('Questa funzione è riservata a Signals Premium.'); openLifetimeUpgrade('Questo tipo di messaggio'); return; }
+    setBusy(true); setUploading(Boolean(file)); setError('');
+    let storedBody = body || (messageType === 'image' ? 'Immagine' : 'Video messaggio'), uploadFile = file;
     let messageMetadata = file ? { upload_status: 'uploading' } : {};
     let storedName = file?.name || null, storedMime = file?.type || null, storedSize = file?.size || null;
-    if (enigmaActive) {
-      try {
+    let uploadedPath = null;
+    const safeName = file ? file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) : null;
+    const attachmentPath = file ? conversationId + '/' + user.id + '/' + crypto.randomUUID() + '-' + safeName : null;
+    try {
+      if (enigmaActive) {
         const { data: peerKeys, error: peerKeyError } = await supabase.from('rs_chat_device_keys').select('device_id').eq('user_id', otherId).order('updated_at', { ascending: false });
         if (peerKeyError) throw peerKeyError;
         const peerDeviceId = peerKeys?.[0]?.device_id;
         if (!peerDeviceId) throw new Error('Il destinatario deve aprire Signals su un dispositivo per configurare ENIGMA.');
-        storedBody = await encryptEnigmaText(supabase, user.id, active, otherId, peerDeviceId, storedBody);
-        messageMetadata = { enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId, upload_status: file ? 'uploading' : 'sent' };
+        storedBody = await encryptEnigmaText(supabase, user.id, conversationId, otherId, peerDeviceId, storedBody);
+        messageMetadata = { enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId };
         if (file) {
-          const encrypted = await encryptEnigmaFile(supabase, user.id, active, otherId, peerDeviceId, file);
+          const encrypted = await encryptEnigmaFile(supabase, user.id, conversationId, otherId, peerDeviceId, file);
           uploadFile = new File([encrypted.blob], 'enigma.bin', { type: 'application/octet-stream' });
-          messageMetadata.enigma_file = encrypted.envelope;
-          storedName = 'enigma.bin'; storedMime = 'application/octet-stream'; storedSize = uploadFile.size;
+          messageMetadata.enigma_file = encrypted.envelope; storedName = 'enigma.bin'; storedMime = uploadFile.type; storedSize = uploadFile.size;
         }
-      } catch (e) { setBusy(false); setError('ENIGMA non pronto: ' + (e.message || 'errore di cifratura')); return; }
-    }
-    const { data: inserted, error: insertError } = await supabase.from('rs_chat_messages').insert({
-      conversation_id: active, sender_id: user.id, body: storedBody,
-      message_type: messageType, attachment_path: null,
-      attachment_name: storedName, attachment_mime: storedMime,
-      attachment_size: storedSize, metadata: messageMetadata
-    }).select('id').single();
-    if (insertError) { setBusy(false); setError(insertError.message); return; }
-    setDraft(''); setAttachment(null);
-    await Promise.all([loadMessages(active), loadConversations(user.id)]);
-    if (file) {
-      setUploading(true);
-      const { error: uploadError } = await supabase.storage.from('signals-private-media')
-        .upload(attachmentPath, uploadFile, { contentType: uploadFile.type || 'application/octet-stream', upsert: false });
-      if (uploadError) {
-        await supabase.from('rs_chat_messages').update({ metadata: { ...messageMetadata, upload_status: 'failed', upload_error: uploadError.message } }).eq('id', inserted.id);
-        setError('Il messaggio è visibile ma il file non è stato caricato: ' + uploadError.message);
-      } else {
-        const { error: finishError } = await supabase.from('rs_chat_messages').update({
-          attachment_path: attachmentPath, metadata: { ...messageMetadata, upload_status: 'sent' }
-        }).eq('id', inserted.id);
-        if (finishError) setError('File caricato, ma non è stato possibile completare il messaggio: ' + finishError.message);
       }
-    }
-    setBusy(false); setUploading(false);
-    await Promise.all([loadMessages(active), loadConversations(user.id)]);
+      // Upload first: never create a visible message pointing to a missing object.
+      if (file) {
+        const { error: uploadError } = await supabase.storage.from('signals-private-media').upload(attachmentPath, uploadFile, { contentType: uploadFile.type || 'application/octet-stream', upsert: false });
+        if (uploadError) throw uploadError;
+        uploadedPath = attachmentPath;
+      }
+      const { data: inserted, error: insertError } = await supabase.from('rs_chat_messages').insert({
+        conversation_id: conversationId, sender_id: user.id, body: storedBody,
+        message_type: messageType, attachment_path: uploadedPath,
+        attachment_name: storedName, attachment_mime: storedMime,
+        attachment_size: storedSize, metadata: file ? { ...messageMetadata, upload_status: 'sent' } : messageMetadata
+      }).select('id').single();
+      if (insertError) throw insertError;
+      setDraft(''); setAttachment(null);
+      await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
+    } catch (sendError) {
+      if (uploadedPath) {
+        const { error: cleanupError } = await supabase.storage.from('signals-private-media').remove([uploadedPath]);
+        if (cleanupError) console.warn('Signals orphan media cleanup:', cleanupError.message);
+      }
+      setError('Invio non riuscito. Testo e allegato restano nel composer: ' + (sendError?.message || 'errore'));
+    } finally { setBusy(false); setUploading(false); }
   }
 
   async function removeFailedAttachmentMessage(message) {
@@ -671,6 +1197,7 @@ export default function RiverSpaceSignals() {
   }
 
   async function startMediaRecording(kind) {
+    if (kind === 'audio' && !requireLifetimeUnlock('Messaggi vocali')) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setError('Registrazione non supportata da questo browser.'); return; }
     try {
       setError('');
@@ -693,6 +1220,7 @@ export default function RiverSpaceSignals() {
   }
   function stopMediaRecording() { if (recorderRef.current?.state === 'recording') recorderRef.current.stop(); }
   async function sendLocation() {
+    if (!requireLifetimeUnlock('Condivisione posizione')) return;
     if (!navigator.geolocation || !active || !user || busy) return;
     setBusy(true); setError('');
     navigator.geolocation.getCurrentPosition(async position => {
@@ -719,6 +1247,7 @@ export default function RiverSpaceSignals() {
   }
 
   async function sendSticker(sticker) {
+    if (!requireLifetimeUnlock('Sticker')) return;
     if (!active || !user || busy) return;
     setBusy(true); setError('');
     let body = sticker;
@@ -742,6 +1271,7 @@ export default function RiverSpaceSignals() {
 
   async function sendMoneyIntent(e) {
     e.preventDefault();
+    if (!requireLifetimeUnlock('Invia e richiedi denaro')) return;
     const amount = Number(String(moneyAmount).replace(',', '.'));
     if (!active || !user || busy || !Number.isFinite(amount) || amount <= 0 || amount > 10000) return;
     const labels = { send: '💸 Proposta di invio denaro', request: '💰 Richiesta di denaro', donate: '🎁 Proposta di donazione', receive_donation: '🙏 Richiesta di donazione' };
@@ -769,6 +1299,7 @@ export default function RiverSpaceSignals() {
 
   async function sendAssistantMessage(e) {
     e?.preventDefault?.();
+    if (!requireLifetimeUnlock('RiverSSAI dentro Signals')) return;
     const content = assistantDraft.trim();
     if (!content || assistantBusy) return;
     const nextMessages = [...assistantMessages, { role: 'user', content }].slice(-10);
@@ -825,8 +1356,8 @@ export default function RiverSpaceSignals() {
         <button type="button" onClick={() => setInstallPanelOpen(false)} className="mt-4 text-sm font-semibold text-slate-500 underline">Continua sul sito</button>
       </section>
     </div>}
-    <SignalsArea51 open={area51Open} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { setFieldToolsTab(tab); setFieldToolsOpen(true); }} onOpenEnigma={() => setNotice(active ? 'ENIGMA è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA con il consenso di entrambi.')} />
-    <SignalsFieldTools open={fieldToolsOpen} onClose={() => setFieldToolsOpen(false)} initialTab={fieldToolsTab} canTalk={Boolean(user && active)} onVoiceReady={(file) => {
+    <SignalsArea51 open={area51Open && lifetimeUnlocked} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA con il consenso di entrambi.'); }} />
+    <SignalsFieldTools open={fieldToolsOpen && lifetimeUnlocked} onClose={() => setFieldToolsOpen(false)} initialTab={fieldToolsTab} canTalk={Boolean(user && active && lifetimeUnlocked)} onVoiceReady={(file) => {
       setAttachment(file);
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
@@ -837,8 +1368,18 @@ export default function RiverSpaceSignals() {
           <img src="/icons/riverspace-signals-app.jpg" alt="RiverSpaceSignals" className="h-8 w-8 shrink-0 rounded-full bg-white p-1 md:h-10 md:w-10" />
           <div className="min-w-0"><div className="truncate text-base font-bold tracking-wide md:text-lg">RiverSpaceSignals</div><div className="truncate text-[10px] text-teal-100 md:text-xs">YOUR SPACE · YOUR SIGNAL</div></div>
         </div>
-        <nav className="mt-2 flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-0.5 md:justify-end"><button type="button" onClick={() => setArea51Open(true)} className="shrink-0 rounded-full border-2 border-amber-300 bg-[#263b2a] px-3 py-1.5 text-xs font-black text-amber-100 shadow-[0_0_12px_#d4b34f44]">🚨 AREA51 · TOP SECRET</button><button type="button" onClick={() => { setFieldToolsTab('nato'); setFieldToolsOpen(true); }} className="shrink-0 rounded-full bg-[#dce5d3] px-3 py-1.5 text-xs font-black text-[#263b2a]">🔠 Morse · Walkie</button><Link href="/riverworld-live" className="shrink-0 rounded-full bg-emerald-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-emerald-200">🌍 Mondo in diretta</Link><Link href="/riversignals-universe" className="shrink-0 rounded-full border border-amber-300/70 bg-white/10 px-3 py-1.5 text-xs font-bold text-amber-100 hover:bg-white/20">✨ Esplora Signals</Link><button type="button" onClick={installApp} className="shrink-0 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-amber-200">📲 Installa Signals</button><Link href="/" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">RiverSpendShop</Link><Link href="/riverspend-social-network" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">Comunità</Link></nav>
+        <nav aria-label="Strumenti RiverSpaceSignals" className="mt-2 flex flex-wrap items-center gap-2 whitespace-normal pb-1 md:justify-end"><button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="shrink-0 rounded-full border-2 border-amber-300 bg-[#263b2a] px-3 py-1.5 text-xs font-black text-amber-100 shadow-[0_0_12px_#d4b34f44]">🚨 AREA51 {lifetimeUnlocked ? '· TOP SECRET' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('nato'); setFieldToolsOpen(true); } }} className="shrink-0 rounded-full bg-[#dce5d3] px-3 py-1.5 text-xs font-black text-[#263b2a]">🔠 Morse · Walkie {lifetimeUnlocked ? '' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } }} className="shrink-0 rounded-full border border-teal-200 bg-white px-3 py-1.5 text-xs font-black text-[#073b4c]">📡 Alfabeto Morse {lifetimeUnlocked ? '' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Cifratura ENIGMA')) { if (active) enableEnigma(); else setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); } }} className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-black text-amber-950">🔐 ENIGMA {lifetimeUnlocked ? '' : '🔒'}</button><Link href="/riverworld-live" className="shrink-0 rounded-full bg-emerald-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-emerald-200">🌍 Mondo in diretta</Link><Link href="/riversignals-universe" className="shrink-0 rounded-full border border-amber-300/70 bg-white/10 px-3 py-1.5 text-xs font-bold text-amber-100 hover:bg-white/20">✨ Esplora Signals</Link><button type="button" onClick={installApp} className="shrink-0 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-amber-200">📲 Installa Signals</button><Link href="/" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">RiverSpendShop</Link><Link href="/riverspend-social-network" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">Comunità</Link></nav>
       </header>
+
+      {user && <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-2 text-[#073b4c]">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-xs font-black uppercase tracking-wide">{lifetimeUnlocked ? '✓ Signals Premium · licenza a vita attiva' : 'RiverSpaceSignals · piano gratuito'}</div>
+            <div className="text-xs leading-relaxed">{lifetimeUnlocked ? 'Tutte le funzioni avanzate sono sbloccate su questo account, anche cambiando dispositivo.' : 'Gratis: messaggi diretti, testo, foto e video. Tutto il resto si sblocca con 2 € una sola volta, per sempre.'}</div>
+          </div>
+          {!lifetimeUnlocked && <button type="button" onClick={() => openLifetimeUpgrade()} className="shrink-0 rounded-full bg-[#073b4c] px-4 py-2 text-xs font-black text-white shadow">{entitlementLoading ? 'Verifica licenza…' : 'Sblocca tutto · 2 €'}</button>}
+        </div>
+      </div>}
 
       {incomingToast && <div role="status" className="fixed left-3 right-3 top-3 z-50 mx-auto max-w-md rounded-2xl bg-[#073b4c] px-4 py-3 text-sm font-semibold text-white shadow-xl">💬 {incomingToast}</div>}
       {installMessage && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-amber-100 px-4 py-3 text-sm text-amber-900">{installMessage}</div>}
@@ -851,13 +1392,16 @@ export default function RiverSpaceSignals() {
         <p className="mt-2 text-center text-sm text-slate-600">Accedi con la tua email per inviare e ricevere messaggi privati.</p>
         <form onSubmit={sendLogin} className="mt-6 space-y-3">
           <label className="block text-sm font-semibold">La tua email</label>
-          <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="nome@email.com" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600" />
-          <button disabled={busy || loginCooldownSeconds > 0} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Invio…' : loginCooldownSeconds > 0 ? 'Riprova tra ' + loginCooldownSeconds + ' s' : 'Ricevi il link di accesso'}</button>
+          <input type="email" required value={email} onChange={e => setEmail(e.target.value)} disabled={otpSent} placeholder="nome@email.com" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600 disabled:bg-slate-50" />
+          {otpSent && <><label className="block text-sm font-semibold">Codice di attivazione</label><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="123456" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-center text-2xl tracking-[0.4em] outline-none focus:border-teal-600" /></>}
+          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Attendi…' : otpSent ? 'Attiva e accedi' : 'Invia codice di attivazione'}</button>
+          {otpSent && <button type="button" disabled={busy} onClick={() => { setOtpSent(false); setEmailOtp(''); setNotice('Puoi correggere l’indirizzo email e richiedere un nuovo codice.'); }} className="w-full py-2 text-sm text-teal-800 underline">Cambia email</button>}
         </form>
-        <p className="mt-4 text-center text-xs text-slate-500">L'accesso avviene tramite link email sicuro. Dopo il primo accesso, Signals mantiene la sessione sul dispositivo; non richiedere un nuovo link a ogni apertura.</p>
+        <p className="mt-4 text-center text-xs text-slate-500">Il codice viene inviato all’indirizzo email. Dopo l’attivazione, la sessione resta salvata sul dispositivo.</p>
       </section> : <section className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 overflow-hidden bg-white shadow-xl md:grid-cols-[320px_1fr] md:rounded-3xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden md:block' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
+            {lifetimeUnlocked ? (
             <div className="mb-3">
               <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold text-[#073b4c]">Stati · 24 ore</h2><span className="text-[10px] text-slate-400">RiverSpace</span></div>
               <div className="flex gap-4 overflow-x-auto pb-2">
@@ -886,12 +1430,19 @@ export default function RiverSpaceSignals() {
                 <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => { setStatusFile(null); setStatusCaption(''); }} className="text-xs text-slate-500">Annulla</button><button type="button" disabled={statusBusy || (!statusFile && !statusCaption.trim())} onClick={publishStatus} className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{statusBusy ? 'Pubblico…' : 'Condividi'}</button></div>
               </div>}
             </div>
+            ) : (
+              <div className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                <div className="text-sm font-bold text-amber-950">🔒 Stati e aggiornamenti</div>
+                <p className="mt-1 text-xs leading-relaxed text-amber-900">Pubblica foto, video e aggiornamenti per 24 ore con Signals Premium.</p>
+                <button type="button" onClick={() => openLifetimeUpgrade('Stati e aggiornamenti')} className="mt-2 rounded-full bg-[#073b4c] px-3 py-2 text-xs font-bold text-white">Sblocca con 2 € una volta</button>
+              </div>
+            )}
             <div className="flex items-center justify-between"><h1 className="text-xl font-bold text-[#073b4c]">Messaggi</h1><span className="text-[11px] text-emerald-700">● Sessione salvata</span></div>
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cerca persone…" className="mt-3 w-full rounded-xl bg-slate-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
           <div className="p-3">
             <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Le tue conversazioni</div>
-            {conversations.map(c => {
+            {conversations.filter(c => lifetimeUnlocked || c.conversation_type !== 'group').map(c => {
               const id = c.conversation_type === 'group' ? '' : c.participant_one === user.id ? c.participant_two : c.participant_one;
               const person = profiles.find(p => p.id === id);
               const label = c.conversation_type === 'group' ? (c.group_name || 'Gruppo RiverSpace') : (person?.display_name || 'Membro RiverSpend');
@@ -917,8 +1468,8 @@ export default function RiverSpaceSignals() {
               <span className="grid h-10 w-10 place-items-center rounded-full bg-teal-100">👤</span>
               <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="text-xs text-emerald-600">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : 'Conversazione privata'}</div></div>
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                <button type="button" onClick={() => setNotice('Le chiamate audio e video richiedono ancora l’integrazione WebRTC e i test tra due dispositivi.')} aria-label="Chiama" title="Chiama" className="grid h-9 w-9 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800">📞</button>
-                <button type="button" onClick={() => setNotice('La videochiamata sarà attivata dopo l’integrazione WebRTC.')} aria-label="Videochiama" title="Videochiama" className="grid h-9 w-9 place-items-center rounded-full bg-teal-50 text-lg text-teal-800">🎥</button>
+                <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall) || activeConversation?.conversation_type === 'group'} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-9 w-9 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800 disabled:opacity-40">📞</button>
+                <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall) || activeConversation?.conversation_type === 'group'} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-9 w-9 place-items-center rounded-full bg-teal-50 text-lg text-teal-800 disabled:opacity-40">🎥</button>
                 <Link href="/karma-zen-relax.html" className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-[#073b4c] px-2 py-1.5 text-[11px] font-semibold text-white"><img src="/images/karma-zen-animated.svg?v=1" alt="" className="h-6 w-6 rounded-full object-cover" />Karma</Link>
                 <div className="relative">
                   <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Altre opzioni" aria-expanded={moreMenuOpen} className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 text-xl text-slate-700">⋮</button>
@@ -932,12 +1483,14 @@ export default function RiverSpaceSignals() {
                       ['🛡️','Info sulla privacy','ENIGMA è beta e richiede il consenso di entrambi.'],
                       ['🚩','Segnalazioni persone e canali','Le segnalazioni richiedono ancora un flusso dedicato.'],
                       ['ℹ️','Info App','RiverSignals · RiverSpend']
-                    ].map(([icon,label,detail]) => <button key={label} type="button" onClick={async () => { setMoreMenuOpen(false); if (label === 'Crea gruppo') { setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); } else setNotice(detail); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50"><span className="text-lg">{icon}</span><span>{label}</span></button>)}
-                    <button type="button" onClick={() => { setMoreMenuOpen(false); setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50"><span className="text-lg">🚨</span><span>AREA51 · TOP SECRET</span></button>
+                    ].map(([icon,label,detail]) => <button key={label} type="button" onClick={async () => { setMoreMenuOpen(false); if (label === 'Crea gruppo') { if (!requireLifetimeUnlock('Chat di gruppo')) return; setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); } else if (label === 'Collega un dispositivo') { if (!requireLifetimeUnlock('Collegamento dispositivi ENIGMA')) return; setNotice(detail); } else setNotice(detail); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50"><span className="text-lg">{icon}</span><span>{label}{['Crea gruppo','Collega un dispositivo'].includes(label) && !lifetimeUnlocked ? ' 🔒' : ''}</span></button>)}
+                    <button type="button" onClick={() => { setMoreMenuOpen(false); if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50"><span className="text-lg">🚨</span><span>AREA51 · TOP SECRET{lifetimeUnlocked ? '' : ' 🔒'}</span></button>
                   </div>}
                 </div>
               </div>
             </div>
+            {lifetimeUnlocked ? (
+              <>
             <div className="flex shrink-0 items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-amber-200 bg-amber-50 px-2 py-1.5">
               <div className="min-w-0 flex-1 truncate text-[11px] text-amber-950">{activeConversation?.conversation_type === 'group' ? '🛡️ Chat di gruppo · ENIGMA individuale non disponibile nei gruppi' : enigmaActive ? '🔐 ENIGMA Beta attivo · cifratura ECDH/AES-GCM su questa chat' : myEnigmaConsent ? '🔐 Hai chiesto ENIGMA: in attesa del consenso dell’altra persona' : '🛡️ Chat normale · ENIGMA Beta è facoltativo e richiede il consenso di entrambi'}</div>
               {enigmaActive
@@ -945,12 +1498,19 @@ export default function RiverSpaceSignals() {
                 : <button type="button" disabled={enigmaBusy || !deviceInfo || activeConversation?.conversation_type === 'group'} onClick={enableEnigma} className="shrink-0 rounded-full bg-[#073b4c] px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50">{activeConversation?.conversation_type === 'group' ? 'ENIGMA solo chat dirette' : enigmaBusy ? 'Attendo…' : myEnigmaConsent ? 'Consenso inviato' : 'Attiva ENIGMA'}</button>}
             </div>
             <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 pb-2 text-[10px] leading-relaxed text-amber-950">ENIGMA è una beta non sottoposta ad audit indipendente: le chiavi sono conservate nel browser di ciascun dispositivo e non esiste ancora una verifica dell’impronta con il contatto. Non cancellare i dati del browser o disinstallare prima di aver protetto le chiavi.</p>
+              </>
+            ) : (
+              <div className="shrink-0 flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-3 py-2">
+                <div className="min-w-0"><div className="text-xs font-bold text-amber-950">🔒 ENIGMA · cifratura avanzata</div><div className="text-[10px] text-amber-900">Disponibile con la licenza a vita Signals.</div></div>
+                <button type="button" onClick={() => openLifetimeUpgrade('ENIGMA')} className="shrink-0 rounded-full bg-[#073b4c] px-3 py-2 text-[10px] font-bold text-white">Sblocca · 2 €</button>
+              </div>
+            )}
             <div className="flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-teal-100 bg-teal-50 px-1.5 py-1">
-              {[
+              {lifetimeUnlocked ? [
                 ["💸","Invia","send"],["💰","Richiedi","request"],["🎁","Dona","donate"],["🙏","Ricevi","receive_donation"]
-              ].map(([icon,label,action]) => <button key={action} type="button" onClick={() => setMoneyAction(action)} aria-label={({send:"Invia denaro",request:"Richiedi denaro",donate:"Fai una donazione",receive_donation:"Ricevi una donazione"})[action]} className="flex h-7 shrink-0 items-center gap-0.5 rounded-md bg-white px-1.5 text-[9px] font-semibold text-teal-900 shadow-sm">{icon} {label}</button>)}
+              ].map(([icon,label,action]) => <button key={action} type="button" onClick={() => setMoneyAction(action)} aria-label={({send:"Invia denaro",request:"Richiedi denaro",donate:"Fai una donazione",receive_donation:"Ricevi una donazione"})[action]} className="flex h-7 shrink-0 items-center gap-0.5 rounded-md bg-white px-1.5 text-[9px] font-semibold text-teal-900 shadow-sm">{icon} {label}</button>) : <button type="button" onClick={() => openLifetimeUpgrade('Richieste di denaro e donazioni in chat')} className="flex h-7 shrink-0 items-center gap-1 rounded-md bg-white px-2 text-[10px] font-semibold text-teal-900 shadow-sm">🔒 Invia / richiedi denaro · Premium</button>}
             </div>
-            {moneyAction && <div className="shrink-0 border-b border-amber-200 bg-amber-50 p-3">
+            {lifetimeUnlocked && moneyAction && <div className="shrink-0 border-b border-amber-200 bg-amber-50 p-3">
               <form onSubmit={sendMoneyIntent} className="mx-auto max-w-xl space-y-2">
                 <div className="flex items-center justify-between gap-2"><strong className="text-sm text-amber-950">{({send:"Invia denaro",request:"Richiedi denaro",donate:"Invia una donazione",receive_donation:"Richiedi una donazione"})[moneyAction]}</strong><button type="button" onClick={() => setMoneyAction("")} className="rounded-full px-2 text-lg text-slate-500" aria-label="Chiudi">×</button></div>
                 <div className="grid grid-cols-[110px_1fr] gap-2"><label className="text-xs font-semibold text-slate-700" htmlFor="signals-money-amount">Importo (€)</label><input id="signals-money-amount" type="number" min="0.01" max="10000" step="0.01" required value={moneyAmount} onChange={e => setMoneyAmount(e.target.value)} placeholder="10.00" className="rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm" /></div>
@@ -978,15 +1538,17 @@ export default function RiverSpaceSignals() {
             <form onSubmit={sendMessage} className="relative flex items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
               <button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
               {attachMenuOpen && <div className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
-                <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">🖼️ <span>Foto e immagini<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
-                <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">📄 <span>Documenti<input type="file" accept=".pdf,.txt,.doc,.docx,.xls,.xlsx" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
-                <button type="button" onClick={() => { setAttachMenuOpen(false); setStickerOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎨 Sticker</button>
+                <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">🖼️ <span>Foto e video<input type="file" accept="image/*,video/*" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
+                {lifetimeUnlocked ? <>
+                  <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">📄 <span>Documenti<input type="file" accept=".pdf,.txt,.doc,.docx,.xls,.xlsx" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
+                  <button type="button" onClick={() => { setAttachMenuOpen(false); setStickerOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎨 Sticker</button>
+                  <button type="button" onClick={() => { setAttachMenuOpen(false); sendLocation(); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">📍 Posizione GPS</button>
+                  <button type="button" onClick={() => startMediaRecording("audio")} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎙️ Registra vocale</button>
+                </> : <button type="button" onClick={() => { setAttachMenuOpen(false); openLifetimeUpgrade('Documenti, sticker, posizione e messaggi vocali'); }} className="rounded-xl bg-amber-50 p-3 text-left text-sm font-semibold text-amber-950">🔒 Altri allegati e strumenti · Premium</button>}
                 <button type="button" onClick={() => { setAttachMenuOpen(false); setEmojiOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">😊 Emoji</button>
-                <button type="button" onClick={() => { setAttachMenuOpen(false); sendLocation(); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">📍 Posizione GPS</button>
-                <button type="button" onClick={() => startMediaRecording("audio")} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎙️ Registra vocale</button>
                 <button type="button" onClick={() => startMediaRecording("video")} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎥 Registra video</button>
               </div>}
-              {stickerOpen && <div className="absolute bottom-16 left-2 z-20 grid w-[min(320px,calc(100vw-24px))] grid-cols-3 gap-2 rounded-2xl border bg-white p-3 shadow-xl"><div className="col-span-3 flex items-center justify-between text-sm font-semibold"><span>Sticker RiverSpace</span><button type="button" onClick={() => setStickerOpen(false)}>✕</button></div>{['🌊','🐠','🪷','💎','🚀','💚','🌟','🎁','🤗','❤️','🔥','👏','🥳','🦋','🐬'].map((x,i) => <button key={i} type="button" onClick={() => sendSticker(x)} className="grid aspect-square place-items-center rounded-xl bg-teal-50 text-5xl">{x}</button>)}</div>}
+              {stickerOpen && lifetimeUnlocked && <div className="absolute bottom-16 left-2 z-20 grid w-[min(320px,calc(100vw-24px))] grid-cols-3 gap-2 rounded-2xl border bg-white p-3 shadow-xl"><div className="col-span-3 flex items-center justify-between text-sm font-semibold"><span>Sticker RiverSpace</span><button type="button" onClick={() => setStickerOpen(false)}>✕</button></div>{['🌊','🐠','🪷','💎','🚀','💚','🌟','🎁','🤗','❤️','🔥','👏','🥳','🦋','🐬'].map((x,i) => <button key={i} type="button" onClick={() => sendSticker(x)} className="grid aspect-square place-items-center rounded-xl bg-teal-50 text-5xl">{x}</button>)}</div>}
               {emojiOpen && <div className="absolute bottom-16 left-3 z-10 grid max-h-64 grid-cols-5 gap-1 overflow-y-auto rounded-2xl border bg-white p-3 shadow-xl">{['😀','😃','😄','😁','😆','😅','😂','🤣','🥹','😊','😇','🙂','😉','😍','🥰','😘','😋','😎','🤩','🥳','🤗','🤔','🙄','😴','😭','😡','🤯','😱','😌','🤝','🙏','👏','👍','👎','👌','✌️','🤞','💪','👋','❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','💕','💞','💖','💘','💝','🔥','✨','⭐','🌟','🎉','🎊','🎁','🌈','☀️','🌙','🌊','🪷','🌺','🌸','🌻','🍀','🐠','🐬','🦋','🚀','💎','💬','📍','🎵'].map(x => <button key={x} type="button" onClick={() => addEmoji(x)} className="rounded-lg p-1.5 text-3xl hover:bg-slate-100">{x}</button>)}</div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
@@ -998,6 +1560,34 @@ export default function RiverSpaceSignals() {
           </div>}
         </div>
       </section>}
+
+      {incomingCall && <div className="fixed inset-0 z-[130] grid place-items-center bg-slate-950/80 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-incoming-call-title">
+        <section className="w-full max-w-sm rounded-3xl border border-teal-200 bg-white p-6 text-center shadow-2xl">
+          <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-teal-50 text-4xl">{incomingCall.kind === 'video' ? '🎥' : '📞'}</div>
+          <h2 id="signals-incoming-call-title" className="mt-4 text-xl font-black text-[#073b4c]">Chiamata in arrivo</h2>
+          <p className="mt-1 text-sm text-slate-600">{incomingCall.callerName} · {incomingCall.kind === 'video' ? 'Videochiamata' : 'Chiamata audio'}</p>
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <button type="button" onClick={rejectIncomingCall} className="rounded-xl bg-red-600 px-4 py-3 font-bold text-white">Rifiuta</button>
+            <button type="button" onClick={acceptIncomingCall} className="rounded-xl bg-emerald-600 px-4 py-3 font-bold text-white">Rispondi</button>
+          </div>
+        </section>
+      </div>}
+      {callInfo && <div className="fixed inset-0 z-[125] flex flex-col items-center justify-center bg-[#041d28] p-3 text-white" role="dialog" aria-modal="true" aria-label={callInfo.kind === 'video' ? 'Videochiamata RiverSignals' : 'Chiamata audio RiverSignals'}>
+        <div className="mb-3 text-center">
+          <div className="text-sm font-bold">{profiles.find(profile => profile.id === callInfo.peerId)?.display_name || 'Contatto RiverSpend'}</div>
+          <div className="mt-1 text-xs text-teal-200">{callStatus === 'outgoing' ? 'Chiamata in uscita…' : callStatus === 'connecting' ? 'Collegamento…' : callStatus === 'connected' ? 'Connesso' : callStatus === 'reconnecting' ? 'Riconnessione…' : callStatus === 'failed' ? 'Connessione non riuscita' : 'Chiamata in corso'}</div>
+        </div>
+        {callInfo.kind === 'video' ? <div className="relative flex max-h-[72dvh] w-full max-w-3xl items-center justify-center overflow-hidden rounded-2xl bg-black">
+          <video ref={remoteVideoRef} autoPlay playsInline className="max-h-[72dvh] w-full object-contain" />
+          <video ref={localVideoRef} autoPlay muted playsInline className="absolute bottom-3 right-3 max-h-36 w-28 rounded-xl border border-white/50 bg-slate-900 object-cover shadow-xl" />
+        </div> : <div className="grid h-48 w-48 place-items-center rounded-full bg-teal-900 text-7xl">🌊<audio ref={remoteAudioRef} autoPlay /> </div>}
+        {callError && <p role="alert" className="mt-3 max-w-lg rounded-xl bg-red-950 px-3 py-2 text-center text-xs text-red-100">{callError}</p>}
+        <div className="mt-6 flex items-center justify-center gap-3">
+          <button type="button" onClick={toggleCallMicrophone} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{micMuted ? '🎙️ Attiva microfono' : '🔇 Silenzia'}</button>
+          {callInfo.kind === 'video' && <button type="button" onClick={toggleCallCamera} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{cameraOff ? '📷 Attiva video' : '🚫 Spegni video'}</button>}
+          <button type="button" onClick={() => stopActiveCall(true)} className="rounded-full bg-red-600 px-5 py-3 text-sm font-black">☎ Termina</button>
+        </div>
+      </div>}
       {viewStatus && <div className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4" onClick={() => setViewStatus(null)}>
         <div className="relative flex max-h-[90dvh] w-full max-w-md flex-col items-center justify-center overflow-hidden rounded-2xl bg-slate-900 text-white" onClick={e => e.stopPropagation()}>
           <button type="button" onClick={() => setViewStatus(null)} className="absolute right-3 top-3 z-10 rounded-full bg-black/50 px-3 py-1 text-xl">×</button>
@@ -1009,7 +1599,7 @@ export default function RiverSpaceSignals() {
         </div>
       </div>}
       {user && <div className="fixed bottom-20 right-4 z-30 flex flex-col items-end gap-2">
-        {assistantOpen && <section className="flex max-h-[70dvh] w-[min(92vw,360px)] flex-col overflow-hidden rounded-2xl border border-amber-300/70 bg-white shadow-2xl">
+        {assistantOpen && lifetimeUnlocked && <section className="flex max-h-[70dvh] w-[min(92vw,360px)] flex-col overflow-hidden rounded-2xl border border-amber-300/70 bg-white shadow-2xl">
           <header className="flex items-center justify-between gap-2 bg-[#073b4c] px-3 py-3 text-white"><div><strong className="text-sm">RiverSSAI Base</strong><div className="text-[10px] text-teal-100">Assistente leggero integrato in Signals</div></div><button type="button" onClick={() => setAssistantOpen(false)} aria-label="Chiudi assistente" className="text-2xl">×</button></header>
           <div className="min-h-24 flex-1 space-y-2 overflow-y-auto bg-[#f4fafa] p-3">
             {!assistantMessages.length && <p className="rounded-xl bg-white p-3 text-xs leading-relaxed text-slate-600">Ciao! Sono RiverSSAI Base. Posso aiutarti a scrivere, tradurre o riassumere testi e a orientarti in Signals. Non posso amministrare RiverSpend né accedere alle tue chat private.</p>}
@@ -1023,9 +1613,9 @@ export default function RiverSpaceSignals() {
           </form>
           <div className="flex items-center justify-between px-3 pb-2 text-[10px] text-slate-500"><span>Versione Base · risposte AI reali se il provider è configurato</span><Link href="/river-ai" className="font-semibold text-teal-800 underline">RiverSSAI 10.0</Link></div>
         </section>}
-        <button type="button" onClick={() => setAssistantOpen(v => !v)} aria-label="Apri RiverSSAI Base" title="RiverSSAI Base" className="grid h-12 w-12 place-items-center rounded-full border-2 border-amber-300 bg-[#073b4c] text-2xl text-white shadow-xl">🤖</button>
+        <button type="button" onClick={() => { if (requireLifetimeUnlock('RiverSSAI dentro Signals')) setAssistantOpen(v => !v); }} aria-label="Apri RiverSSAI Base" title={lifetimeUnlocked ? 'RiverSSAI Base' : 'RiverSSAI Base · Premium'} className="grid h-12 w-12 place-items-center rounded-full border-2 border-amber-300 bg-[#073b4c] text-2xl text-white shadow-xl">{lifetimeUnlocked ? '🤖' : '🔒'}</button>
       </div>}
-      {groupManageOpen && activeConversation?.conversation_type === 'group' && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-manage-title">
+      {groupManageOpen && lifetimeUnlocked && activeConversation?.conversation_type === 'group' && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-manage-title">
         <section className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
           <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-manage-title" className="font-bold">Gestisci {activeConversation.group_name || 'gruppo'}</h2><button type="button" onClick={() => setGroupManageOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
           <div className="overflow-y-auto p-4 space-y-3">
@@ -1060,7 +1650,7 @@ export default function RiverSpaceSignals() {
           <footer className="flex justify-end border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupManageOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Chiudi</button></footer>
         </section>
       </div>}
-      {groupDialogOpen && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-title">
+      {groupDialogOpen && lifetimeUnlocked && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-title">
         <section className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
           <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-title" className="font-bold">Crea gruppo RiverSpace</h2><button type="button" onClick={() => setGroupDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
           <div className="space-y-3 overflow-y-auto p-4">
@@ -1078,6 +1668,29 @@ export default function RiverSpaceSignals() {
             <p className="text-xs text-slate-500">La ricerca mostra fino a 100 risultati per volta. Puoi cambiare ricerca e mantenere le selezioni; il provisioning non impone un limite numerico artificiale ai membri.</p>
           </div>
           <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : 'Crea gruppo'}</button></footer>
+        </section>
+      </div>}
+      {upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
+        <section className="w-full max-w-md rounded-3xl border border-amber-300 bg-white p-6 shadow-2xl">
+          <div className="text-4xl">🌊</div>
+          <h2 id="signals-upgrade-title" className="mt-2 text-2xl font-black text-[#073b4c]">Signals Premium · per sempre</h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">Il piano gratuito resta sempre disponibile: chat private uno-a-uno, testo, foto e video.</p>
+          <div className="mt-4 rounded-2xl bg-amber-50 p-4">
+            <div className="text-3xl font-black text-amber-950">2 € <span className="text-sm font-semibold">una volta sola</span></div>
+            <div className="mt-1 text-xs leading-relaxed text-amber-900">Sblocca a vita tutte le funzioni Premium: chat di gruppo e anonime, Morse, ENIGMA, Gift, invio e ricezione denaro tramite provider abilitati, River AI, giochi e nuove funzioni future. Nessun abbonamento e nessun rinnovo.</div>
+          </div>
+          <ul className="mt-4 space-y-1.5 text-sm text-slate-700">
+            <li>✓ Chat di gruppo e chat anonime, con controlli anti-abuso</li>
+            <li>✓ Stati, messaggi vocali, documenti, sticker e posizione</li>
+            <li>✓ Morse, ENIGMA, strumenti avanzati, AREA51 e River AI</li>
+            <li>✓ Gift, giochi e funzioni social Premium</li>
+            <li>✓ Invio e ricezione denaro tramite servizi di pagamento autorizzati</li>
+          </ul>
+          {upgradeMessage && <p role="status" className="mt-3 rounded-xl bg-slate-100 p-3 text-xs text-slate-700">{upgradeMessage}</p>}
+          {!paymentsAvailable && <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{paymentMessage || 'Il pagamento non è ancora attivato sul conto RiverSpend.'}</p>}
+          <button type="button" disabled={upgradeBusy || entitlementLoading || !paymentsAvailable} onClick={beginLifetimePurchase} className="mt-4 w-full rounded-xl bg-[#073b4c] px-4 py-3 font-black text-white disabled:opacity-50">{upgradeBusy ? 'Apro il pagamento…' : !paymentsAvailable ? 'Pagamento non ancora disponibile' : 'Sblocca Signals per 2 € con PayPal'}</button>
+          <p className="mt-2 text-center text-[10px] leading-relaxed text-slate-500">Licenza associata al tuo account RiverSpend, non al telefono. L’accesso Premium si attiva solo dopo la conferma del pagamento.</p>
+          <button type="button" onClick={() => setUpgradeOpen(false)} className="mt-3 w-full py-2 text-sm font-semibold text-slate-500">Continua con Signals gratis</button>
         </section>
       </div>}
       <footer className="hidden shrink-0 flex-wrap items-center justify-center gap-4 py-2 text-xs text-slate-500 md:flex"><span>RiverSpaceSignals · RiverSpend · Comunicazioni private</span><button type="button" onClick={() => window.dispatchEvent(new Event("riverspend:open-cookie-settings"))} className="underline underline-offset-2">Privacy e cookie</button><Link href="/" className="underline underline-offset-2">Torna al sito RiverSpend</Link></footer>
