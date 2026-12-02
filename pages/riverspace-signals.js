@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext } from '../lib/signals-enigma';
 
-export default function RiverSpaceSignals() {
+export default function RiverSpaceSingals() {
   const [user, setUser] = useState(null);
   const [email, setEmail] = useState('');
   const [profiles, setProfiles] = useState([]);
@@ -149,7 +149,7 @@ export default function RiverSpaceSignals() {
     }
     function installed() {
       setInstallPrompt(null);
-      setInstallMessage('RiverSpaceSignals è stata installata sul dispositivo.');
+      setInstallMessage('RiverSpaceSingals è stata installata sul dispositivo.');
     }
     window.addEventListener('beforeinstallprompt', beforeInstall);
     window.addEventListener('appinstalled', installed);
@@ -185,7 +185,7 @@ export default function RiverSpaceSignals() {
       try {
         setError('');
         await Promise.all([loadPeople(user.id), loadConversations(user.id), loadStatuses()]);
-      } catch (e) { if (alive) setError(e.message || 'Errore nel caricamento di Signals.'); }
+      } catch (e) { if (alive) setError(e.message || 'Errore nel caricamento di RiverSpaceSingals.'); }
     })();
     return () => { alive = false; };
   }, [user, loadPeople, loadConversations, loadStatuses]);
@@ -237,7 +237,7 @@ export default function RiverSpaceSignals() {
     });
     setBusy(false);
     if (e1) setError(e1.message);
-    else setNotice('Link di accesso inviato. Controlla la tua email e aprilo per entrare in Signals.');
+    else setNotice('Link di accesso inviato. Controlla la tua email e aprilo per entrare in RiverSpaceSingals.');
   }
 
   async function startChat(person) {
@@ -454,8 +454,8 @@ export default function RiverSpaceSignals() {
 
   return <>
     <Head>
-      <title>RiverSpaceSignals · RiverSpend</title>
-      <meta name="description" content="Messaggi privati RiverSpaceSignals" />
+      <title>RiverSpaceSingals · RiverSpend</title>
+      <meta name="description" content="Messaggi privati RiverSpaceSingals" />
       <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
       <meta name="theme-color" content="#063b4b" />
       <link rel="icon" href="/icons/riverspace-signals-app.jpg" type="image/jpeg" />
@@ -464,10 +464,10 @@ export default function RiverSpaceSignals() {
     <main translate="no" className="flex h-[100dvh] flex-col overflow-hidden bg-[#eaf7f7] text-slate-800">
       <header className="shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <img src="/icons/riverspace-signals-app.jpg" alt="RiverSpaceSignals" className="h-8 w-8 shrink-0 rounded-full bg-white p-1 md:h-10 md:w-10" />
-          <div className="min-w-0"><div className="truncate text-base font-bold tracking-wide md:text-lg">RiverSpaceSignals</div><div className="truncate text-[10px] text-teal-100 md:text-xs">YOUR SPACE · YOUR SIGNAL</div></div>
+          <img src="/icons/riverspace-signals-app.jpg" alt="RiverSpaceSingals" className="h-8 w-8 shrink-0 rounded-full bg-white p-1 md:h-10 md:w-10" />
+          <div className="min-w-0"><div className="truncate text-base font-bold tracking-wide md:text-lg">RiverSpaceSingals</div><div className="truncate text-[10px] text-teal-100 md:text-xs">YOUR SPACE · YOUR SIGNAL</div></div>
         </div>
-        <nav className="mt-2 flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-0.5 md:justify-end"><Link href="/riverworld-live" className="shrink-0 rounded-full bg-emerald-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-emerald-200">🌍 Mondo in diretta</Link><button type="button" onClick={installApp} className="shrink-0 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-amber-200">📲 Installa Signals</button><Link href="/" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">RiverSpendShop</Link><Link href="/riverspend-social-network" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">Comunità</Link></nav>
+        <nav className="mt-2 flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-0.5 md:justify-end"><Link href="/riverworld-live" className="shrink-0 rounded-full bg-emerald-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-emerald-200">🌍 Mondo in diretta</Link><button type="button" onClick={installApp} className="shrink-0 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-amber-200">📲 Installa RiverSpaceSingals</button><Link href="/" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">RiverSpendShop</Link><Link href="/riverspend-social-network" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">Comunità</Link></nav>
       </header>
 
       {installMessage && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-amber-100 px-4 py-3 text-sm text-amber-900">{installMessage}</div>}
@@ -476,7 +476,7 @@ export default function RiverSpaceSignals() {
 
       {!user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 shadow-lg">
         <div className="mb-5 text-center text-5xl">💬</div>
-        <h1 className="text-center text-2xl font-bold text-[#073b4c]">Entra in Signals</h1>
+        <h1 className="text-center text-2xl font-bold text-[#073b4c]">Entra in RiverSpaceSingals</h1>
         <p className="mt-2 text-center text-sm text-slate-600">Accedi con la tua email per inviare e ricevere messaggi privati.</p>
         <form onSubmit={sendLogin} className="mt-6 space-y-3">
           <label className="block text-sm font-semibold">La tua email</label>
@@ -616,7 +616,7 @@ export default function RiverSpaceSignals() {
           <p className="pb-3 text-xs text-white/60">{new Date(viewStatus.created_at).toLocaleString('it-IT')}</p>
         </div>
       </div>}
-      <footer className="hidden shrink-0 flex-wrap items-center justify-center gap-4 py-2 text-xs text-slate-500 md:flex"><span>RiverSpaceSignals · RiverSpend · Comunicazioni private</span><button type="button" onClick={() => window.dispatchEvent(new Event("riverspend:open-cookie-settings"))} className="underline underline-offset-2">Privacy e cookie</button><Link href="/" className="underline underline-offset-2">Torna al sito RiverSpend</Link></footer>
+      <footer className="hidden shrink-0 flex-wrap items-center justify-center gap-4 py-2 text-xs text-slate-500 md:flex"><span>RiverSpaceSingals · RiverSpend · Comunicazioni private</span><button type="button" onClick={() => window.dispatchEvent(new Event("riverspend:open-cookie-settings"))} className="underline underline-offset-2">Privacy e cookie</button><Link href="/" className="underline underline-offset-2">Torna al sito RiverSpend</Link></footer>
     </main>
   </>;
 }
