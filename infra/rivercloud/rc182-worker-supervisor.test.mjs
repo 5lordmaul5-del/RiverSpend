@@ -332,7 +332,7 @@ test("OIDC worker verifier accepts only signed tokens carrying an authorized wor
   assert.equal(identity.subject,"worker-oidc-1");
   assert.deepEqual(identity.roles,["worker"]);
   assert.equal(identity.actorRef,createHmac("sha256",secret)
-    .update("rivercloud-actor-v1\\0").update(issuer).update("\\0").update("worker-oidc-1").digest("hex"));
+    .update("rivercloud-actor-v1\0").update(issuer).update("\0").update("worker-oidc-1").digest("hex"));
   await assert.rejects(()=>verify(signedWorkerToken({
     privateKey,kid,issuer,audience,groups:["RiverCloudViewers"]
   })),/worker_identity_invalid/);
