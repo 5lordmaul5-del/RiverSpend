@@ -20,6 +20,12 @@ test("RC-35 API container uses an immutable Node base and a non-root entrypoint"
  for(const name of ["rc34-proxy-api.mjs","oidc-jwt.mjs","json-duplicate-keys.mjs","queue.mjs","engine.mjs","rc11-state.mjs","rc13-identity.mjs"]) assert.match(dockerfile,new RegExp(name));
 });
 
+test("RC-165 API image requires fixed Alpine OpenSSL package versions before dropping privileges",()=>{
+ const upgrade="RUN apk add --no-cache --upgrade 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'";
+ assert.ok(dockerfile.includes(upgrade),"API image must require fixed OpenSSL packages at build time");
+ assert.ok(dockerfile.indexOf(upgrade)<dockerfile.indexOf("USER node"),"OS package remediation must happen before the non-root runtime");
+});
+
 test("RC-35 API is reachable only through the internal path-mapped proxy",()=>{
  const proxy=block("oauth2-proxy"),api=block("rivercloud-api");
  assert.match(proxy,/OAUTH2_PROXY_UPSTREAMS:.*rivercloud-api:8788\/api\//);
@@ -51,16 +57,13 @@ test("RC-35 public and internal networks are separated",()=>{
  assert.match(compose,/rivercloud-public:\n\s+name: rivercloud-public/);
 });
 
-
 test("RC-54 proxy peer defaults and Compose override match the private API network",()=>{
  assert.ok(apiSource.includes('trustedProxyAddress = "172.31.250.3"'));
  assert.ok(apiSource.includes('RIVERCLOUD_TRUSTED_PROXY_IP || "172.31.250.3"'));
  assert.ok(compose.includes("RIVERCLOUD_TRUSTED_PROXY_IP: 172.31.250.3"));
 });
 
-
 test("RC-62 API image initializes the queue data volume with private permissions",()=>{assert.match(dockerfile,/RUN mkdir -p \/data && chown node:node \/data && chmod 700 \/data/);});
-
 
 test("RC-154 OAuth2 Proxy strips spoofable identity headers and forwards only its signed ID token",()=>{
  const proxy=block("oauth2-proxy");
@@ -72,13 +75,11 @@ test("RC-154 OAuth2 Proxy strips spoofable identity headers and forwards only it
  assert.ok(proxy.includes("OAUTH2_PROXY_TRUSTED_PROXY_IPS: 172.30.250.2/32"));
 });
 
-
 test("RC-155 OIDC nonce verification is explicitly enabled rather than skipped by OAuth2 Proxy defaults",()=>{
  const proxy=block("oauth2-proxy");
  assert.match(proxy,/OAUTH2_PROXY_INSECURE_OIDC_SKIP_NONCE: \"false\"/);
  assert.doesNotMatch(proxy,/OAUTH2_PROXY_INSECURE_OIDC_SKIP_NONCE: \"true\"/);
 });
-
 
 // RC-157: enforce browser transport downgrade protection on the HTTPS ingress.
 test("RC-157 Caddy ingress sets one-year HSTS without implicitly covering other subdomains",async()=>{
@@ -87,14 +88,12 @@ test("RC-157 Caddy ingress sets one-year HSTS without implicitly covering other 
  assert.doesNotMatch(caddyfile,/Strict-Transport-Security[^\n]*includeSubDomains/i);
 });
 
-
 test("RC-158 CI loopback smoke uses only a reserved test issuer",()=>{
  assert.match(workflow,/RIVERCLOUD_ACTOR_ISSUER=https:\/\/issuer\.example\.test/);
  assert.doesNotMatch(workflow,/RIVERCLOUD_ACTOR_ISSUER=https:\/\/issuer\.example\.com/);
 });
 
-
-// RC-159: browser cookie uses the __Host- prefix with Secure, Path=/ and no Domain.
+// RC-164: only the API container receives OIDC discovery/JWKS egress.
 test("RC-164 API alone receives issuer JWKS egress and ingress services do not",()=>{
  const api=block("rivercloud-api"),proxy=block("oauth2-proxy"),caddy=block("caddy"),demo=block("rivercloud-demo");
  assert.match(api,/rivercloud-oidc-egress:/);
