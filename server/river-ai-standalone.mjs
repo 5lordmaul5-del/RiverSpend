@@ -5,7 +5,7 @@ import path from "node:path";
 import pg from "pg";
 import { AGENTS_REGISTRY, AGENT_SQUADS, getAgentPrompt } from "../lib/riverSSAI/agentsRegistry.mjs";
 import { selectTeam } from "../lib/riverSSAI/router.mjs";
-import { callWithRescue } from "./river-ai-rescue-network.mjs";
+import { callWithRescue, hasConfiguredRescueProvider } from "./river-ai-rescue-network.mjs";
 
 const { Pool } = pg;
 const PORT = Number(process.env.PORT || 8787);
@@ -184,14 +184,16 @@ const server = http.createServer(async (req, res) => {
     } catch {
       modelStatus = "unreachable";
     }
-    const ready = database === "connected" && modelStatus === "available";
+    const rescueConfigured = hasConfiguredRescueProvider();
+    const ready = database === "connected" && (modelStatus === "available" || rescueConfigured);
     return send(res, ready ? 200 : 503, {
       ok: ready,
       service: "RiverSSAI Independent Core",
       database,
-      provider: "ollama",
+      provider: modelStatus === "available" ? "ollama" : (rescueConfigured ? "rescue-configured" : "ollama"),
       model: MODEL,
       modelStatus,
+      rescueProvidersConfigured: rescueConfigured,
       status: ready ? "ready" : "not-ready"
     });
   }
