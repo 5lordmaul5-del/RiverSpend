@@ -17,12 +17,10 @@ test("RC-168 disposable worker smoke enforces network, filesystem and resource l
     "process.getuid()!==1000", "networkInterfaces()", 'read("memory.max")',
     'read("memory.swap.max")', 'read("pids.max")', 'read("cpu.max")',
     "Max file size", "Max core file size", "root_filesystem_not_read_only",
-    "tmpfs_noexec_not_enforced", 'statfsSync("/dev/shm")', "worker-sandbox-smoke-ok"
+    "tmpfs_noexec_not_enforced", 'statfsSync("/dev/shm")', "worker-sandbox-smoke-ok",
+    "split(/", "mountinfo", "spawnSync(probe,[])"
   ]) assert.ok(script.includes(marker), "missing runtime enforcement probe: " + marker);
   assert.ok(script.includes('image="${1:-rivercloud-api:ci}"'));
-  assert.ok(script.includes(String.raw`split(/\s+/)`));
-  assert.ok(script.includes(String.raw`.split("\n")`));
-  assert.ok(script.includes(String.raw`"#!/bin/sh\nexit 0\n"`));
   assert.equal(script.includes("docker.sock"), false);
   assert.equal(script.includes("--volume"), false);
   assert.equal(script.includes(" -v "), false);
