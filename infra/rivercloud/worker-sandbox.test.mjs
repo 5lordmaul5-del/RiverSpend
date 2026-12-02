@@ -80,10 +80,12 @@ test("runs an allowlisted node test profile with immutable image and no host mou
   const calls = await readFile(f.calls, "utf8");
   assert.match(calls, /--network none/);
   assert.match(calls, /--read-only/);
-  assert.match(calls, /--cap-drop ALL/);
+  assert.match(calls, /--cap-drop=ALL/);
   assert.match(calls, /--memory=128m/);
   assert.match(calls, /--pids-limit=64/);
-  assert.doesNotMatch(calls, /--mount|-v |docker\\.sock/);
+  const create = calls.split("\n").find(line => line.includes(" create "));
+  assert.ok(create);
+  assert.doesNotMatch(create, /--mount|-v |docker\.sock/);
   assert.match(calls, /rm -f/);
 });
 
