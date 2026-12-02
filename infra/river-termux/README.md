@@ -44,8 +44,12 @@ cd "$HOME/RiverSpendLab"
 ./bin/riverctl task add --module market --title "Verificare catalogo" --priority 2
 ./bin/riverctl task list
 ./bin/riverctl task events
-./bin/riverctl task claim --worker "RiverCommander"
-./bin/riverctl task complete ID --note "Test conclusi"
+./bin/riverctl coordinator register --worker "RiverCommander" --module market
+./bin/riverctl coordinator claim --worker "RiverCommander" --module market
+./bin/riverctl coordinator heartbeat --worker "RiverCommander"
+./bin/riverctl coordinator complete ID --worker "RiverCommander" --result "Test conclusi"
+./bin/riverctl coordinator status
+./bin/riverctl coordinator reap
 ./bin/riverctl self-test
 ```
 
@@ -60,6 +64,17 @@ I comandi di inventario sono in sola lettura; i comandi `task` modificano esclus
 - I task sono descrizioni di lavoro, non shell command: Riverctl non esegue testo ricevuto dalla coda. La presa in carico non significa che un modulo abbia già eseguito il lavoro.
 - Il registro è intenzionalmente conservativo: una cartella presente non equivale a un modulo funzionante.
 
+## Coordinamento v0.4
+
+- Registro worker per modulo e capacità dichiarate.
+- Assegnazione esclusiva per modulo, con lease temporanea.
+- Heartbeat che rinnova la lease dei task assegnati al worker.
+- Completamento/fallimento consentito solo al worker proprietario e con lease valida.
+- Recupero delle lease scadute e massimo tentativi configurabile (default 3 nel comando).
+- Stato aggregato di task e worker.
+- Ledger e coordinator condividono lo stesso lock locale per evitare scritture concorrenti.
+- Il coordinator distribuisce pacchetti di lavoro e ne registra gli esiti; non esegue testo libero né comandi di sistema. I worker reali RiverCommander/RiverSSAI devono ancora essere collegati tramite adapter verificati.
+
 ## Cosa non fa ancora
 
-Non è ancora un orchestratore remoto e non esegue build, test applicativi, push, merge o deployment. Non sostituisce RiverCloud né provisiona un server. Queste capacità saranno aggiunte solo con controlli, autorizzazioni e test isolati. Il collaudo sul dispositivo Android reale è ancora necessario.
+Non è ancora un orchestratore remoto e non esegue build, test applicativi, push, merge o deployment. Non ci sono ancora adapter runtime collegati a RiverCommander o RiverSSAI. Non sostituisce RiverCloud né provisiona un server. Queste capacità saranno aggiunte solo con controlli, autorizzazioni e test isolati. Il collaudo sul dispositivo Android reale è ancora necessario.
