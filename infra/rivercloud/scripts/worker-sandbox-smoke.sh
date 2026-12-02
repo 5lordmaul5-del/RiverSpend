@@ -8,6 +8,7 @@ cleanup() {
 }
 trap cleanup EXIT HUP INT TERM
 
+# Keep Docker's built-in default seccomp profile; do not override it.
 timeout 15s docker run --rm --name "$name" \
   --network none \
   --ipc=private \
@@ -16,7 +17,6 @@ timeout 15s docker run --rm --name "$name" \
   --shm-size=16m \
   --cap-drop=ALL \
   --security-opt=no-new-privileges \
-  --security-opt=seccomp=default \
   --memory=128m \
   --memory-swap=128m \
   --cpus=0.25 \
