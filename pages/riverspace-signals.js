@@ -336,7 +336,16 @@ export default function RiverSpaceSignals() {
   }, [user, loadPeople, loadConversations, loadStatuses, refreshUnreadCounts]);
 
   useEffect(() => {
-    if (!active) { setMessages([]); setEnigmaConsents([]); return; }
+    // Clear the previous conversation immediately and invalidate any in-flight
+    // message load before subscribing to the newly selected conversation.
+    messagesRequestRef.current += 1;
+    setMessages([]);
+    setMediaUrls({});
+    Object.values(mediaUrlsRef.current).forEach(url => {
+      if (typeof url === 'string' && url.startsWith('blob:')) URL.revokeObjectURL(url);
+    });
+    mediaUrlsRef.current = {};
+    if (!active) { setEnigmaConsents([]); return; }
     supabase.from('rs_chat_enigma_consents').select('conversation_id,user_id,accepted_at,revoked_at').eq('conversation_id', active)
       .then(({ data, error: consentError }) => { if (consentError) setError(consentError.message); else setEnigmaConsents(data || []); });
     const consentChannel = supabase.channel('signals-enigma-consent-' + active)
