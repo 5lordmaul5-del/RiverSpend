@@ -9,6 +9,7 @@ const REQUIRED_GROUPS = new Set([
   "RiverCloudAuditors", "RiverCloudViewers"
 ]);
 const MAX_ENV_FILE_BYTES = 16_384;
+const MAX_ENV_KEYS = 128;
 const MAX_LIST_ITEMS = 20;
 const PLACEHOLDER = /^(?:CHANGE_ME|REPLACE_ME|YOUR_|<[^>]+>)/i;
 
@@ -35,9 +36,33 @@ function secretIs32ByteBase64(value) {
   catch { return false; }
 }
 
+
+function snapshotEnvData(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, errors: ["env_object_required"] };
+  try {
+    const proto = Object.getPrototypeOf(input);
+    if (proto !== Object.prototype && proto !== null) return { ok: false, errors: ["env_object_invalid"] };
+    const keys = Reflect.ownKeys(input);
+    if (keys.length > MAX_ENV_KEYS || keys.some(key => typeof key !== "string")) return { ok: false, errors: ["env_object_invalid"] };
+    const env = Object.create(null);
+    for (const key of keys) {
+      const descriptor = Object.getOwnPropertyDescriptor(input, key);
+      if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, "value") || typeof descriptor.value !== "string") {
+        return { ok: false, errors: ["env_object_invalid"] };
+      }
+      env[key] = descriptor.value;
+    }
+    return { ok: true, env };
+  } catch {
+    return { ok: false, errors: ["env_object_invalid"] };
+  }
+}
+
 export function validateRiverCloudOidcConfig(env) {
   const errors = [];
-  if (!env || typeof env !== "object" || Array.isArray(env)) return { ok: false, errors: ["env_object_required"] };
+  const snapshot = snapshotEnvData(env);
+  if (!snapshot.ok) return snapshot;
+  env = snapshot.env;
   const domain = env.RIVERCLOUD_DOMAIN;
   if (!validDnsName(domain)) errors.push("domain_invalid_or_placeholder");
 

@@ -40,6 +40,37 @@ test("rejects placeholder and malformed secrets, duplicate or broad group allowl
   assert.ok(validateRiverCloudOidcConfig({ ...fixture, RIVERCLOUD_OIDC_EMAIL_DOMAINS: "*" }).errors.includes("email_domains_invalid"));
 });
 
+
+test("RC-162 rejects accessors, hidden, symbol and non-data config entries without getter invocation", () => {
+  let calls = 0;
+  const hostile = { ...fixture };
+  Object.defineProperty(hostile, "RIVERCLOUD_DOMAIN", { enumerable: true, get() { calls++; return fixture.RIVERCLOUD_DOMAIN; } });
+  assert.equal(validateRiverCloudOidcConfig(hostile).errors[0], "env_object_invalid");
+  assert.equal(calls, 0);
+
+  const hidden = { ...fixture };
+  Object.defineProperty(hidden, "HIDDEN", { value: "x", enumerable: false });
+  assert.equal(validateRiverCloudOidcConfig(hidden).errors[0], "env_object_invalid");
+
+  const symbols = { ...fixture };
+  symbols[Symbol("hidden")] = "x";
+  assert.equal(validateRiverCloudOidcConfig(symbols).errors[0], "env_object_invalid");
+
+  const nonString = { ...fixture, EXTRA: 1 };
+  assert.equal(validateRiverCloudOidcConfig(nonString).errors[0], "env_object_invalid");
+
+  const inherited = Object.create({ EXTRA: "x" });
+  Object.assign(inherited, fixture);
+  assert.equal(validateRiverCloudOidcConfig(inherited).errors[0], "env_object_invalid");
+
+  const oversized = { ...fixture };
+  for (let i = 0; i < 120; i++) oversized["EXTRA_" + i] = "x";
+  assert.equal(validateRiverCloudOidcConfig(oversized).errors[0], "env_object_invalid");
+
+  const nullPrototype = Object.assign(Object.create(null), fixture);
+  assert.equal(validateRiverCloudOidcConfig(nullPrototype).ok, true);
+});
+
 test("strict env parser rejects duplicate keys, malformed lines and oversized files", () => {
   assert.equal(parseEnvText("A=1\nA=2").errors[0], "env_duplicate_key_A");
   assert.equal(parseEnvText("bad line").ok, false);
