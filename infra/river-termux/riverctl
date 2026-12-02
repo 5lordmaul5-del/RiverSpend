@@ -3,11 +3,12 @@ set -Eeuo pipefail
 
 VERSION="0.3.0"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-MODULE_REGISTRY="${RIVERCTL_MODULE_REGISTRY:-${SCRIPT_DIR}/modules.registry}"
-LEDGER_SCRIPT="${RIVERCTL_LEDGER_SCRIPT:-${SCRIPT_DIR}/task-ledger.py}"
-[[ -f "$LEDGER_SCRIPT" ]] || LEDGER_SCRIPT="${REPO}/infra/river-termux/task-ledger.py"
 WORKSPACE="${RIVERSPEND_HOME:-${HOME}/RiverSpendLab}"
 REPO="${RIVERSPEND_REPO:-${WORKSPACE}/RiverSpend}"
+MODULE_REGISTRY="${RIVERCTL_MODULE_REGISTRY:-${SCRIPT_DIR}/modules.registry}"
+[[ -f "$MODULE_REGISTRY" ]] || MODULE_REGISTRY="${REPO}/infra/river-termux/modules.registry"
+LEDGER_SCRIPT="${RIVERCTL_LEDGER_SCRIPT:-${SCRIPT_DIR}/task-ledger.py}"
+[[ -f "$LEDGER_SCRIPT" ]] || LEDGER_SCRIPT="${REPO}/infra/river-termux/task-ledger.py"
 
 redact() {
   sed -E \
@@ -36,6 +37,11 @@ Uso:
   riverctl modules
   riverctl check
   riverctl policy
+  riverctl task add --module MODULO --title "Titolo" [--priority 1-5]
+  riverctl task list
+  riverctl task claim --worker NOME [--module MODULO]
+  riverctl task complete ID [--note TESTO]
+  riverctl task fail ID [--note MOTIVO]
   riverctl self-test
 
 Comandi informativi e in sola lettura. Non esegue push, merge, deploy,
@@ -130,7 +136,13 @@ Le verifiche statiche non certificano la disponibilità runtime.
 POLICY
 }
 
-task_cmd() {\n  [[ -f "$LEDGER_SCRIPT" ]] || die "Motore task non trovato: $LEDGER_SCRIPT"\n  need python\n  python "$LEDGER_SCRIPT" "$@"\n}\n\nself_test() {
+task_cmd() {
+  [[ -f "$LEDGER_SCRIPT" ]] || die "Motore task non trovato: $LEDGER_SCRIPT"
+  need python
+  python "$LEDGER_SCRIPT" "$@"
+}
+
+self_test() {
   local tmp
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' RETURN
@@ -150,6 +162,7 @@ case "$cmd" in
   modules) modules ;;
   check) check ;;
   policy) policy ;;
+  task) task_cmd "$@" ;;
   self-test) self_test ;;
   *) usage >&2; die "Comando sconosciuto: $cmd" ;;
 esac
