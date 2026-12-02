@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { createSignalsAdminClient, getSignalsUser } from '../../../../lib/signals-lifetime-paypal';
+import { createSignalsAdminClient, getSignalsUser } from '../../../lib/signals-lifetime-paypal';
 
 function parseTurnUrls(value) {
   return String(value || '').split(',').map(url => url.trim()).filter(Boolean);
