@@ -16,7 +16,7 @@ import { validateWorkerJob } from "./worker-spec.mjs";
 const actorPseudonymSecret = "test-only-worker-pseudonym-key-32-bytes";
 const issuer = "https://issuer.example.test";
 const subject = "worker-1";
-const actorRef = createHmac("sha256",actorPseudonymSecret).update("rivercloud-actor-v1\\0").update(issuer).update("\\0").update(subject).digest("hex");
+const actorRef = createHmac("sha256",actorPseudonymSecret).update("rivercloud-actor-v1\0").update(issuer).update("\0").update(subject).digest("hex");
 const image = "sha256:" + "a".repeat(64);
 const imageId = "sha256:" + "a".repeat(64);
 const plan = Object.freeze({
