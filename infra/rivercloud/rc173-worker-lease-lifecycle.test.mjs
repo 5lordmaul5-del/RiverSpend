@@ -48,7 +48,7 @@ test("RC-173 valid lease moves prepared to running without executing commands",a
 test("RC-173 invalid token and wrong runner cannot start a lease",async()=>sandbox(async file=>{
   const claimed=await approvedJob(file);
   await assert.rejects(()=>markExecutionRunning({storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-a",lease:{...claimed.lease,token:"f".repeat(64)}}),/worker_lease_invalid/);
-  await assert.rejects(()=>markExecutionRunning({storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-b",lease:claimed.lease}),/worker_lease_state_mismatch/);
+  await assert.rejects(()=>markExecutionRunning({storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-b",lease:claimed.lease}),/invalid_worker_lease_proof/);
   const state=await readAtomicLifecycle(file);
   assert.equal(state.integrity.valid,true);
   assert.equal(state.jobs[0].state,"prepared");
