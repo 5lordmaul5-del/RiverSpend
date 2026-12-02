@@ -19,8 +19,10 @@ test("OIDC proxy is digest-pinned, internal and trusted only through Caddy",()=>
 test("OIDC upstream routes /api/ to API and fallback to demo",()=>{
  assert.match(proxyBlock,/OAUTH2_PROXY_UPSTREAMS:.*rivercloud-api:8788\/api\//);
  assert.match(proxyBlock,/rivercloud-demo:8080\//);
- assert.match(proxyBlock,/OAUTH2_PROXY_PASS_USER_HEADERS: "true"/);
- assert.match(proxyBlock,/OAUTH2_PROXY_SET_XAUTHREQUEST: "true"/);
+ assert.match(proxyBlock,/OAUTH2_PROXY_PASS_AUTHORIZATION_HEADER: "true"/);
+ assert.match(proxyBlock,/OAUTH2_PROXY_PASS_USER_HEADERS: "false"/);
+ assert.match(proxyBlock,/OAUTH2_PROXY_PASS_BASIC_AUTH: "false"/);
+ assert.match(proxyBlock,/OAUTH2_PROXY_SET_XAUTHREQUEST: "false"/);
 });
 test("OIDC example keeps secrets placeholders and role group allowlist",()=>{
  assert.match(env,/RIVERCLOUD_OIDC_CLIENT_SECRET=CHANGE_ME/);

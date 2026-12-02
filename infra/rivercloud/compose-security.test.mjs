@@ -29,6 +29,8 @@ test("API service is internal-only and has bounded runtime controls", () => {
   const api = block("rivercloud-api");
   assert.match(api, /dockerfile: infra\/rivercloud\/Dockerfile/);
   assert.match(api, /RIVERCLOUD_TRUSTED_PROXY_IP: 172\.31\.250\.3/);
+  assert.match(api, /RIVERCLOUD_OIDC_AUDIENCE: \$\{RIVERCLOUD_OIDC_CLIENT_ID\}/);
+  assert.match(api, /RIVERCLOUD_OIDC_GROUPS_CLAIM: \$\{RIVERCLOUD_OIDC_GROUPS_CLAIM\}/);
   assert.match(api, /RIVERCLOUD_QUEUE_DIR: \/data\/state\.json/);
   assert.match(api, /expose:\n\s+- ["']?8788/);
   assert.doesNotMatch(api, /^\s*ports:/m);
@@ -43,6 +45,11 @@ test("API network is isolated and only the proxy bridges both networks", () => {
   const proxy = block("oauth2-proxy");
   assert.match(proxy, /rivercloud-public:/);
   assert.match(proxy, /rivercloud-api:/);
+  assert.match(block("rivercloud-api"), /rivercloud-oidc-egress:/);
+  assert.match(compose, /rivercloud-oidc-egress:\n\s+name: rivercloud-oidc-egress/);
+  assert.doesNotMatch(proxy, /rivercloud-oidc-egress:/);
+  assert.doesNotMatch(block("caddy"), /rivercloud-oidc-egress:/);
+  assert.doesNotMatch(block("rivercloud-demo"), /rivercloud-oidc-egress:/);
   assert.match(block("caddy"), /rivercloud-public:/);
   assert.doesNotMatch(block("caddy"), /rivercloud-api:/);
   assert.match(block("rivercloud-demo"), /rivercloud-api:/);
@@ -74,6 +81,13 @@ test("API temporary filesystem is bounded, non-executable and owned by its runti
   const api = block("rivercloud-api");
   assert.match(api, /tmpfs:\n\s+- \/tmp:rw,noexec,nosuid,size=16m,mode=700,uid=1000,gid=1000/);
   assert.doesNotMatch(api, /tmpfs:\n\s+- \/tmp\s*$/m);
+});
+
+test("RC-164 API requires signed bearer tokens and never reads proxy identity headers", async () => {
+  const apiSource = await readFile(path.join(root, "rc34-proxy-api.mjs"), "utf8");
+  assert.match(apiSource, /rawHeaderCount\(req, "authorization"\)/);
+  assert.match(apiSource, /await verifyIdentityToken\(token\)/);
+  assert.doesNotMatch(apiSource, /actorFromHeaders\(/);
 });
 
 test("API Docker image copies every relative dependency imported by the entrypoint", async () => {

@@ -41,7 +41,10 @@ services:
       OAUTH2_PROXY_COOKIE_HTTPONLY: "true"
       OAUTH2_PROXY_COOKIE_SAMESITE: lax
       OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
-      OAUTH2_PROXY_PASS_USER_HEADERS: "true"
+      OAUTH2_PROXY_PASS_USER_HEADERS: "false"
+      OAUTH2_PROXY_PASS_BASIC_AUTH: "false"
+      OAUTH2_PROXY_SET_XAUTHREQUEST: "false"
+      OAUTH2_PROXY_PASS_AUTHORIZATION_HEADER: "true"
       OAUTH2_PROXY_SKIP_AUTH_STRIP_HEADERS: "true"
       OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
       OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
@@ -64,6 +67,8 @@ services:
       RIVERCLOUD_API_PORT: "8788"
       RIVERCLOUD_TRUSTED_PROXY_IP: 172.31.250.3
       RIVERCLOUD_ACTOR_ISSUER: ${RIVERCLOUD_OIDC_ISSUER_URL}
+      RIVERCLOUD_OIDC_AUDIENCE: ${RIVERCLOUD_OIDC_CLIENT_ID}
+      RIVERCLOUD_OIDC_GROUPS_CLAIM: ${RIVERCLOUD_OIDC_GROUPS_CLAIM}
       RIVERCLOUD_ACTOR_PSEUDONYM_SECRET: ${RIVERCLOUD_ACTOR_PSEUDONYM_SECRET}
       RIVERCLOUD_QUEUE_DIR: /data/state.json
     volumes:
@@ -73,6 +78,8 @@ services:
     networks:
       rivercloud-api:
         ipv4_address: 172.31.250.4
+      rivercloud-oidc-egress:
+        ipv4_address: 172.32.250.4
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=16m,mode=700,uid=1000,gid=1000
@@ -104,6 +111,11 @@ networks:
     ipam:
       config:
         - subnet: 172.31.250.0/24
+  rivercloud-oidc-egress:
+    name: rivercloud-oidc-egress
+    ipam:
+      config:
+        - subnet: 172.32.250.0/24
 volumes:
   caddy_data:
   caddy_config:

@@ -50,7 +50,7 @@ jobs:
           fi
       - name: Test disposable worker sandbox boundary
         run: sh infra/rivercloud/scripts/worker-sandbox-smoke.sh rivercloud-api:ci
-      - name: Run isolated container smoke test (loopback only)
+      - name: Run isolated container smoke test (loopback only, unauthenticated requests fail closed)
         run: |
           set -eu
           name="rivercloud-api-smoke-${GITHUB_RUN_ID}"
@@ -62,6 +62,8 @@ jobs:
             -e RIVERCLOUD_API_PORT=8788 \
             -e RIVERCLOUD_TRUSTED_PROXY_IP=127.0.0.1 \
             -e RIVERCLOUD_ACTOR_ISSUER=https://issuer.example.test \
+            -e RIVERCLOUD_OIDC_AUDIENCE=rivercloud-smoke-client \
+            -e RIVERCLOUD_OIDC_GROUPS_CLAIM=groups \
             -e RIVERCLOUD_ACTOR_PSEUDONYM_SECRET=rivercloud-smoke-actor-secret-32-bytes \
             -e RIVERCLOUD_QUEUE_DIR=/data/state.json \
             rivercloud-api:ci
@@ -70,18 +72,24 @@ jobs:
             docker rm -f "$name" >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
-          health=""
+          health_status=""
           for attempt in $(seq 1 30); do
-            health=$(curl -fsS --max-time 2 -H "X-Forwarded-User: smoke-operator" -H "X-Forwarded-Groups: RiverCloudOperators" http://127.0.0.1:8788/api/health 2>/dev/null) && break
+            health_status=$(curl -sS --max-time 2 -o /tmp/rivercloud-health.json -w '%{http_code}' http://127.0.0.1:8788/api/health 2>/dev/null || true)
+            [ "$health_status" = "401" ] && break
             sleep 1
           done
-          if [ -z "$health" ]; then
-            echo "API loopback health smoke failed"
+          if [ "$health_status" != "401" ]; then
+            echo "API must reject unauthenticated health requests with 401"
+            cat /tmp/rivercloud-health.json || true
             exit 1
           fi
-          node -e 'const h=JSON.parse(process.argv[1]);if(h.status!=="proxy_identity_api_prototype"||h.executionEnabled!==false)process.exit(1)' "$health"
-          jobs=$(curl -fsS --max-time 3 -H "X-Forwarded-User: smoke-operator" -H "X-Forwarded-Groups: RiverCloudOperators" http://127.0.0.1:8788/api/jobs)
-          node -e 'const j=JSON.parse(process.argv[1]);if(!Array.isArray(j.jobs)||j.jobs.length!==0)process.exit(1)' "$jobs"
+          node -e 'const h=JSON.parse(require("node:fs").readFileSync("/tmp/rivercloud-health.json","utf8"));if(h.error!=="identity_required")process.exit(1)'
+          jobs_status=$(curl -sS --max-time 3 -o /tmp/rivercloud-jobs.json -w '%{http_code}' http://127.0.0.1:8788/api/jobs 2>/dev/null || true)
+          if [ "$jobs_status" != "401" ]; then
+            echo "API must reject unauthenticated jobs requests with 401"
+            cat /tmp/rivercloud-jobs.json || true
+            exit 1
+          fi
       - name: Install pinned Trivy scanner
         uses: aquasecurity/setup-trivy@e07451d2e059ed86c2870430ea286b3a9e0bf241 # pinned installer
         with:

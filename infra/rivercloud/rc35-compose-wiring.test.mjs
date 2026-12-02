@@ -17,7 +17,7 @@ test("RC-35 API container uses an immutable Node base and a non-root entrypoint"
  assert.match(dockerfile,/USER node/);
  assert.match(dockerfile,/CMD \["node", "\/app\/infra\/rivercloud\/rc34-proxy-api\.mjs"\]/);
  assert.doesNotMatch(dockerfile,/COPY\s+\.\s+/);
- for(const name of ["rc34-proxy-api.mjs","json-duplicate-keys.mjs","queue.mjs","engine.mjs","rc11-state.mjs","rc13-identity.mjs"]) assert.match(dockerfile,new RegExp(name));
+ for(const name of ["rc34-proxy-api.mjs","oidc-jwt.mjs","json-duplicate-keys.mjs","queue.mjs","engine.mjs","rc11-state.mjs","rc13-identity.mjs"]) assert.match(dockerfile,new RegExp(name));
 });
 
 test("RC-35 API is reachable only through the internal path-mapped proxy",()=>{
@@ -28,6 +28,8 @@ test("RC-35 API is reachable only through the internal path-mapped proxy",()=>{
  assert.doesNotMatch(api,/ports:/);
  assert.match(api,/RIVERCLOUD_TRUSTED_PROXY_IP: 172\.31\.250\.3/);
  assert.match(api,/RIVERCLOUD_ACTOR_ISSUER: \$\{RIVERCLOUD_OIDC_ISSUER_URL\}/);
+ assert.match(api,/RIVERCLOUD_OIDC_AUDIENCE: \$\{RIVERCLOUD_OIDC_CLIENT_ID\}/);
+ assert.match(api,/RIVERCLOUD_OIDC_GROUPS_CLAIM: \$\{RIVERCLOUD_OIDC_GROUPS_CLAIM\}/);
  assert.match(api,/RIVERCLOUD_API_HOST: 0\.0\.0\.0/);
  assert.match(api,/RIVERCLOUD_API_PORT: "8788"/);
 });
@@ -60,12 +62,14 @@ test("RC-54 proxy peer defaults and Compose override match the private API netwo
 test("RC-62 API image initializes the queue data volume with private permissions",()=>{assert.match(dockerfile,/RUN mkdir -p \/data && chown node:node \/data && chmod 700 \/data/);});
 
 
-test("RC-154 OAuth2 Proxy explicitly strips inbound auth headers before forwarding its identity",()=>{
+test("RC-154 OAuth2 Proxy strips spoofable identity headers and forwards only its signed ID token",()=>{
  const proxy=block("oauth2-proxy");
  assert.match(proxy,/OAUTH2_PROXY_SKIP_AUTH_STRIP_HEADERS: "true"/);
- assert.match(proxy,/OAUTH2_PROXY_PASS_USER_HEADERS: "true"/);
+ assert.match(proxy,/OAUTH2_PROXY_PASS_AUTHORIZATION_HEADER: "true"/);
+ assert.match(proxy,/OAUTH2_PROXY_PASS_USER_HEADERS: "false"/);
+ assert.match(proxy,/OAUTH2_PROXY_PASS_BASIC_AUTH: "false"/);
+ assert.match(proxy,/OAUTH2_PROXY_SET_XAUTHREQUEST: "false"/);
  assert.ok(proxy.includes("OAUTH2_PROXY_TRUSTED_PROXY_IPS: 172.30.250.2/32"));
- assert.doesNotMatch(proxy,/OAUTH2_PROXY_SKIP_AUTH_STRIP_HEADERS: "false"/);
 });
 
 
@@ -91,6 +95,15 @@ test("RC-158 CI loopback smoke uses only a reserved test issuer",()=>{
 
 
 // RC-159: browser cookie uses the __Host- prefix with Secure, Path=/ and no Domain.
+test("RC-164 API alone receives issuer JWKS egress and ingress services do not",()=>{
+ const api=block("rivercloud-api"),proxy=block("oauth2-proxy"),caddy=block("caddy"),demo=block("rivercloud-demo");
+ assert.match(api,/rivercloud-oidc-egress:/);
+ assert.match(compose,/rivercloud-oidc-egress:\n\s+name: rivercloud-oidc-egress/);
+ assert.doesNotMatch(proxy,/rivercloud-oidc-egress:/);
+ assert.doesNotMatch(caddy,/rivercloud-oidc-egress:/);
+ assert.doesNotMatch(demo,/rivercloud-oidc-egress:/);
+});
+
 test("RC-159 OAuth2 Proxy session cookie is host-only and hardened",()=>{
  const proxy=block("oauth2-proxy");
  assert.match(proxy,/OAUTH2_PROXY_COOKIE_NAME: "__Host-rivercloud"/);

@@ -3,14 +3,14 @@ import { createHmac } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { queuePlan, listQueue, listRevocations, isActorRevoked, revokeActor, unrevokeActor } from "./queue.mjs";
-import { hasPermission } from "./rc13-identity.mjs";
+import { hasPermission, validateIdentityClaims } from "./rc13-identity.mjs";
+import { createOidcTokenVerifier } from "./oidc-jwt.mjs";
 import { rejectDuplicateObjectKeys } from "./json-duplicate-keys.mjs";
 import { validateGroupRoleMap } from "./rc34-group-role-map.mjs";
 
 const MAX_BODY = 8192;
 const MAX_GROUPS = 20;
 const MAX_GROUP_HEADER = 2048;
-const MAX_USER_LENGTH = 256;
 const MAX_GROUP_LENGTH = 128;
 const KNOWN_ROLES = new Set(["owner", "admin", "operator", "auditor", "viewer"]);
 const POLICY_ERRORS = new Set(["invalid_request", "project_not_allowlisted", "target_not_allowed", "immutable_commit_sha_required", "branch_not_allowlisted", "profile_not_allowed"]);
@@ -38,17 +38,56 @@ function rawHeaderCount(req, name) {
   return count;
 }
 
-function actorFromHeaders(req, groupRoleMap) {
-  if (rawHeaderCount(req, "x-forwarded-user") !== 1 || rawHeaderCount(req, "x-forwarded-groups") !== 1) return null;
-  const user = req.headers["x-forwarded-user"];
-  const rawGroups = req.headers["x-forwarded-groups"];
-  if (typeof user !== "string" || !user.trim() || user.length > MAX_USER_LENGTH || /[\r\n\0,]/.test(user)) return null;
-  if (typeof rawGroups !== "string" || !rawGroups.trim() || rawGroups.length > MAX_GROUP_HEADER || /[\r\n\0]/.test(rawGroups)) return null;
-  const groups = rawGroups.split(",").map(g => g.trim());
-  // Empty list members are malformed identity input; do not silently discard them.
-  if (!groups.length || groups.some(g => !g) || groups.length > MAX_GROUPS || new Set(groups).size !== groups.length || groups.some(g => g.length > MAX_GROUP_LENGTH || /[\r\n\0]/.test(g))) return null;
-  const roles = [...new Set(groups.map(g => groupRoleMap.get(g)).filter(Boolean))];
-  return { subject: user.trim(), roles, groups };
+function snapshotVerifiedClaims(input) {
+  try {
+    if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+    const proto = Object.getPrototypeOf(input);
+    if (proto !== Object.prototype && proto !== null) return null;
+    const keys = Reflect.ownKeys(input);
+    if (keys.length > 64 || keys.some(key => typeof key !== "string")) return null;
+    const out = Object.create(null);
+    for (const key of keys) {
+      const descriptor = Object.getOwnPropertyDescriptor(input, key);
+      if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, "value")) return null;
+      out[key] = descriptor.value;
+    }
+    return out;
+  } catch { return null; }
+}
+function snapshotGroups(input) {
+  try {
+    if (!Array.isArray(input) || input.length > MAX_GROUPS || Object.getPrototypeOf(input) !== Array.prototype ||
+        Object.getOwnPropertySymbols(input).length) return null;
+    const keys = Reflect.ownKeys(input);
+    if (keys.length !== input.length + 1 || !keys.includes("length")) return null;
+    const groups = [];
+    for (let index = 0; index < input.length; index++) {
+      const descriptor = Object.getOwnPropertyDescriptor(input, String(index));
+      if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, "value") ||
+          typeof descriptor.value !== "string" || !descriptor.value.trim() ||
+          descriptor.value.length > MAX_GROUP_LENGTH || /[\r\n\0,]/.test(descriptor.value)) return null;
+      groups.push(descriptor.value);
+    }
+    if (new Set(groups).size !== groups.length) return null;
+    return groups;
+  } catch { return null; }
+}
+function actorFromVerifiedClaims(input, groupRoleMap, groupsClaim, expectedIssuer, expectedAudience) {
+  const claims = snapshotVerifiedClaims(input);
+  if (!claims) return null;
+  const groups = snapshotGroups(claims[groupsClaim]);
+  if (!groups) return null;
+  const roles = [...new Set(groups.map(group => groupRoleMap.get(group)).filter(Boolean))];
+  const validated = validateIdentityClaims({
+    issuer: claims.iss,
+    subject: claims.sub,
+    audience: claims.aud,
+    issuedAt: Number.isSafeInteger(claims.iat) ? claims.iat * 1000 : NaN,
+    expiresAt: Number.isSafeInteger(claims.exp) ? claims.exp * 1000 : NaN,
+    roles: roles.length ? roles : ["viewer"]
+  }, { expectedIssuer, expectedAudience, verifyIssuer: () => true });
+  if (!validated.ok) return null;
+  return { ...validated.actor, roles, groups };
 }
 
 
@@ -127,6 +166,9 @@ export function createProxyApiServer({
   groupRoleMap = DEFAULT_GROUP_ROLE_MAP,
   actorPseudonymSecret = process.env.RIVERCLOUD_ACTOR_PSEUDONYM_SECRET || "",
   actorIssuer = process.env.RIVERCLOUD_ACTOR_ISSUER || "",
+  oidcAudience = process.env.RIVERCLOUD_OIDC_AUDIENCE || process.env.RIVERCLOUD_OIDC_CLIENT_ID || "",
+  groupsClaim = process.env.RIVERCLOUD_OIDC_GROUPS_CLAIM || "groups",
+  verifyIdentityToken,
   storeFile = path.resolve(process.env.RIVERCLOUD_QUEUE_DIR || "./queue-data/state.json")
 } = {}) {
   if (!["127.0.0.1", "::1", "0.0.0.0"].includes(host)) throw new Error("invalid_api_bind_host");
@@ -135,16 +177,27 @@ export function createProxyApiServer({
   if (typeof actorPseudonymSecret !== "string" || actorPseudonymSecret.length < 32 || actorPseudonymSecret.startsWith("CHANGE_ME")) throw new Error("actor_pseudonym_secret_required");
   const trustedActorIssuer = validateActorIssuer(actorIssuer);
   const rolesByGroup = validateGroupRoleMap(groupRoleMap);
+  if (typeof oidcAudience !== "string" || !oidcAudience.trim() || oidcAudience.length > 512) throw new Error("oidc_audience_required");
+  if (typeof groupsClaim !== "string" || !/^[A-Za-z0-9_.-]{1,128}$/.test(groupsClaim)) throw new Error("oidc_groups_claim_invalid");
+  if (typeof verifyIdentityToken !== "function") throw new Error("oidc_token_verifier_required");
 
   const server = http.createServer(async (req, res) => {
     try {
       if (normalizeAddress(req.socket.remoteAddress) !== normalizeAddress(trustedProxyAddress)) {
         return respond(res, 403, { error: "untrusted_proxy" });
       }
-      const actor = actorFromHeaders(req, rolesByGroup);
-      if (!actor) return respond(res, 401, { error: "identity_required" });
+      if (rawHeaderCount(req, "authorization") !== 1) return respond(res, 401, { error: "identity_required" });
+      const authorization = req.headers.authorization;
+      if (typeof authorization !== "string" || !authorization.startsWith("Bearer ")) return respond(res, 401, { error: "identity_required" });
+      const token = authorization.slice(7);
+      if (!token || token.length > 16_384 || /[\s,]/.test(token)) return respond(res, 401, { error: "identity_required" });
+      let verifiedClaims;
+      try { verifiedClaims = await verifyIdentityToken(token); }
+      catch { return respond(res, 401, { error: "identity_invalid" }); }
+      const actor = actorFromVerifiedClaims(verifiedClaims, rolesByGroup, groupsClaim, trustedActorIssuer, oidcAudience);
+      if (!actor) return respond(res, 401, { error: "identity_invalid" });
       if (!actor.roles.length) return respond(res, 403, { error: "role_not_mapped" });
-      const actorRef = createActorRef(trustedActorIssuer, actor.subject, actorPseudonymSecret);
+      const actorRef = createActorRef(actor.issuer, actor.subject, actorPseudonymSecret);
       if (await isActorRevoked(storeFile, actorRef)) return respond(res, 403, { error: "actor_revoked" });
 
       const url = new URL(req.url || "/", "http://rivercloud.internal");
@@ -209,7 +262,11 @@ export function createProxyApiServer({
 }
 
 export function startProxyApiServer(options = {}) {
-  const server = createProxyApiServer(options);
+  const actorIssuer = options.actorIssuer ?? process.env.RIVERCLOUD_ACTOR_ISSUER ?? "";
+  const oidcAudience = options.oidcAudience ?? process.env.RIVERCLOUD_OIDC_AUDIENCE ?? process.env.RIVERCLOUD_OIDC_CLIENT_ID ?? "";
+  const verifyIdentityToken = options.verifyIdentityToken ?? createOidcTokenVerifier({ issuer: actorIssuer, audience: oidcAudience });
+  const server = createProxyApiServer({ ...options, actorIssuer, oidcAudience,
+    groupsClaim: options.groupsClaim ?? process.env.RIVERCLOUD_OIDC_GROUPS_CLAIM ?? "groups", verifyIdentityToken });
   server.listen(options.port ?? 0, options.host ?? "127.0.0.1");
   return server;
 }

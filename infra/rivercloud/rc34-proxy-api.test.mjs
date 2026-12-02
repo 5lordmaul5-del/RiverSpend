@@ -1,19 +1,31 @@
 import test from "node:test";
-import { createHmac } from "node:crypto";
+import { createHmac, generateKeyPairSync, sign } from "node:crypto";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import net from "node:net";
 import { createProxyApiServer } from "./rc34-proxy-api.mjs";
+import { createOidcTokenVerifier, verifyOidcIdToken } from "./oidc-jwt.mjs";
 
 const basePlan = { projectId: "riverspend", branch: "main", target: "staging", commit: "b".repeat(40) };
 const groupRoleMap = { operator: "operator", viewer: "viewer", auditor: "auditor", admin: "admin" };
 const actorSecret = "test-actor-pseudonym-secret-32-bytes";
+const testIssuer = "https://issuer.example.test";
+const testAudience = "rivercloud-test-client";
+function makeTestToken(subject, groups, issuer = testIssuer) {
+  const now = Math.floor(Date.now() / 1000);
+  const claims = { iss: issuer, sub: subject, aud: testAudience, iat: now, exp: now + 300, groups: groups.split(",") };
+  return "test." + Buffer.from(JSON.stringify(claims)).toString("base64url");
+}
+async function verifyTestIdentityToken(token) {
+  if (typeof token !== "string" || !token.startsWith("test.")) throw new Error("invalid_test_token");
+  return JSON.parse(Buffer.from(token.slice(5), "base64url").toString("utf8"));
+}
 
 async function withServer(options, run) {
   const root = await mkdtemp(path.join(os.tmpdir(), "rc34-"));
-  const server = createProxyApiServer({ actorPseudonymSecret: actorSecret, actorIssuer: "https://issuer.example.test", storeFile: path.join(root, "state.json"), ...options });
+  const server = createProxyApiServer({ actorPseudonymSecret: actorSecret, actorIssuer: testIssuer, oidcAudience: testAudience, groupsClaim: "groups", verifyIdentityToken: verifyTestIdentityToken, storeFile: path.join(root, "state.json"), ...options });
   try {
     await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, options.host || "127.0.0.1", resolve); });
     const url = "http://127.0.0.1:" + server.address().port;
@@ -25,7 +37,7 @@ async function withServer(options, run) {
   }
 }
 
-const headers = (user, groups) => ({ "x-forwarded-user": user, "x-forwarded-groups": groups });
+const headers = (user, groups, issuer = testIssuer) => ({ authorization: "Bearer " + makeTestToken(user, groups, issuer), "x-forwarded-user": user, "x-forwarded-groups": groups });
 
 function rawRequest(port, request) {
   return new Promise((resolve, reject) => {
@@ -157,30 +169,30 @@ test("RC-54 standalone API default rejects a local caller outside the private pr
 test("RC-137 rejects missing, short and placeholder actor pseudonym secrets",()=>{assert.throws(()=>createProxyApiServer({actorIssuer:"https://issuer.example.test",actorPseudonymSecret:"short"}),/actor_pseudonym_secret_required/);assert.throws(()=>createProxyApiServer({actorIssuer:"https://issuer.example.test",actorPseudonymSecret:"CHANGE_ME_generate_32_bytes_base64"}),/actor_pseudonym_secret_required/);});
 
 
-test("RC-147 rejects duplicate or comma-joined forwarded identity headers", async () => {
+test("RC-147 API identity comes only from the bearer token, not spoofed or duplicate forwarded headers", async () => {
   await withServer({ trustedProxyAddress: "127.0.0.1", groupRoleMap }, async url => {
     const port = new URL(url).port;
-    const duplicateUser = "GET /api/health HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-User: operator-1\r\nX-Forwarded-User: operator-2\r\nX-Forwarded-Groups: operator\r\nConnection: close\r\n\r\n";
-    const duplicateGroups = "GET /api/health HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-User: operator-1\r\nX-Forwarded-Groups: RiverCloudOperators\r\nX-Forwarded-Groups: admin\r\nConnection: close\r\n\r\n";
-    const joinedUser = "GET /api/health HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-User: operator-1,operator-2\r\nX-Forwarded-Groups: RiverCloudOperators\r\nConnection: close\r\n\r\n";
-    for (const request of [duplicateUser, duplicateGroups, joinedUser]) {
-      const response = await rawRequest(port, request);
-      assert.match(response.split("\r\n")[0], / 401 /);
-    }
+    const token = makeTestToken("operator-1", "operator");
+    const requests = [
+      "GET /api/health HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + token + "\r\nX-Forwarded-User: operator-1\r\nX-Forwarded-User: attacker\r\nX-Forwarded-Groups: admin\r\nConnection: close\r\n\r\n",
+      "GET /api/health HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + token + "\r\nX-Forwarded-User: attacker\r\nX-Forwarded-Groups: RiverCloudOperators\r\nX-Forwarded-Groups: RiverCloudAdmins\r\nConnection: close\r\n\r\n",
+      "GET /api/health HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + token + "\r\nX-Forwarded-User: attacker,operator-1\r\nX-Forwarded-Groups: RiverCloudAdmins\r\nConnection: close\r\n\r\n"
+    ];
+    for (const request of requests) assert.match((await rawRequest(port, request)).split("\r\n")[0], / 200 /);
     const jobs = await fetch(url + "/api/jobs", { headers: headers("operator-1", "operator") });
     assert.deepEqual((await jobs.json()).jobs, []);
   });
 });
 
 
-test("RC-153 rejects empty forwarded group-list members without queueing", async () => {
+test("RC-153 malformed forwarded group headers cannot override verified token groups", async () => {
   await withServer({ trustedProxyAddress: "127.0.0.1", groupRoleMap }, async url => {
     const port = new URL(url).port;
-    const malformedGroups = ["operator,,admin", ",operator", "operator,"];
-    for (const groups of malformedGroups) {
-      const request = "GET /api/health HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-User: operator-1\r\nX-Forwarded-Groups: " + groups + "\r\nConnection: close\r\n\r\n";
-      const response = await rawRequest(port, request);
-      assert.match(response.split("\r\n")[0], / 401 /);
+    const token = makeTestToken("operator-1", "operator");
+    for (const groups of ["operator,,admin", ",operator", "operator,"]) {
+      const request = "GET /api/health HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + token +
+        "\r\nX-Forwarded-User: attacker\r\nX-Forwarded-Groups: " + groups + "\r\nConnection: close\r\n\r\n";
+      assert.match((await rawRequest(port, request)).split("\r\n")[0], / 200 /);
     }
     const jobs = await fetch(url + "/api/jobs", { headers: headers("operator-1", "operator") });
     assert.deepEqual((await jobs.json()).jobs, []);
@@ -193,7 +205,7 @@ test("RC-151 admin actor revocation persists across API restart and can be lifte
   const targetRef = createHmac("sha256", actorSecret).update("rivercloud-actor-v1\0").update("https://issuer.example.test").update("\0").update("operator-2").digest("hex");
   const adminHeaders = headers("admin-1", "admin"), targetHeaders = headers("operator-2", "operator");
   const openServer = async () => {
-    const server = createProxyApiServer({ trustedProxyAddress: "127.0.0.1", groupRoleMap, actorPseudonymSecret: actorSecret, actorIssuer: "https://issuer.example.test", storeFile });
+    const server = createProxyApiServer({ trustedProxyAddress: "127.0.0.1", groupRoleMap, actorPseudonymSecret: actorSecret, actorIssuer: testIssuer, oidcAudience: testAudience, groupsClaim: "groups", verifyIdentityToken: verifyTestIdentityToken, storeFile });
     await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
     return { server, url: "http://127.0.0.1:" + server.address().port };
   };
@@ -235,7 +247,7 @@ test("RC-152 rejects duplicate media type and ambiguous request framing before q
     const port = new URL(url).port;
     const body = JSON.stringify(basePlan);
     const length = Buffer.byteLength(body);
-    const prefix = "POST /api/plan HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-User: operator-1\r\nX-Forwarded-Groups: operator\r\n";
+    const prefix = "POST /api/plan HTTP/1.1\\r\\nHost: localhost\\r\\nAuthorization: Bearer " + makeTestToken("operator-1", "operator") + "\\r\\nX-Forwarded-User: operator-1\\r\\nX-Forwarded-Groups: operator\\r\\n";
     const duplicateContentType = prefix + "Content-Type: application/json\r\nContent-Type: text/plain\r\nContent-Length: " + length + "\r\nConnection: close\r\n\r\n" + body;
     const duplicateContentLength = prefix + "Content-Type: application/json\r\nContent-Length: " + length + "\r\nContent-Length: " + length + "\r\nConnection: close\r\n\r\n" + body;
     const contentLengthAndTransferEncoding = prefix + "Content-Type: application/json\r\nContent-Length: " + length + "\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n" + length.toString(16) + "\r\n" + body + "\r\n0\r\n\r\n";
@@ -262,7 +274,7 @@ test("RC-158 actor pseudonyms are scoped to a validated HTTPS issuer", async () 
   async function submitForIssuer(actorIssuer, commit) {
     let ref;
     await withServer({ actorIssuer, trustedProxyAddress: "127.0.0.1", groupRoleMap }, async url => {
-      const response = await fetch(url + "/api/plan", { method: "POST", headers: { ...headers("same-subject", "operator"), "content-type": "application/json" }, body: JSON.stringify({ ...basePlan, commit }) });
+      const response = await fetch(url + "/api/plan", { method: "POST", headers: { ...headers("same-subject", "operator", actorIssuer), "content-type": "application/json" }, body: JSON.stringify({ ...basePlan, commit }) });
       assert.equal(response.status, 202);
       ref = (await response.json()).job.actorRef;
     });
@@ -284,4 +296,119 @@ test("RC-160 API rejects group-role accessors without evaluating them",()=>{
  Object.defineProperty(hostile,"operator",{enumerable:true,get(){getterCalls++;return "operator";}});
  assert.throws(()=>createProxyApiServer({actorPseudonymSecret:actorSecret,actorIssuer:"https://issuer.example.test",groupRoleMap:hostile}),/invalid_group_role_map/);
  assert.equal(getterCalls,0);
+});
+
+
+const oidcTestIssuer = "https://issuer.example.test";
+const oidcTestAudience = "rivercloud-jwt-tests";
+const oidcTestNow = Date.now();
+const oidcTestSeconds = Math.floor(oidcTestNow / 1000);
+const oidcTestKeys = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const oidcTestJwk = { ...oidcTestKeys.publicKey.export({ format: "jwk" }), kid: "rivercloud-test-kid", use: "sig", alg: "RS256" };
+const oidcTestJwks = { keys: [oidcTestJwk] };
+function makeSignedOidcToken(claimOverrides = {}, headerOverrides = {}) {
+  const header = Buffer.from(JSON.stringify({ alg: "RS256", kid: oidcTestJwk.kid, typ: "JWT", ...headerOverrides })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({
+    iss: oidcTestIssuer, sub: "operator-1", aud: oidcTestAudience, iat: oidcTestSeconds,
+    exp: oidcTestSeconds + 300, groups: ["RiverCloudOperators"], ...claimOverrides
+  })).toString("base64url");
+  const input = header + "." + payload;
+  return input + "." + sign("RSA-SHA256", Buffer.from(input), oidcTestKeys.privateKey).toString("base64url");
+}
+function oidcMockFetch(metadataOverrides = {}, jwks = oidcTestJwks) {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, options });
+    if (options.redirect !== "error") throw new Error("redirects must be disabled");
+    if (url === oidcTestIssuer + "/.well-known/openid-configuration") return new Response(JSON.stringify({
+      issuer: oidcTestIssuer, jwks_uri: oidcTestIssuer + "/jwks", ...metadataOverrides
+    }), { status: 200 });
+    if (url === oidcTestIssuer + "/jwks") return new Response(JSON.stringify(jwks), { status: 200 });
+    throw new Error("unexpected OIDC URL");
+  };
+  return { calls, fetchImpl };
+}
+
+test("RC-164 RS256 verifier validates signature, issuer, audience, subject and temporal claims", () => {
+  const claims = verifyOidcIdToken(makeSignedOidcToken(), {
+    issuer: oidcTestIssuer, audience: oidcTestAudience, jwks: oidcTestJwks, now: oidcTestNow
+  });
+  assert.equal(claims.sub, "operator-1");
+  assert.deepEqual(claims.groups, ["RiverCloudOperators"]);
+});
+
+test("RC-164 rejects tampered signatures, wrong issuer/audience, expiry and future issue time", () => {
+  const token = makeSignedOidcToken();
+  const parts = token.split(".");
+  const tampered = parts[0] + "." + parts[1] + "." + (parts[2][0] === "A" ? "B" : "A") + parts[2].slice(1);
+  const options = { issuer: oidcTestIssuer, audience: oidcTestAudience, jwks: oidcTestJwks, now: oidcTestNow };
+  assert.throws(() => verifyOidcIdToken(tampered, options), /oidc_signature_invalid/);
+  assert.throws(() => verifyOidcIdToken(makeSignedOidcToken({ iss: "https://other.example.test" }), options), /oidc_subject_or_issuer_invalid/);
+  assert.throws(() => verifyOidcIdToken(makeSignedOidcToken({ aud: "other-client" }), options), /oidc_audience_mismatch/);
+  assert.throws(() => verifyOidcIdToken(makeSignedOidcToken({ exp: oidcTestSeconds - 60 }), options), /oidc_time_window_invalid/);
+  assert.throws(() => verifyOidcIdToken(makeSignedOidcToken({ iat: oidcTestSeconds + 600 }), options), /oidc_time_window_invalid/);
+});
+
+test("RC-164 rejects unsigned, alternate-algorithm, key-URL and duplicate-claim JWTs", () => {
+  const options = { issuer: oidcTestIssuer, audience: oidcTestAudience, jwks: oidcTestJwks, now: oidcTestNow };
+  assert.throws(() => verifyOidcIdToken(makeSignedOidcToken({}, { alg: "none" }), options), /oidc_algorithm_unsupported/);
+  assert.throws(() => verifyOidcIdToken(makeSignedOidcToken({}, { jku: oidcTestIssuer + "/attacker-jwks" }), options), /oidc_header_invalid/);
+  assert.throws(() => verifyOidcIdToken(makeSignedOidcToken({}, { kid: "unknown-kid" }), options), /oidc_signing_key_unknown/);
+  const h = Buffer.from('{"alg":"RS256","kid":"rivercloud-test-kid","typ":"JWT"}').toString("base64url");
+  const p = Buffer.from('{"iss":"one","iss":"two"}').toString("base64url");
+  assert.throws(() => verifyOidcIdToken(h + "." + p + ".AA", options), /oidc_claims_invalid/);
+  assert.throws(() => verifyOidcIdToken("x".repeat(16385), options), /oidc_token_size_invalid/);
+});
+
+test("RC-164 JWKS resolver caches same-origin discovery and rejects issuer or JWKS-origin mismatch", async () => {
+  const mock = oidcMockFetch();
+  const verify = createOidcTokenVerifier({ issuer: oidcTestIssuer, audience: oidcTestAudience, fetchImpl: mock.fetchImpl, now: () => oidcTestNow });
+  assert.equal((await verify(makeSignedOidcToken())).sub, "operator-1");
+  assert.equal((await verify(makeSignedOidcToken({ sub: "operator-2" }))).sub, "operator-2");
+  assert.equal(mock.calls.length, 2);
+  assert.equal(mock.calls[0].options.redirect, "error");
+
+  const wrongIssuer = oidcMockFetch({ issuer: "https://attacker.example.test" });
+  const verifyWrong = createOidcTokenVerifier({ issuer: oidcTestIssuer, audience: oidcTestAudience, fetchImpl: wrongIssuer.fetchImpl, now: () => oidcTestNow });
+  await assert.rejects(verifyWrong(makeSignedOidcToken()), /oidc_discovery_mismatch/);
+  const crossOrigin = oidcMockFetch({ jwks_uri: "https://attacker.example.test/jwks" });
+  const verifyCrossOrigin = createOidcTokenVerifier({ issuer: oidcTestIssuer, audience: oidcTestAudience, fetchImpl: crossOrigin.fetchImpl, now: () => oidcTestNow });
+  await assert.rejects(verifyCrossOrigin(makeSignedOidcToken()), /oidc_jwks_uri_invalid/);
+});
+
+test("RC-164 API routes bind role and actor attribution to the verified ID token, not forwarded headers", async () => {
+  const issuer = oidcTestIssuer, audience = "rivercloud-api-client";
+  const fetchImpl = oidcMockFetch();
+  const verifyIdentityToken = createOidcTokenVerifier({ issuer, audience: oidcTestAudience, fetchImpl: fetchImpl.fetchImpl, now: () => oidcTestNow });
+  const token = makeSignedOidcToken({ aud: oidcTestAudience });
+  const root = await mkdtemp(path.join(os.tmpdir(), "rc164-real-jwt-route-"));
+  const server = createProxyApiServer({
+    trustedProxyAddress: "127.0.0.1",
+    groupRoleMap: { RiverCloudOperators: "operator", RiverCloudAdmins: "admin" },
+    actorPseudonymSecret: actorSecret,
+    actorIssuer: issuer,
+    oidcAudience: oidcTestAudience,
+    groupsClaim: "groups",
+    verifyIdentityToken,
+    storeFile: path.join(root, "state.json")
+  });
+  try {
+    await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
+    const url = "http://127.0.0.1:" + server.address().port;
+    const requestHeaders = { authorization: "Bearer " + token, "x-forwarded-user": "attacker-admin", "x-forwarded-groups": "RiverCloudAdmins" };
+    assert.equal((await fetch(url + "/api/health", { headers: requestHeaders })).status, 200);
+    assert.equal((await fetch(url + "/api/actors/revocations", { headers: requestHeaders })).status, 403);
+    const plan = await fetch(url + "/api/plan", {
+      method: "POST", headers: { ...requestHeaders, "content-type": "application/json" },
+      body: JSON.stringify({ ...basePlan, commit: "e".repeat(40) })
+    });
+    assert.equal(plan.status, 202);
+    const job = (await plan.json()).job;
+    assert.deepEqual(job.actorRoles, ["operator"]);
+    assert.equal(job.actorRef, createHmac("sha256", actorSecret).update("rivercloud-actor-v1\\0").update(issuer).update("\\0").update("operator-1").digest("hex"));
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise(resolve => server.close(resolve));
+    await rm(root, { recursive: true, force: true });
+  }
 });
