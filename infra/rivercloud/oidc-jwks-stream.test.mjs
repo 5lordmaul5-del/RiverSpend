@@ -57,6 +57,7 @@ function streamResponse(chunks, { contentLength, track = {} } = {}) {
     redirected: false,
     headers,
     body,
+    track,
     text() {
       track.textCalled = true;
       throw new Error("response.text() must not be used for bounded metadata");
@@ -108,7 +109,7 @@ test("RC-166 rejects oversized declared Content-Length before consuming JWKS", a
   assert.equal(track.cancelled, true);
 });
 
-test("RC-166 enforces the streamed byte ceiling even when Content-Length is missing or false", async () => {
+test("RC-166 enforces the streamed byte ceiling even when Content-Length is smaller than the body", async () => {
   const discoveryBytesValue = discoveryBytes();
   const discovery = streamResponse(chunksOf(discoveryBytesValue, 64), { contentLength: discoveryBytesValue.length });
   const track = {};
