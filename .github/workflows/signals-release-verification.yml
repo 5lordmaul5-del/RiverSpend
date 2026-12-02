@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - name: Verify Signals app entrypoints and PWA assets
         run: |
           grep -Fq 'href="/riverspace-signals?install=1"' pages/index.js
