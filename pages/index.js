@@ -130,27 +130,57 @@ export default function Home() {
     };
   }, []);
 
-  // Scorrimento automatico del carosello dei banner RiverSpend (RSForce, RSPark e sezioni collegate).
-  // Non si arresta al tocco o al passaggio del puntatore: i link restano normalmente cliccabili.
+  // Carosello RiverSpend: sospende solo mentre la pagina è nascosta o l'utente interagisce.
+  // Al ritorno dal dettaglio riaggancia il frame loop senza lasciare il carosello congelato.
   useEffect(() => {
     const track = document.querySelector('.rs-apps-grid');
     if (!track || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     let frame = 0;
     let previous = 0;
-    const pixelsPerSecond = 44;
-    const move = (now) => {
+    let paused = document.hidden;
+    const speed = 34;
+    const stop = () => { if (frame) window.cancelAnimationFrame(frame); frame = 0; previous = 0; };
+    const tick = (now) => {
+      if (paused || document.hidden) { stop(); return; }
       if (previous) {
         const maxScroll = track.scrollWidth - track.clientWidth;
         if (maxScroll > 2) {
-          track.scrollLeft += ((now - previous) / 1000) * pixelsPerSecond;
+          const delta = Math.min(50, now - previous);
+          track.scrollLeft += (delta / 1000) * speed;
           if (track.scrollLeft >= maxScroll - 1) track.scrollLeft = 0;
         }
       }
       previous = now;
-      frame = window.requestAnimationFrame(move);
+      frame = window.requestAnimationFrame(tick);
     };
-    frame = window.requestAnimationFrame(move);
-    return () => window.cancelAnimationFrame(frame);
+    const start = () => { paused = false; if (!frame && !document.hidden) frame = window.requestAnimationFrame(tick); };
+    const onVisibility = () => { if (document.hidden) { paused = true; stop(); } else start(); };
+    const onPageShow = () => start();
+    const onPageHide = () => { paused = true; stop(); };
+    const onInteractionStart = () => { paused = true; stop(); };
+    const onInteractionEnd = () => start();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('pagehide', onPageHide);
+    track.addEventListener('pointerdown', onInteractionStart, { passive: true });
+    track.addEventListener('pointerup', onInteractionEnd, { passive: true });
+    track.addEventListener('pointercancel', onInteractionEnd, { passive: true });
+    track.addEventListener('touchstart', onInteractionStart, { passive: true });
+    track.addEventListener('touchend', onInteractionEnd, { passive: true });
+    track.addEventListener('touchcancel', onInteractionEnd, { passive: true });
+    start();
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('pagehide', onPageHide);
+      track.removeEventListener('pointerdown', onInteractionStart);
+      track.removeEventListener('pointerup', onInteractionEnd);
+      track.removeEventListener('pointercancel', onInteractionEnd);
+      track.removeEventListener('touchstart', onInteractionStart);
+      track.removeEventListener('touchend', onInteractionEnd);
+      track.removeEventListener('touchcancel', onInteractionEnd);
+    };
   }, []);
 
   const [prodotti, setProdotti] = useState([]);
@@ -2613,6 +2643,47 @@ export default function Home() {
           flex-shrink:0; width:76px !important; height:76px !important;
           min-width:76px !important; min-height:76px !important;
           max-width:76px !important; max-height:76px !important;
+        }
+        
+        /* Fix mobile definitivo: un banner leggibile per volta, nessuna card compressa o sovrapposta. */
+        @media (max-width: 639px) {
+          .rs-apps-grid {
+            width:100% !important; max-width:100% !important; box-sizing:border-box !important;
+            gap:12px !important; padding:0 12px 12px !important;
+            overflow-x:auto !important; overflow-y:hidden !important;
+            flex-wrap:nowrap !important; align-items:stretch !important;
+            scroll-snap-type:x mandatory !important; touch-action:pan-x pan-y !important;
+          }
+          .rs-apps-grid > .rs-feature-card,
+          .rs-apps-grid > #rs-seller-card,
+          .rs-apps-grid > .rs-park-banner,
+          .rs-apps-grid > .rs-banner-slide,
+          .rs-apps-grid > .rs-world-card,
+          .rs-apps-grid > .rs-ecology-banner,
+          .rs-apps-grid > #rs-force-card {
+            box-sizing:border-box !important;
+            flex:0 0 min(84vw, 340px) !important;
+            width:min(84vw, 340px) !important;
+            min-width:min(84vw, 340px) !important;
+            max-width:min(84vw, 340px) !important;
+            height:390px !important; min-height:390px !important; max-height:390px !important;
+            scroll-snap-align:center !important; overflow:hidden !important;
+          }
+          .rs-apps-grid > #rs-force-card { height:390px !important; min-height:390px !important; max-height:390px !important; }
+          .rs-apps-grid > #rs-seller-card { padding:12px !important; }
+          .rs-apps-grid > #rs-seller-card img { max-width:none !important; }
+          .rs-apps-grid > .rs-feature-card > button,
+          .rs-apps-grid > .rs-feature-card > a,
+          .rs-apps-grid > #rs-seller-card,
+          .rs-apps-grid > .rs-park-banner > a,
+          .rs-apps-grid > .rs-park-banner > button {
+            width:100% !important; max-width:100% !important; min-width:0 !important;
+            height:100% !important; box-sizing:border-box !important;
+          }
+          .rs-apps-grid > * { position:relative; }
+        }
+        @media (max-width: 639px) and (prefers-reduced-motion: reduce) {
+          .rs-apps-grid { scroll-snap-type:x mandatory !important; }
         }
       `}</style>
     </main>
