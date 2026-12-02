@@ -31,6 +31,7 @@ services:
     networks:
       river-private: {}
       ollama-egress:
+  provider-egress:
         gw_priority: 1
   ollama-model-init:
     image: ollama/ollama:latest
@@ -71,6 +72,22 @@ services:
       PGPASSWORD: ${RIVERDB_PASSWORD:?Set RIVERDB_PASSWORD in .env}
       RIVER_AI_LOCAL_URL: http://ollama:11434/v1/chat/completions
       RIVER_AI_LOCAL_MODEL: ${RIVER_AI_LOCAL_MODEL:-qwen2.5:7b}
+      RIVER_AI_RESCUE_ORDER: ${RIVER_AI_RESCUE_ORDER:-groq,anthropic,openai,gemini,meta}
+      RIVER_AI_GROQ_API_KEY: ${RIVER_AI_GROQ_API_KEY:-}
+      RIVER_AI_GROQ_MODEL: ${RIVER_AI_GROQ_MODEL:-}
+      RIVER_AI_GROQ_URL: ${RIVER_AI_GROQ_URL:-}
+      RIVER_AI_ANTHROPIC_API_KEY: ${RIVER_AI_ANTHROPIC_API_KEY:-}
+      RIVER_AI_ANTHROPIC_MODEL: ${RIVER_AI_ANTHROPIC_MODEL:-}
+      RIVER_AI_ANTHROPIC_URL: ${RIVER_AI_ANTHROPIC_URL:-}
+      RIVER_AI_OPENAI_API_KEY: ${RIVER_AI_OPENAI_API_KEY:-}
+      RIVER_AI_OPENAI_MODEL: ${RIVER_AI_OPENAI_MODEL:-}
+      RIVER_AI_OPENAI_URL: ${RIVER_AI_OPENAI_URL:-}
+      RIVER_AI_GEMINI_API_KEY: ${RIVER_AI_GEMINI_API_KEY:-}
+      RIVER_AI_GEMINI_MODEL: ${RIVER_AI_GEMINI_MODEL:-}
+      RIVER_AI_GEMINI_URL: ${RIVER_AI_GEMINI_URL:-}
+      RIVER_AI_META_API_KEY: ${RIVER_AI_META_API_KEY:-}
+      RIVER_AI_META_MODEL: ${RIVER_AI_META_MODEL:-}
+      RIVER_AI_META_URL: ${RIVER_AI_META_URL:-}
       RIVER_AI_WORKER_CONCURRENCY: ${RIVER_AI_WORKER_CONCURRENCY:-1}
       RIVER_AI_WORKER_POLL_MS: ${RIVER_AI_WORKER_POLL_MS:-2500}
       RIVER_AI_WORKER_LEASE_SECONDS: ${RIVER_AI_WORKER_LEASE_SECONDS:-180}
@@ -82,7 +99,7 @@ services:
         condition: service_healthy
       ollama-model-init:
         condition: service_completed_successfully
-    networks: [river-private]
+    networks: [river-private, provider-egress]
   river-ai:
     build:
       context: ../..
@@ -106,6 +123,22 @@ services:
       RIVER_AI_ADMIN_TOKEN: ${RIVER_AI_ADMIN_TOKEN:?Set RIVER_AI_ADMIN_TOKEN in .env}
       RIVER_AI_LOCAL_URL: http://ollama:11434/v1/chat/completions
       RIVER_AI_LOCAL_MODEL: ${RIVER_AI_LOCAL_MODEL:-qwen2.5:7b}
+      RIVER_AI_RESCUE_ORDER: ${RIVER_AI_RESCUE_ORDER:-groq,anthropic,openai,gemini,meta}
+      RIVER_AI_GROQ_API_KEY: ${RIVER_AI_GROQ_API_KEY:-}
+      RIVER_AI_GROQ_MODEL: ${RIVER_AI_GROQ_MODEL:-}
+      RIVER_AI_GROQ_URL: ${RIVER_AI_GROQ_URL:-}
+      RIVER_AI_ANTHROPIC_API_KEY: ${RIVER_AI_ANTHROPIC_API_KEY:-}
+      RIVER_AI_ANTHROPIC_MODEL: ${RIVER_AI_ANTHROPIC_MODEL:-}
+      RIVER_AI_ANTHROPIC_URL: ${RIVER_AI_ANTHROPIC_URL:-}
+      RIVER_AI_OPENAI_API_KEY: ${RIVER_AI_OPENAI_API_KEY:-}
+      RIVER_AI_OPENAI_MODEL: ${RIVER_AI_OPENAI_MODEL:-}
+      RIVER_AI_OPENAI_URL: ${RIVER_AI_OPENAI_URL:-}
+      RIVER_AI_GEMINI_API_KEY: ${RIVER_AI_GEMINI_API_KEY:-}
+      RIVER_AI_GEMINI_MODEL: ${RIVER_AI_GEMINI_MODEL:-}
+      RIVER_AI_GEMINI_URL: ${RIVER_AI_GEMINI_URL:-}
+      RIVER_AI_META_API_KEY: ${RIVER_AI_META_API_KEY:-}
+      RIVER_AI_META_MODEL: ${RIVER_AI_META_MODEL:-}
+      RIVER_AI_META_URL: ${RIVER_AI_META_URL:-}
       RIVER_AI_MAX_REQUESTS_PER_MINUTE: ${RIVER_AI_MAX_REQUESTS_PER_MINUTE:-20}
       RIVER_AI_MAX_PARALLEL: ${RIVER_AI_MAX_PARALLEL:-1}
     depends_on:
@@ -121,7 +154,7 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
-    networks: [river-private]
+    networks: [river-private, provider-egress]
   rivercommander-worker:
     build:
       context: ../..
