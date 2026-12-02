@@ -32,22 +32,20 @@ if find "$DATA_DIR" -type f -links +1 -print -quit | grep -q .; then echo "hardl
 if find "$DATA_DIR" -type f \( -name "*.lock" -o -name "*.tmp-*" \) -print -quit | grep -q .; then echo "transaction lock or temporary file present; quiesce and retry" >&2; exit 2; fi
 base="rivercloud-data-$(date -u +%Y%m%dT%H%M%SZ)-$$.tar.gz.enc"
 archive="$BACKUP_DIR/$base"
-tmp_plain=$(mktemp "$BACKUP_DIR/.rivercloud-plain.XXXXXX")
 tmp_archive=$(mktemp "$BACKUP_DIR/.rivercloud-encrypted.XXXXXX")
 rm -f "$tmp_archive"
 tmp_checksum=$(mktemp "$BACKUP_DIR/.rivercloud-checksum.XXXXXX")
 cleanup() {
-  rm -f "$tmp_plain" "$tmp_archive" "$tmp_checksum"
+  rm -f "$tmp_archive" "$tmp_checksum"
   if [ "${published_archive:-}" = "yes" ] && [ "${published_checksum:-}" != "yes" ]; then rm -f "$archive"; fi
 }
 trap cleanup EXIT HUP INT TERM
-tar --exclude="*.lock" --exclude="*.tmp-*" -czf "$tmp_plain" -C "$DATA_DIR" .
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-node "$script_dir/../backup-encryption.mjs" encrypt "$tmp_plain" "$tmp_archive"
+# Stream tar directly into AES-256-GCM; no plaintext archive is written to disk.
+node "$script_dir/../backup-encryption.mjs" encrypt-tar "$DATA_DIR" "$tmp_archive"
 mv "$tmp_archive" "$archive"
 published_archive=yes
 (cd "$BACKUP_DIR" && sha256sum "$base") > "$tmp_checksum"
 mv "$tmp_checksum" "$archive.sha256"
 published_checksum=yes
-rm -f "$tmp_plain"
 printf '%s\n' "$archive"

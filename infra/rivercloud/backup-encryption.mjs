@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import { open, unlink } from "node:fs/promises";
+import { spawn } from "node:child_process";
 import { pipeline } from "node:stream/promises";
 import { Readable, Transform } from "node:stream";
 import path from "node:path";
@@ -44,13 +45,13 @@ async function syncOutputFile(filePath) {
   try { await handle.sync(); } finally { await handle.close(); }
 }
 
-export async function encryptFile(sourcePath, destinationPath, keyBase64) {
-  const key = parseKey(keyBase64);
-  const { handle: input } = await openRegularInput(sourcePath);
+async function encryptReadable(readable, destinationPath, key) {
   let output;
+  let outputCreated = false;
   let completed = false;
   try {
     output = await openExclusiveOutput(destinationPath);
+    outputCreated = true;
     const nonce = randomBytes(NONCE_LENGTH);
     const header = Buffer.concat([MAGIC, nonce]);
     const cipher = createCipheriv("aes-256-gcm", key, nonce);
@@ -60,13 +61,68 @@ export async function encryptFile(sourcePath, destinationPath, keyBase64) {
       transform(chunk, _encoding, callback) { callback(null, chunk); },
       flush(callback) { callback(null, cipher.getAuthTag()); }
     });
-    await pipeline(input.createReadStream({ start: 0 }), cipher, appendTag, output.createWriteStream({ start: HEADER_LENGTH }));
+    await pipeline(readable, cipher, appendTag, output.createWriteStream({ start: HEADER_LENGTH }));
     await syncOutputFile(destinationPath);
     completed = true;
   } finally {
-    await input.close().catch(() => {});
     if (output) await output.close().catch(() => {});
-    if (!completed) await unlink(destinationPath).catch(() => {});
+    // Never remove a pre-existing destination when O_EXCL correctly rejects an overwrite.
+    if (outputCreated && !completed) await unlink(destinationPath).catch(() => {});
+  }
+}
+
+function waitForTar(child) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    child.once("error", () => {
+      if (settled) return;
+      settled = true;
+      reject(new Error("backup_tar_start_failed"));
+    });
+    child.once("close", code => {
+      if (settled) return;
+      settled = true;
+      if (code === 0) resolve();
+      else reject(new Error("backup_tar_failed"));
+    });
+  });
+}
+
+export async function encryptFile(sourcePath, destinationPath, keyBase64) {
+  const key = parseKey(keyBase64);
+  const { handle: input } = await openRegularInput(sourcePath);
+  try {
+    await encryptReadable(input.createReadStream({ start: 0 }), destinationPath, key);
+  } finally {
+    await input.close().catch(() => {});
+  }
+}
+
+export async function encryptTarDirectory(sourceDirectory, destinationPath, keyBase64) {
+  const key = parseKey(keyBase64);
+  if (typeof sourceDirectory !== "string" || !path.isAbsolute(sourceDirectory) || sourceDirectory.includes("\0")) {
+    throw new Error("backup_source_directory_must_be_absolute");
+  }
+  // tar writes only to stdout; plaintext archive bytes are never stored in a temporary file.
+  const child = spawn("tar", [
+    "--exclude=*.lock",
+    "--exclude=*.tmp-*",
+    "-czf", "-",
+    "-C", sourceDirectory,
+    "."
+  ], { stdio: ["ignore", "pipe", "pipe"], shell: false });
+  child.stderr.on("data", () => {});
+  const exited = waitForTar(child);
+  let encrypted = false;
+  try {
+    await encryptReadable(child.stdout, destinationPath, key);
+    encrypted = true;
+    await exited;
+  } catch (error) {
+    child.kill("SIGTERM");
+    await exited.catch(() => {});
+    if (encrypted) await unlink(destinationPath).catch(() => {});
+    throw error;
   }
 }
 
@@ -74,6 +130,7 @@ export async function decryptFile(sourcePath, destinationPath, keyBase64) {
   const key = parseKey(keyBase64);
   const { handle: input, info } = await openRegularInput(sourcePath);
   let output;
+  let outputCreated = false;
   let completed = false;
   try {
     if (info.size < HEADER_LENGTH + TAG_LENGTH) throw new Error("encrypted_backup_format_invalid");
@@ -88,6 +145,7 @@ export async function decryptFile(sourcePath, destinationPath, keyBase64) {
     decipher.setAAD(MAGIC);
     decipher.setAuthTag(tag);
     output = await openExclusiveOutput(destinationPath);
+    outputCreated = true;
     const ciphertextLength = info.size - HEADER_LENGTH - TAG_LENGTH;
     const inputStream = ciphertextLength > 0
       ? input.createReadStream({ start: HEADER_LENGTH, end: info.size - TAG_LENGTH - 1 })
@@ -98,18 +156,25 @@ export async function decryptFile(sourcePath, destinationPath, keyBase64) {
   } finally {
     await input.close().catch(() => {});
     if (output) await output.close().catch(() => {});
-    if (!completed) await unlink(destinationPath).catch(() => {});
+    // A failed decrypt may remove only the output file created by this invocation.
+    if (outputCreated && !completed) await unlink(destinationPath).catch(() => {});
   }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [command, source, destination] = process.argv.slice(2);
   const key = process.env.RIVERCLOUD_BACKUP_ENCRYPTION_KEY || "";
-  if (!command || !source || !destination || process.argv.length !== 5 || !["encrypt", "decrypt"].includes(command)) {
-    console.error("Usage: node backup-encryption.mjs <encrypt|decrypt> SOURCE DESTINATION");
+  if (!command || !source || !destination || process.argv.length !== 5 || !["encrypt", "decrypt", "encrypt-tar"].includes(command)) {
+    console.error("Usage: node backup-encryption.mjs <encrypt|decrypt|encrypt-tar> SOURCE DESTINATION");
     process.exitCode = 2;
   } else {
-    try { if (command === "encrypt") await encryptFile(source, destination, key); else await decryptFile(source, destination, key); }
-    catch (error) { console.error("Backup encryption operation failed:", error.message); process.exitCode = 1; }
+    try {
+      if (command === "encrypt") await encryptFile(source, destination, key);
+      else if (command === "encrypt-tar") await encryptTarDirectory(source, destination, key);
+      else await decryptFile(source, destination, key);
+    } catch (error) {
+      console.error("Backup encryption operation failed:", error.message);
+      process.exitCode = 1;
+    }
   }
 }
