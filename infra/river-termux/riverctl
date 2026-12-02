@@ -54,8 +54,8 @@ Uso:
   riverctl coordinator status
   riverctl self-test
 
-Comandi informativi e in sola lettura. Non esegue push, merge, deploy,
-modifiche a main, provisioning cloud o operazioni su dati reali.
+I comandi task/coordinator scrivono soltanto nello stato locale. Non esegue shell libero,
+push, merge, deploy, modifiche a main, provisioning cloud o operazioni su dati reali.
 HELP
 }
 
