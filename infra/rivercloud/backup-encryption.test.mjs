@@ -203,7 +203,7 @@ test("RC-176 publishes the checksum marker before the encrypted archive and fsyn
     const payload = Buffer.from("test-only-ciphertext");
     const digest = createHash("sha256").update(payload).digest("hex");
     await writeFile(temporaryArchive, payload, { mode: 0o600 });
-    await writeFile(temporaryChecksum, `${digest}  ${path.basename(archive)}\\n`, { mode: 0o600 });
+    await writeFile(temporaryChecksum, `${digest}  ${path.basename(archive)}\n`, { mode: 0o600 });
     const operations = [];
     await publishBackupPair(temporaryArchive, archive, temporaryChecksum, checksum, backupDir, {
       linkFile: async (source, destination) => {
@@ -217,7 +217,7 @@ test("RC-176 publishes the checksum marker before the encrypted archive and fsyn
     });
     assert.deepEqual(operations, [path.basename(checksum), "fsync-directory", path.basename(archive), "fsync-directory", "fsync-directory"]);
     assert.deepEqual(await readFile(archive), payload);
-    assert.equal(await readFile(checksum, "utf8"), `${digest}  ${path.basename(archive)}\\n`);
+    assert.equal(await readFile(checksum, "utf8"), `${digest}  ${path.basename(archive)}\n`);
     assert.deepEqual((await readdir(backupDir)).sort(), [path.basename(archive), path.basename(checksum)].sort());
     await assert.rejects(() => stat(temporaryArchive));
     await assert.rejects(() => stat(temporaryChecksum));
