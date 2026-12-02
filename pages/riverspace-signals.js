@@ -60,8 +60,6 @@ export default function RiverSpaceSignals() {
   const [fieldToolsOpen, setFieldToolsOpen] = useState(false);
   const [fieldToolsTab, setFieldToolsTab] = useState('nato');
   const [area51Open, setArea51Open] = useState(false);
-  const [loginCooldownUntil, setLoginCooldownUntil] = useState(0);
-  const [loginCooldownSeconds, setLoginCooldownSeconds] = useState(0);
   const [deviceInfo, setDeviceInfo] = useState(null);
   const [enigmaConsents, setEnigmaConsents] = useState([]);
   const [enigmaBusy, setEnigmaBusy] = useState(false);
@@ -351,18 +349,6 @@ export default function RiverSpaceSignals() {
   }
 
   useEffect(() => {
-    if (!loginCooldownUntil) { setLoginCooldownSeconds(0); return; }
-    const update = () => {
-      const remaining = Math.max(0, Math.ceil((loginCooldownUntil - Date.now()) / 1000));
-      setLoginCooldownSeconds(remaining);
-      if (remaining === 0) setLoginCooldownUntil(0);
-    };
-    update();
-    const timer = window.setInterval(update, 1000);
-    return () => window.clearInterval(timer);
-  }, [loginCooldownUntil]);
-
-  useEffect(() => {
     if (!authReady || typeof window === 'undefined') return;
     const url = new URL(window.location.href);
     const authError = url.searchParams.get('error_description') || url.searchParams.get('error');
@@ -600,10 +586,6 @@ export default function RiverSpaceSignals() {
   async function sendLogin(e) {
     e.preventDefault();
     if (busy) return;
-    if (loginCooldownUntil > Date.now()) {
-      setError('Hai già richiesto un link. Attendi ancora ' + Math.ceil((loginCooldownUntil - Date.now()) / 1000) + ' secondi prima di riprovare.');
-      return;
-    }
     const cleanEmail = email.trim();
     if (!cleanEmail) { setError('Inserisci la tua email.'); return; }
     setBusy(true); setError(''); setNotice('');
@@ -613,18 +595,11 @@ export default function RiverSpaceSignals() {
         options: { emailRedirectTo: window.location.origin + '/riverspace-signals?auth_return=1' }
       });
       if (authError) throw authError;
-      const until = Date.now() + 60000;
-      setLoginCooldownUntil(until);
-      setNotice('Link di accesso inviato. Aprilo una sola volta: il ritorno è impostato sullo stesso ambiente RiverSignals da cui hai richiesto il link.');
+      setNotice('Link di accesso inviato. Signals manterrà la sessione su questo dispositivo dopo il primo accesso.');
     } catch (authError) {
       const message = String(authError?.message || 'Invio link non riuscito.');
-      if (/429|rate limit|too many requests|over_email_send_rate_limit/i.test(message)) {
-        const until = Date.now() + 60000;
-        setLoginCooldownUntil(until);
-        setError('Limite temporaneo di invio email raggiunto. Non è un blocco del tuo account: attendi 60 secondi prima di richiedere un altro link.');
-      } else {
-        setError(message);
-      }
+      // Show the provider's actual error. Do not invent a local 60-second lockout.
+      setError(message);
     } finally {
       setBusy(false);
     }
@@ -1034,7 +1009,7 @@ export default function RiverSpaceSignals() {
         <form onSubmit={sendLogin} className="mt-6 space-y-3">
           <label className="block text-sm font-semibold">La tua email</label>
           <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="nome@email.com" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600" />
-          <button disabled={busy || loginCooldownSeconds > 0} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Invio…' : loginCooldownSeconds > 0 ? 'Riprova tra ' + loginCooldownSeconds + ' s' : 'Ricevi il link di accesso'}</button>
+          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Invio…' : 'Ricevi il link di accesso'}</button>
         </form>
         <p className="mt-4 text-center text-xs text-slate-500">L'accesso avviene tramite link email sicuro. Dopo il primo accesso, Signals mantiene la sessione sul dispositivo; non richiedere un nuovo link a ogni apertura.</p>
       </section> : <section className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 overflow-hidden bg-white shadow-xl md:grid-cols-[320px_1fr] md:rounded-3xl">
