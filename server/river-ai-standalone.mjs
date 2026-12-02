@@ -5,6 +5,7 @@ import path from "node:path";
 import pg from "pg";
 import { AGENTS_REGISTRY, AGENT_SQUADS, getAgentPrompt } from "../lib/riverSSAI/agentsRegistry.mjs";
 import { selectTeam } from "../lib/riverSSAI/router.mjs";
+import { callWithRescue } from "./river-ai-rescue-network.mjs";
 
 const { Pool } = pg;
 const PORT = Number(process.env.PORT || 8787);
@@ -103,21 +104,15 @@ async function readBody(req) {
   return parsed;
 }
 async function callLocalModel(messages, maxTokens = 900) {
-  const response = await fetch(MODEL_URL, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ model: MODEL, messages, temperature: 0.25, max_tokens: maxTokens }),
-    signal: AbortSignal.timeout(90000)
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error("LOCAL_MODEL_ERROR");
-    error.status = response.status;
-    throw error;
+  try {
+    const result = await callWithRescue({ localUrl: MODEL_URL, localModel: MODEL, messages, maxTokens });
+    return result.content;
+  } catch (error) {
+    const wrapped = new Error(error?.cause?.name === "TimeoutError" ? "LOCAL_MODEL_ERROR" : "LOCAL_MODEL_ERROR");
+    wrapped.status = error?.cause?.status || null;
+    wrapped.rescueFailures = error.rescueFailures || [];
+    throw wrapped;
   }
-  const answer = result?.choices?.[0]?.message?.content;
-  if (typeof answer !== "string" || !answer.trim()) throw new Error("EMPTY_MODEL_RESPONSE");
-  return answer.trim();
 }
 async function runWithLimit(items, limit, worker) {
   const results = new Array(items.length);
