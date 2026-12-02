@@ -87,3 +87,40 @@ test("blocked queue item requires explicit resume and can complete with a new re
     assert.equal((await enqueueTask(p, { id: "resume-queue", title: "safe task" }, { resumeBlocked: true })).status, "task_id_conflict");
   } finally { await rm(d, { recursive: true, force: true }); }
 });
+
+test("queue refuses guarded task text and keeps approval blocks sticky", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-worker-policy-"));
+  try {
+    const p = join(d, "ledger.jsonl");
+    const blocked = await enqueueTask(p, { id: "guarded-queue", title: "safe task", task: "deploy production release" });
+    assert.equal(blocked.status, "approval_required");
+    const ledger = await createPersistentLedger(p);
+    assert.equal(ledger.get("guarded-queue").some(event => event.type === "approval_required"), true);
+    const safeReplacement = await enqueueTask(p, { id: "guarded-queue", title: "safe task", task: "write unit tests" }, { resumeBlocked: true });
+    assert.equal(safeReplacement.status, "approval_required");
+    let calls = 0;
+    assert.equal((await runWorkerOnce({ ledgerPath: p, runTask: async () => { calls++; return { status: "completed" }; } })).status, "idle");
+    assert.equal(calls, 0);
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
+
+test("worker rechecks queued task policy before invoking adapter", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-worker-policy-recheck-"));
+  try {
+    const p = join(d, "ledger.jsonl");
+    const ledger = await createPersistentLedger(p);
+    await ledger.append({
+      id: "tampered-queue",
+      type: "queued",
+      task: { id: "tampered-queue", title: "safe task", task: "publish release" }
+    });
+    let calls = 0;
+    const result = await runWorkerOnce({ ledgerPath: p, runTask: async () => { calls++; return { status: "completed" }; } });
+    assert.equal(result.status, "blocked");
+    assert.equal(result.result.reason, "approval_required");
+    assert.equal(calls, 0);
+    await ledger.refresh();
+    assert.equal(ledger.get("tampered-queue").some(event => event.type === "approval_required" && event.reason === "worker_policy_recheck"), true);
+    assert.equal((await enqueueTask(p, { id: "tampered-queue", title: "safe task" }, { resumeBlocked: true })).status, "approval_required");
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
