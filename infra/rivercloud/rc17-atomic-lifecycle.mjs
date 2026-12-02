@@ -89,10 +89,10 @@ function leaseDetailsFromAudit(details, at) {
   const atMs = Date.parse(at);
   if (!details || !safeId.test(String(details.runnerId ?? "")) ||
       typeof details.leaseId !== "string" || !/^[a-f0-9]{32}$/.test(details.leaseId) ||
-      typeof details.leaseTokenHash !== "string" || !HASH.test(details.leaseTokenHash) ||
+      typeof details.leaseProofHash !== "string" || !HASH.test(details.leaseProofHash) ||
       !Number.isSafeInteger(details.leaseExpiresAt) || !Number.isFinite(atMs) || details.leaseExpiresAt <= atMs) return null;
   return { runnerId: details.runnerId, leaseId: details.leaseId,
-    tokenHash: details.leaseTokenHash, expiresAt: details.leaseExpiresAt };
+    tokenHash: details.leaseProofHash, expiresAt: details.leaseExpiresAt };
 }
 function sameLease(left, right) {
   return Boolean(left && right && left.runnerId === right.runnerId && left.leaseId === right.leaseId &&
@@ -250,7 +250,7 @@ export async function claimApprovedLifecycleJobAtomic(file, input) {
       job.executionLease = lease;
       job.updatedAt = new Date(now).toISOString();
       appendAtomicAudit(state, { jobId: job.id, from: "approved", to: "prepared", actor: "runner:" + request.runnerId,
-        note: "runner_lease_acquired", digest, runnerId: request.runnerId, leaseId, leaseTokenHash: tokenHash, leaseExpiresAt: expiresAt });
+        note: "runner_lease_acquired", digest, runnerId: request.runnerId, leaseId, leaseProofHash: tokenHash, leaseExpiresAt: expiresAt });
     } else if (job.state === "prepared") {
       const current = audit.leases[job.id], stored = job.executionLease;
       if (!current || current.status !== "prepared" || !stored || stored.runnerId !== current.runnerId ||
@@ -261,7 +261,7 @@ export async function claimApprovedLifecycleJobAtomic(file, input) {
       job.updatedAt = new Date(now).toISOString();
       appendAtomicAuditBatch(state, [{ event: "runner_lease_reclaimed", details: {
         jobId: job.id, digest, actor: "runner:" + request.runnerId, runnerId: request.runnerId,
-        previousLeaseId: current.leaseId, leaseId, leaseTokenHash: tokenHash, leaseExpiresAt: expiresAt
+        previousLeaseId: current.leaseId, leaseId, leaseProofHash: tokenHash, leaseExpiresAt: expiresAt
       } }]);
     } else {
       throw new Error("worker_job_not_approved");

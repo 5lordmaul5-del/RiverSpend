@@ -51,7 +51,7 @@ test("RC-171 worker claims only an approved lifecycle job and stores only a leas
   assert.equal(state.lifecycleJobs[0].state, "prepared");
   assert.equal(state.lifecycleJobs[0].executionLease.tokenHash, createHash("sha256").update(claimed.lease.token).digest("hex"));
   assert.equal(JSON.stringify(state).includes(claimed.lease.token), false);
-  assert.equal(readAtomicLifecycle(file).then(result => result.integrity.valid), true);
+  assert.equal((await readAtomicLifecycle(file)).integrity.valid, true);
 }));
 
 test("RC-171 concurrent workers cannot claim the same approved job", async () => sandbox(async file => {
