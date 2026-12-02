@@ -139,8 +139,34 @@ export default function RiverSpaceSignals() {
       .order('created_at', { ascending: true })
       .limit(300);
     if (e) throw e;
+    const rows = data || [];
+
+    // Mark incoming messages as read only after the authenticated recipient
+    // has loaded the conversation. The database trigger restricts this update
+    // to the read_at field; the matching RLS policy is added in the migration.
+    const unreadIncomingIds = rows
+      .filter(message => message.sender_id !== user?.id && !message.read_at)
+      .map(message => message.id);
+    if (unreadIncomingIds.length && user?.id) {
+      const readAt = new Date().toISOString();
+      const { error: readError } = await supabase.from('rs_chat_messages')
+        .update({ read_at: readAt })
+        .in('id', unreadIncomingIds)
+        .eq('conversation_id', conversationId)
+        .neq('sender_id', user.id)
+        .is('read_at', null);
+      if (readError) {
+        console.warn('Signals read receipt update:', readError.message);
+      } else {
+        rows.forEach(message => {
+          if (unreadIncomingIds.includes(message.id)) message.read_at = readAt;
+        });
+        refreshUnreadCounts(user.id).catch(error => console.warn('Signals unread count refresh:', error.message));
+      }
+    }
+
     const media = {};
-    const decoded = await Promise.all((data || []).map(async message => {
+    const decoded = await Promise.all(rows.map(async message => {
       const row = { ...message, displayBody: message.body };
       if (isEnigmaCiphertext(message.body)) {
         try {

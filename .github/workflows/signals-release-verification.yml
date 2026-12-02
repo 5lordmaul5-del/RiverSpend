@@ -29,6 +29,9 @@ jobs:
           test -f public/manifest-signals.json
           test -f public/icons/riverspace-signals-192.svg
           test -f public/icons/riverspace-signals-app.jpg
+          grep -Fq 'rs_chat_messages_update_recipient_read_receipt' supabase/migrations/20261202123000_signals_recipient_read_receipts.sql
+          grep -Fq "update({ read_at: readAt })" pages/riverspace-signals.js
+          grep -Fq 'refreshUnreadCounts(user.id)' pages/riverspace-signals.js
       - name: Next.js production build (dummy build-time config only)
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.invalid
