@@ -7,6 +7,9 @@ import { hasPermission, validateIdentityClaims } from "./rc13-identity.mjs";
 import { createOidcTokenVerifier } from "./oidc-jwt.mjs";
 import { rejectDuplicateObjectKeys } from "./json-duplicate-keys.mjs";
 import { validateGroupRoleMap } from "./rc34-group-role-map.mjs";
+import { exactDataObject } from "./engine.mjs";
+import { digestLifecyclePlan, createLifecycleJobAtomic, readAtomicLifecycle } from "./rc17-atomic-lifecycle.mjs";
+import { issueApproval, consumeApproval } from "./approval-bound.mjs";
 
 const MAX_BODY = 8192;
 const MAX_GROUPS = 20;
@@ -14,7 +17,9 @@ const MAX_GROUP_HEADER = 2048;
 const MAX_GROUP_LENGTH = 128;
 const KNOWN_ROLES = new Set(["owner", "admin", "operator", "auditor", "viewer"]);
 const POLICY_ERRORS = new Set(["invalid_request", "project_not_allowlisted", "target_not_allowed", "immutable_commit_sha_required", "branch_not_allowlisted", "profile_not_allowed"]);
-const CAPACITY_ERRORS = new Set(["queue_capacity_exceeded", "state_file_too_large", "state_lock_timeout", "revocation_capacity_exceeded"]);
+const CAPACITY_ERRORS = new Set(["queue_capacity_exceeded", "state_file_too_large", "state_lock_timeout", "revocation_capacity_exceeded", "lifecycle_job_capacity_exceeded", "approval_capacity_exceeded", "approval_event_capacity_exceeded", "audit_capacity_exceeded", "audit_integrity_failure", "lifecycle_integrity_failure", "lifecycle_jobs_schema_invalid", "audit_records_schema_invalid", "approval_state_schema_invalid"]);
+const LIFECYCLE_CONFLICT_ERRORS = new Set(["approval_already_issued", "approval_job_not_pending_or_digest_mismatch", "approval_missing_or_used", "approval_expired", "self_approval_not_allowed", "approval_binding_mismatch", "job_not_pending_or_digest_mismatch"]);
+const LIFECYCLE_INPUT_ERRORS = new Set(["invalid_approval_request", "invalid_approval", "invalid_approval_consume_request", "invalid_approval_actor", "invalid_consumer_actor"]);
 
 export const DEFAULT_GROUP_ROLE_MAP = Object.freeze({
   RiverCloudOwners: "owner",
@@ -108,6 +113,27 @@ function validateActorIssuer(value) {
   return value;
 }
 
+function validateLifecyclePlan(input) {
+  const plan = exactDataObject(input, ["projectId", "profile", "target", "commit"]);
+  if (!plan || plan.projectId !== "riverspend" || !["node-static", "node-tests"].includes(plan.profile) ||
+      plan.target !== "staging" || typeof plan.commit !== "string" || !/^[a-f0-9]{40}$/i.test(plan.commit)) {
+    throw Object.assign(new Error("invalid_lifecycle_plan"), { status: 400 });
+  }
+  return Object.freeze({ projectId: plan.projectId, profile: plan.profile, target: plan.target, commit: plan.commit.toLowerCase() });
+}
+
+function validateApprovalBinding(input) {
+  const binding = exactDataObject(input, ["jobId", "projectId", "profile", "target", "commit", "digest"]);
+  if (!binding || typeof binding.jobId !== "string" || !/^[a-f0-9]{32,64}$/i.test(binding.jobId) ||
+      binding.projectId !== "riverspend" || !["node-static", "node-tests"].includes(binding.profile) ||
+      binding.target !== "staging" || typeof binding.commit !== "string" || !/^[a-f0-9]{40}$/i.test(binding.commit) ||
+      typeof binding.digest !== "string" || !/^[a-f0-9]{64}$/i.test(binding.digest)) {
+    throw Object.assign(new Error("invalid_approval_binding"), { status: 400 });
+  }
+  return Object.freeze({ jobId: binding.jobId.toLowerCase(), projectId: binding.projectId, profile: binding.profile,
+    target: binding.target, commit: binding.commit.toLowerCase(), digest: binding.digest.toLowerCase() });
+}
+
 function validateRevocationInput(input, allowReason) {
   if (!input || typeof input !== "object" || Array.isArray(input) || Object.getPrototypeOf(input) !== Object.prototype) throw Object.assign(new Error("invalid_revocation_request"), { status: 400 });
   const keys = Object.keys(input);
@@ -180,6 +206,9 @@ export function createProxyApiServer({
   if (typeof oidcAudience !== "string" || !oidcAudience.trim() || oidcAudience.length > 512) throw new Error("oidc_audience_required");
   if (typeof groupsClaim !== "string" || !/^[A-Za-z0-9_.-]{1,128}$/.test(groupsClaim)) throw new Error("oidc_groups_claim_invalid");
   if (typeof verifyIdentityToken !== "function") throw new Error("oidc_token_verifier_required");
+  const lifecycleFile = path.join(path.dirname(storeFile), "lifecycle.json");
+  // Domain-separated subkey: approval MACs cannot be reused as actor pseudonyms.
+  const approvalSecret = createHmac("sha256", actorPseudonymSecret).update("rivercloud-approval-token-v1\\0").digest("hex");
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -207,7 +236,11 @@ export function createProxyApiServer({
         ["/api/plan", { method: "POST", permission: "manage_projects" }],
         ["/api/actors/revocations", { method: "GET", permission: "manage_users" }],
         ["/api/actors/revoke", { method: "POST", permission: "manage_users" }],
-        ["/api/actors/unrevoke", { method: "POST", permission: "manage_users" }]
+        ["/api/actors/unrevoke", { method: "POST", permission: "manage_users" }],
+        ["/api/lifecycle/jobs", { method: "GET", permission: "read_jobs" }],
+        ["/api/lifecycle/jobs", { method: "POST", permission: "manage_projects" }],
+        ["/api/lifecycle/approvals/issue", { method: "POST", permission: "approve_jobs" }],
+        ["/api/lifecycle/approvals/consume", { method: "POST", permission: "approve_jobs" }]
       ]);
       const route = routes.get(url.pathname);
       if (!route) return respond(res, 404, { error: "not_found" });
@@ -219,6 +252,50 @@ export function createProxyApiServer({
       }
       if (route.method === "GET" && url.pathname === "/api/jobs") {
         return respond(res, 200, { jobs: await listQueue(storeFile) });
+      }
+      if (route.method === "GET" && url.pathname === "/api/lifecycle/jobs") {
+        const lifecycle = await readAtomicLifecycle(lifecycleFile);
+        if (!lifecycle.integrity.valid) throw Object.assign(new Error("lifecycle_integrity_failure"), { status: 503 });
+        const jobs = lifecycle.jobs.map(job => ({ id: job.id, digest: job.digest, state: job.state, createdAt: job.createdAt, updatedAt: job.updatedAt }));
+        return respond(res, 200, { jobs, integrity: { valid: true, auditRecords: lifecycle.auditRecords.length } });
+      }
+      if (route.method === "POST" && url.pathname === "/api/lifecycle/jobs") {
+        const plan = validateLifecyclePlan(await readBody(req));
+        const digest = digestLifecyclePlan(plan);
+        const jobId = digest.slice(0, 32);
+        let job, duplicate = false;
+        try {
+          job = await createLifecycleJobAtomic(lifecycleFile, { jobId, digest, plan, actor: actorRef });
+        } catch (error) {
+          if (error?.message !== "job_exists") throw error;
+          const lifecycle = await readAtomicLifecycle(lifecycleFile);
+          if (!lifecycle.integrity.valid) throw Object.assign(new Error("lifecycle_integrity_failure"), { status: 503 });
+          job = lifecycle.jobs.find(item => item.id === jobId && item.digest === digest);
+          if (!job) throw error;
+          duplicate = true;
+        }
+        return respond(res, duplicate ? 200 : 202, {
+          job: { id: job.id, digest: job.digest, state: job.state, createdAt: job.createdAt },
+          duplicate, execution: "not_started"
+        });
+      }
+      if (route.method === "POST" && url.pathname === "/api/lifecycle/approvals/issue") {
+        const request = exactDataObject(await readBody(req), ["binding"]);
+        if (!request) throw Object.assign(new Error("invalid_approval_binding"), { status: 400 });
+        const binding = validateApprovalBinding(request.binding);
+        const issued = await issueApproval({ storeDir: path.dirname(lifecycleFile), binding, secret: approvalSecret,
+          approverActor: { actorRef, roles: actor.roles } });
+        return respond(res, 201, { approval: { token: issued.token, expiresAt: issued.expiresAt, binding: issued.binding }, execution: "not_started" });
+      }
+      if (route.method === "POST" && url.pathname === "/api/lifecycle/approvals/consume") {
+        const request = exactDataObject(await readBody(req), ["binding", "token"]);
+        if (!request || typeof request.token !== "string" || !/^[a-f0-9]{64}$/.test(request.token)) {
+          throw Object.assign(new Error("invalid_approval"), { status: 400 });
+        }
+        const binding = validateApprovalBinding(request.binding);
+        const consumed = await consumeApproval({ storeDir: path.dirname(lifecycleFile), binding, secret: approvalSecret,
+          token: request.token, consumerActor: { actorRef, roles: actor.roles } });
+        return respond(res, 200, { approval: consumed, execution: "not_started" });
       }
       if (route.method === "GET" && url.pathname === "/api/actors/revocations") {
         return respond(res, 200, { revocations: await listRevocations(storeFile) });
@@ -247,7 +324,7 @@ export function createProxyApiServer({
       }
       return respond(res, 404, { error: "not_found" });
     } catch (e) {
-      const status = e.status || (POLICY_ERRORS.has(e.message) ? 400 : CAPACITY_ERRORS.has(e.message) ? 503 : 500);
+      const status = e.status || (LIFECYCLE_CONFLICT_ERRORS.has(e.message) ? 409 : LIFECYCLE_INPUT_ERRORS.has(e.message) || POLICY_ERRORS.has(e.message) ? 400 : CAPACITY_ERRORS.has(e.message) ? 503 : 500);
       const error = status >= 500 && !CAPACITY_ERRORS.has(e.message) ? "internal_error" : e.message || "request_failed";
       return respond(res, status, { error });
     }
