@@ -26,7 +26,7 @@ export default async function handler(req, res) {
     if (error && (error.code === '42P01' || error.code === 'PGRST205')) {
       return res.status(200).json({
         ok: true, configured: false, unlocked: false,
-        priceCents: 100, currency: 'EUR', paymentsAvailable: false
+        priceCents: 200, currency: 'EUR', paymentsAvailable: false
       });
     }
     if (error) throw error;
@@ -37,7 +37,7 @@ export default async function handler(req, res) {
       configured: true,
       unlocked: Boolean(data),
       purchasedAt: data?.paid_at || null,
-      priceCents: 100,
+      priceCents: 200,
       currency: 'EUR',
       paymentsAvailable: payments.enabled,
       paymentMessage: payments.enabled ? null : payments.reason
