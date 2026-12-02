@@ -72,7 +72,7 @@ function supervisorRequest(input) {
  }catch{return null;}
 }
 function deriveWorkerActorRef(issuer,subject,secret) {
- return createHmac("sha256",secret).update("rivercloud-actor-v1\\0").update(issuer).update("\\0").update(subject).digest("hex");
+ return createHmac("sha256",secret).update("rivercloud-actor-v1\0").update(issuer).update("\0").update(subject).digest("hex");
 }
 function workerIdentitySnapshot(input,secret) {
  const actor=exactDataObject(input,["actorRef","issuer","subject","roles","expiresAtMs"]);
@@ -118,7 +118,8 @@ function waitForSupervisorHeartbeat(ms,signal) {
 export function createWorkerSupervisor(config={}) {
  const options=exactDataObject(config,["image","revocationFile","actorPseudonymSecret","verifyWorkerIdentity","verifyWorkspace"]);
  if(!options||typeof options.image!=="string"||!/^sha256:[a-f0-9]{64}$/.test(options.image)||
-    typeof options.revocationFile!=="string"||!options.revocationFile||\n    typeof options.actorPseudonymSecret!=="string"||options.actorPseudonymSecret.length<32||options.actorPseudonymSecret.startsWith("CHANGE_ME")||
+    typeof options.revocationFile!=="string"||!options.revocationFile||
+    typeof options.actorPseudonymSecret!=="string"||options.actorPseudonymSecret.length<32||options.actorPseudonymSecret.startsWith("CHANGE_ME")||
     typeof options.verifyWorkerIdentity!=="function"||typeof options.verifyWorkspace!=="function") {
   throw new Error("worker_supervisor_config_invalid");
  }
