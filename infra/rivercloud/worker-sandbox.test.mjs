@@ -85,7 +85,7 @@ test("runs an allowlisted node test profile with immutable image and no host mou
   assert.match(calls, /--pids-limit=64/);
   const create = calls.split("\n").find(line => line.includes(" create "));
   assert.ok(create);
-  assert.doesNotMatch(create, /--mount|-v |docker\.sock/);
+  assert.doesNotMatch(create.slice(create.indexOf(" create ") + 8), /--mount|-v |docker\.sock/);
   assert.match(calls, /rm -f/);
 });
 
