@@ -291,11 +291,7 @@ export async function claimApprovedLifecycleJobAtomic(file, input) {
 function workerLeaseRequest(input, extraKeys = []) {
   const keys = ["jobId", "digest", "runnerId", "leaseId", "token", "expectedExpiresAt", ...extraKeys];
   const request = exactDataObject(input, keys);
-  if (!request) {
-    let shape = "unreadable";
-    try { shape = Reflect.ownKeys(input ?? {}).map(key => typeof key === "string" ? key : "[symbol]").sort().join(","); } catch {}
-    throw new Error("invalid_worker_lease_mutation_shape:" + shape);
-  }
+  if (!request) throw new Error("invalid_worker_lease_mutation_shape");
   if (!safeId.test(String(request.jobId ?? ""))) throw new Error("invalid_worker_lease_job_id");
   if (!HASH.test(String(request.digest ?? ""))) throw new Error("invalid_worker_lease_digest");
   if (!safeId.test(String(request.runnerId ?? ""))) throw new Error("invalid_worker_lease_runner");
