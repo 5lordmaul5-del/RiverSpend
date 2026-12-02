@@ -86,6 +86,7 @@ jobs:
           RIVER_AI_LOCAL_MODEL=qwen2.5:7b
           EOF
           docker compose -f infra/river-ai/docker-compose.yml config --quiet
+          bash infra/river-ai/validate-compose.sh
       - name: Build standalone runtime image
         run: docker build -f infra/river-ai/Dockerfile -t riverssai-independent-core:ci .
 
