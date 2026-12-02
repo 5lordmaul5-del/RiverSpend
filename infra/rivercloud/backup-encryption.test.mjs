@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile, readFile, stat, mkdir, chmod, readdir, link } from "node:fs/promises";
+import { mkdtemp, rm, writeFile, readFile, stat, mkdir, chmod, readdir, link, open, rename } from "node:fs/promises";
 import { createHash, randomBytes } from "node:crypto";
+import { constants as fsConstants } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { addJob, transactState } from "./rc11-state.mjs";
 import { fileURLToPath } from "node:url";
-import { encryptFile, decryptFile, encryptTarDirectory, publishBackupPair, syncDirectoryPath } from "./backup-encryption.mjs";
+import { encryptFile, decryptFile, decryptOpenedFile, encryptTarDirectory, publishBackupPair, syncDirectoryPath } from "./backup-encryption.mjs";
 
 const scriptDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "scripts");
 const safeRestore = path.join(scriptDir, "restore-safe.py");
@@ -302,6 +303,96 @@ test("RC-176 reports uncertain durability without deleting a pair after archive 
     ), { code: "backup_publication_durability_uncertain" });
     assert.equal(await readFile(archive, "utf8"), "test-only-ciphertext");
     assert.equal(await readFile(checksum, "utf8"), "test-only-checksum");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+
+test("RC-177 encrypted restore verifies SHA-256 and decrypts through the same opened archive handle", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "rc177-verified-decrypt-"));
+  const key = randomBytes(32).toString("base64");
+  try {
+    const source = path.join(root, "source.bin");
+    const archive = path.join(root, "snapshot.tar.gz.enc");
+    const sidecar = archive + ".sha256";
+    const output = path.join(root, "restored.tar.gz");
+    const payload = Buffer.from("RC-177 authenticated restore payload");
+    await writeFile(source, payload);
+    await encryptFile(source, archive, key);
+    const digest = createHash("sha256").update(await readFile(archive)).digest("hex");
+    await writeFile(sidecar, `${digest}  ${path.basename(archive)}\\n`, { mode: 0o600 });
+    await decryptFile(archive, output, key, { checksumPath: sidecar });
+    assert.deepEqual(await readFile(output), payload);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("RC-177 encrypted restore rejects a mismatched checksum before publishing plaintext", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "rc177-checksum-reject-"));
+  const key = randomBytes(32).toString("base64");
+  try {
+    const source = path.join(root, "source.bin");
+    const archive = path.join(root, "snapshot.tar.gz.enc");
+    const sidecar = archive + ".sha256";
+    const output = path.join(root, "restored.tar.gz");
+    await writeFile(source, "test-only payload");
+    await encryptFile(source, archive, key);
+    const digest = createHash("sha256").update(await readFile(archive)).digest("hex");
+    const wrong = (digest[0] === "0" ? "1" : "0") + digest.slice(1);
+    await writeFile(sidecar, `${wrong}  ${path.basename(archive)}\\n`, { mode: 0o600 });
+    await assert.rejects(() => decryptFile(archive, output, key, { checksumPath: sidecar }), /backup_checksum_verification_failed/);
+    await assert.rejects(() => stat(output));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("RC-177 archive path replacement after open cannot switch the bytes being verified or decrypted", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "rc177-path-replacement-"));
+  const key = randomBytes(32).toString("base64");
+  let opened;
+  try {
+    const source = path.join(root, "source.bin");
+    const archive = path.join(root, "snapshot.tar.gz.enc");
+    const held = archive + ".opened";
+    const sidecar = archive + ".sha256";
+    const output = path.join(root, "restored.tar.gz");
+    const payload = Buffer.from("original opened inode");
+    await writeFile(source, payload);
+    await encryptFile(source, archive, key);
+    const digest = createHash("sha256").update(await readFile(archive)).digest("hex");
+    await writeFile(sidecar, `${digest}  ${path.basename(archive)}\\n`, { mode: 0o600 });
+    opened = await open(archive, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
+    await rename(archive, held);
+    await writeFile(archive, "replacement at the old path", { mode: 0o600 });
+    await decryptOpenedFile(opened, archive, output, key, sidecar);
+    assert.deepEqual(await readFile(output), payload);
+    assert.equal(await readFile(archive, "utf8"), "replacement at the old path");
+  } finally {
+    await opened?.close().catch(() => {});
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("RC-177 authenticated encryption rejects a modified tag even when its checksum is updated", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "rc177-gcm-tag-"));
+  const key = randomBytes(32).toString("base64");
+  try {
+    const source = path.join(root, "source.bin");
+    const archive = path.join(root, "tampered.tar.gz.enc");
+    const sidecar = archive + ".sha256";
+    const output = path.join(root, "restored.tar.gz");
+    await writeFile(source, "test-only authenticated content");
+    await encryptFile(source, archive, key);
+    const bytes = await readFile(archive);
+    bytes[bytes.length - 1] ^= 1;
+    await writeFile(archive, bytes, { mode: 0o600 });
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    await writeFile(sidecar, `${digest}  ${path.basename(archive)}\\n`, { mode: 0o600 });
+    await assert.rejects(() => decryptFile(archive, output, key, { checksumPath: sidecar }));
+    await assert.rejects(() => stat(output));
   } finally {
     await rm(root, { recursive: true, force: true });
   }
