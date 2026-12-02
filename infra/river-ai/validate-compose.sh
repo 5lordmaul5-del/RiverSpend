@@ -17,7 +17,8 @@ grep -F 'RIVER_SSAI_BASE_URL: http://river-ai:8787' "$COMPOSE" >/dev/null
 grep -F 'RIVER_WORKER_ADAPTER: /app/lib/riverFactory/adapters/riverSsaiHttpAdapter.mjs' "$COMPOSE" >/dev/null
 grep -F 'rivercommander_data:/var/lib/rivercommander' "$COMPOSE" >/dev/null
 grep -F 'command: ["pull", "${RIVER_AI_LOCAL_MODEL:-qwen2.5:7b}"]' "$COMPOSE" >/dev/null
-grep -F 'OLLAMA_HOST: http://ollama:11434' "$COMPOSE" >/dev/null
+grep -F 'OLLAMA_HOST: http://127.0.0.1:11434' "$COMPOSE" >/dev/null
+grep -F 'network_mode: "service:ollama"' "$COMPOSE" >/dev/null
 grep -F 'chown -R 1000:1000 /var/lib/rivercommander' "$COMPOSE" >/dev/null
 grep -F "8787/ready" "$COMPOSE" >/dev/null
 grep -F 'condition: service_completed_successfully' "$COMPOSE" >/dev/null
