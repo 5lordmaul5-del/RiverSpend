@@ -57,6 +57,9 @@ export default function RiverSpaceSignals() {
   const recorderRef = useRef(null);
   const messagesEndRef = useRef(null);
   const mediaUrlsRef = useRef({});
+  // Monotonic request token: a slower response from a previously opened chat
+  // must never overwrite the messages of the conversation currently selected.
+  const messagesRequestRef = useRef(0);
 
   const activeConversation = conversations.find(c => c.id === active);
   const otherId = activeConversation
@@ -132,13 +135,18 @@ export default function RiverSpaceSignals() {
   }, []);
 
   const loadMessages = useCallback(async (conversationId) => {
-    if (!conversationId) return setMessages([]);
+    const requestId = ++messagesRequestRef.current;
+    if (!conversationId) { setMessages([]); setMediaUrls({}); return; }
     const { data, error: e } = await supabase.from('rs_chat_messages')
       .select('id,conversation_id,sender_id,body,created_at,read_at,message_type,attachment_path,attachment_name,attachment_mime,attachment_size,metadata')
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: true })
       .limit(300);
-    if (e) throw e;
+    if (e) {
+      if (requestId !== messagesRequestRef.current) return;
+      throw e;
+    }
+    if (requestId !== messagesRequestRef.current) return;
     const rows = data || [];
 
     // Mark incoming messages as read only after the authenticated recipient
@@ -147,7 +155,7 @@ export default function RiverSpaceSignals() {
     const unreadIncomingIds = rows
       .filter(message => message.sender_id !== user?.id && !message.read_at)
       .map(message => message.id);
-    if (unreadIncomingIds.length && user?.id) {
+    if (unreadIncomingIds.length && user?.id && requestId === messagesRequestRef.current) {
       const readAt = new Date().toISOString();
       const { error: readError } = await supabase.from('rs_chat_messages')
         .update({ read_at: readAt })
@@ -155,6 +163,7 @@ export default function RiverSpaceSignals() {
         .eq('conversation_id', conversationId)
         .neq('sender_id', user.id)
         .is('read_at', null);
+      if (requestId !== messagesRequestRef.current) return;
       if (readError) {
         console.warn('Signals read receipt update:', readError.message);
       } else {
@@ -194,6 +203,14 @@ export default function RiverSpaceSignals() {
       }
       return row;
     }));
+    // Discard late decrypt/download work if the user switched conversations.
+    // Revoke any object URLs created by this now-stale request to avoid leaks.
+    if (requestId !== messagesRequestRef.current) {
+      Object.values(media).forEach(url => {
+        if (typeof url === 'string' && url.startsWith('blob:')) URL.revokeObjectURL(url);
+      });
+      return;
+    }
     const nextMediaValues = Object.values(media);
     Object.values(mediaUrlsRef.current).forEach(url => {
       if (typeof url === 'string' && url.startsWith('blob:') && !nextMediaValues.includes(url)) URL.revokeObjectURL(url);
