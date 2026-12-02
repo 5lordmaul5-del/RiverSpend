@@ -1,0 +1,7 @@
+# id|area|percorso|funzione
+rivercloud|Infrastruttura|infra/rivercloud|Cloud e servizi infrastrutturali
+riverssai|Intelligenza|infra/river-ai|Motore RiverSSAI (percorso da verificare)
+rivercommander|Orchestrazione|lib/riverFactory|Direzione lavori e worker
+riverapi|API|server|API e contratti server (presenza generica)
+market|Marketplace|src|Interfaccia applicativa (presenza generica)
+rivertermux|Controllo locale|infra/river-termux|CLI e strumenti Android
