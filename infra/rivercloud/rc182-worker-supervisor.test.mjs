@@ -223,7 +223,7 @@ test("revocation racing with workspace attestation is rechecked after lease clai
   await initRevocationFile(revocationFile);
   const {jobId,digest}=await approvedJob(lifecycleFile);
   const start=createWorkerSupervisor({
-    image,revocationFile,
+    image,revocationFile,actorPseudonymSecret,
     verifyWorkerIdentity:async()=>({
       actorRef,issuer,subject,
       roles:["worker"],expiresAtMs:Date.now()+600000
@@ -249,7 +249,7 @@ test("workspace changed after checkout attestation is rejected before lease clai
   await initRevocationFile(revocationFile);
   const {jobId,digest}=await approvedJob(lifecycleFile);
   const start=createWorkerSupervisor({
-    image,revocationFile,
+    image,revocationFile,actorPseudonymSecret,
     verifyWorkerIdentity:async()=>({
       actorRef,issuer:"https://issuer.example.test",subject:"worker-1",
       roles:["worker"],expiresAtMs:Date.now()+600000
