@@ -24,11 +24,14 @@ RIVER_AI_MAX_REQUESTS_PER_MINUTE=20
 RIVER_AI_MAX_PARALLEL=1
 RIVER_WORKER_IDLE_MS=1000
 RIVER_WORKER_LOCK_TIMEOUT_MS=300000
+RIVERGIT_ROOT_URL=http://localhost:3001/
+RIVERCLOUD_ROOT_USER=rivercloudadmin
+RIVERCLOUD_ROOT_PASSWORD=$(openssl rand -hex 32)
 EOF
   chmod 600 "$SCRIPT_DIR/.env"
   echo "Creato .env con credenziali casuali; non condividerlo e non inserirlo in Git."
 fi
-echo "Avvio RiverDB, Ollama, RiverSSAI e RiverCommander..."
+echo "Avvio RiverDB, RiverSSAI, RiverCommander, RiverGit e RiverCloud..."
 "${COMPOSE[@]}" config --quiet
 "${COMPOSE[@]}" up -d --build
 echo
@@ -38,7 +41,7 @@ echo "Controllo readiness API (modello locale incluso)..."
 for attempt in $(seq 1 60); do
   if curl -fsS http://127.0.0.1:8787/ready; then
     echo
-    echo "RiverSSAI pronto. API disponibile solo su localhost:8787."
+    echo "Stack locale pronto: RiverSSAI su localhost:8787, RiverGit su localhost:3001, RiverCloud su localhost:9000/9001."
     exit 0
   fi
   sleep 5
