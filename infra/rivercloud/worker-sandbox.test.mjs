@@ -59,7 +59,8 @@ async function fixture(t, options = {}) {
     "  inspect) printf '%s\\n' '" + inspect(options.network || "none").replace(/'/g, "'\\''") + "' ;;",
     "  start) exit 0 ;;",
     "  exec) if [ \"$2\" = \"-i\" ]; then cat >/dev/null; printf '%s\\n' 'workspace-ready'; exit 0; fi; printf '%s\\n' 'sandbox-ok'; exit " + (options.exitCode ?? 0) + " ;;",
-    "  rm) exit 0 ;;",
+    "  kill) exit " + (options.killExitCode ?? 0) + " ;;",
+    "  rm) exit " + (options.cleanupExitCode ?? 0) + " ;;",
     "  *) exit 91 ;;",
     "esac"
   ].join("\n") + "\n";
@@ -151,4 +152,15 @@ test("reports a nonzero process exit without claiming success", async t => {
   const result = await runSandboxJob({ image: "rivercloud-api:ci", workspace: f.workspace, profile: "node-tests" });
   assert.equal(result.ok, false);
   assert.equal(result.exitCode, 7);
+});
+
+test("does not report success when the sandbox container cannot be removed", async t => {
+  const f = await fixture(t, { cleanupExitCode: 17, killExitCode: 0 });
+  await assert.rejects(
+    runSandboxJob({ image: "rivercloud-api:ci", workspace: f.workspace, profile: "node-tests" }),
+    /worker_container_cleanup_failed/
+  );
+  const calls = await readFile(f.calls, "utf8");
+  assert.match(calls, / kill /);
+  assert.equal((calls.match(/ rm -f /g) || []).length, 2);
 });

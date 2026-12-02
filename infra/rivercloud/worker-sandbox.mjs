@@ -127,6 +127,26 @@ function requireDockerSuccess(result, operation) {
   return result.stdout.trim();
 }
 
+function dockerSucceeded(result) {
+  return !result.error && !result.timedOut && !result.aborted && result.code === 0;
+}
+function dockerReportsMissingContainer(result) {
+  return !result.error && !result.timedOut && !result.aborted &&
+    /no such container/i.test(result.stderr);
+}
+async function removeContainer(reference) {
+  const first = await runDocker(["rm", "-f", reference], { timeoutMs: 15_000 });
+  if (dockerSucceeded(first) || dockerReportsMissingContainer(first)) return;
+  const killed = await runDocker(["kill", reference], { timeoutMs: 15_000 });
+  if (!dockerSucceeded(killed) && !dockerReportsMissingContainer(killed)) {
+    throw new Error("worker_container_cleanup_failed");
+  }
+  const retry = await runDocker(["rm", "-f", reference], { timeoutMs: 15_000 });
+  if (!dockerSucceeded(retry) && !dockerReportsMissingContainer(retry)) {
+    throw new Error("worker_container_cleanup_failed");
+  }
+}
+
 async function readBounded(handle, limit) {
   const chunks = [];
   const buffer = Buffer.alloc(64 * 1024);
@@ -307,6 +327,10 @@ export async function runSandboxJob(input = {}) {
 
   const name = "rivercloud-worker-" + randomBytes(12).toString("hex");
   let containerId = null;
+  let containerCreateAttempted = false;
+  let result;
+  let operationError = null;
+  let cleanupError = null;
   const startedAt = Date.now();
   try {
     const inspectedImage = requireDockerSuccess(
@@ -325,8 +349,10 @@ export async function runSandboxJob(input = {}) {
       "--user", "1000:1000", "--workdir", "/workspace", "--entrypoint", "node",
       inspectedImage, "-e", "setInterval(() => {}, 1000)"
     ];
-    containerId = requireDockerSuccess(await runDocker(createArgs), "container_create");
-    if (!/^[a-f0-9]{12,64}$/.test(containerId)) throw new Error("worker_container_id_invalid");
+    containerCreateAttempted = true;
+    const createdId = requireDockerSuccess(await runDocker(createArgs), "container_create");
+    if (!/^[a-f0-9]{12,64}$/.test(createdId)) throw new Error("worker_container_id_invalid");
+    containerId = createdId;
     const beforeStart = requireDockerSuccess(await runDocker(["inspect", containerId]), "container_inspect_before_start");
     let inspected;
     try { inspected = JSON.parse(beforeStart)[0]; } catch { throw new Error("worker_container_inspect_invalid"); }
@@ -350,7 +376,7 @@ export async function runSandboxJob(input = {}) {
     if (execution.error) throw new Error("worker_docker_unavailable:container_exec:" + execution.error.code);
     const timedOut = execution.timedOut || execution.aborted;
     const output = execution.stdout + execution.stderr;
-    return Object.freeze({
+    result = Object.freeze({
       ok: !timedOut && execution.code === 0,
       profile,
       imageId: inspectedImage,
@@ -363,10 +389,22 @@ export async function runSandboxJob(input = {}) {
       workspaceBytes: snapshot.bytes,
       durationMs: Date.now() - startedAt
     });
+  } catch (error) {
+    operationError = error;
   } finally {
-    if (containerId) await runDocker(["rm", "-f", containerId], { timeoutMs: 15_000 }).catch(() => {});
-    await rm(snapshot.path, { recursive: true, force: true });
+    if (containerCreateAttempted) {
+      try { await removeContainer(containerId || name); }
+      catch { cleanupError = new Error("worker_container_cleanup_failed"); }
+    }
+    try { await rm(snapshot.path, { recursive: true, force: true }); }
+    catch { cleanupError ??= new Error("worker_snapshot_cleanup_failed"); }
   }
+  if (cleanupError && operationError) {
+    throw new AggregateError([operationError, cleanupError], "worker_cleanup_failed");
+  }
+  if (cleanupError) throw cleanupError;
+  if (operationError) throw operationError;
+  return result;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
