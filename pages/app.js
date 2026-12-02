@@ -1,4 +1,5 @@
 import Head from 'next/head';
+import { useEffect, useState } from 'react';
 
 const apps = [
   {
@@ -85,6 +86,35 @@ const apps = [
 ];
 
 export default function RiverSpendApps() {
+  const [shopInstallPrompt, setShopInstallPrompt] = useState(null);
+  const [shopInstallMessage, setShopInstallMessage] = useState('');
+  const [shopInstalled, setShopInstalled] = useState(false);
+
+  useEffect(() => {
+    const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    setShopInstalled(Boolean(standalone));
+    const onBeforeInstall = (event) => { event.preventDefault(); setShopInstallPrompt(event); };
+    const onInstalled = () => { setShopInstalled(true); setShopInstallPrompt(null); setShopInstallMessage('RiverSpendShop è installata sul dispositivo.'); };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => { window.removeEventListener('beforeinstallprompt', onBeforeInstall); window.removeEventListener('appinstalled', onInstalled); };
+  }, []);
+
+  async function installRiverSpendShop() {
+    if (shopInstalled) return;
+    if (!shopInstallPrompt) {
+      setShopInstallMessage('Android: apri RiverSpendShop in Chrome, tocca ⋮ e scegli “Installa app” o “Aggiungi a schermata Home”. iPhone: apri in Safari, tocca Condividi e poi “Aggiungi alla schermata Home”.');
+      return;
+    }
+    try {
+      await shopInstallPrompt.prompt();
+      const choice = await shopInstallPrompt.userChoice;
+      setShopInstallMessage(choice?.outcome === 'accepted' ? 'Installazione di RiverSpendShop avviata.' : 'Installazione non avviata. Puoi riprovare.');
+    } catch (error) {
+      setShopInstallMessage('Installazione non disponibile. Usa il menu del browser per aggiungere RiverSpendShop alla schermata Home.');
+    } finally { setShopInstallPrompt(null); }
+  }
+
   return (
     <>
       <Head>
@@ -124,6 +154,14 @@ export default function RiverSpendApps() {
                 <div style={{ color: '#fbbf24', fontWeight: 700, fontSize: 13, marginBottom: 10 }}>{app.subtitle}</div>
                 <p style={{ color: '#cbd5e1', lineHeight: 1.55, fontSize: 14, flexGrow: 1 }}>{app.description}</p>
                 <a href={app.href} style={{ display: 'block', textAlign: 'center', background: '#06b6d4', color: '#062b45', fontWeight: 850, borderRadius: 12, padding: '12px 10px', textDecoration: 'none' }}>{app.action} →</a>
+{app.name === 'RiverSpendShop' && (
+  <div style={{ marginTop: 10 }}>
+    <button type="button" onClick={installRiverSpendShop} disabled={shopInstalled} style={{ width: '100%', border: '1px solid #fbbf24', background: shopInstalled ? 'rgba(34,197,94,.18)' : '#fbbf24', color: shopInstalled ? '#bbf7d0' : '#062b45', fontWeight: 900, borderRadius: 12, padding: '12px 10px', cursor: shopInstalled ? 'default' : 'pointer' }}>
+      {shopInstalled ? '✓ RiverSpendShop installata' : '⬇ Installa RiverSpendShop'}
+    </button>
+    {shopInstallMessage && <p role="status" aria-live="polite" style={{ color: '#fde68a', fontSize: 12, lineHeight: 1.5, margin: '8px 0 0' }}>{shopInstallMessage}</p>}
+  </div>
+)}
               </article>
             ))}
           </section>
