@@ -39,6 +39,7 @@ Uso:
   riverctl policy
   riverctl task add --module MODULO --title "Titolo" [--priority 1-5]
   riverctl task list
+  riverctl task events
   riverctl task claim --worker NOME [--module MODULO]
   riverctl task complete ID [--note TESTO]
   riverctl task fail ID [--note MOTIVO]
@@ -102,7 +103,7 @@ modules() {
   [[ -r "$MODULE_REGISTRY" ]] || die "Registro moduli non leggibile: $MODULE_REGISTRY"
   printf "%-16s %-20s %-18s %s\n" "MODULO" "AREA" "STATO" "FUNZIONE"
   while IFS="|" read -r id area path purpose; do
-    [[ -z "${id:-}" || "$id" == #* ]] && continue
+    [[ -z "${id:-}" || "$id" == \#* ]] && continue
     local state="ASSENTE"
     [[ -d "$REPO/$path" ]] && state="PRESENTE"
     printf "%-16s %-20s %-18s %s\n" "$id" "$area" "$state" "$purpose"
