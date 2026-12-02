@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, chmod, rm, symlink, readFile } from "node:fs/promises";
+import { mkdtemp, writeFile, chmod, rm, symlink, link, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { parseEnvText, validateRiverCloudOidcConfig, validateEnvFile } from "./oidc-config.mjs";
@@ -110,9 +110,25 @@ test("env-file validation requires a regular private file and never follows syml
     await chmod(file, 0o644);
     assert.equal((await validateEnvFile(file)).errors[0], "env_file_permissions_not_private");
     await chmod(file, 0o600);
-    const link = path.join(dir, "link.env");
-    await symlink(file, link);
-    assert.equal((await validateEnvFile(link)).errors[0], "env_file_not_regular");
+    const symlinkPath = path.join(dir, "link.env");
+    await symlink(file, symlinkPath);
+    assert.equal((await validateEnvFile(symlinkPath)).errors[0], "env_file_not_regular");
+
+    const hardlinkPath = path.join(dir, "hardlink.env");
+    await link(file, hardlinkPath);
+    assert.equal((await validateEnvFile(file)).errors[0], "env_file_link_count_invalid");
+    await rm(hardlinkPath);
+
+    await writeFile(file, Buffer.concat([
+      Buffer.from(Object.entries(fixture).map(([k,v])=>k+"="+v).join("\\n")),
+      Buffer.from([0xff])
+    ]));
+    await chmod(file, 0o600);
+    assert.equal((await validateEnvFile(file)).errors[0], "env_file_encoding_invalid");
+
+    await writeFile(file, "x".repeat(16_385), { mode: 0o600 });
+    await chmod(file, 0o600);
+    assert.equal((await validateEnvFile(file)).errors[0], "env_file_size_invalid");
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 

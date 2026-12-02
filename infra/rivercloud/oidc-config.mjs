@@ -129,14 +129,40 @@ export async function validateEnvFile(filePath) {
   catch { return { ok: false, errors: ["env_file_unavailable"] }; }
   if (!info.isFile() || info.isSymbolicLink()) return { ok: false, errors: ["env_file_not_regular"] };
   let handle;
-  try { handle = await open(filePath, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW || 0)); }
+  // O_NONBLOCK prevents a regular-file-to-FIFO replacement between lstat and
+  // open from hanging bootstrap. The opened descriptor is always revalidated.
+  const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW || 0) | (fsConstants.O_NONBLOCK || 0);
+  try { handle = await open(filePath, flags); }
   catch { return { ok: false, errors: ["env_file_not_regular"] }; }
   try {
-    const opened = await handle.stat();
+    const opened = await handle.stat({ bigint: true });
     if (!opened.isFile()) return { ok: false, errors: ["env_file_not_regular"] };
-    if ((opened.mode & 0o077) !== 0) return { ok: false, errors: ["env_file_permissions_not_private"] };
-    if (opened.size > MAX_ENV_FILE_BYTES) return { ok: false, errors: ["env_file_size_invalid"] };
-    const raw = await handle.readFile({ encoding: "utf8" });
+    if ((opened.mode & 0o077n) !== 0n) return { ok: false, errors: ["env_file_permissions_not_private"] };
+    if (opened.nlink !== 1n) return { ok: false, errors: ["env_file_link_count_invalid"] };
+    if (opened.size > BigInt(MAX_ENV_FILE_BYTES)) return { ok: false, errors: ["env_file_size_invalid"] };
+
+    // Read at most the configured ceiling plus one byte. readFile() would
+    // trust the earlier stat size and could allocate without bound if the
+    // opened file grew concurrently.
+    const bytes = Buffer.allocUnsafe(MAX_ENV_FILE_BYTES + 1);
+    let offset = 0;
+    while (offset < bytes.length) {
+      const { bytesRead } = await handle.read(bytes, offset, bytes.length - offset, offset);
+      if (bytesRead === 0) break;
+      offset += bytesRead;
+    }
+    if (offset > MAX_ENV_FILE_BYTES) return { ok: false, errors: ["env_file_size_invalid"] };
+
+    const after = await handle.stat({ bigint: true });
+    if (after.dev !== opened.dev || after.ino !== opened.ino || after.size !== opened.size ||
+        after.mtimeNs !== opened.mtimeNs || after.ctimeNs !== opened.ctimeNs ||
+        BigInt(offset) !== opened.size) {
+      return { ok: false, errors: ["env_file_changed_during_read"] };
+    }
+
+    let raw;
+    try { raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, offset)); }
+    catch { return { ok: false, errors: ["env_file_encoding_invalid"] }; }
     const parsed = parseEnvText(raw);
     if (!parsed.ok) return parsed;
     return validateRiverCloudOidcConfig(parsed.env);
