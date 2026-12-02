@@ -85,3 +85,15 @@ test('Signals audio/video call controls are free and invoke WebRTC', () => {
   assert.match(audio, /startCall\('audio'\)/);
   assert.match(video, /startCall\('video'\)/);
 });
+
+
+test('Morse and ENIGMA have visible, mobile-wrapping entry points', () => {
+  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(ui, /aria-label="Strumenti RiverSpaceSignals" className="mt-2 flex flex-wrap/);
+  assert.match(ui, /📡 Alfabeto Morse/);
+  assert.match(ui, /setFieldToolsTab\('morse'\); setFieldToolsOpen\(true\)/);
+  assert.match(ui, /🔐 ENIGMA/);
+  assert.match(ui, /if \(active\) enableEnigma\(\); else setNotice\('Apri una chat privata/);
+  assert.match(ui, /requireLifetimeUnlock\('Morse e Walkie'\)/);
+  assert.match(ui, /requireLifetimeUnlock\('Cifratura ENIGMA'\)/);
+});
