@@ -113,9 +113,25 @@ export async function encryptTarDirectory(sourceDirectory, destinationPath, keyB
   ], { stdio: ["ignore", "pipe", "pipe"], shell: false });
   child.stderr.on("data", () => {});
   const exited = waitForTar(child);
+  // Attach a rejection handler immediately: a fast tar failure may precede the first await.
+  void exited.catch(() => {});
+  let tarBytes = 0;
+  const tarOutput = new Transform({
+    transform(chunk, _encoding, callback) {
+      tarBytes += chunk.length;
+      callback(null, chunk);
+    },
+    flush(callback) {
+      if (tarBytes === 0) callback(new Error("backup_tar_empty"));
+      else callback();
+    }
+  });
+  child.stdout.on("error", error => tarOutput.destroy(error));
+  // Explicitly pipe the child stream before the encryption pipeline starts consuming it.
+  child.stdout.pipe(tarOutput);
   let encrypted = false;
   try {
-    await encryptReadable(child.stdout, destinationPath, key);
+    await encryptReadable(tarOutput, destinationPath, key);
     encrypted = true;
     await exited;
   } catch (error) {

@@ -94,7 +94,7 @@ test("RC-174 tar producer failure removes partial ciphertext and never deletes a
   try {
     const missing = path.join(root, "missing-source");
     const partial = path.join(root, "partial.enc");
-    await assert.rejects(() => encryptTarDirectory(missing, partial, key), /backup_tar_failed/);
+    await assert.rejects(() => encryptTarDirectory(missing, partial, key), /backup_tar_(?:failed|empty)/);
     await assert.rejects(() => stat(partial));
     const existing = path.join(root, "existing.enc");
     await writeFile(existing, "preserve-existing-file");
