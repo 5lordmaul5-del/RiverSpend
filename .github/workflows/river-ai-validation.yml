@@ -11,6 +11,7 @@ on:
       - "pages/api/river-ai/chat.js"
       - "scripts/river-ai/**"
       - "scripts/river-worker-e2e.mjs"
+      - "scripts/river-compose-smoke.sh"
       - ".github/workflows/river-ai-validation.yml"
   push:
     branches:
@@ -72,6 +73,10 @@ jobs:
           node --check lib/riverFactory/workerService.mjs
           node --check scripts/river-worker-e2e.mjs
           node --check pages/api/river-ai/chat.js
+          bash -n infra/river-ai/start.sh
+          bash -n infra/river-ai/status.sh
+          bash -n infra/river-ai/validate-compose.sh
+          bash -n scripts/river-compose-smoke.sh
       - name: Install isolated runtime dependency
         run: npm install --no-save --no-package-lock pg@8.16.3
       - name: Execute RiverCommander and RiverSSAI workers end to end
@@ -137,3 +142,13 @@ jobs:
           docker exec "${{ job.services.ollama.id }}" ollama pull qwen2.5:0.5b
       - name: Execute both workers using real local model inference
         run: node scripts/river-worker-e2e.mjs
+
+  compose-runtime-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Docker engine
+        run: docker info
+      - name: Boot the complete persistent runtime and test a real job
+        run: bash scripts/river-compose-smoke.sh
