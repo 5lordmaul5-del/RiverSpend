@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { callWithRescue } from "../server/river-ai-rescue-network.mjs";
 
 const names = [
-  "RIVER_AI_RESCUE_ORDER",
+  "RIVER_AI_RESCUE_ENABLED", "RIVER_AI_RESCUE_ORDER",
   "RIVER_AI_GROQ_API_KEY", "RIVER_AI_GROQ_MODEL", "RIVER_AI_GROQ_URL",
   "RIVER_AI_ANTHROPIC_API_KEY", "RIVER_AI_ANTHROPIC_MODEL", "RIVER_AI_ANTHROPIC_URL",
   "RIVER_AI_OPENAI_API_KEY", "RIVER_AI_OPENAI_MODEL", "RIVER_AI_OPENAI_URL",
@@ -36,6 +36,7 @@ test("uses RiverSSAI local model first and never calls a reserve on success", as
 });
 
 test("uses Groq only after local inference fails", async () => {
+  process.env.RIVER_AI_RESCUE_ENABLED = "true";
   process.env.RIVER_AI_RESCUE_ORDER = "groq";
   process.env.RIVER_AI_GROQ_API_KEY = "test-key";
   process.env.RIVER_AI_GROQ_MODEL = "test-model";
@@ -53,6 +54,7 @@ test("uses Groq only after local inference fails", async () => {
 });
 
 test("supports Anthropic Messages API response format", async () => {
+  process.env.RIVER_AI_RESCUE_ENABLED = "true";
   process.env.RIVER_AI_RESCUE_ORDER = "anthropic";
   process.env.RIVER_AI_ANTHROPIC_API_KEY = "test-key";
   process.env.RIVER_AI_ANTHROPIC_MODEL = "claude-test";
@@ -78,5 +80,21 @@ test("does not call providers that have no credentials and model configured", as
   let calls = 0;
   globalThis.fetch = async () => { calls += 1; throw new Error("offline"); };
   await assert.rejects(callWithRescue({ localUrl: "http://ollama/v1/chat/completions", localModel: "local-test", messages: [{ role: "user", content: "ciao" }] }));
+  assert.equal(calls, 1);
+});
+
+test("keeps external providers disabled by default even when credentials exist", async () => {
+  process.env.RIVER_AI_GROQ_API_KEY = "test-key";
+  process.env.RIVER_AI_GROQ_MODEL = "test-model";
+  let calls = 0;
+  globalThis.fetch = async (url) => {
+    calls += 1;
+    if (String(url).startsWith("http://ollama")) throw new Error("local offline");
+    throw new Error("external provider must not be called");
+  };
+  await assert.rejects(
+    callWithRescue({ localUrl: "http://ollama/v1/chat/completions", localModel: "local-test", messages: [{ role: "user", content: "ciao" }] }),
+    /external rescue is disabled/
+  );
   assert.equal(calls, 1);
 });
