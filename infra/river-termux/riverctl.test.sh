@@ -20,6 +20,7 @@ claimed="$(python "$(dirname "$CLI")/task-ledger.py" claim --worker ci)"
 printf '%s' "$claimed" | grep -q '"status": "running"'
 python "$(dirname "$CLI")/task-ledger.py" complete "$task_id" --note "ok" >/dev/null
 python "$(dirname "$CLI")/task-ledger.py" list | grep -q '"status": "done"'
+python "$(dirname "$CLI")/task-ledger.py" events | grep -q '"event": "task.complete"'
 rm -rf "$state"
 bash "$CLI" self-test
 set +e
