@@ -124,3 +124,25 @@ test("worker rechecks queued task policy before invoking adapter", async () => {
     assert.equal((await enqueueTask(p, { id: "tampered-queue", title: "safe task" }, { resumeBlocked: true })).status, "approval_required");
   } finally { await rm(d, { recursive: true, force: true }); }
 });
+
+
+test("worker loop reports unexpected ledger/runtime errors", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-worker-errors-"));
+  try {
+    const p = join(d, "ledger.jsonl");
+    const { writeFile } = await import("node:fs/promises");
+    await writeFile(p, '{"id":"valid","type":"event"}\ninvalid\n{"id":"later","type":"event"}\n');
+    const controller = new AbortController();
+    let reported = "";
+    const result = await runWorkerLoop({
+      ledgerPath: p,
+      runTask: async () => ({ status: "completed" }),
+      idleMs: 0,
+      signal: controller.signal,
+      onError: error => { reported = error.message; controller.abort(); }
+    });
+    assert.equal(result.status, "stopped");
+    assert.equal(result.errors, 1);
+    assert.match(reported, /corrupt ledger line 2/);
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
