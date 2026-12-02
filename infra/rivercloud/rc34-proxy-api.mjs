@@ -7,7 +7,7 @@ import { hasPermission, validateIdentityClaims } from "./rc13-identity.mjs";
 import { createOidcTokenVerifier } from "./oidc-jwt.mjs";
 import { rejectDuplicateObjectKeys } from "./json-duplicate-keys.mjs";
 import { validateGroupRoleMap } from "./rc34-group-role-map.mjs";
-import { exactDataObject } from "./engine.mjs";
+import { exactDataObject, validateDeployRequest } from "./engine.mjs";
 import { digestLifecyclePlan, createLifecycleJobAtomic, readAtomicLifecycle } from "./rc17-atomic-lifecycle.mjs";
 import { issueApproval, consumeApproval } from "./approval-bound.mjs";
 
@@ -119,7 +119,8 @@ function validateLifecyclePlan(input) {
       plan.target !== "staging" || typeof plan.commit !== "string" || !/^[a-f0-9]{40}$/i.test(plan.commit)) {
     throw Object.assign(new Error("invalid_lifecycle_plan"), { status: 400 });
   }
-  return Object.freeze({ projectId: plan.projectId, profile: plan.profile, target: plan.target, commit: plan.commit.toLowerCase() });
+  const deployment = validateDeployRequest({ projectId: plan.projectId, branch: "main", commit: plan.commit, target: plan.target });
+  return Object.freeze({ ...deployment, profile: plan.profile });
 }
 
 function validateApprovalBinding(input) {
