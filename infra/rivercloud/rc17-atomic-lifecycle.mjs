@@ -291,10 +291,13 @@ export async function claimApprovedLifecycleJobAtomic(file, input) {
 function workerLeaseRequest(input, extraKeys = []) {
   const keys = ["jobId", "digest", "runnerId", "leaseId", "token", "expectedExpiresAt", ...extraKeys];
   const request = exactDataObject(input, keys);
-  if (!request || !safeId.test(String(request.jobId ?? "")) || !HASH.test(String(request.digest ?? "")) ||
-      !safeId.test(String(request.runnerId ?? "")) || !/^[a-f0-9]{32}$/.test(String(request.leaseId ?? "")) ||
-      !/^[a-f0-9]{64}$/.test(String(request.token ?? "")) ||
-      !Number.isSafeInteger(request.expectedExpiresAt)) throw new Error("invalid_worker_lease_mutation");
+  if (!request) throw new Error("invalid_worker_lease_mutation_shape");
+  if (!safeId.test(String(request.jobId ?? ""))) throw new Error("invalid_worker_lease_job_id");
+  if (!HASH.test(String(request.digest ?? ""))) throw new Error("invalid_worker_lease_digest");
+  if (!safeId.test(String(request.runnerId ?? ""))) throw new Error("invalid_worker_lease_runner");
+  if (!/^[a-f0-9]{32}$/.test(String(request.leaseId ?? ""))) throw new Error("invalid_worker_lease_id");
+  if (!/^[a-f0-9]{64}$/.test(String(request.token ?? ""))) throw new Error("invalid_worker_lease_token");
+  if (!Number.isSafeInteger(request.expectedExpiresAt)) throw new Error("invalid_worker_lease_expiry");
   return request;
 }
 function assertActiveWorkerLease(state, request, expectedStatus, now) {
