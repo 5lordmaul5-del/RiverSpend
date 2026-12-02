@@ -4,6 +4,7 @@ import Head from 'next/head';
 import '../styles/globals.css';
 import CookieConsent from '../components/CookieConsent';
 import AnalyticsTracker from '../components/AnalyticsTracker';
+import RiverSpendSeasonal from '../components/RiverSpendSeasonal';
 
 const APP_MANIFESTS = [
   { match: '/electronics', href: '/manifest-electronics.json', color: '#10131b' },
@@ -41,6 +42,7 @@ export default function App({ Component, pageProps }) {
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
       </Head>
       <Component {...pageProps} />
+      <RiverSpendSeasonal showResilienceBanner={router.pathname === '/'} />
       <AnalyticsTracker />
       <CookieConsent />
     </>

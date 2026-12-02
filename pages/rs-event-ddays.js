@@ -31,7 +31,7 @@ const days = [
 ];
 
 export default function RSEventDDays() {
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(() => { const now = new Date(); return now.getMonth() === 11 && now.getDate() === 3 ? days.findIndex((day) => day.name === 'Resilience Day') : null; });
   return (
     <>
       <Head>
@@ -88,9 +88,9 @@ export default function RSEventDDays() {
             <span className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-slate-300">Date da confermare prima del lancio</span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {days.map((day, index) => <button key={day.name} type="button" onClick={() => setSelected(selected === index ? null : index)} className={`group overflow-hidden rounded-2xl border text-left transition hover:-translate-y-0.5 hover:border-emerald-200 focus:outline-none focus:ring-2 focus:ring-emerald-300 ${selected === index ? 'border-emerald-200 bg-slate-800' : 'border-white/10 bg-slate-900'}`}>
+            {days.map((day, index) => <button id={day.name === 'Resilience Day' ? 'resilience-day' : undefined} key={day.name} type="button" onClick={() => setSelected(selected === index ? null : index)} className={`group overflow-hidden rounded-2xl border text-left transition hover:-translate-y-0.5 hover:border-emerald-200 focus:outline-none focus:ring-2 focus:ring-emerald-300 ${selected === index ? 'border-emerald-200 bg-slate-800' : 'border-white/10 bg-slate-900'}`}>
               <div className={`flex items-center gap-4 bg-gradient-to-r ${day.color} p-4`}><span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-black/15 text-3xl">{day.icon}</span><div><p className="text-xs font-bold uppercase tracking-widest text-white/75">{day.date}</p><h3 className="mt-1 text-lg font-black leading-tight">{day.name}</h3></div><span className="ml-auto text-xl" aria-hidden="true">{selected === index ? '−' : '+'}</span></div>
-              {selected === index && <div className="p-4"><p className="text-sm leading-6 text-slate-200">{day.text}</p><p className="mt-3 text-xs font-bold text-emerald-300">INIZIATIVA RS EVENT D-DAYS</p></div>}
+              {selected === index && <div className="p-4"><p className="text-sm leading-6 text-slate-200">{day.text}</p><p className="mt-3 text-xs font-bold text-emerald-300">INIZIATIVA RS EVENT D-DAYS</p>{day.name === 'Resilience Day' && <p className="mt-3 rounded-xl border border-emerald-300/30 bg-emerald-950/40 p-3 text-sm text-emerald-100">Oggi celebriamo la resilienza: preparazione, solidarietà e sostegno reciproco rendono le comunità più forti.</p>}</div>}
             </button>)}
           </div>
         </section>
