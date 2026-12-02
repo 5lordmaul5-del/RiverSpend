@@ -30,7 +30,7 @@ chmod 600 infra/river-ai/.env
 echo "Waiting for API and actual Ollama model readiness..."
 ready=0
 for attempt in $(seq 1 120); do
-  if curl -fsS http://127.0.0.1:8787/ready >/dev/null; then ready=1; break; fi
+  if "${COMPOSE[@]}" exec -T river-ai node -e "fetch('http://127.0.0.1:8787/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))" >/dev/null 2>&1; then ready=1; break; fi
   sleep 5
 done
 if [[ "$ready" != "1" ]]; then
