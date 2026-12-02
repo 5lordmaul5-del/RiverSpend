@@ -6,6 +6,7 @@ import { isActorRevoked } from "./queue.mjs";
 import { runSandboxJob, calculateWorkspaceDigest } from "./worker-sandbox.mjs";
 import { exactDataObject } from "./engine.mjs";
 import { createHash, createHmac } from "node:crypto";
+import { createOidcTokenVerifier } from "./oidc-jwt.mjs";
 
 export function makeExecutionEnvelope(input){
  const job=validateWorkerJob(input);
@@ -74,6 +75,39 @@ function supervisorRequest(input) {
 function deriveWorkerActorRef(issuer,subject,secret) {
  return createHmac("sha256",secret).update("rivercloud-actor-v1\0").update(issuer).update("\0").update(subject).digest("hex");
 }
+export function createOidcWorkerIdentityVerifier(config={}) {
+ const options=exactDataObject(config,["issuer","audience","actorPseudonymSecret","workerGroups","groupsClaim","fetchImpl","now"]);
+ if(!options||typeof options.issuer!=="string"||typeof options.audience!=="string"||
+    typeof options.actorPseudonymSecret!=="string"||options.actorPseudonymSecret.length<32||
+    options.actorPseudonymSecret.startsWith("CHANGE_ME")||
+    !Array.isArray(options.workerGroups)||options.workerGroups.length<1||options.workerGroups.length>20||
+    options.workerGroups.some(group=>typeof group!=="string"||!group.trim()||group.length>128||/[\\r\\n\\0,]/.test(group))||
+    new Set(options.workerGroups).size!==options.workerGroups.length||
+    (options.groupsClaim!==undefined&&(typeof options.groupsClaim!=="string"||!/^[A-Za-z0-9_]{1,64}$/.test(options.groupsClaim)))) {
+  throw new Error("worker_oidc_config_invalid");
+ }
+ const groupsClaim=options.groupsClaim??"groups";
+ const allowedGroups=new Set(options.workerGroups);
+ const verifyToken=createOidcTokenVerifier({
+  issuer:options.issuer,audience:options.audience,
+  ...(options.fetchImpl?{fetchImpl:options.fetchImpl}:{}),
+  ...(options.now?{now:options.now}:{})
+ });
+ return async function verifyWorkerIdentity(token) {
+  let claims;
+  try { claims=await verifyToken(token); } catch { throw new Error("worker_identity_invalid"); }
+  const groups=claims[groupsClaim];
+  if(!Array.isArray(groups)||groups.length<1||groups.length>20||
+     groups.some(group=>typeof group!=="string"||!group.trim())||
+     !groups.some(group=>allowedGroups.has(group))) throw new Error("worker_identity_invalid");
+  const actorRef=deriveWorkerActorRef(claims.iss,claims.sub,options.actorPseudonymSecret);
+  return Object.freeze({
+   actorRef,issuer:claims.iss,subject:claims.sub,roles:Object.freeze(["worker"]),
+   expiresAtMs:claims.exp*1000
+  });
+ };
+}
+
 function workerIdentitySnapshot(input,secret) {
  const actor=exactDataObject(input,["actorRef","issuer","subject","roles","expiresAtMs"]);
  if(!actor||typeof actor.actorRef!=="string"||!/^[a-f0-9]{64}$/.test(actor.actorRef)||
