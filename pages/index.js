@@ -1203,7 +1203,7 @@ export default function Home() {
             <a href="/app" style={{backgroundColor:"#67e8f9",color:"#082f49",fontWeight:900}} className="shrink-0 rounded-lg px-3 py-2 text-xs">APRI →</a>
           </section>
 
-          <div className="rs-apps-grid mb-5 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-1 pb-3" aria-label="Scopri le iniziative RiverSpend: scorri orizzontalmente">
+          <div id="rs-promo-carousel" className="rs-apps-grid mb-5 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-1 pb-3" aria-label="Scopri le iniziative RiverSpend: scorri orizzontalmente">
             <section id="rs-force-card" className="rs-feature-card relative h-[400px] shrink-0 w-[280px] snap-start rs-force-card overflow-hidden rounded-2xl border-2 border-cyan-300 bg-gradient-to-b from-slate-950 via-cyan-950 to-indigo-950 p-0 text-center shadow-lg shadow-cyan-950/40">
               <button type="button" onClick={() => apriRsForce()} className="relative flex h-full w-full flex-col items-center overflow-hidden rounded-xl bg-slate-950 text-center">
                 <div className="rs-force-stage rs-feature-media absolute inset-0 z-0 flex h-full min-h-full w-full items-center justify-center overflow-hidden rounded-xl border-0 bg-gradient-to-br from-cyan-500 via-cyan-950 to-indigo-950">
@@ -2682,8 +2682,34 @@ export default function Home() {
           }
           .rs-apps-grid > * { position:relative; }
         }
+        /* Allineamento definitivo: ogni elemento diretto del carosello promozionale
+           riceve la stessa misura, anche se il banner non ha una classe standard. */
+        @media (max-width: 639px) {
+          #rs-promo-carousel {
+            display:flex !important; flex-direction:row !important; flex-wrap:nowrap !important;
+            align-items:stretch !important; gap:12px !important;
+            overflow-x:auto !important; overflow-y:hidden !important;
+            scroll-snap-type:x mandatory !important;
+          }
+          #rs-promo-carousel > * {
+            box-sizing:border-box !important;
+            flex:0 0 min(84vw, 340px) !important;
+            width:min(84vw, 340px) !important;
+            min-width:min(84vw, 340px) !important;
+            max-width:min(84vw, 340px) !important;
+            height:390px !important; min-height:390px !important; max-height:390px !important;
+            min-inline-size:min(84vw, 340px) !important;
+            scroll-snap-align:center !important;
+            overflow:hidden !important;
+          }
+          #rs-promo-carousel > * > a,
+          #rs-promo-carousel > * > button {
+            box-sizing:border-box !important; width:100% !important;
+            min-width:0 !important; max-width:100% !important; height:100% !important;
+          }
+        }
         @media (max-width: 639px) and (prefers-reduced-motion: reduce) {
-          .rs-apps-grid { scroll-snap-type:x mandatory !important; }
+          #rs-promo-carousel { scroll-snap-type:x mandatory !important; }
         }
       `}</style>
     </main>
