@@ -336,7 +336,7 @@ async function readChecksumDigest(checksumPath, archivePath) {
     const after = await handle.stat({ bigint: true });
     if (!sameFileVersion(before, after)) throw new Error("backup_checksum_sidecar_changed");
     const raw = Buffer.concat(chunks, total).toString("ascii");
-    const match = /^([0-9a-fA-F]{64})[ \\t]+(\\*)?([^\\r\\n]+)\\r?\\n?$/.exec(raw);
+    const match = /^([0-9a-fA-F]{64})[ \t]+(\*)?([^\r\n]+)\r?\n?$/.exec(raw);
     if (!match || match[3] !== path.basename(archivePath)) {
       throw new Error("backup_checksum_sidecar_invalid");
     }
@@ -387,9 +387,22 @@ export async function decryptOpenedFile(input, sourcePath, destinationPath, keyB
     outputCreated = true;
     const ciphertextLength = size - HEADER_LENGTH - TAG_LENGTH;
     const inputStream = ciphertextLength > 0
-      ? input.createReadStream({ start: HEADER_LENGTH, end: size - TAG_LENGTH - 1, autoClose: false })
+      ? Readable.from((async function* () {
+          let position = HEADER_LENGTH;
+          let remaining = ciphertextLength;
+          const buffer = Buffer.allocUnsafe(64 * 1024);
+          while (remaining > 0) {
+            const length = Math.min(buffer.length, remaining);
+            const { bytesRead } = await input.read(buffer, 0, length, position);
+            if (!bytesRead) throw new Error("backup_archive_read_truncated");
+            yield Buffer.from(buffer.subarray(0, bytesRead));
+            position += bytesRead;
+            remaining -= bytesRead;
+          }
+        })())
       : Readable.from([]);
-    await pipeline(inputStream, decipher, output.createWriteStream({ start: 0, autoClose: false }));
+    await pipeline(inputStream, decipher, output.createWriteStream({ start: 0 }));
+    await syncOutputFile(destinationPath);
 
     if (expectedDigest !== null) {
       const beforeFinalHash = await input.stat({ bigint: true });
