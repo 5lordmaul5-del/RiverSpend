@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
-import { lstat, open, readdir, unlink } from "node:fs/promises";
+import { lstat, open, readdir, unlink, link } from "node:fs/promises";
 import { readState, withStateExclusiveLock } from "./rc11-state.mjs";
 import { spawn } from "node:child_process";
 import { pipeline } from "node:stream/promises";
@@ -44,6 +44,115 @@ async function openExclusiveOutput(filePath) {
 async function syncOutputFile(filePath) {
   const handle = await open(filePath, fsConstants.O_RDONLY | OPEN_NOFOLLOW);
   try { await handle.sync(); } finally { await handle.close(); }
+}
+
+async function syncPrivateRegularFile(filePath) {
+  if (typeof fsConstants.O_NOFOLLOW !== "number") throw new Error("backup_safe_publish_unavailable");
+  const before = await lstat(filePath);
+  if (!before.isFile() || before.isSymbolicLink() || before.nlink !== 1) {
+    throw new Error("backup_publish_input_must_be_private_regular_file");
+  }
+  if (typeof process.getuid === "function" && before.uid !== process.getuid()) {
+    throw new Error("backup_publish_input_owner_mismatch");
+  }
+  if ((before.mode & 0o077) !== 0) throw new Error("backup_publish_input_permissions_unsafe");
+  const handle = await open(filePath, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
+  try {
+    const after = await handle.stat();
+    if (!after.isFile() || after.dev !== before.dev || after.ino !== before.ino) {
+      throw new Error("backup_publish_input_changed");
+    }
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
+
+export async function syncDirectoryPath(directoryPath) {
+  if (typeof fsConstants.O_NOFOLLOW !== "number" || typeof fsConstants.O_DIRECTORY !== "number") {
+    throw new Error("backup_safe_directory_sync_unavailable");
+  }
+  const before = await lstat(directoryPath);
+  if (!before.isDirectory() || before.isSymbolicLink()) throw new Error("backup_publish_directory_not_regular");
+  if (typeof process.getuid === "function" && before.uid !== process.getuid()) {
+    throw new Error("backup_publish_directory_owner_mismatch");
+  }
+  if ((before.mode & 0o077) !== 0 || (before.mode & 0o700) !== 0o700) {
+    throw new Error("backup_publish_directory_permissions_unsafe");
+  }
+  const handle = await open(directoryPath, fsConstants.O_RDONLY | fsConstants.O_DIRECTORY | fsConstants.O_NOFOLLOW);
+  try {
+    const after = await handle.stat();
+    if (!after.isDirectory() || after.dev !== before.dev || after.ino !== before.ino) {
+      throw new Error("backup_publish_directory_changed");
+    }
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
+
+export async function publishBackupPair(
+  temporaryArchivePath,
+  archivePath,
+  temporaryChecksumPath,
+  checksumPath,
+  backupDirectoryPath,
+  { linkFile = link, syncDirectory = syncDirectoryPath } = {}
+) {
+  const directory = path.resolve(backupDirectoryPath);
+  const paths = [temporaryArchivePath, archivePath, temporaryChecksumPath, checksumPath];
+  if (paths.some(value => typeof value !== "string" || !path.isAbsolute(value) || path.dirname(path.resolve(value)) !== directory)) {
+    throw new Error("backup_publish_paths_must_share_directory");
+  }
+  const temporaryArchive = path.resolve(temporaryArchivePath);
+  const archive = path.resolve(archivePath);
+  const temporaryChecksum = path.resolve(temporaryChecksumPath);
+  const checksum = path.resolve(checksumPath);
+  if (temporaryArchive === archive || temporaryChecksum === checksum ||
+      temporaryArchive === temporaryChecksum || archive === checksum || checksum !== archive + ".sha256") {
+    throw new Error("backup_publish_paths_invalid");
+  }
+  if (typeof linkFile !== "function" || typeof syncDirectory !== "function") {
+    throw new Error("backup_publish_operations_invalid");
+  }
+
+  await syncPrivateRegularFile(temporaryArchive);
+  await syncPrivateRegularFile(temporaryChecksum);
+
+  let sidecarPublished = false;
+  let archivePublished = false;
+  try {
+    // The sidecar is visible first. Restore refuses an archive without this marker.
+    // The archive hard link is the final commit marker and is never allowed to overwrite.
+    await linkFile(temporaryChecksum, checksum);
+    sidecarPublished = true;
+    await syncDirectory(directory);
+    await linkFile(temporaryArchive, archive);
+    archivePublished = true;
+    await syncDirectory(directory);
+  } catch (cause) {
+    if (sidecarPublished && !archivePublished) {
+      await unlink(checksum).catch(() => {});
+      await syncDirectory(directory).catch(() => {});
+    }
+    if (archivePublished) {
+      const error = new Error("backup_publication_durability_uncertain", { cause });
+      error.code = "backup_publication_durability_uncertain";
+      throw error;
+    }
+    throw cause;
+  }
+
+  const cleanup = await Promise.allSettled([unlink(temporaryChecksum), unlink(temporaryArchive)]);
+  const failedCleanup = cleanup.find(result => result.status === "rejected");
+  if (failedCleanup) {
+    const error = new Error("backup_publication_cleanup_failed", { cause: failedCleanup.reason });
+    error.code = "backup_publication_cleanup_failed";
+    throw error;
+  }
+  await syncDirectory(directory);
+  return { archivePath: archive, checksumPath: checksum };
 }
 
 async function encryptReadable(readable, destinationPath, key) {
@@ -212,19 +321,21 @@ export async function decryptFile(sourcePath, destinationPath, keyBase64) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const [command, source, destination, stateFile] = args;
+  const [command, ...params] = args;
   const key = process.env.RIVERCLOUD_BACKUP_ENCRYPTION_KEY || "";
-  const expectedArgs = command === "encrypt-tar-snapshot" ? 4 : 3;
-  if (!command || !source || !destination || args.length !== expectedArgs ||
-      !["encrypt", "decrypt", "encrypt-tar-snapshot"].includes(command)) {
+  const expectedArgs = command === "encrypt-tar-snapshot" ? 4 : command === "publish-pair" ? 6 : 3;
+  if (!command || args.length !== expectedArgs ||
+      !["encrypt", "decrypt", "encrypt-tar-snapshot", "publish-pair"].includes(command)) {
     console.error("Usage: node backup-encryption.mjs <encrypt|decrypt> SOURCE DESTINATION");
     console.error("   or: node backup-encryption.mjs encrypt-tar-snapshot SOURCE DESTINATION STATE_FILE");
+    console.error("   or: node backup-encryption.mjs publish-pair TEMP_ARCHIVE ARCHIVE TEMP_CHECKSUM CHECKSUM BACKUP_DIR");
     process.exitCode = 2;
   } else {
     try {
-      if (command === "encrypt") await encryptFile(source, destination, key);
-      else if (command === "encrypt-tar-snapshot") await encryptTarDirectorySnapshot(source, destination, key, stateFile);
-      else await decryptFile(source, destination, key);
+      if (command === "encrypt") await encryptFile(params[0], params[1], key);
+      else if (command === "decrypt") await decryptFile(params[0], params[1], key);
+      else if (command === "encrypt-tar-snapshot") await encryptTarDirectorySnapshot(params[0], params[1], key, params[2]);
+      else await publishBackupPair(...params);
     } catch (error) {
       console.error("Backup encryption operation failed:", error.message);
       process.exitCode = 1;
