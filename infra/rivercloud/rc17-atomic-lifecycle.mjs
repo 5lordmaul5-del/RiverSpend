@@ -1,7 +1,7 @@
 // RC-17: job lifecycle and tamper-evident audit records committed in one state transaction.
 // Actor labels are not authenticated here; OIDC/RBAC integration remains a separate gate.
 import { transactState, readState } from "./rc11-state.mjs";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { exactDataObject } from "./engine.mjs";
 const STATES = ["pending", "approved", "rejected", "prepared", "running", "completed", "failed", "cancelled"];
 const transitions = {
@@ -115,7 +115,7 @@ export function verifyAtomicAudit(records) {
         const approvalTransition = pendingApprovalTransition && pendingApprovalTransition.jobId === d.jobId && pendingApprovalTransition.consumer === d.actor && d.from === "pending" && d.to === "approved" && d.note === "approval_consumed";
         const leaseAcquired = d.from === "approved" && d.to === "prepared" && d.note === "runner_lease_acquired";
         const leaseStarted = d.from === "prepared" && d.to === "running" && d.note === "runner_execution_started";
-        const leaseFinished = d.from === "running" && (d.to === "completed" || d.to === "failed") && d.note === "runner_execution_" + d.to;
+        const leaseFinished = d.from === "running" && (d.to === "completed" || d.to === "failed") && d.note === "runner_execution_" + d.to && ((d.to === "completed" && HASH.test(String(d.resultDigest ?? ""))) || (d.to === "failed" && (d.resultDigest === null || HASH.test(String(d.resultDigest)))));
         if (states.get(d.jobId) !== d.from || (!transitions[d.from]?.has(d.to) && !approvalTransition)) return { valid: false, reason: "transition_sequence_invalid" };
         if (d.digest !== undefined && String(d.digest).toLowerCase() !== digests.get(d.jobId)) return { valid: false, reason: "transition_digest_mismatch" };
         if (leaseAcquired) {
@@ -149,6 +149,17 @@ export function verifyAtomicAudit(records) {
       if (!HASH.test(String(d.approvalId ?? "")) || !safeId.test(String(d.jobId ?? "")) || !HASH.test(String(d.digest ?? "")) || !validActorRef(d.consumer) || !consumerRoles || !approval || approval.used || approval.jobId !== d.jobId || approval.digest !== String(d.digest).toLowerCase() || approval.expiresAt <= Date.parse(r.at) || approval.approver === d.consumer || states.get(d.jobId) !== "pending" || digests.get(d.jobId) !== String(d.digest).toLowerCase()) return { valid: false, reason: "approval_consume_invalid" };
       approval.used = true;
       pendingApprovalTransition = { jobId: d.jobId, consumer: d.consumer };
+    } else if (r.event === "runner_lease_renewed") {
+      const current = leases.get(d.jobId), next = leaseDetailsFromAudit(d, r.at);
+      if (!safeId.test(String(d.jobId ?? "")) || !HASH.test(String(d.digest ?? "")) ||
+          String(d.digest).toLowerCase() !== digests.get(d.jobId) || states.get(d.jobId) !== "running" ||
+          !current || current.status !== "running" || !next ||
+          next.runnerId !== current.runnerId || next.leaseId !== current.leaseId ||
+          next.tokenHash !== current.tokenHash || d.previousExpiresAt !== current.expiresAt ||
+          next.expiresAt <= current.expiresAt || d.actor !== "runner:" + current.runnerId) {
+        return { valid: false, reason: "runner_lease_renewal_invalid" };
+      }
+      leases.set(d.jobId, { ...next, status: "running" });
     } else if (r.event === "runner_lease_reclaimed") {
       const current = leases.get(d.jobId), next = leaseDetailsFromAudit(d, r.at);
       if (!safeId.test(String(d.jobId ?? "")) || !HASH.test(String(d.digest ?? "")) ||
@@ -273,6 +284,100 @@ export async function claimApprovedLifecycleJobAtomic(file, input) {
       } },
       lease: { runnerId: request.runnerId, leaseId, token, expiresAt }
     };
+  });
+}
+
+
+function workerLeaseRequest(input, extraKeys = []) {
+  const keys = ["jobId", "digest", "runnerId", "leaseId", "token", "expectedExpiresAt", ...extraKeys];
+  const request = exactDataObject(input, keys);
+  if (!request || !safeId.test(String(request.jobId ?? "")) || !HASH.test(String(request.digest ?? "")) ||
+      !safeId.test(String(request.runnerId ?? "")) || !/^[a-f0-9]{32}$/.test(String(request.leaseId ?? "")) ||
+      !/^[a-f0-9]{64}$/.test(String(request.token ?? "")) ||
+      !Number.isSafeInteger(request.expectedExpiresAt)) throw new Error("invalid_worker_lease_mutation");
+  return request;
+}
+function assertActiveWorkerLease(state, request, expectedStatus, now) {
+  const audit = verifyAtomicAudit(ensureAuditRecords(state));
+  if (!audit.valid) throw new Error("audit_integrity_failure");
+  const job = ensureLifecycleJobs(state).find(item => item.id === request.jobId);
+  if (!job) throw new Error("job_not_found");
+  if (String(job.digest).toLowerCase() !== String(request.digest).toLowerCase() ||
+      audit.digests[job.id] !== String(request.digest).toLowerCase() ||
+      audit.states[job.id] !== job.state || job.state !== expectedStatus) {
+    throw new Error("worker_lease_state_mismatch");
+  }
+  const current = audit.leases[job.id], stored = job.executionLease;
+  if (!current || current.status !== expectedStatus || !stored ||
+      stored.runnerId !== current.runnerId || stored.leaseId !== current.leaseId ||
+      stored.tokenHash !== current.tokenHash || stored.expiresAt !== current.expiresAt ||
+      stored.status !== current.status || current.runnerId !== request.runnerId ||
+      current.leaseId !== request.leaseId) throw new Error("worker_lease_state_mismatch");
+  if (request.expectedExpiresAt !== current.expiresAt) throw new Error("worker_lease_stale");
+  if (current.expiresAt <= now) throw new Error("worker_lease_expired");
+  const supplied = Buffer.from(createHash("sha256").update(request.token).digest("hex"), "hex");
+  const expected = Buffer.from(current.tokenHash, "hex");
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+    throw new Error("worker_lease_invalid");
+  }
+  return { job, current };
+}
+export async function startLifecycleJobAtomic(file, input) {
+  const request = workerLeaseRequest(input);
+  return transactState(file, state => {
+    const now = Date.now();
+    const { job, current } = assertActiveWorkerLease(state, request, "prepared", now);
+    const at = new Date(now).toISOString();
+    job.state = "running";
+    job.executionLease.status = "running";
+    job.updatedAt = at;
+    appendAtomicAudit(state, { jobId: job.id, from: "prepared", to: "running",
+      actor: "runner:" + current.runnerId, note: "runner_execution_started", digest: job.digest,
+      runnerId: current.runnerId, leaseId: current.leaseId, leaseProofHash: current.tokenHash,
+      leaseExpiresAt: current.expiresAt });
+    return { jobId: job.id, state: job.state, runnerId: current.runnerId, leaseId: current.leaseId, leaseExpiresAt: current.expiresAt };
+  });
+}
+export async function renewLifecycleJobLeaseAtomic(file, input) {
+  const request = workerLeaseRequest(input, ["leaseTtlMs"]);
+  if (!Number.isSafeInteger(request.leaseTtlMs) || request.leaseTtlMs < 1000 || request.leaseTtlMs > 300000) {
+    throw new Error("invalid_worker_lease_ttl");
+  }
+  return transactState(file, state => {
+    const now = Date.now();
+    const { job, current } = assertActiveWorkerLease(state, request, "running", now);
+    const expiresAt = now + request.leaseTtlMs;
+    if (expiresAt <= current.expiresAt) throw new Error("worker_lease_renewal_not_extending");
+    job.executionLease.expiresAt = expiresAt;
+    job.updatedAt = new Date(now).toISOString();
+    appendAtomicAuditBatch(state, [{ event: "runner_lease_renewed", details: {
+      jobId: job.id, digest: job.digest, actor: "runner:" + current.runnerId,
+      runnerId: current.runnerId, leaseId: current.leaseId, leaseProofHash: current.tokenHash,
+      previousExpiresAt: current.expiresAt, leaseExpiresAt: expiresAt
+    } }]);
+    return { jobId: job.id, state: job.state, runnerId: current.runnerId, leaseId: current.leaseId, leaseExpiresAt: expiresAt };
+  });
+}
+export async function finishLifecycleJobAtomic(file, input) {
+  const request = workerLeaseRequest(input, ["outcome", "resultDigest"]);
+  if (!["completed", "failed"].includes(request.outcome) ||
+      !(request.outcome === "completed" ? HASH.test(String(request.resultDigest ?? "")) :
+        (request.resultDigest === null || HASH.test(String(request.resultDigest))))) {
+    throw new Error("invalid_worker_execution_result");
+  }
+  return transactState(file, state => {
+    const now = Date.now();
+    const { job, current } = assertActiveWorkerLease(state, request, "running", now);
+    const at = new Date(now).toISOString();
+    job.state = request.outcome;
+    job.executionLease.status = request.outcome;
+    job.updatedAt = at;
+    appendAtomicAudit(state, { jobId: job.id, from: "running", to: request.outcome,
+      actor: "runner:" + current.runnerId, note: "runner_execution_" + request.outcome,
+      digest: job.digest, runnerId: current.runnerId, leaseId: current.leaseId,
+      leaseProofHash: current.tokenHash, leaseExpiresAt: current.expiresAt,
+      resultDigest: request.resultDigest });
+    return { jobId: job.id, state: job.state, runnerId: current.runnerId, resultDigest: request.resultDigest };
   });
 }
 
