@@ -413,7 +413,6 @@ export async function decryptOpenedFile(input, sourcePath, destinationPath, keyB
         throw new Error("backup_archive_changed_during_restore");
       }
     }
-    await output.sync();
     completed = true;
   } finally {
     if (output) await output.close().catch(() => {});
