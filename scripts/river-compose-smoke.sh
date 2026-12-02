@@ -80,11 +80,13 @@ BACKUP_FILE="$(find "$RIVER_BACKUP_DIR" -maxdepth 1 -type f -name 'river-backup-
 [[ -n "$BACKUP_FILE" && -s "$BACKUP_FILE" ]] || { echo "Encrypted backup artifact missing"; exit 1; }
 
 echo "Corrupting test state, then restoring the encrypted snapshot..."
-"${COMPOSE[@]}" exec -T riverdb psql -U rivercore -d rivercore -v ON_ERROR_STOP=1 -c "UPDATE river_ai_jobs SET status='failed' WHERE id='$JOB_ID'" >/dev/null
+"${COMPOSE[@]}" exec -T riverdb psql -U rivercore -d rivercore -v ON_ERROR_STOP=1 -c "UPDATE river_ai_jobs SET input = input || '{"restoreSentinel":true}'::jsonb WHERE id='$JOB_ID'" >/dev/null
 "${COMPOSE[@]}" run --rm --no-deps --entrypoint sh rivercommander-worker -c "printf '%s\\n' 'restore-sentinel' >> /var/lib/rivercommander/ledger.jsonl"
 RIVER_BACKUP_CONFIRM=RESTORE bash infra/river-ai/restore.sh "$BACKUP_FILE"
 RESTORED_STATUS=$("${COMPOSE[@]}" exec -T riverdb psql -U rivercore -d rivercore -Atc "SELECT status FROM river_ai_jobs WHERE id='$JOB_ID'")
 [[ "$RESTORED_STATUS" == "succeeded" ]] || { echo "Post-restore database mismatch: $RESTORED_STATUS"; exit 1; }
+RESTORED_SENTINEL=$("${COMPOSE[@]}" exec -T riverdb psql -U rivercore -d rivercore -Atc "SELECT (input ? 'restoreSentinel')::text FROM river_ai_jobs WHERE id='$JOB_ID'")
+[[ "$RESTORED_SENTINEL" == "false" ]] || { echo "Database mutation survived restore"; exit 1; }
 RESTORED_LEDGER=$("${COMPOSE[@]}" exec -T rivercommander-worker sh -c 'cat /var/lib/rivercommander/ledger.jsonl')
 printf '%s' "$RESTORED_LEDGER" | grep -F "$TASK_ID" >/dev/null
 if printf '%s' "$RESTORED_LEDGER" | grep -F 'restore-sentinel' >/dev/null; then echo "Unbacked sentinel survived restore"; exit 1; fi
