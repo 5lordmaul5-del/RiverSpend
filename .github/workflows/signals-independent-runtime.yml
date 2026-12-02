@@ -1,0 +1,75 @@
+name: Signals independent container runtime
+on:
+  push:
+    branches:
+      - feat/signals-independent-runtime-2026-12-01
+  pull_request:
+    branches:
+      - fix/signals-complete-2026-11-22
+    paths:
+      - Dockerfile.signals
+      - compose.signals.yml
+      - lib/supabase.js
+      - package.json
+      - package-lock.json
+      - pages/**
+      - components/**
+      - styles/**
+      - lib/**
+      - supabase/migrations/**
+      - tests/**
+      - .github/workflows/signals-independent-runtime.yml
+jobs:
+  compose-runtime-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: docker/setup-buildx-action@v3
+      - name: Prepare public client configuration
+        shell: bash
+        run: |
+          cat > .env.signals <<'EOF'
+          NEXT_PUBLIC_SUPABASE_URL=https://rkwqmteuxpdgdhgowbpn.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fl3jgQp7nsP90RRD8Ji21g_ZtTyQAXn
+          EOF
+      - name: Build and start the Compose runtime
+        run: docker compose --env-file .env.signals -f compose.signals.yml up --build -d
+      - name: Assert route, container state, and health
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'docker compose --env-file .env.signals -f compose.signals.yml logs; docker compose --env-file .env.signals -f compose.signals.yml down --volumes --remove-orphans' EXIT
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:3000/riverspace-signals -o /tmp/signals-page.html; then
+              grep -q "RiverSpace" /tmp/signals-page.html
+              break
+            fi
+            if [ "$i" -eq 45 ]; then
+              echo "Signals route failed to respond after 90 seconds."
+              exit 1
+            fi
+            sleep 2
+          done
+          state=$(docker inspect --format='{{.State.Status}}' riverspace-signals)
+          test "$state" = "running"
+          health=$(docker inspect --format='{{.State.Health.Status}}' riverspace-signals)
+          echo "Container state: $state; health: $health"
+          for i in $(seq 1 20); do
+            health=$(docker inspect --format='{{.State.Health.Status}}' riverspace-signals)
+            if [ "$health" = "healthy" ]; then
+              echo "Compose runtime and route health assertions passed."
+              exit 0
+            fi
+            if [ "$health" = "unhealthy" ]; then
+              echo "Container healthcheck reported unhealthy."
+              exit 1
+            fi
+            sleep 3
+          done
+          echo "Container did not become healthy within the expected window."
+          exit 1
+      - name: Run Signals contract and crypto tests
+        run: npm run test:signals
