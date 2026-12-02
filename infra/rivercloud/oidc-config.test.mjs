@@ -120,7 +120,7 @@ test("env-file validation requires a regular private file and never follows syml
     await rm(hardlinkPath);
 
     await writeFile(file, Buffer.concat([
-      Buffer.from(Object.entries(fixture).map(([k,v])=>k+"="+v).join("\\n")),
+      Buffer.from(Object.entries(fixture).map(([k,v])=>k+"="+v).join("\n")),
       Buffer.from([0xff])
     ]));
     await chmod(file, 0o600);
