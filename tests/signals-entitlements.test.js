@@ -49,9 +49,13 @@ test('le funzioni premium sono riconosciute e restano bloccate senza licenza', (
   }
 });
 
-test('la chat base non viene bloccata dal paywall', () => {
+test('la chat base e le chiamate audio/video restano gratuite', () => {
   assert.equal(canUseSignalsFeature('direct_messages', false), true);
   assert.equal(canUseSignalsFeature('photos', false), true);
   assert.equal(canUseSignalsFeature('videos', false), true);
   assert.equal(isSignalsPremiumFeature('direct_messages'), false);
+  assert.equal(canUseSignalsFeature('audio_calls', false), true);
+  assert.equal(canUseSignalsFeature('video_calls', false), true);
+  assert.equal(isSignalsPremiumFeature('audio_calls'), false);
+  assert.equal(isSignalsPremiumFeature('video_calls'), false);
 });
