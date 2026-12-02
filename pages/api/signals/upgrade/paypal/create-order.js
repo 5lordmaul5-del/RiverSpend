@@ -7,7 +7,7 @@ import {
   findPayPalApprovalUrl
 } from '../../../../../lib/signals-lifetime-paypal';
 
-const PRICE = { amount: '1.00', currency: 'EUR', cents: 100 };
+const PRICE = { amount: '2.00', currency: 'EUR', cents: 200 };
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
