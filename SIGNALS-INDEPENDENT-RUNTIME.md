@@ -22,3 +22,7 @@ Open `http://localhost:3000/riverspace-signals`.
 `docker compose --env-file .env.signals -f compose.signals.yml down`
 
 The URL and publishable key are public client values, not server secrets. Supabase authentication, realtime, private file access, and two-user behavior still require functional runtime testing. This branch does not deploy or change production data.
+
+## Audio/video calls (WebRTC)
+
+Signals calls are peer-to-peer. Supabase Realtime/Postgres carries only short-lived call invitations, SDP offers/answers, and ICE candidates; audio/video media is not stored. Apply the migration `supabase/migrations/20261202120000_signals_webrtc_call_signaling.sql` to the connected Supabase project before enabling calls. STUN is used by default. For reliable connections across restrictive NATs/mobile networks, configure a TURN service using `SIGNALS_TURN_URLS` and its private `SIGNALS_TURN_SHARED_SECRET`; the server issues short-lived credentials per authenticated user. Never expose the shared secret in browser variables or commit a real value.
