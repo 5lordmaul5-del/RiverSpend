@@ -179,6 +179,7 @@ case "$cmd" in
   check) check ;;
   policy) policy ;;
   task) task_cmd "$@" ;;
+  coordinator) coordinator_cmd "$@" ;;
   self-test) self_test ;;
   *) usage >&2; die "Comando sconosciuto: $cmd" ;;
 esac
