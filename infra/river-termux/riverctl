@@ -1,0 +1,107 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+
+VERSION="0.1.0"
+WORKSPACE="${RIVERSPEND_HOME:-${HOME}/RiverSpendLab}"
+REPO="${RIVERSPEND_REPO:-${WORKSPACE}/RiverSpend}"
+
+redact() {
+  sed -E \
+    -e 's#https?://[^/@[:space:]]+:[^/@[:space:]]+@#https://[REDACTED]@#g' \
+    -e 's/(token|password|secret|api[_-]?key)=([^[:space:]]+)/\1=[REDACTED]/Ig'
+}
+say() { printf '[riverctl] %s\n' "$*"; }
+die() { printf '[riverctl] ERRORE: %s\n' "$*" >&2; exit 2; }
+need() { command -v "$1" >/dev/null 2>&1 || die "Comando richiesto non disponibile: $1"; }
+repo_check() { [[ -d "$REPO/.git" ]] || die "Repository non trovato: $REPO"; need git; }
+
+usage() {
+cat <<'HELP'
+riverctl — centro di comando locale RiverSpend
+
+Uso:
+  riverctl help
+  riverctl version
+  riverctl doctor
+  riverctl status
+  riverctl repo status
+  riverctl repo branch
+  riverctl repo log [numero]
+  riverctl repo diff
+  riverctl repo remotes
+  riverctl self-test
+
+Comandi informativi e in sola lettura. Non esegue push, merge, deploy,
+modifiche a main, provisioning cloud o operazioni su dati reali.
+HELP
+}
+
+doctor() {
+  local ok=0 warn=0
+  printf 'RiverSpend Doctor — %s\n' "$(date '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null || echo 'data non disponibile')"
+  for c in bash git node python curl; do
+    if command -v "$c" >/dev/null 2>&1; then printf '[OK] %s\n' "$c"; ok=$((ok+1)); else printf '[INFO] %s non installato\n' "$c"; warn=$((warn+1)); fi
+  done
+  if [[ -d "$WORKSPACE" && -w "$WORKSPACE" ]]; then printf '[OK] workspace accessibile\n'; ok=$((ok+1)); else printf '[INFO] workspace assente o non scrivibile\n'; warn=$((warn+1)); fi
+  if [[ -d "$REPO/.git" ]]; then printf '[OK] clone RiverSpend presente\n'; ok=$((ok+1)); else printf '[INFO] clone RiverSpend assente\n'; warn=$((warn+1)); fi
+  printf 'Risultato: %s OK, %s informazioni.\n' "$ok" "$warn"
+}
+
+status() {
+  printf 'RIVERCTL %s\n' "$VERSION"
+  printf 'Workspace: %s\n' "$WORKSPACE"
+  printf 'Piattaforma: %s\n' "${PREFIX:+Termux/Android}"
+  if [[ -d "$REPO/.git" ]]; then
+    printf 'Repository: presente\n'
+    git -C "$REPO" status --short --branch 2>&1 | redact
+    printf 'Ultimo commit: '
+    git -C "$REPO" log -1 --format='%h %s' 2>/dev/null | redact
+  else
+    printf 'Repository: non presente\n'
+  fi
+}
+
+repo_cmd() {
+  local sub="${1:-status}"; shift || true
+  repo_check
+  case "$sub" in
+    status)
+      git -C "$REPO" status --short --branch 2>&1 | redact ;;
+    branch)
+      git -C "$REPO" branch --show-current
+      git -C "$REPO" branch --list 2>&1 | redact ;;
+    log)
+      local n="${1:-8}"
+      [[ "$n" =~ ^[1-9][0-9]?$ ]] || die "Numero commit non valido (1-99)."
+      git -C "$REPO" log "-$n" --date=short --pretty=format:'%h %ad %s' 2>&1 | redact
+      printf '\n' ;;
+    diff)
+      git -C "$REPO" diff --stat
+      git -C "$REPO" diff --numstat ;;
+    remotes)
+      # Intentionally show only remote names, never URLs.
+      git -C "$REPO" remote ;;
+    *) die "Sottocomando repo sconosciuto: $sub" ;;
+  esac
+}
+
+self_test() {
+  local tmp
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' RETURN
+  mkdir -p "$tmp/home"
+  HOME="$tmp/home" RIVERSPEND_HOME="$tmp/home/RiverSpendLab" RIVERSPEND_REPO="$tmp/no-repo" bash "$0" version >/dev/null
+  HOME="$tmp/home" RIVERSPEND_HOME="$tmp/home/RiverSpendLab" RIVERSPEND_REPO="$tmp/no-repo" bash "$0" help >/dev/null
+  say "Self-test base superato."
+}
+
+cmd="${1:-help}"; shift || true
+case "$cmd" in
+  help|-h|--help) usage ;;
+  version|-v|--version) printf 'riverctl %s\n' "$VERSION" ;;
+  doctor) doctor ;;
+  status) status ;;
+  repo) repo_cmd "$@" ;;
+  self-test) self_test ;;
+  *) usage >&2; die "Comando sconosciuto: $cmd" ;;
+esac
