@@ -14,7 +14,7 @@ command -v pkg >/dev/null 2>&1 || fail "Comando pkg non disponibile."
 [[ -n "${HOME:-}" && "${HOME}" != "/" ]] || fail "HOME non valida."
 
 if [[ -e "$WORKSPACE" ]]; then
-  fail "La cartella $WORKSPACE esiste già. Nessun file è stato sovrascritto. Controllala manualmente."
+  fail "La cartella $WORKSPACE esiste già. Nessun file è stato sovrascritto."
 fi
 
 cat <<'NOTICE'
@@ -26,33 +26,35 @@ NOTICE
 read -r -p "Vuoi installare gli strumenti Termux e creare ~/RiverSpendLab? [s/N] " answer
 [[ "$answer" == "s" || "$answer" == "S" ]] || { info "Operazione annullata."; exit 0; }
 
-info "Aggiornamento indice pacchetti..."
 pkg update
-
-info "Installazione strumenti locali..."
 pkg install -y git nodejs-lts python openssh tmux jq curl rsync
 
 mkdir -p "$WORKSPACE/bin" "$WORKSPACE/logs" "$WORKSPACE/backups"
 chmod 700 "$WORKSPACE" "$WORKSPACE/logs" "$WORKSPACE/backups"
 
-info "Clonazione repository in una cartella nuova..."
 git clone --filter=blob:none "$REPO_URL" "$REPO_DIR"
 
+install -m 700 "$SCRIPT_DIR/riverctl" "$WORKSPACE/bin/riverctl"
 install -m 700 "$SCRIPT_DIR/doctor.sh" "$WORKSPACE/bin/river-doctor"
 install -m 700 "$SCRIPT_DIR/status.sh" "$WORKSPACE/bin/river-status"
 
 cat > "$WORKSPACE/README.txt" <<'GUIDE'
 RiverSpendLab — workspace locale Termux
-Comandi:
-  ./bin/river-doctor   controlli read-only dell'ambiente
-  ./bin/river-status   stato locale sintetico
+Comando centrale:
+  ./bin/riverctl help
+  ./bin/riverctl doctor
+  ./bin/riverctl status
+  ./bin/riverctl repo status
+  ./bin/riverctl repo log
+Comandi legacy:
+  ./bin/river-doctor
+  ./bin/river-status
 Repository:
   ./RiverSpend
-Nota: nessun comando esegue deploy o modifica dati di produzione.
+Nota: riverctl è informativo e read-only; non esegue deploy, merge o push.
 GUIDE
 chmod 600 "$WORKSPACE/README.txt"
 
-info "Installazione locale completata."
-info "Workspace: $WORKSPACE"
-info "Esegui: $WORKSPACE/bin/river-doctor"
+info "RiverTermux e riverctl installati."
+info "Esegui: $WORKSPACE/bin/riverctl help"
 info "Nessun server è stato avviato."
