@@ -32,6 +32,8 @@ services:
     image: ollama/ollama:latest
     entrypoint: ["ollama"]
     command: ["pull", "${RIVER_AI_LOCAL_MODEL:-qwen2.5:7b}"]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
     restart: "no"
     depends_on:
       ollama:
@@ -104,6 +106,8 @@ services:
     depends_on:
       riverdb:
         condition: service_healthy
+      ollama-model-init:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:8787:8787"
     healthcheck:
