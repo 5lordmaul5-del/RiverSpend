@@ -10,6 +10,7 @@ import {
 import { transactState } from "./rc11-state.mjs";
 import { createWorkerSupervisor } from "./rc7-worker.mjs";
 import { calculateWorkspaceDigest } from "./worker-sandbox.mjs";
+import { validateWorkerJob } from "./worker-spec.mjs";
 
 const actorRef = "f".repeat(64);
 const image = "sha256:" + "a".repeat(64);
@@ -124,6 +125,7 @@ test("supervisor executes an approved job only after identity, revocation and wo
 test("worker plan lifecycle status is distinct from normalized specification status",async t=>{
   const f=await fixture(t),lifecycleFile=path.join(f.root,"lifecycle.json"),revocationFile=path.join(f.root,"queue.json");
   await initRevocationFile(revocationFile);
+  assert.equal(validateWorkerJob({commit:plan.commit,target:plan.target,profile:plan.profile}).status,"specification_only");
   const invalidPlan={...plan,status:"specification_only"};
   const {jobId,digest}=await approvedJob(lifecycleFile,invalidPlan);
   const start=makeSupervisor(revocationFile);
