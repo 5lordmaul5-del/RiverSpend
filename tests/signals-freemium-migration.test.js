@@ -56,7 +56,7 @@ test('client free-tier send path checks media size, type and upload failure stat
 test('lifetime purchase capture is account-scoped, amount-verified and idempotent', () => {
   const api = fs.readFileSync(path.join(__dirname, '..', 'pages', 'api', 'signals', 'upgrade', 'paypal', 'capture-order.js'), 'utf8');
   assert.match(api, /\.eq\('user_id', user\.id\)/);
-  assert.match(api, /Math\.round\(capturedAmount \* 100\) !== 100/);
+  assert.match(api, /Math\.round\(capturedAmount \* 100\) !== 200/);
   assert.match(api, /capturedCurrency !== 'EUR'/);
   assert.match(api, /onConflict: 'idempotency_key'/);
   assert.match(api, /signals-lifetime-capture-/);
