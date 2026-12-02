@@ -1,0 +1,77 @@
+name: riverspend-core
+
+services:
+  riverdb:
+    image: postgres:17-alpine
+    container_name: riverdb
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${RIVERDB_NAME:-riverspend}
+      POSTGRES_USER: ${RIVERDB_USER:-riveradmin}
+      POSTGRES_PASSWORD: ${RIVERDB_PASSWORD:?Set RIVERDB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - riverdb_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${RIVERDB_USER:-riveradmin} -d ${RIVERDB_NAME:-riverspend}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [river-internal]
+
+  rivergit:
+    image: codeberg.org/forgejo/forgejo:11
+    container_name: rivergit
+    restart: unless-stopped
+    depends_on:
+      riverdb:
+        condition: service_healthy
+    environment:
+      USER_UID: 1000
+      USER_GID: 1000
+      FORGEJO__database__DB_TYPE: postgres
+      FORGEJO__database__HOST: riverdb:5432
+      FORGEJO__database__NAME: ${RIVERGIT_DB_NAME:-forgejo}
+      FORGEJO__database__USER: ${RIVERDB_USER:-riveradmin}
+      FORGEJO__database__PASSWD: ${RIVERDB_PASSWORD:?Set RIVERDB_PASSWORD in .env}
+      FORGEJO__server__ROOT_URL: ${RIVERGIT_ROOT_URL:-http://localhost:3001/}
+      FORGEJO__server__HTTP_PORT: 3000
+      FORGEJO__server__SSH_PORT: 2222
+      FORGEJO__security__INSTALL_LOCK: "true"
+    ports:
+      - "127.0.0.1:3001:3000"
+      - "127.0.0.1:2222:22"
+    volumes:
+      - rivergit_data:/data
+    networks: [river-internal]
+
+  rivercloud:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    container_name: rivercloud
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${RIVERCLOUD_ROOT_USER:?Set RIVERCLOUD_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${RIVERCLOUD_ROOT_PASSWORD:?Set RIVERCLOUD_ROOT_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - rivercloud_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [river-internal]
+
+networks:
+  river-internal:
+    name: riverspend-internal
+    driver: bridge
+
+volumes:
+  riverdb_data:
+  rivergit_data:
+  rivercloud_data:
