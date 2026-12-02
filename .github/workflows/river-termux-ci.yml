@@ -1,0 +1,38 @@
+name: RiverTermux safe checks
+
+on:
+  push:
+    branches:
+      - feat/river-termux-command-center-2026-12-02
+    paths:
+      - "infra/river-termux/**"
+      - ".github/workflows/river-termux-ci.yml"
+  pull_request:
+    paths:
+      - "infra/river-termux/**"
+      - ".github/workflows/river-termux-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  termux-scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate shell syntax
+        run: |
+          bash -n infra/river-termux/bootstrap.sh
+          bash -n infra/river-termux/doctor.sh
+          bash -n infra/river-termux/status.sh
+      - name: Confirm bootstrap refuses non-Termux execution
+        run: |
+          set +e
+          env -u PREFIX bash infra/river-termux/bootstrap.sh
+          result=$?
+          set -e
+          test "$result" -ne 0
+      - name: Run read-only doctor and status smoke
+        run: |
+          HOME="$(mktemp -d)" bash infra/river-termux/doctor.sh
+          HOME="$(mktemp -d)" bash infra/river-termux/status.sh
