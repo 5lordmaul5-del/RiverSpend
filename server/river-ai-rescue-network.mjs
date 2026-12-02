@@ -11,7 +11,7 @@ function providerConfig(name) {
     gemini: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
     anthropic: "https://api.anthropic.com/v1/messages"
   };
-  const url = process.env[prefix + "_URL"] || (name === "meta" ? "https://api.meta.ai/v1/chat/completions" : defaults[name]);
+  const url = process.env[prefix + "_URL"] || defaults[name];
   if (!url) return null;
   return { name, apiKey, model, url };
 }
@@ -91,6 +91,13 @@ export async function callWithRescue({ localUrl, localModel, messages, maxTokens
     localError = error;
   }
 
+  if (process.env.RIVER_AI_RESCUE_ENABLED !== "true") {
+    const error = new Error("RiverSSAI local inference failed; external rescue is disabled");
+    error.cause = localError;
+    error.rescueFailures = [];
+    throw error;
+  }
+
   const configuredOrder = (process.env.RIVER_AI_RESCUE_ORDER || DEFAULT_ORDER.join(","))
     .split(",").map((name) => name.trim().toLowerCase()).filter((name, index, all) =>
       ["groq", "anthropic", "openai", "gemini", "meta"].includes(name) && all.indexOf(name) === index
@@ -114,6 +121,7 @@ export async function callWithRescue({ localUrl, localModel, messages, maxTokens
 }
 
 export function hasConfiguredRescueProvider() {
+  if (process.env.RIVER_AI_RESCUE_ENABLED !== "true") return false;
   const configuredOrder = (process.env.RIVER_AI_RESCUE_ORDER || DEFAULT_ORDER.join(","))
     .split(",").map((name) => name.trim().toLowerCase());
   return configuredOrder.some((name) => ["groq", "anthropic", "openai", "gemini", "meta"].includes(name) && providerConfig(name));
