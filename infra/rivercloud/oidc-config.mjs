@@ -53,7 +53,7 @@ function snapshotEnvData(input) {
       const descriptor = Object.getOwnPropertyDescriptor(input, key);
       if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, "value") ||
           typeof descriptor.value !== "string" || descriptor.value.length > MAX_ENV_FILE_BYTES ||
-          /[\\r\\n\\0]/.test(descriptor.value)) {
+          /[\r\n\0]/.test(descriptor.value)) {
         return { ok: false, errors: ["env_object_invalid"] };
       }
       const entryBytes = Buffer.byteLength(key, "utf8") + Buffer.byteLength(descriptor.value, "utf8") + 2;
