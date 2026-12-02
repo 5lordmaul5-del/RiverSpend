@@ -31,7 +31,6 @@ services:
     networks:
       river-private: {}
       ollama-egress:
-  provider-egress:
         gw_priority: 1
   ollama-model-init:
     image: ollama/ollama:latest
@@ -228,3 +227,4 @@ networks:
   river-private:
     internal: true
   ollama-egress:
+  provider-egress:
