@@ -11,6 +11,8 @@ export default function RiverSpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState('');
+  const [emailOtp, setEmailOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
   const [profiles, setProfiles] = useState([]);
   const [statuses, setStatuses] = useState([]);
   const [viewStatus, setViewStatus] = useState(null);
@@ -586,20 +588,32 @@ export default function RiverSpaceSignals() {
   async function sendLogin(e) {
     e.preventDefault();
     if (busy) return;
-    const cleanEmail = email.trim();
+    const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail) { setError('Inserisci la tua email.'); return; }
     setBusy(true); setError(''); setNotice('');
     try {
-      const { error: authError } = await supabase.auth.signInWithOtp({
-        email: cleanEmail,
-        options: { emailRedirectTo: window.location.origin + '/riverspace-signals?auth_return=1' }
-      });
-      if (authError) throw authError;
-      setNotice('Link di accesso inviato. Signals manterrà la sessione su questo dispositivo dopo il primo accesso.');
+      if (!otpSent) {
+        const { error: authError } = await supabase.auth.signInWithOtp({
+          email: cleanEmail,
+          options: { shouldCreateUser: true }
+        });
+        if (authError) throw authError;
+        setOtpSent(true);
+        setNotice('Codice di attivazione inviato via email. Inseriscilo qui sotto per entrare in Signals.');
+      } else {
+        const token = emailOtp.replace(/\\s/g, '');
+        if (!/^\\d{6}$/.test(token)) throw new Error('Inserisci il codice numerico di 6 cifre ricevuto via email.');
+        const { data, error: verifyError } = await supabase.auth.verifyOtp({
+          email: cleanEmail,
+          token,
+          type: 'email'
+        });
+        if (verifyError) throw verifyError;
+        if (!data?.session || !data?.user) throw new Error('Il codice non ha attivato una sessione valida. Richiedi un nuovo codice.');
+        setNotice('Account attivato. Benvenuto in RiverSpaceSignals.');
+      }
     } catch (authError) {
-      const message = String(authError?.message || 'Invio link non riuscito.');
-      // Show the provider's actual error. Do not invent a local 60-second lockout.
-      setError(message);
+      setError(String(authError?.message || 'Attivazione non riuscita.'));
     } finally {
       setBusy(false);
     }
@@ -1008,10 +1022,12 @@ export default function RiverSpaceSignals() {
         <p className="mt-2 text-center text-sm text-slate-600">Accedi con la tua email per inviare e ricevere messaggi privati.</p>
         <form onSubmit={sendLogin} className="mt-6 space-y-3">
           <label className="block text-sm font-semibold">La tua email</label>
-          <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="nome@email.com" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600" />
-          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Invio…' : 'Ricevi il link di accesso'}</button>
+          <input type="email" required value={email} onChange={e => setEmail(e.target.value)} disabled={otpSent} placeholder="nome@email.com" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600 disabled:bg-slate-50" />
+          {otpSent && <><label className="block text-sm font-semibold">Codice di attivazione</label><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\\D/g,'').slice(0,6))} placeholder="123456" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-center text-2xl tracking-[0.4em] outline-none focus:border-teal-600" /></>}
+          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Attendi…' : otpSent ? 'Attiva e accedi' : 'Invia codice di attivazione'}</button>
+          {otpSent && <button type="button" disabled={busy} onClick={() => { setOtpSent(false); setEmailOtp(''); setNotice('Puoi correggere l’indirizzo email e richiedere un nuovo codice.'); }} className="w-full py-2 text-sm text-teal-800 underline">Cambia email</button>}
         </form>
-        <p className="mt-4 text-center text-xs text-slate-500">L'accesso avviene tramite link email sicuro. Dopo il primo accesso, Signals mantiene la sessione sul dispositivo; non richiedere un nuovo link a ogni apertura.</p>
+        <p className="mt-4 text-center text-xs text-slate-500">Il codice viene inviato all’indirizzo email. Dopo l’attivazione, la sessione resta salvata sul dispositivo.</p>
       </section> : <section className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 overflow-hidden bg-white shadow-xl md:grid-cols-[320px_1fr] md:rounded-3xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden md:block' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
