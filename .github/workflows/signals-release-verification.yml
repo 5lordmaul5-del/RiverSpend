@@ -23,6 +23,7 @@ jobs:
       - name: Verify Signals install entrypoint and PWA assets
         run: |
           grep -Fq 'href="/riverspace-signals?install=1"' pages/index.js
+          grep -Fq 'Aggiungi a schermata Home' pages/riverspace-signals.js
           grep -Fq "href: '/manifest-signals.json'" pages/_app.js
           test -f public/manifest-signals.json
           test -f public/icons/riverspace-signals-192.svg
