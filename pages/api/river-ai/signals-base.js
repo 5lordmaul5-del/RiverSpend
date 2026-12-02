@@ -57,7 +57,7 @@ export default async function handler(req, res) {
     console.error("Signals entitlement lookup failed:", unlockError.message);
     return json(res, 503, { error: "Verifica licenza Signals temporaneamente non disponibile." });
   }
-  if (!unlock) return json(res, 403, { error: "RiverSSAI dentro Signals richiede la licenza a vita da 1 €." });
+  if (!unlock) return json(res, 403, { error: "RiverSSAI dentro Signals richiede la licenza Premium a vita da 2 €." });
 
   // Best-effort per-instance throttle; the provider also applies its own quota and rate limits.
   const now = Date.now();
