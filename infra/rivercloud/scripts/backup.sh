@@ -37,22 +37,26 @@ case "$BACKUP_DIR" in "$DATA_DIR"|"$DATA_DIR"/*) echo "backup directory must be 
 if find "$DATA_DIR" -mindepth 1 ! -type d ! -type f -print -quit | grep -q .; then echo "unsupported entry types (symlinks and special files) in data directory" >&2; exit 2; fi
 if find "$DATA_DIR" -type f -links +1 -print -quit | grep -q .; then echo "hardlinked files in data directory are not supported" >&2; exit 2; fi
 # RC-11 writers are serialized by the state lock acquired by encrypt-tar-snapshot below.
-base="rivercloud-data-$(date -u +%Y%m%dT%H%M%SZ)-$$.tar.gz.enc"
-archive="$BACKUP_DIR/$base"
 tmp_archive=$(mktemp "$BACKUP_DIR/.rivercloud-encrypted.XXXXXX")
 rm -f "$tmp_archive"
+random_suffix=${tmp_archive##*.}
+base="rivercloud-data-$(date -u +%Y%m%dT%H%M%SZ)-$$-$random_suffix.tar.gz.enc"
+archive="$BACKUP_DIR/$base"
 tmp_checksum=$(mktemp "$BACKUP_DIR/.rivercloud-checksum.XXXXXX")
 cleanup() {
   rm -f "$tmp_archive" "$tmp_checksum"
-  if [ "${published_archive:-}" = "yes" ] && [ "${published_checksum:-}" != "yes" ]; then rm -f "$archive"; fi
 }
 trap cleanup EXIT HUP INT TERM
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 # Stream tar directly into AES-256-GCM; no plaintext archive is written to disk.
 node "$script_dir/../backup-encryption.mjs" encrypt-tar-snapshot "$DATA_DIR" "$tmp_archive" "$STATE_FILE"
-mv "$tmp_archive" "$archive"
-published_archive=yes
-(cd "$BACKUP_DIR" && sha256sum "$base") > "$tmp_checksum"
-mv "$tmp_checksum" "$archive.sha256"
-published_checksum=yes
-printf '%s\n' "$archive"
+checksum_line=$(sha256sum "$tmp_archive")
+checksum=${checksum_line%% *}
+case "$checksum" in
+  *[!0-9a-f]*|'') echo "backup checksum generation failed" >&2; exit 2;;
+esac
+[ "${#checksum}" -eq 64 ] || { echo "backup checksum generation failed" >&2; exit 2; }
+printf '%s  %s\\n' "$checksum" "$base" > "$tmp_checksum"
+# publish-pair fsyncs both files and the directory; the archive link is published last.
+node "$script_dir/../backup-encryption.mjs" publish-pair "$tmp_archive" "$archive" "$tmp_checksum" "$archive.sha256" "$BACKUP_DIR"
+printf '%s\\n' "$archive"
