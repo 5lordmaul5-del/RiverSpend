@@ -315,3 +315,40 @@ test("repair cannot change durable task identity", async () => {
     assert.equal(ledger.get("different-task-id").length, 0);
   } finally { await rm(d, { recursive: true, force: true }); }
 });
+
+
+test("thrown non-retryable executor errors are terminal and never invoke repair", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-thrown-nonretry-"));
+  try {
+    const p = join(d, "ledger.jsonl");
+    let calls = 0, repairs = 0;
+    const run = await startAutonomousRuntime({
+      ledgerPath: p,
+      execute: async () => {
+        calls++;
+        throw Object.assign(new Error("policy denied"), { retryable: false });
+      },
+      repair: async () => { repairs++; return { retry: true }; },
+      maxRetries: 4
+    });
+    const result = await run({ id: "thrown-nonretry", title: "safe task" });
+    assert.equal(result.status, "blocked");
+    assert.equal(result.attempts, 1);
+    assert.equal(calls, 1);
+    assert.equal(repairs, 0);
+
+    const ledger = await createPersistentLedger(p);
+    const terminal = ledger.get("thrown-nonretry").find(event => event.type === "terminal_block");
+    assert.equal(terminal?.reason, "non_retryable_failure");
+    assert.equal(terminal?.result?.retryable, false);
+
+    const resumed = await startAutonomousRuntime({
+      ledgerPath: p,
+      execute: async () => { calls++; return { testsPassed: true, acceptancePassed: true }; },
+      maxRetries: 5
+    });
+    const restartResult = await resumed({ id: "thrown-nonretry", title: "safe task" });
+    assert.equal(restartResult.reason, "terminal_block");
+    assert.equal(calls, 1);
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
