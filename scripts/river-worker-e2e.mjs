@@ -53,15 +53,18 @@ async function waitFor(label, check, timeoutMs = 30000) {
   throw new Error("Timed out waiting for " + label + (lastError ? ": " + lastError.message : ""));
 }
 
-const modelServer = createServer(async (req, res) => {
+const realModel = process.env.RIVER_E2E_REAL_MODEL === "1";
+const modelServer = realModel ? null : createServer(async (req, res) => {
   for await (const _chunk of req) {}
   const body = JSON.stringify({ choices: [{ message: { content: "Job completato dal modello simulato RiverSSAI. Verifica: worker AI attivo." } }] });
   res.writeHead(200, { "content-type": "application/json", "content-length": Buffer.byteLength(body) });
   res.end(body);
 });
-modelServer.listen(0, "127.0.0.1");
-await once(modelServer, "listening");
-const modelPort = modelServer.address().port;
+if (modelServer) {
+  modelServer.listen(0, "127.0.0.1");
+  await once(modelServer, "listening");
+}
+const modelPort = modelServer?.address().port;
 const apiPort = await freePort();
 const ledgerPath = join(temp, "commander-ledger.jsonl");
 const baseEnv = {
@@ -71,8 +74,8 @@ const baseEnv = {
   PGUSER: process.env.PGUSER || "rivercore",
   PGPASSWORD: process.env.PGPASSWORD || "rivercore-ci-password",
   RIVER_AI_ADMIN_TOKEN: token,
-  RIVER_AI_LOCAL_URL: "http://127.0.0.1:" + modelPort + "/v1/chat/completions",
-  RIVER_AI_LOCAL_MODEL: "river-test-model"
+  RIVER_AI_LOCAL_URL: process.env.RIVER_AI_LOCAL_URL || ("http://127.0.0.1:" + modelPort + "/v1/chat/completions"),
+  RIVER_AI_LOCAL_MODEL: process.env.RIVER_AI_LOCAL_MODEL || "river-test-model"
 };
 
 try {
@@ -113,7 +116,8 @@ try {
   }, 45000);
   assert.equal(completed.result.execution, "river-ssai");
   assert.ok(completed.result.jobId);
-  assert.match(completed.result.result.answer, /Job completato/);
+  assert.equal(typeof completed.result.result.answer, "string");
+  assert.ok(completed.result.result.answer.trim().length > 20);
 
   const db = await import("pg");
   const pool = new db.default.Pool(baseEnv);
@@ -121,7 +125,8 @@ try {
     const result = await pool.query("SELECT status, agent_key, result FROM river_ai_jobs WHERE id=$1", [completed.result.jobId]);
     assert.equal(result.rows[0]?.status, "succeeded");
     assert.equal(result.rows[0]?.agent_key, "nova");
-    assert.match(result.rows[0]?.result?.answer || "", /Job completato/);
+    assert.equal(typeof result.rows[0]?.result?.answer, "string");
+    assert.ok(result.rows[0].result.answer.trim().length > 20);
   } finally {
     await pool.end();
   }
@@ -143,6 +148,6 @@ try {
     const timeout = setTimeout(() => { child.kill("SIGKILL"); resolveExit(); }, 5000);
     child.once("exit", () => { clearTimeout(timeout); resolveExit(); });
   })));
-  await new Promise(resolveClose => modelServer.close(resolveClose));
+  if (modelServer) await new Promise(resolveClose => modelServer.close(resolveClose));
   await rm(temp, { recursive: true, force: true });
 }
