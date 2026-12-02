@@ -20,10 +20,12 @@ test("RC-35 API container uses an immutable Node base and a non-root entrypoint"
  for(const name of ["rc34-proxy-api.mjs","oidc-jwt.mjs","json-duplicate-keys.mjs","queue.mjs","engine.mjs","rc11-state.mjs","rc13-identity.mjs"]) assert.match(dockerfile,new RegExp(name));
 });
 
-test("RC-165 API image requires fixed Alpine OpenSSL package versions before dropping privileges",()=>{
- const upgrade="RUN apk add --no-cache --upgrade 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'";
- assert.ok(dockerfile.includes(upgrade),"API image must require fixed OpenSSL packages at build time");
- assert.ok(dockerfile.indexOf(upgrade)<dockerfile.indexOf("USER node"),"OS package remediation must happen before the non-root runtime");
+test("RC-165/172 API image requires fixed Alpine OpenSSL and BusyBox packages before dropping privileges",()=>{
+ const upgrade=dockerfile.slice(dockerfile.indexOf("RUN apk add --no-cache --upgrade"),dockerfile.indexOf("WORKDIR /app"));
+ for(const requirement of ["libcrypto3>=3.5.10-r0","libssl3>=3.5.10-r0","busybox>=1.37.0-r31","busybox-binsh>=1.37.0-r31","ssl_client>=1.37.0-r31"]) {
+  assert.ok(upgrade.includes(requirement),"API image must require fixed OS package: "+requirement);
+ }
+ assert.ok(dockerfile.indexOf("RUN apk add --no-cache --upgrade")<dockerfile.indexOf("USER node"),"OS package remediation must happen before the non-root runtime");
 });
 
 test("RC-35 API is reachable only through the internal path-mapped proxy",()=>{
