@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, chmod, rm, readFile } from "node:fs/promises";
-import { createHmac } from "node:crypto";
+import { createHmac, generateKeyPairSync, sign as signJwt } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -9,7 +9,7 @@ import {
   consumeApprovalAndTransitionAtomic, readAtomicLifecycle
 } from "./rc17-atomic-lifecycle.mjs";
 import { transactState } from "./rc11-state.mjs";
-import { createWorkerSupervisor } from "./rc7-worker.mjs";
+import { createWorkerSupervisor, createOidcWorkerIdentityVerifier } from "./rc7-worker.mjs";
 import { calculateWorkspaceDigest } from "./worker-sandbox.mjs";
 import { validateWorkerJob } from "./worker-spec.mjs";
 
@@ -298,4 +298,54 @@ test("worker supervisor requires a dedicated pseudonym secret",()=>{
     image,revocationFile:"/tmp/revocations.json",actorPseudonymSecret:"CHANGE_ME",
     verifyWorkerIdentity:async()=>({}),verifyWorkspace:async()=>true
   }),/worker_supervisor_config_invalid/);
+});
+
+
+function signedWorkerToken({privateKey,kid,issuer,audience,groups,subject="worker-oidc-1",now=Date.now()}){
+  const encode=value=>Buffer.from(JSON.stringify(value)).toString("base64url");
+  const header=encode({alg:"RS256",kid,typ:"JWT"});
+  const payload=encode({iss:issuer,sub:subject,aud:audience,iat:Math.floor(now/1000)-1,exp:Math.floor(now/1000)+600,groups});
+  const input=header+"."+payload;
+  const signature=signJwt("RSA-SHA256",Buffer.from(input),privateKey).toString("base64url");
+  return input+"."+signature;
+}
+
+test("OIDC worker verifier accepts only signed tokens carrying an authorized worker group",async()=>{
+  const issuer="https://issuer.example.test",audience="rivercloud-worker";
+  const {publicKey,privateKey}=generateKeyPairSync("rsa",{modulusLength:2048});
+  const kid="worker-test-key";
+  const publicJwk={...publicKey.export({format:"jwk"}),kid,use:"sig",alg:"RS256",key_ops:["verify"]};
+  const fetchImpl=async url=>{
+    const body=String(url).includes(".well-known")
+      ?{issuer,jwks_uri:issuer+"/keys"}
+      :{keys:[publicJwk]};
+    return new Response(JSON.stringify(body),{status:200,headers:{"content-type":"application/json"}});
+  };
+  const secret="test-only-oidc-worker-pseudonym-secret";
+  const verify=createOidcWorkerIdentityVerifier({
+    issuer,audience,actorPseudonymSecret:secret,workerGroups:["RiverCloudWorkers"],
+    fetchImpl,now:()=>Date.now()
+  });
+  const token=signedWorkerToken({privateKey,kid,issuer,audience,groups:["RiverCloudWorkers"]});
+  const identity=await verify(token);
+  assert.equal(identity.issuer,issuer);
+  assert.equal(identity.subject,"worker-oidc-1");
+  assert.deepEqual(identity.roles,["worker"]);
+  assert.equal(identity.actorRef,createHmac("sha256",secret)
+    .update("rivercloud-actor-v1\\0").update(issuer).update("\\0").update("worker-oidc-1").digest("hex"));
+  await assert.rejects(()=>verify(signedWorkerToken({
+    privateKey,kid,issuer,audience,groups:["RiverCloudViewers"]
+  })),/worker_identity_invalid/);
+});
+
+test("OIDC worker verifier rejects malformed configuration before network access",()=>{
+  assert.throws(()=>createOidcWorkerIdentityVerifier({
+    issuer:"http://issuer.example.test",audience:"rivercloud-worker",
+    actorPseudonymSecret:"test-only-oidc-worker-pseudonym-secret",
+    workerGroups:["RiverCloudWorkers"],fetchImpl:async()=>{throw new Error("must_not_fetch");}
+  }),/oidc_issuer_invalid/);
+  assert.throws(()=>createOidcWorkerIdentityVerifier({
+    issuer:"https://issuer.example.test",audience:"rivercloud-worker",
+    actorPseudonymSecret:"CHANGE_ME",workerGroups:["RiverCloudWorkers"]
+  }),/worker_oidc_config_invalid/);
 });
