@@ -153,3 +153,136 @@ test("RC-166 rejects malformed Content-Length without reading the response body"
   assert.equal(track.pulls || 0, 0);
   assert.equal(track.cancelled, true);
 });
+
+
+function jwksFor(pair, kid) {
+  return { keys: [{ ...pair.publicKey.export({ format: "jwk" }), kid, use: "sig", alg: "RS256" }] };
+}
+
+function tokenFor(pair, kid, sub, issuedAtMs) {
+  const issuedAt = Math.floor(issuedAtMs / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: "RS256", kid, typ: "JWT" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({
+    iss: issuer, sub, aud: audience, iat: issuedAt, exp: issuedAt + 300
+  })).toString("base64url");
+  const input = header + "." + payload;
+  return input + "." + sign("RSA-SHA256", Buffer.from(input), pair.privateKey).toString("base64url");
+}
+
+function createRotatingFetch(sequence, { delayMs = 0 } = {}) {
+  let discoveryCalls = 0;
+  let jwksCalls = 0;
+  const fetchImpl = async (url, options) => {
+    assert.equal(options.redirect, "error");
+    if (url === issuer + "/.well-known/openid-configuration") {
+      discoveryCalls++;
+      return new Response(JSON.stringify({ issuer, jwks_uri: issuer + "/jwks" }), { status: 200 });
+    }
+    if (url === issuer + "/jwks") {
+      const index = jwksCalls++;
+      const value = sequence[Math.min(index, sequence.length - 1)];
+      if (delayMs) await new Promise(resolve => setTimeout(resolve, delayMs));
+      return new Response(JSON.stringify(value), { status: 200 });
+    }
+    throw new Error("unexpected OIDC URL: " + url);
+  };
+  return {
+    fetchImpl,
+    get discoveryCalls() { return discoveryCalls; },
+    get jwksCalls() { return jwksCalls; }
+  };
+}
+
+test("RC-167 refreshes JWKS once when a new kid appears and then reuses the rotated cache", async () => {
+  const oldPair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const newPair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const oldKid = "rivercloud-old-key";
+  const newKid = "rivercloud-new-key";
+  const fetcher = createRotatingFetch([
+    jwksFor(oldPair, oldKid),
+    { keys: [jwksFor(oldPair, oldKid).keys[0], jwksFor(newPair, newKid).keys[0]] }
+  ]);
+  const clock = Date.now();
+  const verify = createOidcTokenVerifier({
+    issuer, audience, fetchImpl: fetcher.fetchImpl, now: () => clock, cacheTtlMs: 300000
+  });
+
+  assert.equal((await verify(tokenFor(oldPair, oldKid, "old-actor", clock))).sub, "old-actor");
+  assert.equal((await verify(tokenFor(newPair, newKid, "new-actor", clock))).sub, "new-actor");
+  assert.equal(fetcher.jwksCalls, 2);
+  assert.equal(fetcher.discoveryCalls, 2);
+  assert.equal((await verify(tokenFor(newPair, newKid, "new-actor-2", clock))).sub, "new-actor-2");
+  assert.equal(fetcher.jwksCalls, 2, "the refreshed key set must be cached");
+});
+
+test("RC-167 refreshes a same-kid key replacement after signature mismatch and rejects the retired key", async () => {
+  const oldPair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const newPair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const reusedKid = "rivercloud-rotated-key-id";
+  let clock = Date.now();
+  const fetcher = createRotatingFetch([
+    jwksFor(oldPair, reusedKid),
+    jwksFor(newPair, reusedKid)
+  ]);
+  const verify = createOidcTokenVerifier({
+    issuer, audience, fetchImpl: fetcher.fetchImpl, now: () => clock, cacheTtlMs: 300000
+  });
+
+  const oldToken = tokenFor(oldPair, reusedKid, "retired-actor", clock);
+  const newToken = tokenFor(newPair, reusedKid, "current-actor", clock);
+  assert.equal((await verify(oldToken)).sub, "retired-actor");
+  assert.equal((await verify(newToken)).sub, "current-actor");
+  assert.equal(fetcher.jwksCalls, 2, "signature mismatch must trigger one refresh");
+
+  clock += 5001;
+  await assert.rejects(verify(oldToken), /oidc_signature_invalid/);
+  assert.equal(fetcher.jwksCalls, 3, "retired key must be checked against refreshed JWKS");
+  assert.equal((await verify(newToken)).sub, "current-actor");
+  assert.equal(fetcher.jwksCalls, 3);
+});
+
+test("RC-167 cache expiry fetches a new JWKS and no longer accepts a removed key", async () => {
+  const oldPair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const newPair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const oldKid = "rivercloud-expiring-old-key";
+  const newKid = "rivercloud-expiring-new-key";
+  let clock = Date.now();
+  const fetcher = createRotatingFetch([
+    jwksFor(oldPair, oldKid),
+    jwksFor(newPair, newKid)
+  ]);
+  const verify = createOidcTokenVerifier({
+    issuer, audience, fetchImpl: fetcher.fetchImpl, now: () => clock, cacheTtlMs: 1000
+  });
+  const oldToken = tokenFor(oldPair, oldKid, "removed-actor", clock);
+  const newToken = tokenFor(newPair, newKid, "current-actor", clock);
+
+  assert.equal((await verify(oldToken)).sub, "removed-actor");
+  clock += 1001;
+  await assert.rejects(verify(oldToken), /oidc_signing_key_unknown/);
+  assert.equal(fetcher.jwksCalls, 3, "expired cache is replaced; unknown-kid refresh is bounded");
+  assert.equal((await verify(newToken)).sub, "current-actor");
+  assert.equal(fetcher.jwksCalls, 3);
+});
+
+test("RC-167 concurrent unknown-kid requests share one forced JWKS refresh", async () => {
+  const oldPair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const newPair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const oldKid = "rivercloud-concurrent-old-key";
+  const newKid = "rivercloud-concurrent-new-key";
+  const fetcher = createRotatingFetch([
+    jwksFor(oldPair, oldKid),
+    { keys: [jwksFor(oldPair, oldKid).keys[0], jwksFor(newPair, newKid).keys[0]] }
+  ], { delayMs: 5 });
+  const clock = Date.now();
+  const verify = createOidcTokenVerifier({
+    issuer, audience, fetchImpl: fetcher.fetchImpl, now: () => clock, cacheTtlMs: 300000
+  });
+  const token = tokenFor(newPair, newKid, "concurrent-actor", clock);
+
+  const claims = await Promise.all(Array.from({ length: 12 }, () => verify(token)));
+  assert.equal(claims.length, 12);
+  assert.ok(claims.every(value => value.sub === "concurrent-actor"));
+  assert.equal(fetcher.jwksCalls, 2, "initial load and one shared forced refresh only");
+  assert.equal(fetcher.discoveryCalls, 2);
+});
