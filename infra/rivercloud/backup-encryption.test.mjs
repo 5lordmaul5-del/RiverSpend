@@ -321,7 +321,7 @@ test("RC-177 encrypted restore verifies SHA-256 and decrypts through the same op
     await writeFile(source, payload);
     await encryptFile(source, archive, key);
     const digest = createHash("sha256").update(await readFile(archive)).digest("hex");
-    await writeFile(sidecar, `${digest}  ${path.basename(archive)}\\n`, { mode: 0o600 });
+    await writeFile(sidecar, `${digest}  ${path.basename(archive)}\n`, { mode: 0o600 });
     await decryptFile(archive, output, key, { checksumPath: sidecar });
     assert.deepEqual(await readFile(output), payload);
   } finally {
@@ -341,7 +341,7 @@ test("RC-177 encrypted restore rejects a mismatched checksum before publishing p
     await encryptFile(source, archive, key);
     const digest = createHash("sha256").update(await readFile(archive)).digest("hex");
     const wrong = (digest[0] === "0" ? "1" : "0") + digest.slice(1);
-    await writeFile(sidecar, `${wrong}  ${path.basename(archive)}\\n`, { mode: 0o600 });
+    await writeFile(sidecar, `${wrong}  ${path.basename(archive)}\n`, { mode: 0o600 });
     await assert.rejects(() => decryptFile(archive, output, key, { checksumPath: sidecar }), /backup_checksum_verification_failed/);
     await assert.rejects(() => stat(output));
   } finally {
@@ -363,7 +363,7 @@ test("RC-177 archive path replacement after open cannot switch the bytes being v
     await writeFile(source, payload);
     await encryptFile(source, archive, key);
     const digest = createHash("sha256").update(await readFile(archive)).digest("hex");
-    await writeFile(sidecar, `${digest}  ${path.basename(archive)}\\n`, { mode: 0o600 });
+    await writeFile(sidecar, `${digest}  ${path.basename(archive)}\n`, { mode: 0o600 });
     opened = await open(archive, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
     await rename(archive, held);
     await writeFile(archive, "replacement at the old path", { mode: 0o600 });
@@ -390,7 +390,7 @@ test("RC-177 authenticated encryption rejects a modified tag even when its check
     bytes[bytes.length - 1] ^= 1;
     await writeFile(archive, bytes, { mode: 0o600 });
     const digest = createHash("sha256").update(bytes).digest("hex");
-    await writeFile(sidecar, `${digest}  ${path.basename(archive)}\\n`, { mode: 0o600 });
+    await writeFile(sidecar, `${digest}  ${path.basename(archive)}\n`, { mode: 0o600 });
     await assert.rejects(() => decryptFile(archive, output, key, { checksumPath: sidecar }));
     await assert.rejects(() => stat(output));
   } finally {
