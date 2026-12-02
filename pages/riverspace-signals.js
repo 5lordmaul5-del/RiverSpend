@@ -206,7 +206,15 @@ export default function RiverSpaceSignals() {
 
   async function installApp() {
     if (!installPrompt) {
-      setInstallMessage('L’installazione diretta non è disponibile in questo browser o dispositivo. Puoi comunque usare Signals qui; su un browser compatibile apparirà automaticamente il pulsante di installazione.');
+      const ua = navigator.userAgent || '';
+      const isIOS = /iPhone|iPad|iPod/i.test(ua);
+      const isAndroid = /Android/i.test(ua);
+      const message = isIOS
+        ? 'Su iPhone/iPad: apri Signals in Safari, tocca Condividi e scegli “Aggiungi alla schermata Home”.'
+        : isAndroid
+          ? 'Su Android: apri questa pagina in Google Chrome (non nel browser interno di altre app), tocca ⋮ e scegli “Installa app” oppure “Aggiungi a schermata Home”.'
+          : 'Apri Signals in un browser compatibile e usa il comando “Installa app” o “Aggiungi alla schermata Home” nel menu del browser.';
+      setInstallMessage(message);
       return;
     }
     installPrompt.prompt();
@@ -640,7 +648,7 @@ export default function RiverSpaceSignals() {
         <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-teal-50"><img src="/icons/riverspace-signals-app.jpg" alt="RiverSignals" className="h-full w-full object-contain" /></div>
         <h2 id="signals-install-title" className="text-2xl font-black text-[#073b4c]">Installa RiverSignals</h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">Aggiungi Signals al telefono e aprilo dalla sua icona, come una normale app.</p>
-        <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-extrabold text-white shadow-lg">{installPrompt ? 'INSTALLA RIVERSIGNALS' : 'VERIFICA INSTALLAZIONE'}</button>
+        <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-extrabold text-white shadow-lg">{installPrompt ? 'INSTALLA RIVERSIGNALS' : 'ISTRUZIONI INSTALLAZIONE'}</button>
         {installMessage && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{installMessage}</p>}
         {!installPrompt && <p className="mt-3 text-xs text-slate-500">Se il dispositivo non offre l’installazione automatica, potrai continuare a usare Signals dal sito. La disponibilità dipende dal browser e dal sistema operativo.</p>}
         <button type="button" onClick={() => setInstallPanelOpen(false)} className="mt-4 text-sm font-semibold text-slate-500 underline">Continua sul sito</button>

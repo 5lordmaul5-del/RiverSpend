@@ -1032,9 +1032,10 @@ export default function Home() {
                 <img src="/icons/riverspendshop-app.jpg" alt="RiverSpendShop" className="h-16 w-16 rounded-2xl object-cover shadow-md ring-2 ring-cyan-200" loading="lazy" />
                 <span className="w-full whitespace-normal text-xs font-extrabold leading-tight text-slate-900">RiverSpendShop</span>
               </a>
-              <a role="listitem" href="/riverspace-signals" className="flex w-24 flex-none snap-start flex-col items-center gap-1 text-center" aria-label="RiverSpaceSignals">
+              <a role="listitem" href="/riverspace-signals?install=1" className="flex w-24 flex-none snap-start flex-col items-center gap-1 text-center" aria-label="Installa RiverSpaceSignals">
                 <img src="/icons/riverspace-signals-app.jpg" alt="RiverSpaceSignals" className="h-16 w-16 rounded-2xl object-contain shadow-md ring-2 ring-cyan-200" loading="lazy" />
                 <span className="w-full whitespace-normal text-xs font-extrabold leading-tight text-slate-900">RiverSpaceSignals</span>
+                <span className="text-[10px] font-bold text-cyan-800">APRI / INSTALLA</span>
               </a>
               <a role="listitem" href="/river-ai" className="flex w-24 flex-none snap-start flex-col items-center gap-1 text-center" aria-label="RiverSSAI 10.0">
                 <img src="/icons/river-ssai-app.svg?v=10.1-20261119" alt="RiverSSAI 10.0" className="h-16 w-16 rounded-2xl object-contain shadow-md ring-2 ring-cyan-200" loading="lazy" />
