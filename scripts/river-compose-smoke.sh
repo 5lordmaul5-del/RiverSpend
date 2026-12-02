@@ -80,7 +80,7 @@ BACKUP_FILE="$(find "$RIVER_BACKUP_DIR" -maxdepth 1 -type f -name 'river-backup-
 [[ -n "$BACKUP_FILE" && -s "$BACKUP_FILE" ]] || { echo "Encrypted backup artifact missing"; exit 1; }
 
 echo "Corrupting test state, then restoring the encrypted snapshot..."
-"${COMPOSE[@]}" exec -T riverdb psql -U rivercore -d rivercore -v ON_ERROR_STOP=1 -c "UPDATE river_ai_jobs SET payload = payload || '{"restoreSentinel":true}'::jsonb WHERE id='$JOB_ID'" >/dev/null
+"${COMPOSE[@]}" exec -T riverdb psql -U rivercore -d rivercore -v ON_ERROR_STOP=1 -c "UPDATE river_ai_jobs SET payload = payload || jsonb_build_object('restoreSentinel', true) WHERE id='$JOB_ID'" >/dev/null
 "${COMPOSE[@]}" run --rm --no-deps --entrypoint sh rivercommander-worker -c "printf '%s\\n' 'restore-sentinel' >> /var/lib/rivercommander/ledger.jsonl"
 RIVER_BACKUP_CONFIRM=RESTORE bash infra/river-ai/restore.sh "$BACKUP_FILE"
 RESTORED_STATUS=$("${COMPOSE[@]}" exec -T riverdb psql -U rivercore -d rivercore -Atc "SELECT status FROM river_ai_jobs WHERE id='$JOB_ID'")
