@@ -308,14 +308,29 @@ function verifyContainerPolicy(info) {
 
 export async function runSandboxJob(input = {}) {
   const keys = Reflect.ownKeys(input);
+  const descriptors = Object.getOwnPropertyDescriptors(input);
+  const allowed = ["image", "workspace", "profile", "signal"];
   if (Object.getPrototypeOf(input) !== Object.prototype ||
-      keys.length !== 3 || keys.some(key => typeof key !== "string" ||
-        !["image", "workspace", "profile"].includes(key))) throw new Error("worker_sandbox_request_invalid");
-  const { image, workspace, profile } = input;
+      keys.length < 3 || keys.length > 4 ||
+      keys.some(key => typeof key !== "string" || !allowed.includes(key) ||
+        !descriptors[key]?.enumerable || !Object.hasOwn(descriptors[key], "value")) ||
+      !["image", "workspace", "profile"].every(key => Object.hasOwn(descriptors, key))) {
+    throw new Error("worker_sandbox_request_invalid");
+  }
+  const values = Object.fromEntries(keys.map(key => [key, descriptors[key].value]));
+  const { image, workspace, profile, signal } = values;
+  if (signal !== undefined && !(signal instanceof AbortSignal)) {
+    throw new Error("worker_sandbox_signal_invalid");
+  }
+  if (signal?.aborted) throw new Error("worker_execution_aborted:before_snapshot");
   if (typeof image !== "string" || !/^[A-Za-z0-9._/:@-]{1,255}$/.test(image) ||
       typeof profile !== "string" || !Object.hasOwn(PROFILES, profile)) throw new Error("worker_sandbox_profile_not_allowlisted");
   const selected = PROFILES[profile];
   const snapshot = await snapshotWorkspace(workspace);
+  if (signal?.aborted) {
+    await rm(snapshot.path, { recursive: true, force: true });
+    throw new Error("worker_execution_aborted:after_snapshot");
+  }
   if (profile === "node-static" && !snapshot.names.includes("index.mjs")) {
     await rm(snapshot.path, { recursive: true, force: true });
     throw new Error("worker_static_entrypoint_missing");
@@ -334,7 +349,7 @@ export async function runSandboxJob(input = {}) {
   const startedAt = Date.now();
   try {
     const inspectedImage = requireDockerSuccess(
-      await runDocker(["image", "inspect", "--format", "{{.Id}}", image]),
+      await runDocker(["image", "inspect", "--format", "{{.Id}}", image], { signal }),
       "image_inspect"
     );
     if (!/^sha256:[a-f0-9]{64}$/.test(inspectedImage)) throw new Error("worker_image_id_invalid");
@@ -350,38 +365,40 @@ export async function runSandboxJob(input = {}) {
       inspectedImage, "-e", "setInterval(() => {}, 1000)"
     ];
     containerCreateAttempted = true;
-    const createdId = requireDockerSuccess(await runDocker(createArgs), "container_create");
+    const createdId = requireDockerSuccess(await runDocker(createArgs, { signal }), "container_create");
     if (!/^[a-f0-9]{12,64}$/.test(createdId)) throw new Error("worker_container_id_invalid");
     containerId = createdId;
-    const beforeStart = requireDockerSuccess(await runDocker(["inspect", containerId]), "container_inspect_before_start");
+    const beforeStart = requireDockerSuccess(await runDocker(["inspect", containerId], { signal }), "container_inspect_before_start");
     let inspected;
     try { inspected = JSON.parse(beforeStart)[0]; } catch { throw new Error("worker_container_inspect_invalid"); }
     verifyContainerPolicy(inspected);
-    requireDockerSuccess(await runDocker(["start", containerId]), "container_start");
-    const afterStart = requireDockerSuccess(await runDocker(["inspect", containerId]), "container_inspect_after_start");
+    requireDockerSuccess(await runDocker(["start", containerId], { signal }), "container_start");
+    const afterStart = requireDockerSuccess(await runDocker(["inspect", containerId], { signal }), "container_inspect_after_start");
     try { inspected = JSON.parse(afterStart)[0]; } catch { throw new Error("worker_container_inspect_invalid"); }
     verifyContainerPolicy(inspected);
 
     const payload = await buildWorkspacePayload(snapshot.path);
     const loaded = await runDocker(
       ["exec", "-i", "--user", "1000:1000", containerId, "node", "-e", WORKSPACE_LOADER],
-      { input: payload, timeoutMs: 15_000, maxOutputBytes: 4096 }
+      { input: payload, timeoutMs: 15_000, maxOutputBytes: 4096, signal }
     );
     requireDockerSuccess(loaded, "workspace_load");
 
     const execution = await runDocker(
       ["exec", "--user", "1000:1000", containerId, "node", ...selected.args],
-      { timeoutMs: selected.timeoutMs, maxOutputBytes: MAX_OUTPUT_BYTES }
+      { timeoutMs: selected.timeoutMs, maxOutputBytes: MAX_OUTPUT_BYTES, signal }
     );
     if (execution.error) throw new Error("worker_docker_unavailable:container_exec:" + execution.error.code);
-    const timedOut = execution.timedOut || execution.aborted;
+    const timedOut = execution.timedOut;
+    const aborted = execution.aborted;
     const output = execution.stdout + execution.stderr;
     result = Object.freeze({
-      ok: !timedOut && execution.code === 0,
+      ok: !timedOut && !aborted && execution.code === 0,
       profile,
       imageId: inspectedImage,
-      exitCode: timedOut ? null : execution.code,
+      exitCode: timedOut || aborted ? null : execution.code,
       timedOut,
+      aborted,
       outputDigest: createHash("sha256").update(output).digest("hex"),
       outputBytes: execution.outputBytes,
       outputTruncated: execution.outputTruncated,
