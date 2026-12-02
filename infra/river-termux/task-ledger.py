@@ -11,6 +11,7 @@ import uuid
 ROOT = pathlib.Path(os.environ.get("RIVERCTL_STATE_DIR", pathlib.Path.home() / "RiverSpendLab" / "state"))
 LEDGER = ROOT / "tasks.json"
 LOCK = ROOT / ".tasks.lock"
+JOURNAL = ROOT / "events.jsonl"
 ALLOWED = {"rivercloud", "riverssai", "rivercommander", "riverapi", "market", "rivertermux"}
 STATUSES = {"queued", "running", "done", "failed"}
 
@@ -24,6 +25,13 @@ def load():
         return data
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         raise SystemExit(f"Ledger non leggibile: {exc}")
+
+def record(event, task):
+    entry = {"at": int(time.time()), "event": event, "task_id": task["id"],
+             "module": task["module"], "status": task["status"], "worker": task.get("worker")}
+    fd = os.open(JOURNAL, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8") as stream:
+        stream.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\\n")
 
 def save(data):
     ROOT.mkdir(parents=True, exist_ok=True)
@@ -61,6 +69,7 @@ def main():
     a.add_argument("--priority", type=int, choices=range(1, 6), default=3)
     a.add_argument("--detail", default="")
     sub.add_parser("list")
+    sub.add_parser("events")
     c = sub.add_parser("claim")
     c.add_argument("--worker", required=True)
     c.add_argument("--module", choices=sorted(ALLOWED))
@@ -82,7 +91,12 @@ def main():
                     "updated_at": int(time.time()), "worker": None, "note": ""}
             tasks.append(task)
             save(data)
+            record("task.created", task)
             emit(task)
+        elif args.action == "events":
+            if JOURNAL.exists():
+                for line in JOURNAL.read_text(encoding="utf-8").splitlines():
+                    print(line)
         elif args.action == "list":
             for task in sorted(tasks, key=lambda x: (x["status"] != "queued", x["priority"], x["created_at"])):
                 emit(task)
@@ -96,6 +110,7 @@ def main():
             task = sorted(candidates, key=lambda x: (x["priority"], x["created_at"]))[0]
             task.update(status="running", worker=args.worker, updated_at=int(time.time()))
             save(data)
+            record("task.claimed", task)
             emit(task)
         else:
             task = next((t for t in tasks if t["id"] == args.task_id), None)
@@ -106,6 +121,7 @@ def main():
             task.update(status="done" if args.action == "complete" else "failed",
                         note=args.note[:2000], updated_at=int(time.time()))
             save(data)
+            record("task." + args.action, task)
             emit(task)
 
 if __name__ == "__main__":
