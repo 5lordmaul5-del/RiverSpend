@@ -71,6 +71,28 @@ test("RC-162 rejects accessors, hidden, symbol and non-data config entries witho
   assert.equal(validateRiverCloudOidcConfig(nullPrototype).ok, true);
 });
 
+test("RC-163 bounds OIDC config snapshots by total UTF-8 bytes and environment key syntax", () => {
+  assert.equal(validateRiverCloudOidcConfig(fixture).ok, true);
+
+  const oversizedAscii = { ...fixture, UNUSED: "x".repeat(16_384) };
+  assert.equal(validateRiverCloudOidcConfig(oversizedAscii).errors[0], "env_object_invalid");
+
+  const oversizedUtf8 = { ...fixture, UNUSED: "€".repeat(5_500) };
+  assert.equal(validateRiverCloudOidcConfig(oversizedUtf8).errors[0], "env_object_invalid");
+
+  const invalidKey = { ...fixture, ["BAD KEY"]: "x" };
+  assert.equal(validateRiverCloudOidcConfig(invalidKey).errors[0], "env_object_invalid");
+
+  const overlongKey = { ...fixture, ["A".repeat(129)]: "x" };
+  assert.equal(validateRiverCloudOidcConfig(overlongKey).errors[0], "env_object_invalid");
+
+  const multiline = { ...fixture, UNUSED: "first\\nsecond" };
+  assert.equal(validateRiverCloudOidcConfig(multiline).errors[0], "env_object_invalid");
+
+  const nulValue = { ...fixture, UNUSED: "first\\0second" };
+  assert.equal(validateRiverCloudOidcConfig(nulValue).errors[0], "env_object_invalid");
+});
+
 test("strict env parser rejects duplicate keys, malformed lines and oversized files", () => {
   assert.equal(parseEnvText("A=1\nA=2").errors[0], "env_duplicate_key_A");
   assert.equal(parseEnvText("bad line").ok, false);
