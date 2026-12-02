@@ -83,20 +83,59 @@ export async function readState(file){
   throw e;
  }finally{if(handle)await handle.close().catch(()=>{});}
 }
+async function acquireStateLock(file, lockTimeoutMs) {
+ const dir=path.dirname(file);
+ await mkdir(dir,{recursive:true,mode:0o700});
+ await assertNoSymlinkDirectoryComponents(dir);
+ await assertPrivateDirectory(dir);
+ const lock=file+".lock";
+ let handle,lockStat;
+ const start=Date.now();
+ while(!handle){
+  try{
+   handle=await open(lock,"wx",0o600);
+   lockStat=await handle.stat();
+   await handle.writeFile(JSON.stringify({pid:process.pid,createdAt:new Date().toISOString()}));
+   await handle.sync();
+  }catch(e){
+   if(handle){
+    await unlinkOwnedLock(lock,lockStat).catch(()=>{});
+    await handle.close().catch(()=>{});
+    handle=null;lockStat=null;
+   }
+   if(e.code!=="EEXIST")throw e;
+   if(Date.now()-start>lockTimeoutMs)throw new Error("state_lock_timeout");
+   await new Promise(r=>setTimeout(r,25));
+  }
+ }
+ return {lock,handle,lockStat};
+}
+async function releaseStateLock(lease){
+ try{await unlinkOwnedLock(lease.lock,lease.lockStat);}
+ finally{await lease.handle.close();}
+}
+export async function withStateExclusiveLock(file,callback,{lockTimeoutMs=3000}={}){
+ if(typeof file!=="string"||!file||typeof callback!=="function")throw new Error("invalid_state_lock_request");
+ if(!Number.isSafeInteger(lockTimeoutMs)||lockTimeoutMs<100||lockTimeoutMs>10000)throw new Error("invalid_lock_timeout");
+ const lease=await acquireStateLock(file,lockTimeoutMs);
+ try{return await callback();}
+ finally{await releaseStateLock(lease);}
+}
 export async function transactState(file,mutator,{lockTimeoutMs=3000,syncDirectory=syncDirectoryHandle}={}){
- if(!Number.isSafeInteger(lockTimeoutMs)||lockTimeoutMs<100||lockTimeoutMs>10000)throw new Error("invalid_lock_timeout");if(typeof syncDirectory!=="function")throw new Error("invalid_directory_sync");
- const dir=path.dirname(file);await mkdir(dir,{recursive:true,mode:0o700});await assertNoSymlinkDirectoryComponents(dir);await assertPrivateDirectory(dir);const lock=file+".lock";let handle,lockStat;
- const start=Date.now();while(!handle){try{handle=await open(lock,"wx",0o600);lockStat=await handle.stat();await handle.writeFile(JSON.stringify({pid:process.pid,createdAt:new Date().toISOString()}));await handle.sync();}catch(e){if(handle){await unlinkOwnedLock(lock,lockStat).catch(()=>{});await handle.close().catch(()=>{});handle=null;lockStat=null;}if(e.code!=="EEXIST")throw e;if(Date.now()-start>lockTimeoutMs)throw new Error("state_lock_timeout");await new Promise(r=>setTimeout(r,25));}}
- let temp;
- try{
-  const state=await readState(file);validateState(state);const result=await mutator(state);
-  // Validate the post-mutation snapshot before it can be persisted.
-  validateState(state);
-  const serialized=Buffer.from(JSON.stringify(state,null,2));
-  if(serialized.byteLength>MAX_STATE_BYTES)throw new Error("state_file_too_large");
-  temp=file+".tmp-"+process.pid+"-"+randomUUID();const t=await open(temp,"wx",0o600);try{await t.writeFile(serialized);await t.sync();}finally{await t.close();}
-  await rename(temp,file);temp=null;try{await syncDirectory(dir);}catch(cause){const error=new Error("state_commit_durability_uncertain",{cause});error.code="state_commit_durability_uncertain";error.commitApplied=true;throw error;}return result;
- }finally{if(temp)await unlink(temp).catch(()=>{});try{await unlinkOwnedLock(lock,lockStat);}finally{await handle.close();}}
+ if(!Number.isSafeInteger(lockTimeoutMs)||lockTimeoutMs<100||lockTimeoutMs>10000)throw new Error("invalid_lock_timeout");
+ if(typeof syncDirectory!=="function")throw new Error("invalid_directory_sync");
+ return withStateExclusiveLock(file,async()=>{
+  let temp;
+  try{
+   const state=await readState(file);validateState(state);const result=await mutator(state);
+   // Validate the post-mutation snapshot before it can be persisted.
+   validateState(state);
+   const serialized=Buffer.from(JSON.stringify(state,null,2));
+   if(serialized.byteLength>MAX_STATE_BYTES)throw new Error("state_file_too_large");
+   temp=file+".tmp-"+process.pid+"-"+randomUUID();const t=await open(temp,"wx",0o600);try{await t.writeFile(serialized);await t.sync();}finally{await t.close();}
+   await rename(temp,file);temp=null;try{await syncDirectory(path.dirname(file));}catch(cause){const error=new Error("state_commit_durability_uncertain",{cause});error.code="state_commit_durability_uncertain";error.commitApplied=true;throw error;}return result;
+  }finally{if(temp)await unlink(temp).catch(()=>{});}
+ },{lockTimeoutMs});
 }
 export async function addJob(file,job){if(!job||typeof job.id!=="string"||!job.id)throw new Error("invalid_job");return transactState(file,state=>{if(state.jobs.some(j=>j.id===job.id))throw new Error("job_exists");state.jobs.push({...job,state:"pending"});state.events.push({event:"job_created",jobId:job.id,at:new Date().toISOString()});return job.id;});}
 export async function setJobState(file,id,to,allowed){return transactState(file,state=>{const job=state.jobs.find(j=>j.id===id);if(!job)throw new Error("job_not_found");if(typeof allowed!=="function"||!allowed(job.state,to))throw new Error("transition_not_allowed");const from=job.state;job.state=to;job.updatedAt=new Date().toISOString();state.events.push({event:"job_state_changed",jobId:id,from,to,at:new Date().toISOString()});return job;});}

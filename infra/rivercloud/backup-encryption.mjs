@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
-import { open, unlink } from "node:fs/promises";
+import { lstat, open, readdir, unlink } from "node:fs/promises";
+import { readState, withStateExclusiveLock } from "./rc11-state.mjs";
 import { spawn } from "node:child_process";
 import { pipeline } from "node:stream/promises";
 import { Readable, Transform } from "node:stream";
@@ -141,6 +142,39 @@ export async function encryptTarDirectory(sourceDirectory, destinationPath, keyB
   }
 }
 
+async function assertSnapshotDirectorySafe(sourceDirectory,stateLockPath){
+ const root=await lstat(sourceDirectory);
+ if(!root.isDirectory()||root.isSymbolicLink())throw new Error("backup_source_directory_not_regular");
+ async function walk(directory){
+  for(const entry of await readdir(directory,{withFileTypes:true})){
+   const full=path.join(directory,entry.name);
+   const info=await lstat(full);
+   if(info.isSymbolicLink())throw new Error("backup_source_symlink_unsupported");
+   if(full!==stateLockPath&&(entry.name.endsWith(".lock")||entry.name.includes(".tmp-"))){
+    throw new Error("backup_transaction_artifact_present");
+   }
+   if(info.isDirectory()){await walk(full);continue;}
+   if(!info.isFile())throw new Error("backup_source_special_file_unsupported");
+   if(full!==stateLockPath&&info.nlink>1)throw new Error("backup_source_hardlink_unsupported");
+  }
+ }
+ await walk(sourceDirectory);
+}
+export async function encryptTarDirectorySnapshot(sourceDirectory,destinationPath,keyBase64,stateFile){
+ if(typeof sourceDirectory!=="string"||!path.isAbsolute(sourceDirectory)||
+    typeof stateFile!=="string"||!path.isAbsolute(stateFile))throw new Error("backup_snapshot_paths_must_be_absolute");
+ const source=path.resolve(sourceDirectory),statePath=path.resolve(stateFile);
+ if(path.dirname(statePath)!==source||["",".",".."].includes(path.basename(statePath))){
+  throw new Error("backup_state_file_must_be_direct_child");
+ }
+ const stateLockPath=statePath+".lock";
+ return withStateExclusiveLock(statePath,async()=>{
+  await readState(statePath);
+  await assertSnapshotDirectorySafe(source,stateLockPath);
+  return encryptTarDirectory(source,destinationPath,keyBase64);
+ },{lockTimeoutMs:10000});
+}
+
 export async function decryptFile(sourcePath, destinationPath, keyBase64) {
   const key = parseKey(keyBase64);
   const { handle: input, info } = await openRegularInput(sourcePath);
@@ -177,15 +211,19 @@ export async function decryptFile(sourcePath, destinationPath, keyBase64) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [command, source, destination] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const [command, source, destination, stateFile] = args;
   const key = process.env.RIVERCLOUD_BACKUP_ENCRYPTION_KEY || "";
-  if (!command || !source || !destination || process.argv.length !== 5 || !["encrypt", "decrypt", "encrypt-tar"].includes(command)) {
-    console.error("Usage: node backup-encryption.mjs <encrypt|decrypt|encrypt-tar> SOURCE DESTINATION");
+  const expectedArgs = command === "encrypt-tar-snapshot" ? 4 : 3;
+  if (!command || !source || !destination || args.length !== expectedArgs ||
+      !["encrypt", "decrypt", "encrypt-tar-snapshot"].includes(command)) {
+    console.error("Usage: node backup-encryption.mjs <encrypt|decrypt> SOURCE DESTINATION");
+    console.error("   or: node backup-encryption.mjs encrypt-tar-snapshot SOURCE DESTINATION STATE_FILE");
     process.exitCode = 2;
   } else {
     try {
       if (command === "encrypt") await encryptFile(source, destination, key);
-      else if (command === "encrypt-tar") await encryptTarDirectory(source, destination, key);
+      else if (command === "encrypt-tar-snapshot") await encryptTarDirectorySnapshot(source, destination, key, stateFile);
       else await decryptFile(source, destination, key);
     } catch (error) {
       console.error("Backup encryption operation failed:", error.message);
