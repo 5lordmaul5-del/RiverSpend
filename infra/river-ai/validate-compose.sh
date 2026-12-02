@@ -17,6 +17,10 @@ grep -F 'river-private' "$COMPOSE" >/dev/null
 grep -F 'ollama-egress' "$COMPOSE" >/dev/null
 grep -F 'POSTGRES_PASSWORD: ${RIVERDB_PASSWORD' "$COMPOSE" >/dev/null
 grep -F 'RIVER_AI_ADMIN_TOKEN: ${RIVER_AI_ADMIN_TOKEN' "$COMPOSE" >/dev/null
+grep -F 'RIVER_AI_RESCUE_ORDER: ${RIVER_AI_RESCUE_ORDER' "$COMPOSE" >/dev/null
+grep -F 'provider-egress' "$COMPOSE" >/dev/null
+grep -F 'RIVER_AI_ANTHROPIC_API_KEY' "$COMPOSE" >/dev/null
+grep -F 'RIVER_AI_GROQ_API_KEY' "$COMPOSE" >/dev/null
 grep -F 'RIVER_SSAI_BASE_URL: http://river-ai:8787' "$COMPOSE" >/dev/null
 grep -F 'RIVER_WORKER_ADAPTER: /app/lib/riverFactory/adapters/riverSsaiHttpAdapter.mjs' "$COMPOSE" >/dev/null
 grep -F 'rivercommander_data:/var/lib/rivercommander' "$COMPOSE" >/dev/null
