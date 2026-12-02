@@ -68,3 +68,16 @@ test('Signals account activation sends and verifies a six-digit email OTP', () =
   assert.match(ui, /setOtpSent\(true\)/);
   assert.match(ui, /\^\\d\{6\}\$/);
 });
+
+
+test('Signals audio/video call controls are not paywalled but do not claim WebRTC is ready', () => {
+  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const audio = ui.match(/<button[^>]*aria-label="Chiamate audio non ancora disponibili"[^>]*>[\\s\\S]*?<\\/button>/);
+  const video = ui.match(/<button[^>]*aria-label="Videochiamate non ancora disponibili"[^>]*>[\\s\\S]*?<\\/button>/);
+  assert.ok(audio, 'audio call control is present');
+  assert.ok(video, 'video call control is present');
+  assert.doesNotMatch(audio[0], /requireLifetimeUnlock|Premium|lifetimeUnlocked/);
+  assert.doesNotMatch(video[0], /requireLifetimeUnlock|Premium|lifetimeUnlocked/);
+  assert.match(audio[0], /WebRTC/);
+  assert.match(video[0], /WebRTC/);
+});
