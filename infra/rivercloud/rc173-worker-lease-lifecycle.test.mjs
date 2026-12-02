@@ -53,7 +53,7 @@ test("RC-173 invalid token and wrong runner cannot start a lease",async()=>sandb
   assert.equal(state.integrity.valid,true);
   assert.equal(state.jobs[0].state,"prepared");
 }));
-test("RC-173 renewal invalidates stale expiry and permits authenticated completion",async()=>sandbox(async file=>{
+test("RC-173 renewal invalidates stale expiry and permits authenticated outcome recording",async()=>sandbox(async file=>{
   const claimed=await approvedJob(file,1000);
   const started=await markExecutionRunning({storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-a",lease:claimed.lease});
   assert.equal(started.state,"running");
@@ -74,7 +74,7 @@ test("RC-173 expired lease cannot start",async()=>sandbox(async file=>{
   assert.equal(state.integrity.valid,true);
   assert.equal(state.jobs[0].state,"prepared");
 }));
-test("RC-173 failed execution is finalized atomically with no result payload",async()=>sandbox(async file=>{
+test("RC-173 failed worker outcome is recorded atomically without a result payload",async()=>sandbox(async file=>{
   const claimed=await approvedJob(file);
   await markExecutionRunning({storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-a",lease:claimed.lease});
   const failed=await finishExecutionLease({storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-a",lease:claimed.lease,outcome:"failed",resultDigest:null});
