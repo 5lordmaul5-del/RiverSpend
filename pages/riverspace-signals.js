@@ -88,6 +88,7 @@ export default function RiverSpaceSignals() {
   const callRef = useRef(null);
   const incomingCallRef = useRef(null);
   const callTimeoutRef = useRef(null);
+  const incomingTimeoutRef = useRef(null);
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const remoteAudioRef = useRef(null);
@@ -147,7 +148,9 @@ export default function RiverSpaceSignals() {
   function stopActiveCall(notify = false) {
     const call = callRef.current;
     if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
+    if (incomingTimeoutRef.current) clearTimeout(incomingTimeoutRef.current);
     callTimeoutRef.current = null;
+    incomingTimeoutRef.current = null;
     if (notify && call) {
       sendCallSignal(call, 'hangup', {}).catch(() => {});
     }
@@ -242,6 +245,26 @@ export default function RiverSpaceSignals() {
     return pc;
   }
 
+  function createCallId() {
+    if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+    const bytes = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+    return hex.slice(0,8) + '-' + hex.slice(8,12) + '-' + hex.slice(12,16) + '-' + hex.slice(16,20) + '-' + hex.slice(20);
+  }
+
+  function armCallConnectionTimeout(call) {
+    if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
+    callTimeoutRef.current = setTimeout(() => {
+      if (callRef.current === call && call.pc?.connectionState !== 'connected') {
+        setCallError('Non è stato possibile stabilire la connessione. Verifica rete e server TURN.');
+        stopActiveCall(true);
+      }
+    }, 30000);
+  }
+
   async function startCall(kind) {
     if (!user || !activeConversation || activeConversation.conversation_type === 'group' || !otherId) {
       setError('Le chiamate sono disponibili nelle conversazioni private uno-a-uno.');
@@ -254,7 +277,7 @@ export default function RiverSpaceSignals() {
     }
     setError(''); setCallError('');
     const call = {
-      callId: crypto.randomUUID(),
+      callId: createCallId(),
       conversationId: active,
       peerId: otherId,
       kind,
@@ -277,7 +300,7 @@ export default function RiverSpaceSignals() {
       await createCallPeerConnection(call);
       await sendCallSignal(call, 'invite', { kind });
       callTimeoutRef.current = setTimeout(() => {
-        if (callRef.current === call && callStatus !== 'connected') {
+        if (callRef.current === call) {
           setCallError('Nessuna risposta. La chiamata è terminata.');
           stopActiveCall(true);
         }
@@ -292,6 +315,8 @@ export default function RiverSpaceSignals() {
     const incoming = incomingCallRef.current;
     if (!incoming || callRef.current) return;
     incomingCallRef.current = null;
+    if (incomingTimeoutRef.current) clearTimeout(incomingTimeoutRef.current);
+    incomingTimeoutRef.current = null;
     setIncomingCall(null);
     setActive(incoming.conversationId);
     setCallError('');
@@ -319,6 +344,7 @@ export default function RiverSpaceSignals() {
       setLocalStream(call.localStream);
       await createCallPeerConnection(call);
       await sendCallSignal(call, 'accept', {});
+      armCallConnectionTimeout(call);
     } catch (e) {
       await sendCallSignal(call, 'reject', { reason: 'media_permission_denied' }).catch(() => {});
       stopActiveCall(false);
@@ -329,6 +355,8 @@ export default function RiverSpaceSignals() {
   async function rejectIncomingCall() {
     const incoming = incomingCallRef.current;
     incomingCallRef.current = null;
+    if (incomingTimeoutRef.current) clearTimeout(incomingTimeoutRef.current);
+    incomingTimeoutRef.current = null;
     setIncomingCall(null);
     if (incoming) {
       await sendCallSignal({
@@ -348,6 +376,7 @@ export default function RiverSpaceSignals() {
     };
     try {
       if (signal.event_type === 'invite') {
+        if (incomingCallRef.current?.callId === signal.call_id) return;
         if (callRef.current || incomingCallRef.current) {
           await sendCallSignal(signalCall, 'busy', {});
           return;
@@ -363,6 +392,9 @@ export default function RiverSpaceSignals() {
         };
         incomingCallRef.current = incoming;
         setIncomingCall(incoming);
+        incomingTimeoutRef.current = setTimeout(() => {
+          if (incomingCallRef.current?.callId === incoming.callId) rejectIncomingCall().catch(() => {});
+        }, 45000);
         return;
       }
       const call = callRef.current;
@@ -380,6 +412,7 @@ export default function RiverSpaceSignals() {
         const offer = await call.pc.createOffer();
         await call.pc.setLocalDescription(offer);
         await sendCallSignal(call, 'offer', { sdp: call.pc.localDescription });
+        armCallConnectionTimeout(call);
       } else if (signal.event_type === 'offer' && call.role === 'callee') {
         await call.pc.setRemoteDescription(new RTCSessionDescription(signal.payload.sdp));
         for (const candidate of call.pendingCandidates.splice(0)) await call.pc.addIceCandidate(new RTCIceCandidate(candidate));
@@ -705,6 +738,11 @@ export default function RiverSpaceSignals() {
 
   useEffect(() => {
     if (!user) {
+      stopActiveCall(false);
+      incomingCallRef.current = null;
+      if (incomingTimeoutRef.current) clearTimeout(incomingTimeoutRef.current);
+      incomingTimeoutRef.current = null;
+      setIncomingCall(null);
       setProfiles([]); setConversations([]); setMessages([]); setActive('');
       setDeviceInfo(null); setUnreadCounts({}); setStatuses([]);
       setLifetimeUnlocked(false); setEntitlementReady(false); setEntitlementLoading(false);
