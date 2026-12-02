@@ -56,10 +56,9 @@ async function fixture(t, options = {}) {
     "case \"$1\" in",
     "  image) printf '%s\\n' '" + imageId + "' ;;",
     "  create) printf '%s\\n' 'abcdef1234567890' ;;",
-    "  cp) exit 0 ;;",
     "  inspect) printf '%s\\n' '" + inspect(options.network || "none").replace(/'/g, "'\\''") + "' ;;",
     "  start) exit 0 ;;",
-    "  exec) printf '%s\\n' 'sandbox-ok'; exit " + (options.exitCode ?? 0) + " ;;",
+    "  exec) if [ \"$2\" = \"-i\" ]; then cat >/dev/null; printf '%s\\n' 'workspace-ready'; exit 0; fi; printf '%s\\n' 'sandbox-ok'; exit " + (options.exitCode ?? 0) + " ;;",
     "  rm) exit 0 ;;",
     "  *) exit 91 ;;",
     "esac"
@@ -92,6 +91,7 @@ test("runs an allowlisted node test profile with immutable image and no host mou
   const create = calls.split("\n").find(line => line.includes(" create "));
   assert.ok(create);
   assert.doesNotMatch(create.slice(create.indexOf(" create ") + 8), /--mount|-v |docker\.sock/);
+  assert.match(calls, /exec -i --user 1000:1000/);
   assert.match(calls, /exec --user 1000:1000/);
   assert.match(calls, /rm -f/);
 });

@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { constants as fsConstants } from "node:fs";
-import { mkdtemp, mkdir, open, readdir, lstat, realpath, rm, writeFile, chmod } from "node:fs/promises";
+import { mkdtemp, mkdir, open, readdir, lstat, realpath, rm, writeFile, chmod, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
@@ -18,6 +18,33 @@ const PROFILES = Object.freeze({
   "node-tests": Object.freeze({ args: ["--test"], timeoutMs: 240_000 })
 });
 
+const WORKSPACE_LOADER = [
+  "const fs=require('node:fs'),path=require('node:path');",
+  "let raw='';",
+  "process.stdin.setEncoding('utf8');",
+  "process.stdin.on('data',chunk=>{raw+=chunk;if(Buffer.byteLength(raw)>12000000){console.error('workspace_payload_too_large');process.exit(2);}});",
+  "process.stdin.on('end',()=>{try{",
+  "const payload=JSON.parse(raw),root='/workspace',seen=new Set();",
+  "if(!payload||!Array.isArray(payload.files)||payload.files.length>256)throw Error('shape');",
+  "let total=0;",
+  "for(const item of payload.files){",
+  "if(!item||typeof item.path!=='string'||typeof item.data!=='string'||item.path.length>512)throw Error('entry');",
+  "const parts=item.path.split('/');",
+  "if(!parts.length||parts.length>16||parts.some(part=>! /^[A-Za-z0-9._-]{1,128}$/.test(part)||part.startsWith('.')||part==='node_modules'))throw Error('path');",
+  "const last=parts[parts.length-1];",
+  "if(/^(?:id_(?:rsa|dsa|ecdsa|ed25519)|authorized_keys|known_hosts|credentials|service-account(?:\\.json)?)$/i.test(last)||/\\.(?:pem|key|p12|pfx)$/i.test(last))throw Error('secret');",
+  "if(seen.has(item.path))throw Error('duplicate');seen.add(item.path);",
+  "const data=Buffer.from(item.data,'base64');",
+  "if(data.toString('base64')!==item.data||data.length>1048576)throw Error('encoding');",
+  "total+=data.length;if(total>8388608)throw Error('size');",
+  "const target=path.resolve(root,...parts);if(!target.startsWith(root+'/'))throw Error('escape');",
+  "fs.mkdirSync(path.dirname(target),{recursive:true,mode:0o755});",
+  "fs.writeFileSync(target,data,{flag:'wx',mode:0o644});",
+  "}",
+  "console.log('workspace-ready:'+payload.files.length+':'+total);",
+  "}catch{console.error('workspace_payload_invalid');process.exitCode=2;}});"
+].join("");
+
 function dockerEnv() {
   const env = {
     PATH: process.env.PATH || "/usr/bin:/bin",
@@ -28,7 +55,7 @@ function dockerEnv() {
   return env;
 }
 
-function runDocker(args, { timeoutMs = 15_000, signal, maxOutputBytes = 64 * 1024 } = {}) {
+function runDocker(args, { timeoutMs = 15_000, signal, maxOutputBytes = 64 * 1024, input } = {}) {
   return new Promise(resolve => {
     let child;
     let timer;
@@ -69,7 +96,7 @@ function runDocker(args, { timeoutMs = 15_000, signal, maxOutputBytes = 64 * 102
     try {
       child = spawn("docker", ["--host", SOCKET, ...args], {
         shell: false,
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: ["pipe", "pipe", "pipe"],
         env: dockerEnv()
       });
     } catch (error) {
@@ -80,12 +107,14 @@ function runDocker(args, { timeoutMs = 15_000, signal, maxOutputBytes = 64 * 102
     child.stdout.on("data", chunk => { stdoutBytes = append(stdout, chunk, stdoutBytes); });
     child.stderr.on("data", chunk => { stderrBytes = append(stderr, chunk, stderrBytes); });
     child.once("error", error => { spawnError = error; });
+    child.stdin.on("error", error => { if (error.code !== "EPIPE") spawnError = error; });
     timer = setTimeout(() => {
       timedOut = true;
       child.kill("SIGKILL");
     }, timeoutMs);
     if (signal?.aborted) onAbort();
     else signal?.addEventListener("abort", onAbort, { once: true });
+    child.stdin.end(input);
     child.once("close", finish);
   });
 }
@@ -186,6 +215,36 @@ async function snapshotWorkspace(source) {
   }
 }
 
+async function buildWorkspacePayload(snapshotPath) {
+  const files = [];
+  let totalBytes = 0;
+  async function visit(dir, prefix = "") {
+    const entries = await readdir(dir, { withFileTypes: true });
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      const relative = prefix ? prefix + "/" + entry.name : entry.name;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        await visit(full, relative);
+      } else {
+        const info = await lstat(full);
+        if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1 ||
+            info.size > MAX_FILE_BYTES || files.length >= MAX_FILES) {
+          throw new Error("worker_snapshot_invalid");
+        }
+        const data = await readFile(full);
+        totalBytes += data.length;
+        if (data.length !== info.size || totalBytes > MAX_WORKSPACE_BYTES) {
+          throw new Error("worker_snapshot_size_mismatch");
+        }
+        files.push({ path: relative, data: data.toString("base64") });
+      }
+    }
+  }
+  await visit(snapshotPath);
+  return JSON.stringify({ files });
+}
+
 function verifyContainerPolicy(info) {
   const host = info?.HostConfig;
   const config = info?.Config;
@@ -276,10 +335,14 @@ export async function runSandboxJob(input = {}) {
     const afterStart = requireDockerSuccess(await runDocker(["inspect", containerId]), "container_inspect_after_start");
     try { inspected = JSON.parse(afterStart)[0]; } catch { throw new Error("worker_container_inspect_invalid"); }
     verifyContainerPolicy(inspected);
-    requireDockerSuccess(
-      await runDocker(["cp", path.join(snapshot.path, "."), containerId + ":/workspace/"]),
-      "workspace_copy"
+
+    const payload = await buildWorkspacePayload(snapshot.path);
+    const loaded = await runDocker(
+      ["exec", "-i", "--user", "1000:1000", containerId, "node", "-e", WORKSPACE_LOADER],
+      { input: payload, timeoutMs: 15_000, maxOutputBytes: 4096 }
     );
+    requireDockerSuccess(loaded, "workspace_load");
+
     const execution = await runDocker(
       ["exec", "--user", "1000:1000", containerId, "node", ...selected.args],
       { timeoutMs: selected.timeoutMs, maxOutputBytes: MAX_OUTPUT_BYTES }
@@ -290,7 +353,7 @@ export async function runSandboxJob(input = {}) {
     return Object.freeze({
       ok: !timedOut && execution.code === 0,
       profile,
-      imageId: inspected.Config.Image || inspectedImage,
+      imageId: inspectedImage,
       exitCode: timedOut ? null : execution.code,
       timedOut,
       outputDigest: createHash("sha256").update(output).digest("hex"),
