@@ -13,20 +13,16 @@ test("RC-168 disposable worker smoke enforces network, filesystem and resource l
     "--ulimit nofile=256:256", "--ulimit fsize=1048576:1048576", "--ulimit core=0:0",
     "--user 1000:1000", "timeout 15s docker run"
   ]) assert.ok(script.includes(flag), "missing sandbox constraint: " + flag);
-  assert.match(script, /process\.getuid\(\)!==1000/);
-  assert.match(script, /networkInterfaces\(\)/);
-  assert.match(script, /memory\.swap\.max/);
-  assert.match(script, /memory\.max/);
-  assert.match(script, /pids\.max/);
-  assert.match(script, /cpu\.max/);
-  assert.match(script, /Max file size/);
-  assert.match(script, /Max core file size/);
-  assert.match(script, /root_filesystem_not_read_only/);
-  assert.match(script, /tmpfs_noexec_not_enforced/);
-  assert.match(script, /statfsSync\("\/dev\/shm"\)/);
-  assert.match(script, /worker-sandbox-smoke-ok/);
-  assert.ok(script.includes('image="\${1:-rivercloud-api:ci}"'));
-  assert.doesNotMatch(script, /docker\.sock|--volume|(^|\s)-v\s/);
+  for (const marker of [
+    "process.getuid()!==1000", "networkInterfaces()", 'read("memory.max")',
+    'read("memory.swap.max")', 'read("pids.max")', 'read("cpu.max")',
+    "Max file size", "Max core file size", "root_filesystem_not_read_only",
+    "tmpfs_noexec_not_enforced", 'statfsSync("/dev/shm")', "worker-sandbox-smoke-ok"
+  ]) assert.ok(script.includes(marker), "missing runtime enforcement probe: " + marker);
+  assert.ok(script.includes('image="${1:-rivercloud-api:ci}"'));
+  assert.equal(script.includes("docker.sock"), false);
+  assert.equal(script.includes("--volume"), false);
+  assert.equal(script.includes(" -v "), false);
 });
 
 test("RC-168 sandbox smoke is wired into the CI workflow and shell syntax gate", async () => {
