@@ -112,3 +112,9 @@ export async function callWithRescue({ localUrl, localModel, messages, maxTokens
   error.rescueFailures = failures;
   throw error;
 }
+
+export function hasConfiguredRescueProvider() {
+  const configuredOrder = (process.env.RIVER_AI_RESCUE_ORDER || DEFAULT_ORDER.join(","))
+    .split(",").map((name) => name.trim().toLowerCase());
+  return configuredOrder.some((name) => ["groq", "anthropic", "openai", "gemini", "meta"].includes(name) && providerConfig(name));
+}
