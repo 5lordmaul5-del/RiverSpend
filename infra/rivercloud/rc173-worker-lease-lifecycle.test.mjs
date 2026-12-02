@@ -36,31 +36,31 @@ async function approvedJob(file, leaseTtlMs=30000) {
 }
 test("RC-173 valid lease moves prepared to running without executing commands",async()=>sandbox(async file=>{
   const claimed=await approvedJob(file);
-  const started=await markExecutionRunning({storeFile:file,jobId:claimed.job.id,digest:claimed.job.digest,runnerId:"worker-a",lease:claimed.lease});
+  const started=await markExecutionRunning({storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-a",lease:claimed.lease});
   assert.equal(started.state,"running");
   assert.equal(started.execution,"not_started");
   assert.throws(()=>startExecution(claimed),/rc7_execution_disabled/);
   const state=await readAtomicLifecycle(file);
   assert.equal(state.integrity.valid,true);
   assert.equal(state.jobs[0].state,"running");
-  assert.equal(state.integrity.leases[claimed.job.id].status,"running");
+  assert.equal(state.integrity.leases[claimed.jobId].status,"running");
 }));
 test("RC-173 invalid token and wrong runner cannot start a lease",async()=>sandbox(async file=>{
   const claimed=await approvedJob(file);
-  await assert.rejects(()=>markExecutionRunning({storeFile:file,jobId:claimed.job.id,digest:claimed.job.digest,runnerId:"worker-a",lease:{...claimed.lease,token:"f".repeat(64)}}),/worker_lease_invalid/);
-  await assert.rejects(()=>markExecutionRunning({storeFile:file,jobId:claimed.job.id,digest:claimed.job.digest,runnerId:"worker-b",lease:claimed.lease}),/worker_lease_state_mismatch/);
+  await assert.rejects(()=>markExecutionRunning({storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-a",lease:{...claimed.lease,token:"f".repeat(64)}}),/worker_lease_invalid/);
+  await assert.rejects(()=>markExecutionRunning({storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-b",lease:claimed.lease}),/worker_lease_state_mismatch/);
   const state=await readAtomicLifecycle(file);
   assert.equal(state.integrity.valid,true);
   assert.equal(state.jobs[0].state,"prepared");
 }));
 test("RC-173 renewal invalidates stale expiry and permits authenticated completion",async()=>sandbox(async file=>{
   const claimed=await approvedJob(file,1000);
-  const started=await markExecutionRunning({storeFile:file,jobId:claimed.job.id,digest:claimed.job.digest,runnerId:"worker-a",lease:claimed.lease});
+  const started=await markExecutionRunning({storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-a",lease:claimed.lease});
   assert.equal(started.state,"running");
-  const renewed=await renewExecutionLease({storeFile:file,jobId:claimed.job.id,digest:claimed.job.digest,runnerId:"worker-a",lease:claimed.lease,leaseTtlMs:30000});
+  const renewed=await renewExecutionLease({storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-a",lease:claimed.lease,leaseTtlMs:30000});
   assert.ok(renewed.lease.expiresAt>claimed.lease.expiresAt);
-  await assert.rejects(()=>finishExecutionLease({storeFile:file,jobId:claimed.job.id,digest:claimed.job.digest,runnerId:"worker-a",lease:claimed.lease,outcome:"completed",resultDigest:"1".repeat(64)}),/worker_lease_stale/);
-  const finished=await finishExecutionLease({storeFile:file,jobId:claimed.job.id,digest:claimed.job.digest,runnerId:"worker-a",lease:renewed.lease,outcome:"completed",resultDigest:"1".repeat(64)});
+  await assert.rejects(()=>finishExecutionLease({storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-a",lease:claimed.lease,outcome:"completed",resultDigest:"1".repeat(64)}),/worker_lease_stale/);
+  const finished=await finishExecutionLease({storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-a",lease:renewed.lease,outcome:"completed",resultDigest:"1".repeat(64)});
   assert.equal(finished.state,"completed");
   const state=await readAtomicLifecycle(file);
   assert.equal(state.integrity.valid,true);
@@ -69,15 +69,15 @@ test("RC-173 renewal invalidates stale expiry and permits authenticated completi
 test("RC-173 expired lease cannot start",async()=>sandbox(async file=>{
   const claimed=await approvedJob(file,1000);
   await new Promise(resolve=>setTimeout(resolve,1100));
-  await assert.rejects(()=>markExecutionRunning({storeFile:file,jobId:claimed.job.id,digest:claimed.job.digest,runnerId:"worker-a",lease:claimed.lease}),/worker_lease_expired/);
+  await assert.rejects(()=>markExecutionRunning({storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-a",lease:claimed.lease}),/worker_lease_expired/);
   const state=await readAtomicLifecycle(file);
   assert.equal(state.integrity.valid,true);
   assert.equal(state.jobs[0].state,"prepared");
 }));
 test("RC-173 failed execution is finalized atomically with no result payload",async()=>sandbox(async file=>{
   const claimed=await approvedJob(file);
-  await markExecutionRunning({storeFile:file,jobId:claimed.job.id,digest:claimed.job.digest,runnerId:"worker-a",lease:claimed.lease});
-  const failed=await finishExecutionLease({storeFile:file,jobId:claimed.job.id,digest:claimed.job.digest,runnerId:"worker-a",lease:claimed.lease,outcome:"failed",resultDigest:null});
+  await markExecutionRunning({storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-a",lease:claimed.lease});
+  const failed=await finishExecutionLease({storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-a",lease:claimed.lease,outcome:"failed",resultDigest:null});
   assert.equal(failed.state,"failed");
   const state=await readAtomicLifecycle(file);
   assert.equal(state.integrity.valid,true);
@@ -85,7 +85,7 @@ test("RC-173 failed execution is finalized atomically with no result payload",as
 }));
 test("RC-173 concurrent start consumes a prepared lease exactly once",async()=>sandbox(async file=>{
   const claimed=await approvedJob(file);
-  const args={storeFile:file,jobId:claimed.job.id,digest:claimed.job.digest,runnerId:"worker-a",lease:claimed.lease};
+  const args={storeFile:file,jobId:claimed.jobId,digest:claimed.digest,runnerId:"worker-a",lease:claimed.lease};
   const results=await Promise.allSettled([markExecutionRunning(args),markExecutionRunning(args)]);
   assert.equal(results.filter(r=>r.status==="fulfilled").length,1);
   assert.equal(results.filter(r=>r.status==="rejected").length,1);
