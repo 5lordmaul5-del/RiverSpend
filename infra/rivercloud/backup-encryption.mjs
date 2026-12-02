@@ -116,16 +116,22 @@ export async function encryptTarDirectory(sourceDirectory, destinationPath, keyB
   // Attach a rejection handler immediately: a fast tar failure may precede the first await.
   void exited.catch(() => {});
   let tarBytes = 0;
-  let tarStreamError = null;
-  // This observer also drains the child pipe if destination creation is rejected before encryption starts.
-  child.stdout.on("error", error => { tarStreamError = error; });
-  child.stdout.on("data", chunk => { tarBytes += chunk.length; });
+  const tarOutput = new Transform({
+    transform(chunk, _encoding, callback) {
+      tarBytes += chunk.length;
+      callback(null, chunk);
+    }
+  });
+  // Buffer the child output immediately while the destination is opened asynchronously.
+  // This prevents fast tar processes from losing their first chunks before pipeline attaches.
+  tarOutput.on("error", () => {});
+  child.stdout.on("error", error => tarOutput.destroy(error));
+  child.stdout.pipe(tarOutput);
   let encrypted = false;
   try {
-    await encryptReadable(child.stdout, destinationPath, key);
+    await encryptReadable(tarOutput, destinationPath, key);
     encrypted = true;
     await exited;
-    if (tarStreamError) throw new Error("backup_tar_stream_failed");
     if (tarBytes === 0) throw new Error("backup_tar_empty");
   } catch (error) {
     child.kill("SIGTERM");
