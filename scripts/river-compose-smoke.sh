@@ -81,7 +81,7 @@ BACKUP_FILE="$(find "$RIVER_BACKUP_DIR" -maxdepth 1 -type f -name 'river-backup-
 
 echo "Corrupting test state, then restoring the encrypted snapshot..."
 "${COMPOSE[@]}" exec -T riverdb psql -U rivercore -d rivercore -v ON_ERROR_STOP=1 -c "UPDATE river_ai_jobs SET status='failed' WHERE id='$JOB_ID'" >/dev/null
-"${COMPOSE[@]}" run --rm --no-deps --entrypoint sh rivercommander-worker -c "printf '%s\\n' '{\\"id\\":\\"restore-sentinel\\",\\"type\\":\\"must-not-survive-restore\\"}' >> /var/lib/rivercommander/ledger.jsonl"
+"${COMPOSE[@]}" run --rm --no-deps --entrypoint sh rivercommander-worker -c "printf '%s\\n' 'restore-sentinel' >> /var/lib/rivercommander/ledger.jsonl"
 RIVER_BACKUP_CONFIRM=RESTORE bash infra/river-ai/restore.sh "$BACKUP_FILE"
 RESTORED_STATUS=$("${COMPOSE[@]}" exec -T riverdb psql -U rivercore -d rivercore -Atc "SELECT status FROM river_ai_jobs WHERE id='$JOB_ID'")
 [[ "$RESTORED_STATUS" == "succeeded" ]] || { echo "Post-restore database mismatch: $RESTORED_STATUS"; exit 1; }
