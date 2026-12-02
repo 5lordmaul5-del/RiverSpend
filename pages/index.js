@@ -1163,9 +1163,9 @@ export default function Home() {
                 <img src="/icons/riverspendshop-app.jpg" alt="RSShop" className="h-24 w-24 rounded-2xl object-cover shadow-md ring-2 ring-cyan-200 sm:h-28 sm:w-28" loading="lazy" />
                 <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">RSShop</span>
               </a>
-              <a href="/riverspace-signals" className="flex min-w-0 flex-col items-center gap-1 text-center" aria-label="RiverSpaceSignals">
+              <a href="/riverspace-signals?install=1" className="flex min-w-0 flex-col items-center gap-1 text-center" aria-label="Installa RiverSpaceSignals">
                 <img src="/icons/riverspace-signals-app.jpg" alt="RiverSpaceSignals" className="h-24 w-24 rounded-2xl object-contain shadow-md ring-2 ring-cyan-200 sm:h-28 sm:w-28" loading="lazy" />
-                <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">RiverSpaceSignals</span>
+                <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">RiverSpaceSignals · INSTALLA</span>
               </a>
               <a href="/rs-sound-studio" className="flex min-w-0 flex-col items-center gap-1 text-center" aria-label="RSSoundStudio System ISSA">
                 <img src="/rssoundstudio-issa-banner.jpg" alt="RSSoundStudio System ISSA" className="h-24 w-24 rounded-2xl object-cover shadow-md ring-2 ring-cyan-200 sm:h-28 sm:w-28" loading="lazy" />

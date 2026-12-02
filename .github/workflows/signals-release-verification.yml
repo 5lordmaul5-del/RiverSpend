@@ -1,0 +1,36 @@
+name: RiverSpaceSignals production release verification
+on:
+  push:
+    branches:
+      - release/riverspace-signals-production-2026-12-02
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - name: Verify Signals app entrypoints and PWA assets
+        run: |
+          grep -Fq 'href="/riverspace-signals?install=1"' pages/index.js
+          grep -Fq "href: '/riverspace-signals?install=1'" pages/app.js
+          grep -Fq 'Aggiungi a schermata Home' pages/riverspace-signals.js
+          grep -Fq "href: '/manifest-signals.json'" pages/_app.js
+          test -f public/manifest-signals.json
+          test -f public/icons/riverspace-signals-192.svg
+          test -f public/icons/riverspace-signals-app.jpg
+      - name: Next.js production build (dummy build-time config only)
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.invalid
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-only-placeholder
+        run: npm run build
