@@ -1,6 +1,6 @@
 # RiverTermux + riverctl — centro di comando Android
 
-RiverTermux prepara un ambiente locale separato su Android. `riverctl` è il direttore operativo locale: legge un registro dei moduli, esegue inventari strutturali e applica una politica esplicita di sicurezza. Non è ancora un orchestratore distribuito né certifica lo stato runtime.
+RiverTermux prepara un ambiente locale separato su Android. `riverctl` è il direttore operativo locale: inventaria i moduli e gestisce una coda di lavoro persistente con assegnazione, presa in carico e chiusura. Non esegue comandi arbitrari e non è ancora un orchestratore distribuito.
 
 ## Sicurezza
 
@@ -41,18 +41,24 @@ cd "$HOME/RiverSpendLab"
 ./bin/riverctl modules
 ./bin/riverctl check
 ./bin/riverctl policy
+./bin/riverctl task add --module market --title "Verificare catalogo" --priority 2
+./bin/riverctl task list
+./bin/riverctl task claim --worker "RiverCommander"
+./bin/riverctl task complete ID --note "Test conclusi"
 ./bin/riverctl self-test
 ```
 
 Tutti i comandi implementati sono informativi e read-only. `repo remotes` mostra soltanto i nomi dei remote, mai gli URL.
 
-## Direzione operativa v0.2
+## Direzione operativa v0.3
 
 - `modules`: inventario dei componenti registrati in `modules.registry` e presenza delle rispettive cartelle nel clone locale.
 - `check`: verifica il clone e il registro, poi stampa l’inventario. È un controllo statico, non un health check dei servizi.
 - `policy`: mostra le operazioni consentite e quelle bloccate senza autorizzazione esplicita.
+- `task add/list/claim/complete/fail`: gestisce una coda JSON locale in `~/RiverSpendLab/state/tasks.json`, con scrittura atomica, permessi privati e lock per evitare aggiornamenti simultanei.
+- I task sono descrizioni di lavoro, non shell command: Riverctl non esegue testo ricevuto dalla coda. La presa in carico non significa che un modulo abbia già eseguito il lavoro.
 - Il registro è intenzionalmente conservativo: una cartella presente non equivale a un modulo funzionante.
 
 ## Cosa non fa ancora
 
-Non è un orchestratore remoto e non esegue build, test applicativi, push, merge o deployment. Non sostituisce RiverCloud né provisiona un server. Queste capacità saranno aggiunte solo con controlli, autorizzazioni e test isolati. Il collaudo sul dispositivo Android reale è ancora necessario.
+Non è ancora un orchestratore remoto e non esegue build, test applicativi, push, merge o deployment. Non sostituisce RiverCloud né provisiona un server. Queste capacità saranno aggiunte solo con controlli, autorizzazioni e test isolati. Il collaudo sul dispositivo Android reale è ancora necessario.
