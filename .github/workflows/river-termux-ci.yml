@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 jobs:
-  termux-scripts:
+  riverctl:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,6 +25,10 @@ jobs:
           bash -n infra/river-termux/bootstrap.sh
           bash -n infra/river-termux/doctor.sh
           bash -n infra/river-termux/status.sh
+          bash -n infra/river-termux/riverctl
+          bash -n infra/river-termux/riverctl.test.sh
+      - name: Run riverctl command tests
+        run: bash infra/river-termux/riverctl.test.sh
       - name: Confirm bootstrap refuses non-Termux execution
         run: |
           set +e
