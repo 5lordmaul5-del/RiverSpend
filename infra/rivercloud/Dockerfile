@@ -1,4 +1,6 @@
 FROM node:22.23.5-alpine3.23@sha256:6868d4695b947ee120bffaa463fecd68cde370d7bfec92955e7c8ac576b4f475
+# Require the Alpine OpenSSL fixes present in the 3.23 repositories; fail the build if unavailable.
+RUN apk add --no-cache --upgrade 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'
 WORKDIR /app
 COPY --chown=node:node infra/rivercloud/rc34-proxy-api.mjs /app/infra/rivercloud/rc34-proxy-api.mjs
 COPY --chown=node:node infra/rivercloud/oidc-jwt.mjs /app/infra/rivercloud/oidc-jwt.mjs
