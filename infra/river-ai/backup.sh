@@ -45,7 +45,7 @@ printf '{"createdAt":"%s","formatVersion":1,"database":"PostgreSQL custom dump",
 )
 tar -C "$TMP_DIR" -czf "$TMP_DIR/$BASE.tar.gz" database.dump commander-ledger.jsonl runtime.env models.txt manifest.json SHA256SUMS
 age -R "$RECIPIENT" -o "$ARCHIVE" "$TMP_DIR/$BASE.tar.gz"
-sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
+(cd "$BACKUP_DIR" && sha256sum "$(basename -- "$ARCHIVE")" > "$(basename -- "$ARCHIVE").sha256")
 chmod 600 "$ARCHIVE" "$ARCHIVE.sha256"
 # Verify the encrypted artifact can be decrypted and its complete payload passes checksums.
 age -d -i "$KEY_DIR/identity.txt" -o "$TMP_DIR/verify.tar.gz" "$ARCHIVE"

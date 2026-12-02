@@ -69,5 +69,25 @@ for attempt in $(seq 1 30); do
 done
 [[ "$PERSISTED" == "$TASK_ID" ]] || { echo "Commander ledger did not persist across worker restart"; exit 1; }
 
-echo "Compose runtime smoke passed: Ollama inference, API, PostgreSQL job, Commander ledger and ledger restart persistence."
+echo "Preparing encrypted backup and recovery key..."
+sudo apt-get update -qq
+sudo apt-get install -y age
+export RIVER_BACKUP_KEY_DIR="$ROOT_DIR/infra/river-ai/backup-keys"
+export RIVER_BACKUP_DIR="$ROOT_DIR/infra/river-ai/backups"
+bash infra/river-ai/backup-keygen.sh
+bash infra/river-ai/backup.sh
+BACKUP_FILE="$(find "$RIVER_BACKUP_DIR" -maxdepth 1 -type f -name 'river-backup-*.tar.gz.age' -print | sort | tail -n 1)"
+[[ -n "$BACKUP_FILE" && -s "$BACKUP_FILE" ]] || { echo "Encrypted backup artifact missing"; exit 1; }
+
+echo "Corrupting test state, then restoring the encrypted snapshot..."
+"${COMPOSE[@]}" exec -T riverdb psql -U rivercore -d rivercore -v ON_ERROR_STOP=1 -c "UPDATE river_ai_jobs SET status='failed' WHERE id='$JOB_ID'" >/dev/null
+"${COMPOSE[@]}" run --rm --no-deps --entrypoint sh rivercommander-worker -c "printf '%s\\n' '{\\"id\\":\\"restore-sentinel\\",\\"type\\":\\"must-not-survive-restore\\"}' >> /var/lib/rivercommander/ledger.jsonl"
+RIVER_BACKUP_CONFIRM=RESTORE bash infra/river-ai/restore.sh "$BACKUP_FILE"
+RESTORED_STATUS=$("${COMPOSE[@]}" exec -T riverdb psql -U rivercore -d rivercore -Atc "SELECT status FROM river_ai_jobs WHERE id='$JOB_ID'")
+[[ "$RESTORED_STATUS" == "succeeded" ]] || { echo "Post-restore database mismatch: $RESTORED_STATUS"; exit 1; }
+RESTORED_LEDGER=$("${COMPOSE[@]}" exec -T rivercommander-worker sh -c 'cat /var/lib/rivercommander/ledger.jsonl')
+printf '%s' "$RESTORED_LEDGER" | grep -F "$TASK_ID" >/dev/null
+if printf '%s' "$RESTORED_LEDGER" | grep -F 'restore-sentinel' >/dev/null; then echo "Unbacked sentinel survived restore"; exit 1; fi
+
+echo "Compose runtime smoke passed: real Ollama inference, RiverDB, Commander ledger, restart persistence, encrypted backup and verified restore."
 echo "$EVENT_JSON"

@@ -77,6 +77,10 @@ jobs:
           bash -n infra/river-ai/start.sh
           bash -n infra/river-ai/status.sh
           bash -n infra/river-ai/validate-compose.sh
+          bash -n infra/river-ai/backup-keygen.sh
+          bash -n infra/river-ai/backup.sh
+          bash -n infra/river-ai/restore.sh
+          bash -n infra/river-ai/backup-schedule.sh
           bash -n scripts/river-compose-smoke.sh
       - name: Install isolated runtime dependency
         run: npm install --no-save --no-package-lock pg@8.16.3
