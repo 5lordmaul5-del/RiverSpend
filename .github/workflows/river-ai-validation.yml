@@ -88,3 +88,50 @@ jobs:
           docker compose -f infra/river-ai/docker-compose.yml config --quiet
       - name: Build standalone runtime image
         run: docker build -f infra/river-ai/Dockerfile -t riverssai-independent-core:ci .
+
+  real-model-e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: rivercore
+          POSTGRES_USER: rivercore
+          POSTGRES_PASSWORD: rivercore-ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rivercore -d rivercore"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      ollama:
+        image: ollama/ollama:latest
+        ports:
+          - 11434:11434
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: rivercore
+      PGUSER: rivercore
+      PGPASSWORD: rivercore-ci-password
+      RIVER_E2E_REAL_MODEL: "1"
+      RIVER_AI_LOCAL_URL: http://127.0.0.1:11434/v1/chat/completions
+      RIVER_AI_LOCAL_MODEL: qwen2.5:0.5b
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install isolated runtime dependency
+        run: npm install --no-save --no-package-lock pg@8.16.3
+      - name: Wait for Ollama and download real model
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          docker exec "${{ job.services.ollama.id }}" ollama pull qwen2.5:0.5b
+      - name: Execute both workers using real local model inference
+        run: node scripts/river-worker-e2e.mjs
