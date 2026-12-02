@@ -130,3 +130,47 @@ A milestone is complete only when its code, tests, results and limitations are r
 ## 10. Current implementation status
 
 This document is a research roadmap only. It does not implement a conscious system, neuromorphic hardware, a biological brain, a robot, or a resurrection capability. No experiments or runtime validations are claimed by this document.
+
+
+## 11. Memory preservation and restoration research (AvaStein Memory)
+
+### Research objective
+
+Develop a responsible research programme to preserve memory, protect the neural systems that support it, and investigate whether impaired memory access can be improved. The long-term aspiration is to help people retain personal memories and identity for as long as possible. Recovery of memories already destroyed by neurodegeneration remains an open scientific challenge, not an established capability.
+
+### Scientific distinctions
+
+The programme must distinguish:
+- **Memory access/retrieval impairment:** a memory may exist in a weakened or inaccessible form; cueing, rehabilitation or other interventions may sometimes improve recall.
+- **Memory consolidation and reconsolidation:** recalled memories can become temporarily modifiable before being stored again. Findings are complex and do not establish a reliable method for restoring Alzheimer's memories.
+- **Neural circuit damage:** when neurons and synaptic connections are lost, restoring the original autobiographical memory may be impossible with current methods.
+- **Disease modification:** treatments may slow decline in selected early-stage patients but should not be described as restoring lost memories.
+
+### Research work packages
+
+1. **Evidence map:** review Alzheimer's mechanisms, memory systems, engram research, synaptic plasticity, neuroinflammation, tau and amyloid pathways, sleep and memory consolidation, and cognitive rehabilitation. Grade evidence by human clinical, animal, cellular or computational source.
+2. **Memory preservation:** investigate early detection, modifiable risk factors, sleep, hearing, vascular health, cognitive and social engagement, and clinically validated interventions. Do not present lifestyle measures as cures.
+3. **Memory retrieval support:** study personalized cueing, reminiscence approaches, music and image prompts, assistive interfaces and rehabilitation, measuring accuracy and emotional wellbeing. Preserve uncertainty and avoid suggesting memories that may be false.
+4. **Neural representation research:** use published datasets and computational models to study how memory traces are distributed across circuits. Do not infer that a model has recovered a person's actual memories.
+5. **Neurotechnology review:** assess non-invasive stimulation and brain-computer interface research only through published evidence and qualified clinical research. No unsupervised stimulation or invasive experimentation.
+6. **Future restoration hypotheses:** formulate testable hypotheses for repairing synaptic function or supporting degraded circuits. Any biological intervention requires qualified institutions, ethics approval, preclinical evidence and clinical trials.
+
+### AvaStein Memory — digital companion, not a replacement brain
+
+A consent-based digital memory companion may help a person and their family preserve stories, photographs, voice recordings, preferences and life events while the person can review and approve them. It must:
+- clearly label recorded facts, family recollections, AI summaries and uncertain inferences;
+- never fabricate a memory or present generated content as a recovered biological memory;
+- support consent, correction, export and deletion;
+- protect sensitive data with encryption and strict access controls;
+- avoid impersonating the person or claiming to contain their consciousness;
+- include family/caregiver controls only with appropriate consent and legal authority.
+
+This can preserve a record of a person's life; it does not reverse Alzheimer's or restore the biological memory stored in their brain.
+
+### Outcome measures
+
+Evaluate preservation and support using validated cognitive assessments, functional independence, patient-reported quality of life, caregiver burden, recall accuracy, false-memory rate and adverse effects. A research milestone requires a protocol, preregistered outcomes where appropriate, independent review and reproducible results.
+
+### Current evidence boundary
+
+As of this roadmap revision, no available treatment has been shown to reliably restore autobiographical memories already lost because of Alzheimer's disease. Lecanemab and donanemab have shown modest average slowing of decline in selected people with early symptomatic Alzheimer's disease, but they are not memory-restoration treatments. Clinical eligibility, risks and treatment decisions belong to specialist clinicians.
