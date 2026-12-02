@@ -87,9 +87,34 @@ services:
       retries: 3
       start_period: 20s
     networks: [river-private]
+  rivercommander-worker:
+    build:
+      context: ../..
+      dockerfile: infra/river-ai/Dockerfile
+    command: ["node", "lib/riverFactory/workerService.mjs"]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment:
+      NODE_ENV: production
+      RIVER_WORKER_LEDGER: /var/lib/rivercommander/ledger.jsonl
+      RIVER_WORKER_ADAPTER: /app/lib/riverFactory/adapters/riverSsaiHttpAdapter.mjs
+      RIVER_WORKER_IDLE_MS: ${RIVER_WORKER_IDLE_MS:-1000}
+      RIVER_WORKER_LOCK_TIMEOUT_MS: ${RIVER_WORKER_LOCK_TIMEOUT_MS:-300000}
+      RIVER_SSAI_BASE_URL: http://river-ai:8787
+      RIVER_SSAI_ADMIN_TOKEN: ${RIVER_AI_ADMIN_TOKEN:?Set RIVER_AI_ADMIN_TOKEN in .env}
+    volumes:
+      - rivercommander_data:/var/lib/rivercommander
+    depends_on:
+      river-ai:
+        condition: service_healthy
+    networks: [river-private]
 volumes:
   riverdb_data:
   ollama_models:
+  rivercommander_data:
 networks:
   river-private:
     internal: true
