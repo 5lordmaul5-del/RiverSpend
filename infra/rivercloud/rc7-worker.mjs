@@ -5,7 +5,7 @@ import { claimApprovedLifecycleJobAtomic, startLifecycleJobAtomic, renewLifecycl
 import { isActorRevoked } from "./queue.mjs";
 import { runSandboxJob, calculateWorkspaceDigest } from "./worker-sandbox.mjs";
 import { exactDataObject } from "./engine.mjs";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 
 export function makeExecutionEnvelope(input){
  const job=validateWorkerJob(input);
@@ -71,7 +71,10 @@ function supervisorRequest(input) {
   return out;
  }catch{return null;}
 }
-function workerIdentitySnapshot(input) {
+function deriveWorkerActorRef(issuer,subject,secret) {
+ return createHmac("sha256",secret).update("rivercloud-actor-v1\\0").update(issuer).update("\\0").update(subject).digest("hex");
+}
+function workerIdentitySnapshot(input,secret) {
  const actor=exactDataObject(input,["actorRef","issuer","subject","roles","expiresAtMs"]);
  if(!actor||typeof actor.actorRef!=="string"||!/^[a-f0-9]{64}$/.test(actor.actorRef)||
     typeof actor.issuer!=="string"||typeof actor.subject!=="string"||
@@ -86,6 +89,7 @@ function workerIdentitySnapshot(input) {
  const roleKeys=Reflect.ownKeys(roles),role=Object.getOwnPropertyDescriptor(roles,"0");
  if(roles.length!==1||roleKeys.length!==2||!roleKeys.includes("0")||!roleKeys.includes("length")||
     !role||!role.enumerable||!Object.hasOwn(role,"value")||role.value!=="worker")return null;
+ if(actor.actorRef!==deriveWorkerActorRef(actor.issuer,actor.subject,secret))return null;
  return Object.freeze({actorRef:actor.actorRef,issuer:actor.issuer,subject:actor.subject,
   roles:Object.freeze(["worker"]),expiresAtMs:actor.expiresAtMs});
 }
@@ -112,13 +116,13 @@ function waitForSupervisorHeartbeat(ms,signal) {
 }
 
 export function createWorkerSupervisor(config={}) {
- const options=exactDataObject(config,["image","revocationFile","verifyWorkerIdentity","verifyWorkspace"]);
+ const options=exactDataObject(config,["image","revocationFile","actorPseudonymSecret","verifyWorkerIdentity","verifyWorkspace"]);
  if(!options||typeof options.image!=="string"||!/^sha256:[a-f0-9]{64}$/.test(options.image)||
-    typeof options.revocationFile!=="string"||!options.revocationFile||
+    typeof options.revocationFile!=="string"||!options.revocationFile||\n    typeof options.actorPseudonymSecret!=="string"||options.actorPseudonymSecret.length<32||options.actorPseudonymSecret.startsWith("CHANGE_ME")||
     typeof options.verifyWorkerIdentity!=="function"||typeof options.verifyWorkspace!=="function") {
   throw new Error("worker_supervisor_config_invalid");
  }
- const {image,revocationFile,verifyWorkerIdentity,verifyWorkspace}=options;
+ const {image,revocationFile,actorPseudonymSecret,verifyWorkerIdentity,verifyWorkspace}=options;
  return async function startApprovedExecution(input={}) {
   const request=supervisorRequest(input);
   if(!request||typeof request.storeFile!=="string"||!request.storeFile||
@@ -143,7 +147,7 @@ export function createWorkerSupervisor(config={}) {
   let rawIdentity;
   try{rawIdentity=await verifyWorkerIdentity(request.identityToken);}
   catch{throw new Error("worker_identity_invalid");}
-  const actor=workerIdentitySnapshot(rawIdentity);
+  const actor=workerIdentitySnapshot(rawIdentity,actorPseudonymSecret);
   if(!actor)throw new Error("worker_identity_invalid");
   const planWindow=300000+5000;
   if(actor.expiresAtMs<=Date.now()+planWindow)throw new Error("worker_identity_expiring");
