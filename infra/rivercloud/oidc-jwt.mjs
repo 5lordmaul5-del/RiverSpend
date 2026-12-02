@@ -5,6 +5,7 @@ import { rejectDuplicateObjectKeys } from "./json-duplicate-keys.mjs";
 const MAX_TOKEN_BYTES = 16_384;
 const MAX_JWKS_BYTES = 262_144;
 const MAX_JWKS_KEYS = 32;
+const MAX_METADATA_CHUNKS = 4096;
 const MAX_CLOCK_SKEW_SECONDS = 30;
 const MAX_TOKEN_LIFETIME_SECONDS = 12 * 60 * 60;
 
@@ -107,15 +108,93 @@ export function verifyOidcIdToken(token, { issuer, audience, jwks, now = Date.no
   return claims;
 }
 
+function cancelResponseBody(response) {
+  try {
+    const cancellation = response?.body?.cancel?.();
+    if (cancellation && typeof cancellation.catch === "function") void cancellation.catch(() => {});
+  } catch {}
+}
+function cancelReader(reader) {
+  try {
+    const cancellation = reader.cancel();
+    if (cancellation && typeof cancellation.catch === "function") void cancellation.catch(() => {});
+  } catch {}
+}
+
 async function fetchBoundedJson(fetchImpl, url, maxBytes) {
   let response;
   try {
     response = await fetchImpl(url, { method: "GET", headers: { accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(3000) });
   } catch { fail("oidc_metadata_unavailable"); }
-  if (!response || response.ok !== true || response.redirected === true || typeof response.text !== "function") fail("oidc_metadata_unavailable");
+  if (!response || response.ok !== true || response.redirected === true ||
+      !response.body || typeof response.body.getReader !== "function") {
+    cancelResponseBody(response);
+    fail("oidc_metadata_unavailable");
+  }
+
+  let contentLength;
+  try { contentLength = response.headers?.get?.("content-length") ?? null; }
+  catch {
+    cancelResponseBody(response);
+    fail("oidc_metadata_unavailable");
+  }
+  if (contentLength !== null) {
+    if (typeof contentLength !== "string" || contentLength.length > 15 || !/^\d+$/.test(contentLength)) {
+      cancelResponseBody(response);
+      fail("oidc_metadata_size_invalid");
+    }
+    const declaredLength = Number(contentLength);
+    if (!Number.isSafeInteger(declaredLength) || declaredLength > maxBytes) {
+      cancelResponseBody(response);
+      fail("oidc_metadata_size_invalid");
+    }
+  }
+
+  let reader;
+  try { reader = response.body.getReader(); }
+  catch {
+    cancelResponseBody(response);
+    fail("oidc_metadata_unavailable");
+  }
+  if (!reader || typeof reader.read !== "function") {
+    cancelResponseBody(response);
+    fail("oidc_metadata_unavailable");
+  }
+
+  // Allocate only the configured ceiling. Never accumulate an unbounded response.text()
+  // or an attacker-controlled number of tiny stream chunks.
+  const bytes = Buffer.allocUnsafe(maxBytes);
+  let size = 0, chunkCount = 0;
+  try {
+    while (true) {
+      const item = await reader.read();
+      if (!item || typeof item !== "object") fail("oidc_metadata_unavailable");
+      if (item.done) break;
+      if (!(item.value instanceof Uint8Array)) fail("oidc_metadata_invalid");
+      chunkCount++;
+      if (chunkCount > MAX_METADATA_CHUNKS) {
+        cancelReader(reader);
+        fail("oidc_metadata_chunk_count_invalid");
+      }
+      if (item.value.byteLength > maxBytes - size) {
+        cancelReader(reader);
+        fail("oidc_metadata_size_invalid");
+      }
+      bytes.set(item.value, size);
+      size += item.value.byteLength;
+    }
+  } catch (error) {
+    if (error?.message === "oidc_metadata_size_invalid" ||
+        error?.message === "oidc_metadata_chunk_count_invalid" ||
+        error?.message === "oidc_metadata_invalid") throw error;
+    fail("oidc_metadata_unavailable");
+  } finally {
+    try { reader.releaseLock(); } catch {}
+  }
+
   let raw;
-  try { raw = await response.text(); } catch { fail("oidc_metadata_unavailable"); }
-  if (typeof raw !== "string" || Buffer.byteLength(raw, "utf8") > maxBytes) fail("oidc_metadata_size_invalid");
+  try { raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, size)); }
+  catch { fail("oidc_metadata_invalid"); }
   return parseJsonObject(raw, "oidc_metadata_invalid");
 }
 
