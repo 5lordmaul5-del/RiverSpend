@@ -9,7 +9,9 @@ bash "$CLI" help >/dev/null
 bash "$CLI" modules >/dev/null
 bash "$CLI" policy | grep -q "deploy"
 bash -n "$CLI"
-[[ "$(bash "$CLI" coordinator status 2>/dev/null || true)" != "" ]] || true
+cli_state="$(mktemp -d)"
+RIVERCTL_STATE_DIR="$cli_state" bash "$CLI" coordinator status | grep -q '"queued": 0'
+rm -rf "$cli_state"
 # Check the registry against a temporary repository without touching user data.
 tmp_repo="$(mktemp -d)"
 mkdir -p "$tmp_repo/.git" "$tmp_repo/infra/rivercloud" "$tmp_repo/lib/riverFactory" "$tmp_repo/infra/river-termux"
