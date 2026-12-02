@@ -86,8 +86,8 @@ export default function RiverSpaceSignals() {
 
   function openLifetimeUpgrade(feature) {
     setUpgradeMessage(feature
-      ? feature + ' è una funzione Signals Premium. Con 1 € una sola volta sblocchi tutto per sempre.'
-      : 'Sblocca per sempre tutte le funzioni avanzate di RiverSpaceSignals con un unico pagamento di 1 €.');
+      ? feature + ' è una funzione Signals Premium. Con 2 € una sola volta sblocchi tutto per sempre.'
+      : 'Sblocca per sempre tutte le funzioni avanzate di RiverSpaceSignals con un unico pagamento di 2 €.');
     setUpgradeOpen(true);
   }
 
@@ -991,9 +991,9 @@ export default function RiverSpaceSignals() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="text-xs font-black uppercase tracking-wide">{lifetimeUnlocked ? '✓ Signals Premium · licenza a vita attiva' : 'RiverSpaceSignals · piano gratuito'}</div>
-            <div className="text-xs leading-relaxed">{lifetimeUnlocked ? 'Tutte le funzioni avanzate sono sbloccate su questo account, anche cambiando dispositivo.' : 'Gratis: messaggi diretti, testo, foto e video. Tutto il resto si sblocca con 1 € una sola volta, per sempre.'}</div>
+            <div className="text-xs leading-relaxed">{lifetimeUnlocked ? 'Tutte le funzioni avanzate sono sbloccate su questo account, anche cambiando dispositivo.' : 'Gratis: messaggi diretti, testo, foto e video. Tutto il resto si sblocca con 2 € una sola volta, per sempre.'}</div>
           </div>
-          {!lifetimeUnlocked && <button type="button" onClick={() => openLifetimeUpgrade()} className="shrink-0 rounded-full bg-[#073b4c] px-4 py-2 text-xs font-black text-white shadow">{entitlementLoading ? 'Verifica licenza…' : 'Sblocca tutto · 1 €'}</button>}
+          {!lifetimeUnlocked && <button type="button" onClick={() => openLifetimeUpgrade()} className="shrink-0 rounded-full bg-[#073b4c] px-4 py-2 text-xs font-black text-white shadow">{entitlementLoading ? 'Verifica licenza…' : 'Sblocca tutto · 2 €'}</button>}
         </div>
       </div>}
 
@@ -1048,7 +1048,7 @@ export default function RiverSpaceSignals() {
               <div className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
                 <div className="text-sm font-bold text-amber-950">🔒 Stati e aggiornamenti</div>
                 <p className="mt-1 text-xs leading-relaxed text-amber-900">Pubblica foto, video e aggiornamenti per 24 ore con Signals Premium.</p>
-                <button type="button" onClick={() => openLifetimeUpgrade('Stati e aggiornamenti')} className="mt-2 rounded-full bg-[#073b4c] px-3 py-2 text-xs font-bold text-white">Sblocca con 1 € una volta</button>
+                <button type="button" onClick={() => openLifetimeUpgrade('Stati e aggiornamenti')} className="mt-2 rounded-full bg-[#073b4c] px-3 py-2 text-xs font-bold text-white">Sblocca con 2 € una volta</button>
               </div>
             )}
             <div className="flex items-center justify-between"><h1 className="text-xl font-bold text-[#073b4c]">Messaggi</h1><span className="text-[11px] text-emerald-700">● Sessione salvata</span></div>
@@ -1116,7 +1116,7 @@ export default function RiverSpaceSignals() {
             ) : (
               <div className="shrink-0 flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-3 py-2">
                 <div className="min-w-0"><div className="text-xs font-bold text-amber-950">🔒 ENIGMA · cifratura avanzata</div><div className="text-[10px] text-amber-900">Disponibile con la licenza a vita Signals.</div></div>
-                <button type="button" onClick={() => openLifetimeUpgrade('ENIGMA')} className="shrink-0 rounded-full bg-[#073b4c] px-3 py-2 text-[10px] font-bold text-white">Sblocca · 1 €</button>
+                <button type="button" onClick={() => openLifetimeUpgrade('ENIGMA')} className="shrink-0 rounded-full bg-[#073b4c] px-3 py-2 text-[10px] font-bold text-white">Sblocca · 2 €</button>
               </div>
             )}
             <div className="flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-teal-100 bg-teal-50 px-1.5 py-1">
@@ -1262,7 +1262,7 @@ export default function RiverSpaceSignals() {
           <h2 id="signals-upgrade-title" className="mt-2 text-2xl font-black text-[#073b4c]">Signals Premium · per sempre</h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">Il piano gratuito resta sempre disponibile: chat private uno-a-uno, testo, foto e video.</p>
           <div className="mt-4 rounded-2xl bg-amber-50 p-4">
-            <div className="text-3xl font-black text-amber-950">1 € <span className="text-sm font-semibold">una volta sola</span></div>
+            <div className="text-3xl font-black text-amber-950">2 € <span className="text-sm font-semibold">una volta sola</span></div>
             <div className="mt-1 text-xs leading-relaxed text-amber-900">Sblocca a vita, in tutto il mondo, tutte le funzioni avanzate previste per Signals. Nessun abbonamento e nessun rinnovo.</div>
           </div>
           <ul className="mt-4 space-y-1.5 text-sm text-slate-700">
@@ -1272,7 +1272,7 @@ export default function RiverSpaceSignals() {
           </ul>
           {upgradeMessage && <p role="status" className="mt-3 rounded-xl bg-slate-100 p-3 text-xs text-slate-700">{upgradeMessage}</p>}
           {!paymentsAvailable && <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{paymentMessage || 'Il pagamento non è ancora attivato sul conto RiverSpend.'}</p>}
-          <button type="button" disabled={upgradeBusy || entitlementLoading || !paymentsAvailable} onClick={beginLifetimePurchase} className="mt-4 w-full rounded-xl bg-[#073b4c] px-4 py-3 font-black text-white disabled:opacity-50">{upgradeBusy ? 'Apro il pagamento…' : !paymentsAvailable ? 'Pagamento non ancora disponibile' : 'Sblocca Signals per 1 € con PayPal'}</button>
+          <button type="button" disabled={upgradeBusy || entitlementLoading || !paymentsAvailable} onClick={beginLifetimePurchase} className="mt-4 w-full rounded-xl bg-[#073b4c] px-4 py-3 font-black text-white disabled:opacity-50">{upgradeBusy ? 'Apro il pagamento…' : !paymentsAvailable ? 'Pagamento non ancora disponibile' : 'Sblocca Signals per 2 € con PayPal'}</button>
           <p className="mt-2 text-center text-[10px] leading-relaxed text-slate-500">Licenza associata al tuo account RiverSpend, non al telefono. L’accesso Premium si attiva solo dopo la conferma del pagamento.</p>
           <button type="button" onClick={() => setUpgradeOpen(false)} className="mt-3 w-full py-2 text-sm font-semibold text-slate-500">Continua con Signals gratis</button>
         </section>
