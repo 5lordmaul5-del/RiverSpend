@@ -32,7 +32,7 @@ pkg install -y git nodejs-lts python openssh tmux jq curl rsync
 mkdir -p "$WORKSPACE/bin" "$WORKSPACE/logs" "$WORKSPACE/backups"
 chmod 700 "$WORKSPACE" "$WORKSPACE/logs" "$WORKSPACE/backups"
 
-git clone --filter=blob:none "$REPO_URL" "$REPO_DIR"
+git clone --filter=blob:none --branch feat/river-termux-command-center-2026-12-02 "$REPO_URL" "$REPO_DIR"
 
 install -m 700 "$SCRIPT_DIR/riverctl" "$WORKSPACE/bin/riverctl"
 install -m 600 "$SCRIPT_DIR/modules.registry" "$WORKSPACE/bin/modules.registry"
