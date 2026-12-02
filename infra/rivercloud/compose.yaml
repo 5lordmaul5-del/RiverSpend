@@ -13,6 +13,7 @@ services:
       - "127.0.0.1:5433:5432"
     volumes:
       - riverdb_data:/var/lib/postgresql/data
+      - ./init-db:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${RIVERDB_USER:-riveradmin} -d ${RIVERDB_NAME:-riverspend}"]
       interval: 10s
