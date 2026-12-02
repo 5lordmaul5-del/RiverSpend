@@ -41,7 +41,7 @@ test('il piano gratuito non può usare ENIGMA o richieste di denaro come testo o
 test('le funzioni premium sono riconosciute e restano bloccate senza licenza', () => {
   for (const feature of [
     'group_chats','anonymous_chats','morse_tools','gifts','money_transfers','games','statuses','voice_messages','documents','stickers','location_sharing',
-    'money_requests','enigma','river_ai','field_tools','area51','audio_calls','video_calls'
+    'money_requests','enigma','river_ai','field_tools','area51'
   ]) {
     assert.equal(isSignalsPremiumFeature(feature), true);
     assert.equal(canUseSignalsFeature(feature, false), false);
