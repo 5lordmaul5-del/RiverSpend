@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, chmod, symlink, rm, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { runSandboxJob } from "./worker-sandbox.mjs";
+import { runSandboxJob, calculateWorkspaceDigest } from "./worker-sandbox.mjs";
 
 const imageId = "sha256:" + "a".repeat(64);
 const inspect = network => JSON.stringify([{
@@ -219,4 +219,21 @@ test("aborts an active sandbox command and removes its container", async t => {
   assert.equal(result.timedOut, false);
   calls = await readFile(f.calls, "utf8");
   assert.match(calls, /rm -f/);
+});
+
+
+test("rejects workspace bytes changed after attestation before contacting Docker", async t => {
+  const f = await fixture(t);
+  const expectedWorkspaceDigest = await calculateWorkspaceDigest(f.workspace);
+  await writeFile(path.join(f.workspace, "index.mjs"), "export const value = 99;\\n", { mode: 0o600 });
+  await assert.rejects(
+    runSandboxJob({
+      image: "rivercloud-api:ci",
+      workspace: f.workspace,
+      profile: "node-tests",
+      expectedWorkspaceDigest
+    }),
+    /worker_workspace_attestation_mismatch/
+  );
+  assert.equal(await readFile(f.calls, "utf8").catch(() => ""), "");
 });
