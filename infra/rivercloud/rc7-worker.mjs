@@ -129,11 +129,11 @@ export function createWorkerSupervisor(config={}) {
    throw new Error("worker_supervisor_request_invalid");
   }
   const leaseTtlMs=request.leaseTtlMs??30000;
-  const heartbeatIntervalMs=request.heartbeatIntervalMs??Math.min(10000,Math.floor(leaseTtlMs/3));
+  const heartbeatIntervalMs=request.heartbeatIntervalMs??Math.min(1000,Math.floor(leaseTtlMs/3));
   const callerSignal=request.signal;
   if(!Number.isSafeInteger(leaseTtlMs)||leaseTtlMs<1000||leaseTtlMs>300000||
      !Number.isSafeInteger(heartbeatIntervalMs)||heartbeatIntervalMs<50||
-     heartbeatIntervalMs>Math.floor(leaseTtlMs/2)||
+     heartbeatIntervalMs>Math.floor(leaseTtlMs/3)||
      (callerSignal!==undefined&&!(callerSignal instanceof AbortSignal))) {
    throw new Error("worker_supervisor_limits_invalid");
   }
@@ -177,6 +177,11 @@ export function createWorkerSupervisor(config={}) {
    runnerId:actor.actorRef,leaseTtlMs
   });
   let currentLease=claimed.lease;
+  if(callerSignal?.aborted)throw new Error("worker_execution_aborted:before_start");
+  let revokedAfterClaim;
+  try{revokedAfterClaim=await isActorRevoked(revocationFile,actor.actorRef);}
+  catch{throw new Error("worker_revocation_unavailable");}
+  if(revokedAfterClaim!==false)throw new Error("worker_actor_revoked");
   await markExecutionRunning({
    storeFile:request.storeFile,jobId:request.jobId,digest:request.digest,
    runnerId:actor.actorRef,lease:currentLease
