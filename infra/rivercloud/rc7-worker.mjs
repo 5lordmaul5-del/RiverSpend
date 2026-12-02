@@ -43,7 +43,7 @@ export async function claimExecutionLease({storeFile,jobId,digest,runnerId,lease
  const claimed=await claimApprovedLifecycleJobAtomic(storeFile,{jobId,digest,runnerId,leaseTtlMs});
  const job=validateWorkerJob({commit:claimed.job.plan.commit,target:claimed.job.plan.target,profile:claimed.job.plan.profile});
  const lease=Object.freeze({...claimed.lease});
- const envelope={job,workerMode:"lease_only",execution:"not_started",approvalRequired:true,lease};
- const envelopeDigest=createHash("sha256").update(JSON.stringify({job,workerMode:envelope.workerMode,execution:envelope.execution,runnerId:lease.runnerId,leaseId:lease.leaseId,expiresAt:lease.expiresAt})).digest("hex");
+ const envelope={job,jobId:claimed.job.id,digest:claimed.job.digest,workerMode:"lease_only",execution:"not_started",approvalRequired:true,lease};
+ const envelopeDigest=createHash("sha256").update(JSON.stringify({jobId:envelope.jobId,digest:envelope.digest,job,workerMode:envelope.workerMode,execution:envelope.execution,runnerId:lease.runnerId,leaseId:lease.leaseId,expiresAt:lease.expiresAt})).digest("hex");
  return Object.freeze({...envelope,envelopeDigest});
 }
