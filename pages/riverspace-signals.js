@@ -77,6 +77,20 @@ export default function RiverSpaceSignals() {
   const recorderRef = useRef(null);
   const messagesEndRef = useRef(null);
   const mediaUrlsRef = useRef({});
+  const [incomingCall, setIncomingCall] = useState(null);
+  const [callInfo, setCallInfo] = useState(null);
+  const [callStatus, setCallStatus] = useState('');
+  const [callError, setCallError] = useState('');
+  const [localStream, setLocalStream] = useState(null);
+  const [remoteStream, setRemoteStream] = useState(null);
+  const [micMuted, setMicMuted] = useState(false);
+  const [cameraOff, setCameraOff] = useState(false);
+  const callRef = useRef(null);
+  const incomingCallRef = useRef(null);
+  const callTimeoutRef = useRef(null);
+  const localVideoRef = useRef(null);
+  const remoteVideoRef = useRef(null);
+  const remoteAudioRef = useRef(null);
 
   const activeConversation = conversations.find(c => c.id === active);
   const otherId = activeConversation && activeConversation.conversation_type !== 'group'
@@ -128,6 +142,302 @@ export default function RiverSpaceSignals() {
       setUpgradeBusy(false);
     }
   }
+
+
+  function stopActiveCall(notify = false) {
+    const call = callRef.current;
+    if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
+    callTimeoutRef.current = null;
+    if (notify && call) {
+      sendCallSignal(call, 'hangup', {}).catch(() => {});
+    }
+    callRef.current = null;
+    if (call?.pc) {
+      call.pc.onicecandidate = null;
+      call.pc.ontrack = null;
+      call.pc.onconnectionstatechange = null;
+      try { call.pc.close(); } catch {}
+    }
+    for (const stream of [call?.localStream, call?.remoteStream]) {
+      stream?.getTracks?.().forEach(track => { try { track.stop(); } catch {} });
+    }
+    setLocalStream(null);
+    setRemoteStream(null);
+    setCallInfo(null);
+    setCallStatus('');
+    setCallError('');
+    setMicMuted(false);
+    setCameraOff(false);
+  }
+
+  async function sendCallSignal(call, eventType, payload) {
+    if (!call?.conversationId || !call?.peerId || !call?.callId) throw new Error('Sessione chiamata non valida.');
+    const { error: signalError } = await supabase.from('rs_chat_call_signals').insert({
+      conversation_id: call.conversationId,
+      call_id: call.callId,
+      sender_id: user?.id,
+      recipient_id: call.peerId,
+      event_type: eventType,
+      payload: payload || {}
+    });
+    if (signalError) throw signalError;
+  }
+
+  async function createCallPeerConnection(call) {
+    if (typeof RTCPeerConnection === 'undefined') throw new Error('Questo browser non supporta WebRTC.');
+    let iceServers = [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    ];
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (token) {
+        const response = await fetch('/api/signals/turn-credentials', {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        const result = await response.json().catch(() => ({}));
+        if (response.ok && Array.isArray(result.iceServers) && result.iceServers.length) iceServers = result.iceServers;
+      }
+    } catch (turnError) {
+      console.warn('Signals TURN credentials unavailable; using STUN:', turnError?.message || turnError);
+    }
+    const pc = new RTCPeerConnection({ iceServers });
+    call.pc = pc;
+    call.localStream.getTracks().forEach(track => pc.addTrack(track, call.localStream));
+    pc.onicecandidate = event => {
+      if (event.candidate && callRef.current === call) {
+        sendCallSignal(call, 'ice', { candidate: event.candidate.toJSON() })
+          .catch(e => setCallError('Invio del collegamento di rete non riuscito: ' + (e.message || 'errore')));
+      }
+    };
+    pc.ontrack = event => {
+      if (callRef.current !== call) return;
+      const stream = event.streams?.[0] || call.remoteStream || new MediaStream();
+      if (!event.streams?.[0] && event.track && !stream.getTracks().some(track => track.id === event.track.id)) stream.addTrack(event.track);
+      call.remoteStream = stream;
+      setRemoteStream(stream);
+    };
+    pc.onconnectionstatechange = () => {
+      if (callRef.current !== call) return;
+      if (pc.connectionState === 'connected') {
+        if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
+        callTimeoutRef.current = null;
+        setCallStatus('connected');
+        setCallError('');
+      } else if (pc.connectionState === 'failed') {
+        setCallStatus('failed');
+        setCallError('Connessione non riuscita. La rete potrebbe richiedere un server TURN.');
+      } else if (pc.connectionState === 'disconnected') {
+        setCallStatus('reconnecting');
+        if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
+        callTimeoutRef.current = setTimeout(() => {
+          if (callRef.current === call && call.pc?.connectionState === 'disconnected') {
+            setCallError('Connessione interrotta.');
+            stopActiveCall(true);
+          }
+        }, 12000);
+      }
+    };
+    return pc;
+  }
+
+  async function startCall(kind) {
+    if (!user || !activeConversation || activeConversation.conversation_type === 'group' || !otherId) {
+      setError('Le chiamate sono disponibili nelle conversazioni private uno-a-uno.');
+      return;
+    }
+    if (callRef.current || incomingCallRef.current) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError('Il dispositivo o il browser non consente l’accesso a microfono e fotocamera. Apri Signals tramite HTTPS.');
+      return;
+    }
+    setError(''); setCallError('');
+    const call = {
+      callId: crypto.randomUUID(),
+      conversationId: active,
+      peerId: otherId,
+      kind,
+      role: 'caller',
+      pc: null,
+      localStream: null,
+      remoteStream: null,
+      pendingCandidates: []
+    };
+    callRef.current = call;
+    setCallInfo({ kind, peerId: otherId, conversationId: active, role: 'caller' });
+    setCallStatus('outgoing');
+    try {
+      call.localStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true },
+        video: kind === 'video' ? { facingMode: 'user' } : false
+      });
+      if (callRef.current !== call) { call.localStream.getTracks().forEach(track => track.stop()); return; }
+      setLocalStream(call.localStream);
+      await createCallPeerConnection(call);
+      await sendCallSignal(call, 'invite', { kind });
+      callTimeoutRef.current = setTimeout(() => {
+        if (callRef.current === call && callStatus !== 'connected') {
+          setCallError('Nessuna risposta. La chiamata è terminata.');
+          stopActiveCall(true);
+        }
+      }, 45000);
+    } catch (e) {
+      stopActiveCall(false);
+      setError('Avvio chiamata non riuscito: ' + (e?.message || 'controlla i permessi di microfono e fotocamera.'));
+    }
+  }
+
+  async function acceptIncomingCall() {
+    const incoming = incomingCallRef.current;
+    if (!incoming || callRef.current) return;
+    incomingCallRef.current = null;
+    setIncomingCall(null);
+    setActive(incoming.conversationId);
+    setCallError('');
+    const call = {
+      callId: incoming.callId,
+      conversationId: incoming.conversationId,
+      peerId: incoming.peerId,
+      kind: incoming.kind,
+      role: 'callee',
+      pc: null,
+      localStream: null,
+      remoteStream: null,
+      pendingCandidates: []
+    };
+    callRef.current = call;
+    setCallInfo({ kind: call.kind, peerId: call.peerId, conversationId: call.conversationId, role: 'callee' });
+    setCallStatus('connecting');
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microfono e fotocamera richiedono un browser compatibile e HTTPS.');
+      call.localStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true },
+        video: call.kind === 'video' ? { facingMode: 'user' } : false
+      });
+      if (callRef.current !== call) { call.localStream.getTracks().forEach(track => track.stop()); return; }
+      setLocalStream(call.localStream);
+      await createCallPeerConnection(call);
+      await sendCallSignal(call, 'accept', {});
+    } catch (e) {
+      await sendCallSignal(call, 'reject', { reason: 'media_permission_denied' }).catch(() => {});
+      stopActiveCall(false);
+      setError('Impossibile accettare la chiamata: ' + (e?.message || 'permessi non concessi.'));
+    }
+  }
+
+  async function rejectIncomingCall() {
+    const incoming = incomingCallRef.current;
+    incomingCallRef.current = null;
+    setIncomingCall(null);
+    if (incoming) {
+      await sendCallSignal({
+        callId: incoming.callId,
+        conversationId: incoming.conversationId,
+        peerId: incoming.peerId
+      }, 'reject', {}).catch(() => {});
+    }
+  }
+
+  async function processCallSignal(signal) {
+    if (!signal || signal.sender_id === user?.id) return;
+    const signalCall = {
+      callId: signal.call_id,
+      conversationId: signal.conversation_id,
+      peerId: signal.sender_id
+    };
+    try {
+      if (signal.event_type === 'invite') {
+        if (callRef.current || incomingCallRef.current) {
+          await sendCallSignal(signalCall, 'busy', {});
+          return;
+        }
+        const kind = signal.payload?.kind === 'video' ? 'video' : 'audio';
+        const caller = profiles.find(profile => profile.id === signal.sender_id);
+        const incoming = {
+          callId: signal.call_id,
+          conversationId: signal.conversation_id,
+          peerId: signal.sender_id,
+          kind,
+          callerName: caller?.display_name || 'Contatto RiverSpend'
+        };
+        incomingCallRef.current = incoming;
+        setIncomingCall(incoming);
+        return;
+      }
+      const call = callRef.current;
+      if (!call || call.callId !== signal.call_id || call.peerId !== signal.sender_id) return;
+      if (signal.event_type === 'reject' || signal.event_type === 'busy' || signal.event_type === 'hangup') {
+        const message = signal.event_type === 'reject' ? 'Chiamata rifiutata.' : signal.event_type === 'busy' ? 'Il contatto è già impegnato in un’altra chiamata.' : 'Chiamata terminata dal contatto.';
+        stopActiveCall(false);
+        setNotice(message);
+        return;
+      }
+      if (signal.event_type === 'accept' && call.role === 'caller') {
+        if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
+        callTimeoutRef.current = null;
+        setCallStatus('connecting');
+        const offer = await call.pc.createOffer();
+        await call.pc.setLocalDescription(offer);
+        await sendCallSignal(call, 'offer', { sdp: call.pc.localDescription });
+      } else if (signal.event_type === 'offer' && call.role === 'callee') {
+        await call.pc.setRemoteDescription(new RTCSessionDescription(signal.payload.sdp));
+        for (const candidate of call.pendingCandidates.splice(0)) await call.pc.addIceCandidate(new RTCIceCandidate(candidate));
+        const answer = await call.pc.createAnswer();
+        await call.pc.setLocalDescription(answer);
+        await sendCallSignal(call, 'answer', { sdp: call.pc.localDescription });
+      } else if (signal.event_type === 'answer' && call.role === 'caller') {
+        await call.pc.setRemoteDescription(new RTCSessionDescription(signal.payload.sdp));
+        for (const candidate of call.pendingCandidates.splice(0)) await call.pc.addIceCandidate(new RTCIceCandidate(candidate));
+      } else if (signal.event_type === 'ice' && signal.payload?.candidate) {
+        if (call.pc?.remoteDescription) await call.pc.addIceCandidate(new RTCIceCandidate(signal.payload.candidate));
+        else call.pendingCandidates.push(signal.payload.candidate);
+      }
+    } catch (e) {
+      setCallError('Segnalazione WebRTC non riuscita: ' + (e?.message || 'errore'));
+      stopActiveCall(true);
+    } finally {
+      if (signal.id) {
+        const { error: deleteError } = await supabase.from('rs_chat_call_signals').delete().eq('id', signal.id);
+        if (deleteError) console.warn('Signals call signal cleanup:', deleteError.message);
+      }
+    }
+  }
+
+  function toggleCallMicrophone() {
+    const next = !micMuted;
+    callRef.current?.localStream?.getAudioTracks().forEach(track => { track.enabled = !next; });
+    setMicMuted(next);
+  }
+
+  function toggleCallCamera() {
+    const next = !cameraOff;
+    callRef.current?.localStream?.getVideoTracks().forEach(track => { track.enabled = !next; });
+    setCameraOff(next);
+  }
+
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase.channel('signals-call-signals-' + user.id)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'rs_chat_call_signals', filter: 'recipient_id=eq.' + user.id }, payload => {
+        processCallSignal(payload.new).catch(e => setCallError(e?.message || 'Errore segnalazione chiamata.'));
+      }).subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user]);
+
+  useEffect(() => {
+    if (localVideoRef.current && localStream) localVideoRef.current.srcObject = localStream;
+    if (remoteVideoRef.current && remoteStream) remoteVideoRef.current.srcObject = remoteStream;
+    if (remoteAudioRef.current && remoteStream) remoteAudioRef.current.srcObject = remoteStream;
+  }, [localStream, remoteStream, callInfo?.kind]);
+
+  useEffect(() => () => {
+    if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
+    const call = callRef.current;
+    callRef.current = null;
+    try { call?.pc?.close(); } catch {}
+    for (const stream of [call?.localStream, call?.remoteStream]) stream?.getTracks?.().forEach(track => { try { track.stop(); } catch {} });
+  }, []);
 
   const loadStatuses = useCallback(async () => {
     if (!lifetimeUnlocked) { setStatuses([]); return; }
@@ -1098,8 +1408,8 @@ export default function RiverSpaceSignals() {
               <span className="grid h-10 w-10 place-items-center rounded-full bg-teal-100">👤</span>
               <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="text-xs text-emerald-600">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : 'Conversazione privata'}</div></div>
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                <button type="button" onClick={() => setNotice('Chiamate audio non ancora disponibili: l’integrazione WebRTC e il collaudo tra due dispositivi devono essere completati.')} aria-label="Chiamate audio non ancora disponibili" title="Chiamate audio · non ancora disponibili" className="grid h-9 w-9 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800">📞</button>
-                <button type="button" onClick={() => setNotice('Videochiamate non ancora disponibili: l’integrazione WebRTC e il collaudo tra due dispositivi devono essere completati.')} aria-label="Videochiamate non ancora disponibili" title="Videochiamate · non ancora disponibili" className="grid h-9 w-9 place-items-center rounded-full bg-teal-50 text-lg text-teal-800">🎥</button>
+                <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall) || activeConversation?.conversation_type === 'group'} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-9 w-9 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800 disabled:opacity-40">📞</button>
+                <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall) || activeConversation?.conversation_type === 'group'} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-9 w-9 place-items-center rounded-full bg-teal-50 text-lg text-teal-800 disabled:opacity-40">🎥</button>
                 <Link href="/karma-zen-relax.html" className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-[#073b4c] px-2 py-1.5 text-[11px] font-semibold text-white"><img src="/images/karma-zen-animated.svg?v=1" alt="" className="h-6 w-6 rounded-full object-cover" />Karma</Link>
                 <div className="relative">
                   <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Altre opzioni" aria-expanded={moreMenuOpen} className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 text-xl text-slate-700">⋮</button>
@@ -1190,6 +1500,34 @@ export default function RiverSpaceSignals() {
           </div>}
         </div>
       </section>}
+
+      {incomingCall && <div className="fixed inset-0 z-[130] grid place-items-center bg-slate-950/80 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-incoming-call-title">
+        <section className="w-full max-w-sm rounded-3xl border border-teal-200 bg-white p-6 text-center shadow-2xl">
+          <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-teal-50 text-4xl">{incomingCall.kind === 'video' ? '🎥' : '📞'}</div>
+          <h2 id="signals-incoming-call-title" className="mt-4 text-xl font-black text-[#073b4c]">Chiamata in arrivo</h2>
+          <p className="mt-1 text-sm text-slate-600">{incomingCall.callerName} · {incomingCall.kind === 'video' ? 'Videochiamata' : 'Chiamata audio'}</p>
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <button type="button" onClick={rejectIncomingCall} className="rounded-xl bg-red-600 px-4 py-3 font-bold text-white">Rifiuta</button>
+            <button type="button" onClick={acceptIncomingCall} className="rounded-xl bg-emerald-600 px-4 py-3 font-bold text-white">Rispondi</button>
+          </div>
+        </section>
+      </div>}
+      {callInfo && <div className="fixed inset-0 z-[125] flex flex-col items-center justify-center bg-[#041d28] p-3 text-white" role="dialog" aria-modal="true" aria-label={callInfo.kind === 'video' ? 'Videochiamata RiverSignals' : 'Chiamata audio RiverSignals'}>
+        <div className="mb-3 text-center">
+          <div className="text-sm font-bold">{profiles.find(profile => profile.id === callInfo.peerId)?.display_name || 'Contatto RiverSpend'}</div>
+          <div className="mt-1 text-xs text-teal-200">{callStatus === 'outgoing' ? 'Chiamata in uscita…' : callStatus === 'connecting' ? 'Collegamento…' : callStatus === 'connected' ? 'Connesso' : callStatus === 'reconnecting' ? 'Riconnessione…' : callStatus === 'failed' ? 'Connessione non riuscita' : 'Chiamata in corso'}</div>
+        </div>
+        {callInfo.kind === 'video' ? <div className="relative flex max-h-[72dvh] w-full max-w-3xl items-center justify-center overflow-hidden rounded-2xl bg-black">
+          <video ref={remoteVideoRef} autoPlay playsInline className="max-h-[72dvh] w-full object-contain" />
+          <video ref={localVideoRef} autoPlay muted playsInline className="absolute bottom-3 right-3 max-h-36 w-28 rounded-xl border border-white/50 bg-slate-900 object-cover shadow-xl" />
+        </div> : <div className="grid h-48 w-48 place-items-center rounded-full bg-teal-900 text-7xl">🌊<audio ref={remoteAudioRef} autoPlay /> </div>}
+        {callError && <p role="alert" className="mt-3 max-w-lg rounded-xl bg-red-950 px-3 py-2 text-center text-xs text-red-100">{callError}</p>}
+        <div className="mt-6 flex items-center justify-center gap-3">
+          <button type="button" onClick={toggleCallMicrophone} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{micMuted ? '🎙️ Attiva microfono' : '🔇 Silenzia'}</button>
+          {callInfo.kind === 'video' && <button type="button" onClick={toggleCallCamera} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{cameraOff ? '📷 Attiva video' : '🚫 Spegni video'}</button>}
+          <button type="button" onClick={() => stopActiveCall(true)} className="rounded-full bg-red-600 px-5 py-3 text-sm font-black">☎ Termina</button>
+        </div>
+      </div>}
       {viewStatus && <div className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4" onClick={() => setViewStatus(null)}>
         <div className="relative flex max-h-[90dvh] w-full max-w-md flex-col items-center justify-center overflow-hidden rounded-2xl bg-slate-900 text-white" onClick={e => e.stopPropagation()}>
           <button type="button" onClick={() => setViewStatus(null)} className="absolute right-3 top-3 z-10 rounded-full bg-black/50 px-3 py-1 text-xl">×</button>
