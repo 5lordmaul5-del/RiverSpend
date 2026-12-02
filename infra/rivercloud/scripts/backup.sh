@@ -56,7 +56,7 @@ case "$checksum" in
   *[!0-9a-f]*|'') echo "backup checksum generation failed" >&2; exit 2;;
 esac
 [ "${#checksum}" -eq 64 ] || { echo "backup checksum generation failed" >&2; exit 2; }
-printf '%s  %s\\n' "$checksum" "$base" > "$tmp_checksum"
+printf '%s  %s\n' "$checksum" "$base" > "$tmp_checksum"
 # publish-pair fsyncs both files and the directory; the archive link is published last.
 node "$script_dir/../backup-encryption.mjs" publish-pair "$tmp_archive" "$archive" "$tmp_checksum" "$archive.sha256" "$BACKUP_DIR"
-printf '%s\\n' "$archive"
+printf '%s\n' "$archive"
