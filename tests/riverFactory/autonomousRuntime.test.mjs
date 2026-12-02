@@ -286,3 +286,32 @@ test("runtime restart replays legacy repair journal entries without task snapsho
     assert.equal(observed, "legacy correction");
   } finally { await rm(d, { recursive: true, force: true }); }
 });
+
+
+test("repair cannot change durable task identity", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-repair-id-"));
+  try {
+    const p = join(d, "ledger.jsonl");
+    const seen = [];
+    const run = await startAutonomousRuntime({
+      ledgerPath: p,
+      maxRetries: 1,
+      execute: async task => {
+        seen.push({ id: task.id, repairContext: task.repairContext });
+        return seen.length === 1
+          ? { testsPassed: false, acceptancePassed: false, failure: "initial failure" }
+          : { testsPassed: true, acceptancePassed: true };
+      },
+      repair: async () => ({ retry: true, updatedTask: { id: "different-task-id", repairContext: "must not apply" } })
+    });
+    const result = await run({ id: "stable-task-id", title: "safe task" });
+    assert.equal(result.status, "completed");
+    assert.deepEqual(seen, [
+      { id: "stable-task-id", repairContext: undefined },
+      { id: "stable-task-id", repairContext: undefined }
+    ]);
+    const ledger = await createPersistentLedger(p);
+    assert.equal(ledger.get("stable-task-id").some(event => event.type === "repair_error" && event.failure.includes("cannot change task id")), true);
+    assert.equal(ledger.get("different-task-id").length, 0);
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
