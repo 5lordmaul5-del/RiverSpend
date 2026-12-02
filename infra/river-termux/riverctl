@@ -1,9 +1,11 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
 
-VERSION="0.2.0"
+VERSION="0.3.0"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 MODULE_REGISTRY="${RIVERCTL_MODULE_REGISTRY:-${SCRIPT_DIR}/modules.registry}"
+LEDGER_SCRIPT="${RIVERCTL_LEDGER_SCRIPT:-${SCRIPT_DIR}/task-ledger.py}"
+[[ -f "$LEDGER_SCRIPT" ]] || LEDGER_SCRIPT="${REPO}/infra/river-termux/task-ledger.py"
 WORKSPACE="${RIVERSPEND_HOME:-${HOME}/RiverSpendLab}"
 REPO="${RIVERSPEND_REPO:-${WORKSPACE}/RiverSpend}"
 
@@ -128,7 +130,7 @@ Le verifiche statiche non certificano la disponibilità runtime.
 POLICY
 }
 
-self_test() {
+task_cmd() {\n  [[ -f "$LEDGER_SCRIPT" ]] || die "Motore task non trovato: $LEDGER_SCRIPT"\n  need python\n  python "$LEDGER_SCRIPT" "$@"\n}\n\nself_test() {
   local tmp
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' RETURN
