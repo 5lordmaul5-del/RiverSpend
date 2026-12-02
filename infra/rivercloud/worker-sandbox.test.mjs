@@ -78,7 +78,10 @@ async function fixture(t, options = {}) {
 
 test("runs an allowlisted node test profile with immutable image and no host mounts", async t => {
   const f = await fixture(t);
-  const result = await runSandboxJob({ image: "rivercloud-api:ci", workspace: f.workspace, profile: "node-tests" });
+  const expectedWorkspaceDigest = await calculateWorkspaceDigest(f.workspace);
+  const result = await runSandboxJob({
+    image: "rivercloud-api:ci", workspace: f.workspace, profile: "node-tests", expectedWorkspaceDigest
+  });
   assert.equal(result.ok, true);
   assert.equal(result.exitCode, 0);
   assert.equal(result.imageId, imageId);
@@ -225,7 +228,7 @@ test("aborts an active sandbox command and removes its container", async t => {
 test("rejects workspace bytes changed after attestation before contacting Docker", async t => {
   const f = await fixture(t);
   const expectedWorkspaceDigest = await calculateWorkspaceDigest(f.workspace);
-  await writeFile(path.join(f.workspace, "index.mjs"), "export const value = 99;\\n", { mode: 0o600 });
+  await writeFile(path.join(f.workspace, "index.mjs"), "export const value = 99;\n", { mode: 0o600 });
   await assert.rejects(
     runSandboxJob({
       image: "rivercloud-api:ci",

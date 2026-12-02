@@ -236,7 +236,7 @@ async function snapshotWorkspace(source) {
 }
 
 function digestWorkspaceFiles(files) {
-  const hash = createHash("sha256").update("rivercloud-workspace-v1\\0");
+  const hash = createHash("sha256").update("rivercloud-workspace-v1\u0000");
   for (const file of files) {
     const name = Buffer.from(file.path, "utf8");
     const content = Buffer.from(file.data, "base64");

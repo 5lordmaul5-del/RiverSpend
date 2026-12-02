@@ -235,7 +235,7 @@ test("workspace changed after checkout attestation is rejected before lease clai
     }),
     verifyWorkspace:async input=>{
       const workspaceDigest=await calculateWorkspaceDigest(input.workspace);
-      await writeFile(path.join(input.workspace,"index.mjs"),"export const value = 99;\\n",{mode:0o600});
+      await writeFile(path.join(input.workspace,"index.mjs"),"export const value = 99;\n",{mode:0o600});
       return {verified:true,repository:input.repository,branch:input.branch,commit:input.commit,workspaceDigest};
     }
   });
