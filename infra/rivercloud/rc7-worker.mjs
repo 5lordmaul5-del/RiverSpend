@@ -127,6 +127,46 @@ export function createOidcWorkerIdentityVerifier(config={}) {
  };
 }
 
+export function createOidcWorkerSupervisor(config={}) {
+ const required=["image","revocationFile","actorPseudonymSecret","issuer","audience","workerGroups","verifyWorkspace"];
+ const optional=["groupsClaim","fetchImpl","now"];
+ let options=null;
+ try {
+  if(config&&typeof config==="object"&&!Array.isArray(config)&&
+     (Object.getPrototypeOf(config)===Object.prototype||Object.getPrototypeOf(config)===null)&&
+     Object.getOwnPropertySymbols(config).length===0) {
+   const keys=Reflect.ownKeys(config),allowed=[...required,...optional];
+   if(required.every(key=>keys.includes(key))&&keys.every(key=>typeof key==="string"&&allowed.includes(key))) {
+    const snapshot=Object.create(null);let valid=true;
+    for(const key of keys) {
+     const descriptor=Object.getOwnPropertyDescriptor(config,key);
+     if(!descriptor||!descriptor.enumerable||!Object.hasOwn(descriptor,"value")){valid=false;break;}
+     snapshot[key]=descriptor.value;
+    }
+    if(valid)options=snapshot;
+   }
+  }
+ }catch{options=null;}
+ if(!options||typeof options.image!=="string"||!/^sha256:[a-f0-9]{64}$/.test(options.image)||
+    typeof options.revocationFile!=="string"||!options.revocationFile||
+    typeof options.actorPseudonymSecret!=="string"||options.actorPseudonymSecret.length<32||
+    options.actorPseudonymSecret.startsWith("CHANGE_ME")||typeof options.verifyWorkspace!=="function") {
+  throw new Error("worker_oidc_supervisor_config_invalid");
+ }
+ const verifyWorkerIdentity=createOidcWorkerIdentityVerifier({
+  issuer:options.issuer,audience:options.audience,
+  actorPseudonymSecret:options.actorPseudonymSecret,workerGroups:options.workerGroups,
+  ...(options.groupsClaim!==undefined?{groupsClaim:options.groupsClaim}:{}),
+  ...(options.fetchImpl!==undefined?{fetchImpl:options.fetchImpl}:{}),
+  ...(options.now!==undefined?{now:options.now}:{})
+ });
+ return createWorkerSupervisor({
+  image:options.image,revocationFile:options.revocationFile,
+  actorPseudonymSecret:options.actorPseudonymSecret,
+  verifyWorkerIdentity,verifyWorkspace:options.verifyWorkspace
+ });
+}
+
 function workerIdentitySnapshot(input,secret) {
  const actor=exactDataObject(input,["actorRef","issuer","subject","roles","expiresAtMs"]);
  if(!actor||typeof actor.actorRef!=="string"||!/^[a-f0-9]{64}$/.test(actor.actorRef)||
