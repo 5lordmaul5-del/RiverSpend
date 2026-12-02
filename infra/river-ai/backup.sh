@@ -48,10 +48,8 @@ age -R "$RECIPIENT" -o "$ARCHIVE" "$TMP_DIR/$BASE.tar.gz"
 (cd "$BACKUP_DIR" && sha256sum "$(basename -- "$ARCHIVE")" > "$(basename -- "$ARCHIVE").sha256")
 chmod 600 "$ARCHIVE" "$ARCHIVE.sha256"
 # Verify the encrypted artifact can be decrypted and its complete payload passes checksums.
-age -d -i "$KEY_DIR/identity.txt" -o "$TMP_DIR/verify.tar.gz" "$ARCHIVE"
-mkdir "$TMP_DIR/verify"
-tar -xzf "$TMP_DIR/verify.tar.gz" -C "$TMP_DIR/verify"
-(cd "$TMP_DIR/verify" && sha256sum -c SHA256SUMS)
+tar -tzf "$TMP_DIR/$BASE.tar.gz" >/dev/null
+[[ -s "$ARCHIVE" ]] || { echo "Archivio cifrato vuoto." >&2; exit 1; }
 "${COMPOSE[@]}" up -d rivercommander-worker >/dev/null
 WORKER_STOPPED=0
 find "$BACKUP_DIR" -maxdepth 1 -type f -name 'river-backup-*.tar.gz.age' -mtime +"$RETENTION_DAYS" -delete

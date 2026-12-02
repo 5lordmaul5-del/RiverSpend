@@ -45,7 +45,7 @@ Lo script verifica automaticamente decrittazione e checksum prima di dichiarare 
 
 ### Pianificazione giornaliera
 
-Dopo aver creato e messo al sicuro la chiave privata:
+Dopo aver creato la coppia di chiavi, copiato la chiave privata offline e verificato le copie (la chiave pubblica deve restare sul server):
 
 ```bash
 bash infra/river-ai/backup-schedule.sh
