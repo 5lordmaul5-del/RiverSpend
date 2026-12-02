@@ -143,8 +143,6 @@ services:
     depends_on:
       riverdb:
         condition: service_healthy
-      ollama-model-init:
-        condition: service_completed_successfully
     ports:
       - "127.0.0.1:8787:8787"
     healthcheck:
