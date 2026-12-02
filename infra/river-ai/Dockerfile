@@ -3,6 +3,7 @@ WORKDIR /app
 RUN npm init -y && npm install --omit=dev --no-audit --no-fund pg@8.16.3
 COPY server/river-ai-standalone.mjs ./server/river-ai-standalone.mjs
 COPY server/river-ai-worker.mjs ./server/river-ai-worker.mjs
+COPY server/river-ai-rescue-network.mjs ./server/river-ai-rescue-network.mjs
 COPY infra/river-ai/schema.sql ./infra/river-ai/schema.sql
 COPY infra/river-ai/worker-queue.sql ./infra/river-ai/worker-queue.sql
 COPY lib/riverSSAI/agentsRegistry.mjs ./lib/riverSSAI/agentsRegistry.mjs
