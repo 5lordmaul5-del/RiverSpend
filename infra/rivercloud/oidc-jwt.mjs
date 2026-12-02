@@ -232,7 +232,11 @@ export function createOidcTokenVerifier({ issuer, audience, fetchImpl = globalTh
     let currentJwks = await loadJwks(false);
     try { return verifyOidcIdToken(token, { issuer, audience, jwks: currentJwks, now: now() }); }
     catch (error) {
-      if (!error || error.message !== "oidc_signing_key_unknown") throw error;
+      // A provider can rotate key material while retaining a kid. A signature
+      // failure against a cached key therefore gets one bounded, coalesced
+      // refresh just like an unknown kid. The shared five-second refresh gate
+      // prevents attacker-controlled invalid tokens from causing fetch storms.
+      if (!error || !["oidc_signing_key_unknown", "oidc_signature_invalid"].includes(error.message)) throw error;
       currentJwks = await loadJwks(true);
       return verifyOidcIdToken(token, { issuer, audience, jwks: currentJwks, now: now() });
     }
