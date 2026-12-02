@@ -55,7 +55,7 @@ cd "$HOME/RiverSpendLab"
 
 I comandi di inventario sono in sola lettura; i comandi `task` modificano esclusivamente il ledger locale. `repo remotes` mostra soltanto i nomi dei remote, mai gli URL.
 
-## Direzione operativa v0.3
+## Direzione operativa v0.4
 
 - `modules`: inventario dei componenti registrati in `modules.registry` e presenza delle rispettive cartelle nel clone locale.
 - `check`: verifica il clone e il registro, poi stampa l’inventario. È un controllo statico, non un health check dei servizi.
@@ -73,8 +73,8 @@ I comandi di inventario sono in sola lettura; i comandi `task` modificano esclus
 - Recupero delle lease scadute e massimo tentativi configurabile (default 3 nel comando).
 - Stato aggregato di task e worker.
 - Ledger e coordinator condividono lo stesso lock locale per evitare scritture concorrenti.
-- Il coordinator distribuisce pacchetti di lavoro e ne registra gli esiti; non esegue testo libero né comandi di sistema. I worker reali RiverCommander/RiverSSAI devono ancora essere collegati tramite adapter verificati.
+- Il coordinator distribuisce pacchetti di lavoro e ne registra gli esiti; non esegue testo libero né comandi di sistema. Le lease impediscono completamenti tardivi dopo la scadenza. I worker reali RiverCommander/RiverSSAI devono ancora essere collegati tramite adapter verificati.
 
 ## Cosa non fa ancora
 
-Non è ancora un orchestratore remoto e non esegue build, test applicativi, push, merge o deployment. Non ci sono ancora adapter runtime collegati a RiverCommander o RiverSSAI. Non sostituisce RiverCloud né provisiona un server. Queste capacità saranno aggiunte solo con controlli, autorizzazioni e test isolati. Il collaudo sul dispositivo Android reale è ancora necessario.
+È un piano di coordinamento locale, non ancora un orchestratore distribuito. Non esegue build o test applicativi e non ci sono ancora adapter runtime collegati a RiverCommander o RiverSSAI. Push, merge e deployment restano esclusi. Non sostituisce RiverCloud né provisiona un server. Queste capacità saranno aggiunte solo con controlli, autorizzazioni e test isolati. Il collaudo sul dispositivo Android reale è ancora necessario.
