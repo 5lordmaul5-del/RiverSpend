@@ -10,6 +10,15 @@ services:
     container_name: riverspace-signals
     restart: unless-stopped
     init: true
+    # Server-only credentials are injected at container runtime, never as build args.
+    environment:
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
+      PAYPAL_MODE: ${PAYPAL_MODE:-sandbox}
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-}
+      PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET:-}
+      SIGNALS_LIFETIME_PAYMENTS_ENABLED: ${SIGNALS_LIFETIME_PAYMENTS_ENABLED:-false}
+      SIGNALS_LIFETIME_LIVE_ENABLED: ${SIGNALS_LIFETIME_LIVE_ENABLED:-false}
     ports:
       - "3000:3000"
     healthcheck:
