@@ -1263,12 +1263,14 @@ export default function RiverSpaceSignals() {
           <p className="mt-2 text-sm leading-relaxed text-slate-600">Il piano gratuito resta sempre disponibile: chat private uno-a-uno, testo, foto e video.</p>
           <div className="mt-4 rounded-2xl bg-amber-50 p-4">
             <div className="text-3xl font-black text-amber-950">2 € <span className="text-sm font-semibold">una volta sola</span></div>
-            <div className="mt-1 text-xs leading-relaxed text-amber-900">Sblocca a vita, in tutto il mondo, tutte le funzioni avanzate previste per Signals. Nessun abbonamento e nessun rinnovo.</div>
+            <div className="mt-1 text-xs leading-relaxed text-amber-900">Sblocca a vita tutte le funzioni Premium: chat di gruppo e anonime, Morse, ENIGMA, Gift, invio e ricezione denaro tramite provider abilitati, River AI, giochi e nuove funzioni future. Nessun abbonamento e nessun rinnovo.</div>
           </div>
           <ul className="mt-4 space-y-1.5 text-sm text-slate-700">
-            <li>✓ Chat di gruppo e gestione membri</li>
+            <li>✓ Chat di gruppo e chat anonime, con controlli anti-abuso</li>
             <li>✓ Stati, messaggi vocali, documenti, sticker e posizione</li>
-            <li>✓ ENIGMA, strumenti avanzati, AREA51 e funzioni AI</li>
+            <li>✓ Morse, ENIGMA, strumenti avanzati, AREA51 e River AI</li>
+            <li>✓ Gift, giochi e funzioni social Premium</li>
+            <li>✓ Invio e ricezione denaro tramite servizi di pagamento autorizzati</li>
           </ul>
           {upgradeMessage && <p role="status" className="mt-3 rounded-xl bg-slate-100 p-3 text-xs text-slate-700">{upgradeMessage}</p>}
           {!paymentsAvailable && <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{paymentMessage || 'Il pagamento non è ancora attivato sul conto RiverSpend.'}</p>}
