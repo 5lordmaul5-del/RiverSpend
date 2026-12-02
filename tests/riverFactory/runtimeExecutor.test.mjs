@@ -13,7 +13,7 @@ test("executor rejects unlisted command without spawning", async () => {
 test("executor runs bounded allowlisted test command but does not invent acceptance evidence", async () => {
   const d = await mkdtemp(join(tmpdir(), "riverexec-"));
   try {
-    await writeFile(join(d, "ok.test.mjs"), "import test from 'node:test';import assert from 'node:assert/strict';test('works',()=>assert.equal(1,1));\\n");
+    await writeFile(join(d, "ok.test.mjs"), "import test from 'node:test';import assert from 'node:assert/strict';test('works',()=>assert.equal(1,1));\n");
     const exec = createRuntimeExecutor({ cwd: d, timeoutMs: 10000 });
     const r = await exec({ command: "node --test" });
     assert.equal(r.testsPassed, true, r.output);
@@ -26,7 +26,7 @@ test("executor runs bounded allowlisted test command but does not invent accepta
 test("executor accepts only an explicit successful acceptance verifier", async () => {
   const d = await mkdtemp(join(tmpdir(), "riverexec-"));
   try {
-    await writeFile(join(d, "ok.test.mjs"), "import test from 'node:test';import assert from 'node:assert/strict';test('works',()=>assert.equal(1,1));\\n");
+    await writeFile(join(d, "ok.test.mjs"), "import test from 'node:test';import assert from 'node:assert/strict';test('works',()=>assert.equal(1,1));\n");
     let verifierCalls = 0;
     const exec = createRuntimeExecutor({
       cwd: d,
@@ -47,7 +47,7 @@ test("executor accepts only an explicit successful acceptance verifier", async (
 test("executor keeps failed acceptance separate from passing tests", async () => {
   const d = await mkdtemp(join(tmpdir(), "riverexec-"));
   try {
-    await writeFile(join(d, "ok.test.mjs"), "import test from 'node:test';test('works',()=>{});\\n");
+    await writeFile(join(d, "ok.test.mjs"), "import test from 'node:test';test('works',()=>{});\n");
     const exec = createRuntimeExecutor({ cwd: d, timeoutMs: 10000, verifyAcceptance: async () => false });
     const r = await exec({ command: "node --test" });
     assert.equal(r.testsPassed, true, r.output);
@@ -60,7 +60,7 @@ test("executor keeps failed acceptance separate from passing tests", async () =>
 test("executor escalates and reports timeout for a slow test process", async () => {
   const d = await mkdtemp(join(tmpdir(), "riverexec-"));
   try {
-    await writeFile(join(d, "slow.test.mjs"), "import test from 'node:test';test('slow',()=>new Promise(resolve=>setTimeout(resolve,5000)));\\n");
+    await writeFile(join(d, "slow.test.mjs"), "import test from 'node:test';test('slow',()=>new Promise(resolve=>setTimeout(resolve,5000)));\n");
     const exec = createRuntimeExecutor({ cwd: d, timeoutMs: 1200 });
     const r = await exec({ command: "node --test" });
     assert.equal(r.failure, "timeout");
@@ -74,7 +74,7 @@ test("executor timeout kills descendant processes too", async () => {
   const marker = join(d, "descendant-marker");
   try {
     const childCode = `setTimeout(()=>require('fs').writeFileSync(${JSON.stringify(marker)},'alive'),2200)`;
-    const script = `import { spawn } from 'node:child_process';import test from 'node:test';test('slow with descendant',()=>{spawn(process.execPath,['-e',${JSON.stringify(childCode)}],{stdio:'ignore'});return new Promise(resolve=>setTimeout(resolve,5000));});\\n`;
+    const script = `import { spawn } from 'node:child_process';import test from 'node:test';test('slow with descendant',()=>{spawn(process.execPath,['-e',${JSON.stringify(childCode)}],{stdio:'ignore'});return new Promise(resolve=>setTimeout(resolve,5000));});\n`;
     await writeFile(join(d, "slow.test.mjs"), script);
     const exec = createRuntimeExecutor({ cwd: d, timeoutMs: 1200 });
     const r = await exec({ command: "node --test" });
