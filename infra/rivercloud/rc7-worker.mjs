@@ -3,7 +3,7 @@
 import { validateWorkerJob } from "./worker-spec.mjs";
 import { claimApprovedLifecycleJobAtomic, startLifecycleJobAtomic, renewLifecycleJobLeaseAtomic, finishLifecycleJobAtomic, readAtomicLifecycle } from "./rc17-atomic-lifecycle.mjs";
 import { isActorRevoked } from "./queue.mjs";
-import { runSandboxJob } from "./worker-sandbox.mjs";
+import { runSandboxJob, calculateWorkspaceDigest } from "./worker-sandbox.mjs";
 import { exactDataObject } from "./engine.mjs";
 import { createHash } from "node:crypto";
 
@@ -170,6 +170,12 @@ export function createWorkerSupervisor(config={}) {
      typeof attestation.workspaceDigest!=="string"||!/^[a-f0-9]{64}$/.test(attestation.workspaceDigest)) {
    throw new Error("worker_workspace_attestation_failed");
   }
+  let actualWorkspaceDigest;
+  try { actualWorkspaceDigest=await calculateWorkspaceDigest(request.workspace); }
+  catch { throw new Error("worker_workspace_attestation_failed"); }
+  if(actualWorkspaceDigest!==attestation.workspaceDigest) {
+   throw new Error("worker_workspace_attestation_failed");
+  }
   if(callerSignal?.aborted)throw new Error("worker_execution_aborted:before_claim");
 
   const claimed=await claimExecutionLease({
@@ -224,7 +230,8 @@ export function createWorkerSupervisor(config={}) {
   let sandboxResult=null,sandboxError=null;
   try{
    sandboxResult=await runSandboxJob({
-    image,workspace:request.workspace,profile:plan.profile,signal:executionAbort.signal
+    image,workspace:request.workspace,profile:plan.profile,
+    expectedWorkspaceDigest:attestation.workspaceDigest,signal:executionAbort.signal
    });
   }catch(error){sandboxError=error;}
   finally{
@@ -246,6 +253,7 @@ export function createWorkerSupervisor(config={}) {
     error:"worker_sandbox_failed"});
   }
   if(!sandboxResult||typeof sandboxResult.ok!=="boolean"||
+     sandboxResult.workspaceDigest!==attestation.workspaceDigest||
      typeof sandboxResult.outputDigest!=="string"||!/^[a-f0-9]{64}$/.test(sandboxResult.outputDigest)) {
    throw new Error("worker_sandbox_result_invalid");
   }
