@@ -86,10 +86,10 @@ test("RC-163 bounds OIDC config snapshots by total UTF-8 bytes and environment k
   const overlongKey = { ...fixture, ["A".repeat(129)]: "x" };
   assert.equal(validateRiverCloudOidcConfig(overlongKey).errors[0], "env_object_invalid");
 
-  const multiline = { ...fixture, UNUSED: "first\\nsecond" };
+  const multiline = { ...fixture, UNUSED: "first\nsecond" };
   assert.equal(validateRiverCloudOidcConfig(multiline).errors[0], "env_object_invalid");
 
-  const nulValue = { ...fixture, UNUSED: "first\\0second" };
+  const nulValue = { ...fixture, UNUSED: "first\0second" };
   assert.equal(validateRiverCloudOidcConfig(nulValue).errors[0], "env_object_invalid");
 });
 
