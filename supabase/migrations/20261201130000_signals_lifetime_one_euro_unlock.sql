@@ -5,7 +5,7 @@ create table if not exists public.signals_lifetime_unlocks (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   product_code text not null default 'SIGNALS_LIFETIME',
-  price_cents integer not null default 100 check (price_cents = 100),
+  price_cents integer not null default 200 check (price_cents = 200),
   currency text not null default 'EUR' check (currency = 'EUR'),
   status text not null default 'pending'
     check (status in ('pending','active','failed','refunded','revoked')),
