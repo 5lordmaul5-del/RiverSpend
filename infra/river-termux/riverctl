@@ -9,6 +9,8 @@ MODULE_REGISTRY="${RIVERCTL_MODULE_REGISTRY:-${SCRIPT_DIR}/modules.registry}"
 [[ -f "$MODULE_REGISTRY" ]] || MODULE_REGISTRY="${REPO}/infra/river-termux/modules.registry"
 LEDGER_SCRIPT="${RIVERCTL_LEDGER_SCRIPT:-${SCRIPT_DIR}/task-ledger.py}"
 [[ -f "$LEDGER_SCRIPT" ]] || LEDGER_SCRIPT="${REPO}/infra/river-termux/task-ledger.py"
+COORDINATOR_SCRIPT="${RIVERCTL_COORDINATOR_SCRIPT:-${SCRIPT_DIR}/coordinator.py}"
+[[ -f "$COORDINATOR_SCRIPT" ]] || COORDINATOR_SCRIPT="${REPO}/infra/river-termux/coordinator.py"
 
 redact() {
   sed -E \
@@ -43,6 +45,13 @@ Uso:
   riverctl task claim --worker NOME [--module MODULO]
   riverctl task complete ID [--note TESTO]
   riverctl task fail ID [--note MOTIVO]
+  riverctl coordinator register --worker NOME --module MODULO
+  riverctl coordinator heartbeat --worker NOME
+  riverctl coordinator claim --worker NOME --module MODULO
+  riverctl coordinator complete ID --worker NOME --result TESTO
+  riverctl coordinator fail ID --worker NOME --reason MOTIVO
+  riverctl coordinator reap
+  riverctl coordinator status
   riverctl self-test
 
 Comandi informativi e in sola lettura. Non esegue push, merge, deploy,
@@ -141,6 +150,12 @@ task_cmd() {
   [[ -f "$LEDGER_SCRIPT" ]] || die "Motore task non trovato: $LEDGER_SCRIPT"
   need python
   python "$LEDGER_SCRIPT" "$@"
+}
+
+coordinator_cmd() {
+  [[ -f "$COORDINATOR_SCRIPT" ]] || die "Motore coordinator non trovato: $COORDINATOR_SCRIPT"
+  need python
+  python "$COORDINATOR_SCRIPT" "$@"
 }
 
 self_test() {
