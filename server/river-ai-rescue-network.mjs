@@ -11,7 +11,7 @@ function providerConfig(name) {
     gemini: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
     anthropic: "https://api.anthropic.com/v1/messages"
   };
-  const url = process.env[prefix + "_URL"] || (name === "meta" ? "" : defaults[name]);
+  const url = process.env[prefix + "_URL"] || (name === "meta" ? "https://api.meta.ai/v1/chat/completions" : defaults[name]);
   if (!url) return null;
   return { name, apiKey, model, url };
 }
