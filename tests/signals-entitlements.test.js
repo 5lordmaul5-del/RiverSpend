@@ -9,12 +9,12 @@ const {
   canUseSignalsFeature
 } = require('../lib/signals-entitlements');
 
-test('la licenza Signals è un acquisto unico da un euro in euro', () => {
+test('la licenza Signals è un acquisto unico da due euro in euro', () => {
   assert.deepEqual(SIGNALS_LIFETIME_PRODUCT, {
     code: 'SIGNALS_LIFETIME',
-    priceCents: 100,
+    priceCents: 200,
     currency: 'EUR',
-    priceLabel: '1 €',
+    priceLabel: '2 €',
     title: 'RiverSpaceSignals · Sblocco a vita'
   });
 });
@@ -40,7 +40,7 @@ test('il piano gratuito non può usare ENIGMA o richieste di denaro come testo o
 
 test('le funzioni premium sono riconosciute e restano bloccate senza licenza', () => {
   for (const feature of [
-    'group_chats','statuses','voice_messages','documents','stickers','location_sharing',
+    'group_chats','anonymous_chats','morse_tools','gifts','money_transfers','games','statuses','voice_messages','documents','stickers','location_sharing',
     'money_requests','enigma','river_ai','field_tools','area51','audio_calls','video_calls'
   ]) {
     assert.equal(isSignalsPremiumFeature(feature), true);
