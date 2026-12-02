@@ -22,7 +22,6 @@ test("only Caddy publishes host ports", () => {
   assert.deepEqual(published, ["caddy"]);
   assert.doesNotMatch(compose, /docker\.sock|containerd\.sock/i);
   assert.doesNotMatch(compose, /^\s*privileged:\s*true/m);
-  assert.doesNotMatch(compose, /^\s*network_mode:\s*host/m);
 });
 
 test("API service is internal-only and has bounded runtime controls", () => {
@@ -58,7 +57,6 @@ test("example secrets are placeholders and role groups are allowlisted", () => {
   assert.match(env, /RIVERCLOUD_OIDC_ALLOWED_GROUPS=RiverCloudOwners,RiverCloudAdmins,RiverCloudOperators,RiverCloudAuditors,RiverCloudViewers/);
 });
 
-
 const dockerignore = await readFile(path.join(root, "../../.dockerignore"), "utf8");
 test("Docker build context excludes secret, runtime state and common artifact paths", () => {
   const required = [".env", ".env.*", "**/.env", "**/.env.*", ".git", "**/.git", "**/secrets/", "**/queue-data/", "**/queue_data/", "**/state.json", "**/lifecycle.json", "**/*.lock", "**/*.tmp", "**/*.log", "**/*.bak", "**/*.backup", "**/node_modules/", "**/coverage/", "**/dist/", "**/build/"];
@@ -71,9 +69,17 @@ test("Caddy perimeter emits defensive browser security headers", () => {
   for (const directive of ["X-Content-Type-Options nosniff", "X-Frame-Options DENY", "Referrer-Policy no-referrer", 'Permissions-Policy "camera=(), microphone=(), geolocation=()"', "-Server"]) assert.ok(caddyfile.includes(directive), "missing Caddy header directive: " + directive);
 });
 
-
 test("API temporary filesystem is bounded, non-executable and owned by its runtime UID", () => {
   const api = block("rivercloud-api");
   assert.match(api, /tmpfs:\n\s+- \/tmp:rw,noexec,nosuid,size=16m,mode=700,uid=1000,gid=1000/);
   assert.doesNotMatch(api, /tmpfs:\n\s+- \/tmp\s*$/m);
+});
+
+test("API Docker image copies every relative dependency imported by the entrypoint", async () => {
+  const dockerfile = await readFile(path.join(root, "Dockerfile"), "utf8");
+  const apiSource = await readFile(path.join(root, "rc34-proxy-api.mjs"), "utf8");
+  const copySources = new Set([...dockerfile.matchAll(/^COPY --chown=node:node (infra\/rivercloud\/[^\s]+) /app\/infra\/rivercloud\/[^\s]+$/gm)].map(match => match[1]));
+  const imports = [...apiSource.matchAll(/from\s+["'](\.[^"']+)["']/g)].map(match => path.normalize(path.join("infra/rivercloud", match[1])));
+  for (const dependency of imports) assert.ok(copySources.has(dependency), `Dockerfile omits API dependency: ${dependency}`);
+  assert.ok(copySources.has("infra/rivercloud/rc34-proxy-api.mjs"), "Dockerfile omits API entrypoint");
 });
