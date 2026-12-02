@@ -31,7 +31,7 @@ def record(event, task):
              "module": task["module"], "status": task["status"], "worker": task.get("worker")}
     fd = os.open(JOURNAL, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
     with os.fdopen(fd, "a", encoding="utf-8") as stream:
-        stream.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\\n")
+        stream.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n")
 
 def save(data):
     ROOT.mkdir(parents=True, exist_ok=True)
