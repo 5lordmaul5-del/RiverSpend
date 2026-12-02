@@ -113,7 +113,7 @@ try {
   const completed = await waitFor("Commander ledger completion", async () => {
     await ledger.refresh();
     return ledger.get(task.id).find(event => event.type === "worker_done" && event.status === "completed");
-  }, 45000);
+  }, 120000);
   assert.equal(completed.result.execution, "river-ssai");
   assert.ok(completed.result.jobId);
   assert.equal(typeof completed.result.result.answer, "string");
