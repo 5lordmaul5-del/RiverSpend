@@ -49,7 +49,7 @@ cd "$HOME/RiverSpendLab"
 ./bin/riverctl self-test
 ```
 
-Tutti i comandi implementati sono informativi e read-only. `repo remotes` mostra soltanto i nomi dei remote, mai gli URL.
+I comandi di inventario sono in sola lettura; i comandi `task` modificano esclusivamente il ledger locale. `repo remotes` mostra soltanto i nomi dei remote, mai gli URL.
 
 ## Direzione operativa v0.3
 
