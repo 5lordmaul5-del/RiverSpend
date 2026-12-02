@@ -454,6 +454,11 @@ export default function RiverSpaceSignals() {
 
   useEffect(() => {
     if (!user) return;
+    // Opportunistically prune expired envelopes belonging to this account.
+    supabase.from('rs_chat_call_signals').delete()
+      .or('sender_id.eq.' + user.id + ',recipient_id.eq.' + user.id)
+      .lt('expires_at', new Date().toISOString())
+      .then(({ error: pruneError }) => { if (pruneError) console.warn('Signals expired call cleanup:', pruneError.message); });
     const channel = supabase.channel('signals-call-signals-' + user.id)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'rs_chat_call_signals', filter: 'recipient_id=eq.' + user.id }, payload => {
         processCallSignal(payload.new).catch(e => setCallError(e?.message || 'Errore segnalazione chiamata.'));

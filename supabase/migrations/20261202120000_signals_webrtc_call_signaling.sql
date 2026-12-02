@@ -11,6 +11,7 @@ create table if not exists public.rs_chat_call_signals (
   created_at timestamptz not null default now(),
   expires_at timestamptz not null default (now() + interval '10 minutes'),
   constraint rs_chat_call_signals_no_self_call check (sender_id <> recipient_id),
+  constraint rs_chat_call_signals_payload_object check (jsonb_typeof(payload) = 'object'),
   constraint rs_chat_call_signals_payload_size check (pg_column_size(payload) <= 65536)
 );
 
@@ -33,6 +34,8 @@ create policy signals_call_signals_send
   with check (
     sender_id = auth.uid()
     and recipient_id <> auth.uid()
+    and expires_at > now()
+    and expires_at <= now() + interval '10 minutes'
     and public.signals_is_active_member(conversation_id, auth.uid())
     and public.signals_is_active_member(conversation_id, recipient_id)
     and exists (
