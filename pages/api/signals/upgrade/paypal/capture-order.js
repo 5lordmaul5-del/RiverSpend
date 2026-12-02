@@ -78,15 +78,15 @@ export default async function handler(req, res) {
     }
     const capturedAmount = Number(found.capture.amount?.value);
     const capturedCurrency = String(found.capture.amount?.currency_code || '').toUpperCase();
-    if (Math.round(capturedAmount * 100) !== 100 || capturedCurrency !== 'EUR') {
-      return res.status(409).json({ error: 'Importo o valuta PayPal diversi dalla licenza Signals da 1,00 EUR.' });
+    if (Math.round(capturedAmount * 100) !== 200 || capturedCurrency !== 'EUR') {
+      return res.status(409).json({ error: 'Importo o valuta PayPal diversi dalla licenza Signals da 2,00 EUR.' });
     }
 
     const idempotencyKey = 'signals-lifetime-' + String(found.capture.id);
     const { data: paymentOrder, error: paymentOrderError } = await admin.from('payment_orders').upsert({
       user_id: user.id,
       order_reference: 'SIGNALS-LIFETIME:' + purchase.id,
-      amount: 1.00,
+      amount: 2.00,
       currency: 'EUR',
       status: 'paid',
       provider: 'paypal',
@@ -118,7 +118,7 @@ export default async function handler(req, res) {
         provider_transaction_id: String(found.capture.id),
         type: 'payment',
         status: 'succeeded',
-        amount: 1.00,
+        amount: 2.00,
         currency: 'EUR',
         raw_reference: {
           paypal_order_id: paypalOrderId,
@@ -143,7 +143,7 @@ export default async function handler(req, res) {
       const { data: movement, error: movementError } = await admin.from('rs_treasury_movements').insert({
         order_id: 'SIGNALS-LIFETIME:' + purchase.id,
         payment_id: paymentOrder.id,
-        gross_amount: 1.00,
+        gross_amount: 2.00,
         currency: 'EUR',
         status: 'reserved',
         revenue_source_id: source?.id || null,
@@ -167,7 +167,7 @@ export default async function handler(req, res) {
       const { error: allocationError } = await admin.from('rs_treasury_allocations').insert({
         movement_id: movementId,
         account_id: riverAccount.id,
-        amount: 1.00,
+        amount: 2.00,
         currency: 'EUR',
         allocation_type: 'river_spend',
         payout_status: 'reserved'
@@ -182,7 +182,7 @@ export default async function handler(req, res) {
       updated_at: new Date().toISOString(),
       metadata: {
         product: 'RiverSpaceSignals lifetime unlock',
-        price_cents: 100,
+        price_cents: 200,
         paypal_order_id: paypalOrderId,
         paypal_capture_id: found.capture.id,
         riverpay_payment_order_id: paymentOrder.id,
@@ -203,7 +203,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       ok: true,
       unlocked: true,
-      priceCents: 100,
+      priceCents: 200,
       currency: 'EUR',
       paymentId: String(found.capture.id),
       purchasedAt: new Date().toISOString()
