@@ -1,0 +1,42 @@
+CREATE OR REPLACE FUNCTION public.signals_group_add_members(p_conversation_id uuid,p_member_ids uuid[])
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_uid uuid:=auth.uid(); v_role text; v_added integer:=0;
+BEGIN
+ IF v_uid IS NULL THEN RAISE EXCEPTION 'authentication required'; END IF;
+ IF NOT public.signals_is_active_member(p_conversation_id,v_uid) THEN RAISE EXCEPTION 'not an active member'; END IF;
+ SELECT member_role INTO v_role FROM public.rs_chat_conversation_members WHERE conversation_id=p_conversation_id AND user_id=v_uid AND left_at IS NULL;
+ IF v_role NOT IN ('owner','admin') THEN RAISE EXCEPTION 'admin role required'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.rs_chat_conversations WHERE id=p_conversation_id AND conversation_type='group') THEN RAISE EXCEPTION 'not a group'; END IF;
+ INSERT INTO public.rs_chat_conversation_members(conversation_id,user_id,member_role) SELECT p_conversation_id,x,'member' FROM unnest(coalesce(p_member_ids,'{}'::uuid[])) x WHERE x IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.rs_chat_conversation_members m WHERE m.conversation_id=p_conversation_id AND m.user_id=x AND m.left_at IS NULL)
+ ON CONFLICT(conversation_id,user_id) DO UPDATE SET left_at=NULL,member_role='member' WHERE rs_chat_conversation_members.left_at IS NOT NULL;
+ GET DIAGNOSTICS v_added=ROW_COUNT; RETURN v_added;
+END; $$;
+CREATE OR REPLACE FUNCTION public.signals_group_remove_member(p_conversation_id uuid,p_member_id uuid) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_uid uuid:=auth.uid(); v_role text; v_target_role text;
+BEGIN
+ IF v_uid IS NULL THEN RAISE EXCEPTION 'authentication required'; END IF;
+ SELECT member_role INTO v_role FROM public.rs_chat_conversation_members WHERE conversation_id=p_conversation_id AND user_id=v_uid AND left_at IS NULL;
+ SELECT member_role INTO v_target_role FROM public.rs_chat_conversation_members WHERE conversation_id=p_conversation_id AND user_id=p_member_id AND left_at IS NULL;
+ IF v_role NOT IN ('owner','admin') OR v_target_role IS NULL THEN RAISE EXCEPTION 'permission denied'; END IF;
+ IF v_target_role='owner' THEN RAISE EXCEPTION 'owner cannot be removed'; END IF;
+ IF v_role='admin' AND v_target_role='admin' THEN RAISE EXCEPTION 'only owner can remove admins'; END IF;
+ UPDATE public.rs_chat_conversation_members SET left_at=now() WHERE conversation_id=p_conversation_id AND user_id=p_member_id AND left_at IS NULL; RETURN FOUND;
+END; $$;
+CREATE OR REPLACE FUNCTION public.signals_group_set_role(p_conversation_id uuid,p_member_id uuid,p_role text) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_uid uuid:=auth.uid();
+BEGIN
+ IF v_uid IS NULL THEN RAISE EXCEPTION 'authentication required'; END IF;
+ IF p_role NOT IN ('admin','member') THEN RAISE EXCEPTION 'role must be admin or member'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.rs_chat_conversation_members WHERE conversation_id=p_conversation_id AND user_id=v_uid AND member_role='owner' AND left_at IS NULL) THEN RAISE EXCEPTION 'owner only'; END IF;
+ UPDATE public.rs_chat_conversation_members SET member_role=p_role WHERE conversation_id=p_conversation_id AND user_id=p_member_id AND left_at IS NULL AND member_role<>'owner'; RETURN FOUND;
+END; $$;
+CREATE OR REPLACE FUNCTION public.signals_group_leave(p_conversation_id uuid) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_uid uuid:=auth.uid();
+BEGIN
+ IF v_uid IS NULL THEN RAISE EXCEPTION 'authentication required'; END IF;
+ UPDATE public.rs_chat_conversation_members SET left_at=now() WHERE conversation_id=p_conversation_id AND user_id=v_uid AND left_at IS NULL AND member_role<>'owner'; RETURN FOUND;
+END; $$;
+REVOKE ALL ON FUNCTION public.signals_group_add_members(uuid,uuid[]) FROM public; GRANT EXECUTE ON FUNCTION public.signals_group_add_members(uuid,uuid[]) TO authenticated;
+REVOKE ALL ON FUNCTION public.signals_group_remove_member(uuid,uuid) FROM public; GRANT EXECUTE ON FUNCTION public.signals_group_remove_member(uuid,uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.signals_group_set_role(uuid,uuid,text) FROM public; GRANT EXECUTE ON FUNCTION public.signals_group_set_role(uuid,uuid,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.signals_group_leave(uuid) FROM public; GRANT EXECUTE ON FUNCTION public.signals_group_leave(uuid) TO authenticated;
