@@ -1429,7 +1429,7 @@ export default function RiverSpaceSignals() {
       recognition.interimResults = true;
       recognition.onresult = event => {
         let finalText = '', interimText = '';
-        for (let i = 0; i < event.results.length; i++) {
+        for (let i = event.resultIndex || 0; i < event.results.length; i++) {
           const part = event.results[i][0]?.transcript || '';
           if (event.results[i].isFinal) finalText += part;
           else interimText += part;
