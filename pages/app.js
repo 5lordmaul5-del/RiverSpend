@@ -12,6 +12,15 @@ const apps = [
     action: 'Apri RiverSpendShop'
   },
   {
+    name: 'RiverSpendStyle',
+    subtitle: 'La tua Moda nello Shop',
+    description: 'Scopri abbigliamento, scarpe, borse e accessori per donna, uomo e bambino. Una vetrina moda RiverSpend per venditori privati e negozi professionali.',
+    logo: '/icons/riverspendstyle.svg',
+    href: '/riverspendstyle',
+    color: '#be185d',
+    action: 'Entra in RiverSpendStyle'
+  },
+  {
     name: 'RiverSSBank',
     subtitle: 'RiverMoney · River Token · Moneyload',
     description: 'La nuova app finanziaria RiverSpend: due circuiti distinti, registro trasparente, RiverSpendCard in preparazione e programma River Token. Anteprima sandbox.',
