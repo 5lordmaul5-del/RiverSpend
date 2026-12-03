@@ -25,14 +25,14 @@ create policy "Users update own Signals profile settings"
   using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('signals-profile-avatars', 'signals-profile-avatars', true, 5242880,
+values ('signals-profile-avatars', 'signals-profile-avatars', false, 5242880,
         array['image/jpeg','image/png','image/webp'])
-on conflict (id) do update set public = true, file_size_limit = 5242880,
+on conflict (id) do update set public = false, file_size_limit = 5242880,
   allowed_mime_types = excluded.allowed_mime_types;
 
-drop policy if exists "Signals avatar public read" on storage.objects;
+drop policy if exists "Signals avatar authenticated read" on storage.objects;
 create policy "Signals avatar public read" on storage.objects
-  for select using (bucket_id = 'signals-profile-avatars');
+  for select to authenticated using (bucket_id = 'signals-profile-avatars');
 
 drop policy if exists "Signals avatar owner upload" on storage.objects;
 create policy "Signals avatar owner upload" on storage.objects
