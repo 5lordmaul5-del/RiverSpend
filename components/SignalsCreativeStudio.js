@@ -73,7 +73,7 @@ export default function SignalsCreativeStudio({ open, onClose, onSendGift, onAtt
       else downloadBlob(blob,'riversignals-emoji.png');
     },'image/png');
   }
-  function exportAvatar() {
+  function exportAvatar(send=false) {
     const canvas=document.createElement('canvas');canvas.width=640;canvas.height=640;
     const ctx=canvas.getContext('2d');
     ctx.fillStyle=avatarColor;ctx.beginPath();ctx.arc(320,320,290,0,Math.PI*2);ctx.fill();
@@ -128,7 +128,7 @@ export default function SignalsCreativeStudio({ open, onClose, onSendGift, onAtt
           <input value={avatarName} maxLength={24} onChange={e=>setAvatarName(e.target.value)} placeholder="Nome avatar" className="w-full rounded-xl border border-slate-300 px-3 py-3 text-sm"/>
           <div className="flex flex-wrap gap-2">{['🧑‍🚀','👩‍🚀','👨‍🚀','🧙','🧝','🦸','👽','🤖','🐼','🦊','🐱','🐉'].map(x=><button key={x} type="button" onClick={()=>setAvatarFace(x)} className={'rounded-xl p-2 text-3xl '+(avatarFace===x?'bg-teal-100 ring-2 ring-teal-500':'bg-slate-100')}>{x}</button>)}</div>
           <label className="block text-xs font-bold text-slate-700">Colore avatar<input type="color" value={avatarColor} onChange={e=>setAvatarColor(e.target.value)} className="ml-3 h-9 w-14 align-middle"/></label>
-          <button type="button" onClick={exportAvatar} className="w-full rounded-xl bg-[#087e8b] px-3 py-3 text-sm font-bold text-white">Crea e scarica avatar PNG</button>
+          <div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>exportAvatar(false)} className="rounded-xl border border-slate-300 px-3 py-3 text-sm font-bold">Scarica avatar PNG</button><button type="button" onClick={()=>exportAvatar(true)} className="rounded-xl bg-[#087e8b] px-3 py-3 text-sm font-bold text-white">Invia in chat</button></div>
         </div>}
         {tab==='photo'&&<div className="space-y-4">
           <p className="text-sm text-slate-600">Carica una foto, applica un filtro e scarica la copia modificata oppure allegala alla chat. L'originale non viene sovrascritto.</p>
