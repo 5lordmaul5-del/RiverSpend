@@ -1712,6 +1712,11 @@ export default function RiverSpaceSignals() {
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
+    <style jsx global>{`
+      @keyframes rs-signal-beam-out { 0% { opacity: 0; transform: scaleX(.04); } 18% { opacity: 1; } 100% { opacity: 0; transform: scaleX(1); } }
+      .signals-beam-row::before { content: ''; position: absolute; z-index: 0; top: 50%; left: 8%; right: 8%; height: 2px; pointer-events: none; transform-origin: left center; background: linear-gradient(90deg, transparent, var(--beam-color), #fff, var(--beam-color), transparent); box-shadow: 0 0 8px var(--beam-color), 0 0 18px var(--beam-color); animation: rs-signal-beam-out .72s ease-out both; }
+      @media (prefers-reduced-motion: reduce) { .signals-beam-row::before { animation: none; opacity: 0; } }
+    `}</style>
     <main translate="no" className="flex min-h-[100dvh] flex-col overflow-x-hidden overflow-y-auto bg-[#eaf7f7] text-slate-800">
       <header className="relative z-30 shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-2.5">
         <div className="flex min-h-10 items-center justify-between gap-3">
@@ -1923,8 +1928,8 @@ export default function RiverSpaceSignals() {
             </div>}
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f4fafa] p-3 md:p-4">
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
-              {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
+              {messages.map(m => <div key={m.id} className={`signals-beam-row relative flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`} style={{ '--beam-color': m.sender_id === user.id ? beamColor : (otherProfile?.beam_color || '#36cfff') }}>
+                <div className={`relative z-[1] max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
                   {m.metadata?.upload_status === 'uploading' && <div className="mb-2 text-xs opacity-80">⏳ Invio del file in corso…</div>}
                   {m.metadata?.upload_status === 'failed' && <div className="mb-2 text-xs text-red-600">⚠️ Invio del file non riuscito<div className="mt-1"><button type="button" onClick={() => removeFailedAttachmentMessage(m)} className="rounded-lg border border-red-300 px-2 py-1 text-xs font-semibold underline">Rimuovi messaggio non riuscito</button></div></div>}
                   {m.message_type === 'sticker' && <div className="py-1 text-center text-6xl">{m.displayBody || m.body}</div>}
@@ -1970,6 +1975,13 @@ export default function RiverSpaceSignals() {
         </div>
       </section>}
 
+      {avatarZoom && <div className="fixed inset-0 z-[150] grid place-items-center bg-slate-950/85 p-5" role="dialog" aria-modal="true" aria-label="Foto profilo ingrandita" onClick={() => setAvatarZoom(null)}>
+        <div className="relative w-full max-w-sm text-center" onClick={e => e.stopPropagation()}>
+          <button type="button" onClick={() => setAvatarZoom(null)} className="absolute -right-2 -top-12 rounded-full bg-white/15 px-3 py-2 text-xl text-white" aria-label="Chiudi foto">×</button>
+          {avatarZoom.url ? <img src={avatarZoom.url} alt={avatarZoom.label} className="mx-auto aspect-square w-full rounded-3xl object-cover shadow-2xl" /> : <div className="mx-auto grid aspect-square w-full place-items-center rounded-3xl bg-teal-900 text-8xl text-white">👤</div>}
+          <div className="mt-3 font-semibold text-white">{avatarZoom.label}</div>
+        </div>
+      </div>}
       {incomingCall && <div className="fixed inset-0 z-[130] grid place-items-center bg-slate-950/80 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-incoming-call-title">
         <section className="w-full max-w-sm rounded-3xl border border-teal-200 bg-white p-6 text-center shadow-2xl">
           <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-teal-50 text-4xl">{incomingCall.kind === 'video' ? '🎥' : '📞'}</div>
