@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   local-database-and-signals:
-    name: Rebuild local database and start RiverSignals
+    name: Rebuild local database and verify two-user chat
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -69,6 +69,18 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: local-development-placeholder
           SUPABASE_SERVICE_ROLE_KEY: local-development-placeholder
+
+      - name: Verify two-user messaging, isolation and Free entitlement on local Auth
+        shell: bash
+        run: |
+          eval "$(supabase status -o env)"
+          test -n "$API_URL"
+          test -n "$ANON_KEY"
+          test -n "$SERVICE_ROLE_KEY"
+          NEXT_PUBLIC_SUPABASE_URL="$API_URL" \
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$ANON_KEY" \
+          SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+          node tests/signals-runtime-two-user.mjs
 
       - name: Start Signals web application (Next.js production server)
         run: |
