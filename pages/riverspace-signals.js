@@ -788,7 +788,9 @@ export default function RiverSpaceSignals() {
     const allowed = ['#36cfff','#ff4b62','#a879ff','#43d17a','#f2bd4b','#35d6c8'];
     if (!user || !allowed.includes(nextColor)) return;
     setBeamColor(nextColor);
-    const { error: saveError } = await supabase.from('rs_signals_profile_settings').upsert({ user_id: user.id, beam_color: nextColor, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    const { data: currentSettings, error: readError } = await supabase.from('rs_signals_profile_settings').select('avatar_path').eq('user_id', user.id).maybeSingle();
+    if (readError) { setError('Preferenza non salvata: ' + readError.message); return; }
+    const { error: saveError } = await supabase.from('rs_signals_profile_settings').upsert({ user_id: user.id, avatar_path: currentSettings?.avatar_path || null, beam_color: nextColor, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
     if (saveError) { setError('Colore del raggio non salvato: ' + saveError.message); return; }
     setNotice('Colore del tuo River Signals Beam aggiornato.');
     await loadPeople(user.id);
@@ -1842,13 +1844,13 @@ export default function RiverSpaceSignals() {
               const person = profiles.find(p => p.id === id);
               const label = c.conversation_type === 'group' ? (c.group_name || 'Gruppo RiverSpace') : (person?.display_name || 'Membro RiverSpend');
               return <button key={c.id} onClick={() => setActive(c.id)} className={`mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left ${active === c.id ? 'bg-teal-50 ring-1 ring-teal-200' : 'hover:bg-slate-50'}`}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? '👥' : '👤'}</span>
+                <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? '👥' : person?.avatar_url ? <img src={person.avatar_url} alt="" className="h-full w-full object-cover" /> : '👤'}</span>
                 <span className="min-w-0"><span className="block truncate font-semibold">{label}</span><span className="text-xs text-slate-500">{c.conversation_type === 'group' ? 'Gruppo · apri conversazione' : 'Apri conversazione'}</span></span>{(unreadCounts[c.id] || 0) > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}
               </button>;
             })}
             <div className="mb-2 mt-5 text-xs font-bold uppercase tracking-wider text-slate-400">Trova persone</div>
             {filteredPeople.map(p => <button key={p.id} disabled={busy} onClick={() => startChat(p)} className="mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left hover:bg-slate-50 disabled:opacity-50">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-100 text-lg">👤</span>
+              <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-amber-100 text-lg">{p.avatar_url ? <img src={p.avatar_url} alt="" className="h-full w-full object-cover" /> : '👤'}</span>
               <span className="truncate font-medium">{p.display_name || 'Membro RiverSpend'}</span>
               <span className="ml-auto text-xs text-teal-700">Scrivi</span>
             </button>)}
@@ -1860,11 +1862,11 @@ export default function RiverSpaceSignals() {
           {active ? <>
             <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
               <button onClick={() => setActive('')} className="rounded-lg px-2 py-1 text-xl md:hidden" aria-label="Torna ai contatti">‹</button>
+              <button type="button" onClick={() => setAvatarZoom({ url: otherProfile?.avatar_url || '', label: otherProfile?.display_name || 'Contatto' })} className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-teal-300 bg-teal-50 text-2xl shadow-sm" aria-label="Ingrandisci foto profilo del contatto">{otherProfile?.avatar_url ? <img src={otherProfile.avatar_url} alt="" className="h-full w-full object-cover" /> : '👤'}</button>
               <div className="relative shrink-0">
-                <button type="button" onClick={() => setAvatarZoom({ url: otherProfile?.avatar_url || '', label: otherProfile?.display_name || 'Contatto' })} className="grid h-14 w-14 place-items-center overflow-hidden rounded-full border-2 border-teal-300 bg-teal-50 text-2xl shadow-sm" aria-label="Ingrandisci foto profilo del contatto">{otherProfile?.avatar_url ? <img src={otherProfile.avatar_url} alt="" className="h-full w-full object-cover" /> : '👤'}</button>
+                <button type="button" onClick={() => setAvatarZoom({ url: myAvatarUrl, label: 'La tua foto' })} className="grid h-11 w-11 place-items-center overflow-hidden rounded-full border border-slate-300 bg-slate-100 text-lg" aria-label="Ingrandisci la tua foto profilo">{myAvatarUrl ? <img src={myAvatarUrl} alt="" className="h-full w-full object-cover" /> : '🙂'}</button>
                 <label className="absolute -bottom-1 -right-1 grid h-6 w-6 cursor-pointer place-items-center rounded-full border-2 border-white bg-[#087e8b] text-xs text-white" title="Carica la tua foto profilo">{avatarBusy ? '…' : '＋'}<input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={avatarBusy} onChange={e => { uploadProfileAvatar(e.target.files?.[0]); e.target.value = ''; }} /></label>
               </div>
-              <button type="button" onClick={() => setAvatarZoom({ url: myAvatarUrl, label: 'La tua foto' })} className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full border border-slate-300 bg-slate-100 text-lg" aria-label="Ingrandisci la tua foto profilo">{myAvatarUrl ? <img src={myAvatarUrl} alt="" className="h-full w-full object-cover" /> : '🙂'}</button>
               <div className="min-w-0"><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="text-xs text-emerald-600">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : 'Conversazione privata'}</div></div>
               <div className="flex shrink-0 items-center gap-1.5">
                 <select aria-label="Colore del tuo raggio luminoso" value={beamColor} onChange={e => saveBeamColor(e.target.value)} className="h-8 max-w-9 rounded-lg border border-slate-200 bg-white text-xs" title="Colore River Signals Beam">
