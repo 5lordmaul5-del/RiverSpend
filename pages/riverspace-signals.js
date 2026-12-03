@@ -93,6 +93,7 @@ export default function RiverSpaceSignals() {
   const mediaUrlsRef = useRef({});
   const [incomingCall, setIncomingCall] = useState(null);
   const [callInfo, setCallInfo] = useState(null);
+  const [callOptionsOpen, setCallOptionsOpen] = useState(false);
   const [callStatus, setCallStatus] = useState('');
   const [callError, setCallError] = useState('');
   const [localStream, setLocalStream] = useState(null);
@@ -1808,8 +1809,13 @@ export default function RiverSpaceSignals() {
               <span className="grid h-10 w-10 place-items-center rounded-full bg-teal-100">👤</span>
               <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="text-xs text-emerald-600">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : 'Conversazione privata'}</div></div>
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall) || activeConversation?.conversation_type === 'group'} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-9 w-9 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800 disabled:opacity-40">📞</button>
-                <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall) || activeConversation?.conversation_type === 'group'} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-9 w-9 place-items-center rounded-full bg-teal-50 text-lg text-teal-800 disabled:opacity-40">🎥</button>
+                <div className="relative">
+                  <button type="button" onClick={() => setCallOptionsOpen(v => !v)} disabled={Boolean(callInfo || incomingCall)} aria-label="Chiama" title="Chiama" className="grid h-9 w-9 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800 disabled:opacity-40">📞</button>
+                  {callOptionsOpen && <div className="absolute right-0 top-11 z-40 w-52 rounded-2xl border border-slate-200 bg-white p-2 text-sm text-slate-800 shadow-xl">
+                    <button type="button" onClick={() => { setCallOptionsOpen(false); startCall('audio'); }} className="w-full rounded-xl px-3 py-3 text-left hover:bg-teal-50">📞 Solo voce</button>
+                    <button type="button" onClick={() => { setCallOptionsOpen(false); startCall('video'); }} disabled={activeConversation?.conversation_type === 'group'} className="w-full rounded-xl px-3 py-3 text-left hover:bg-teal-50 disabled:opacity-40">🎥 Voce e videocamera</button>
+                  </div>}
+                </div>
                 <Link href="/karma-zen-relax.html" className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-[#073b4c] px-2 py-1.5 text-[11px] font-semibold text-white"><img src="/images/karma-zen-animated.svg?v=1" alt="" className="h-6 w-6 rounded-full object-cover" />Karma</Link>
                 <div className="relative">
                   <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Altre opzioni" aria-expanded={moreMenuOpen} className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 text-xl text-slate-700">⋮</button>
@@ -1898,6 +1904,8 @@ export default function RiverSpaceSignals() {
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
               <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={1} placeholder="Scrivi un messaggio…" className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
+              {!recording && !attachment && <button type="button" onClick={() => startMediaRecording('audio')} disabled={busy || Boolean(recording)} aria-label="Registra messaggio vocale" title="Registra vocale" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-50 text-xl text-emerald-800 disabled:opacity-40 md:h-12 md:w-12">🎙️</button>}
+              {recording === 'audio' && <button type="button" onClick={stopMediaRecording} aria-label="Ferma registrazione vocale" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-red-100 text-lg text-red-700 md:h-12 md:w-12">⏹</button>}
               <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{uploading ? 'Carico…' : busy ? '…' : 'Invia'}</button>
             </form>
           </> : <div className="grid flex-1 place-items-center p-8 text-center">
