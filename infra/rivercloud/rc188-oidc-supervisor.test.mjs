@@ -46,8 +46,8 @@ test("OIDC supervisor rejects accessor and sparse worker-group arrays without in
  let getterCalls=0;
  const groups=["RiverCloudWorkers"];
  Object.defineProperty(groups,"0",{enumerable:true,configurable:true,get(){getterCalls++;return "RiverCloudWorkers";}});
- assert.throws(()=>createOidcWorkerSupervisor({...base,workerGroups:groups}),/worker_oidc_supervisor_config_invalid/);
+ assert.throws(()=>createOidcWorkerSupervisor({...base,workerGroups:groups}),/worker_oidc_config_invalid/);
  assert.equal(getterCalls,0);
  const sparse=new Array(1);
- assert.throws(()=>createOidcWorkerSupervisor({...base,workerGroups:sparse}),/worker_oidc_supervisor_config_invalid/);
+ assert.throws(()=>createOidcWorkerSupervisor({...base,workerGroups:sparse}),/worker_oidc_config_invalid/);
 });
