@@ -80,7 +80,11 @@ export default function SignalsCreativeStudio({ open, onClose, onSendGift, onAtt
     ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.arc(210,190,80,0,Math.PI*2);ctx.fill();
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='300px system-ui, Apple Color Emoji, Segoe UI Emoji';ctx.fillText(avatarFace,320,300);
     ctx.font='bold 34px system-ui';ctx.fillStyle='#073b4c';ctx.fillText(avatarName.slice(0,24),320,535);
-    canvas.toBlob(blob=>{if(blob)downloadBlob(blob,'river-avatar.png');},'image/png');
+    canvas.toBlob(blob=>{
+      if(!blob)return;
+      if(send && onAttachFile) onAttachFile(new File([blob],'river-avatar.png',{type:'image/png'}));
+      else downloadBlob(blob,'river-avatar.png');
+    },'image/png');
   }
   async function exportPhoto(send=false) {
     const image=photoImageRef.current;
