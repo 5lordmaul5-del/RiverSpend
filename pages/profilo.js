@@ -9,6 +9,8 @@ export default function Profilo() {
   const [sending, setSending] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [profile, setProfile] = useState({ nome: '', cognome: '', telefono: '', indirizzo: '', tipoAccount: 'Privato', rssponsTipo: 'Privato', rssponsNome: '', rssponsDescrizione: '', rssponsSettore: '', rssponsSito: '', rssponsPiva: '' });
 
   useEffect(() => {
@@ -16,6 +18,7 @@ export default function Profilo() {
       const current = data?.session || null;
       setSession(current);
       if (current?.user) {
+        loadProfileAvatar(current.user.id);
         const metadata = current.user.user_metadata || {};
         setProfile({
           nome: metadata.nome || '',
@@ -35,6 +38,7 @@ export default function Profilo() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, currentSession) => {
       setSession(currentSession || null);
       if (currentSession?.user) {
+        loadProfileAvatar(currentSession.user.id);
         const metadata = currentSession.user.user_metadata || {};
         setProfile({
           nome: metadata.nome || '',
@@ -53,6 +57,37 @@ export default function Profilo() {
     });
     return () => subscription?.unsubscribe();
   }, []);
+
+  async function loadProfileAvatar(userId) {
+    if (!userId) { setAvatarUrl(''); return; }
+    const { data, error } = await supabase.from('rs_signals_profile_settings').select('avatar_path').eq('user_id', userId).maybeSingle();
+    if (error) { console.warn('Foto profilo RiverSignals:', error.message); return; }
+    if (!data?.avatar_path) { setAvatarUrl(''); return; }
+    const { data: signed, error: signedError } = await supabase.storage.from('signals-profile-avatars').createSignedUrl(data.avatar_path, 86400);
+    if (signedError) { console.warn('Link foto profilo:', signedError.message); return; }
+    setAvatarUrl(signed?.signedUrl || '');
+  }
+
+  async function uploadProfileAvatar(file) {
+    const userId = session?.user?.id;
+    if (!userId || !file || avatarUploading) return;
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) { setMsg('Scegli una foto JPG, PNG o WebP.'); return; }
+    if (file.size > 5 * 1024 * 1024) { setMsg('La foto deve essere inferiore a 5 MB.'); return; }
+    setAvatarUploading(true); setMsg('Caricamento foto profilo…');
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = userId + '/' + Date.now() + '.' + ext;
+    try {
+      const { error: uploadError } = await supabase.storage.from('signals-profile-avatars').upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+      const { data: existing, error: readError } = await supabase.from('rs_signals_profile_settings').select('beam_color').eq('user_id', userId).maybeSingle();
+      if (readError) throw readError;
+      const { error: saveError } = await supabase.from('rs_signals_profile_settings').upsert({ user_id: userId, avatar_path: path, beam_color: existing?.beam_color || '#36cfff', updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+      if (saveError) { await supabase.storage.from('signals-profile-avatars').remove([path]); throw saveError; }
+      await loadProfileAvatar(userId);
+      setMsg('Foto profilo aggiornata: la stessa immagine verrà mostrata anche in RiverSpaceSignals.');
+    } catch (error) { setMsg('Foto non salvata: ' + (error?.message || 'errore')); }
+    finally { setAvatarUploading(false); }
+  }
 
   async function login(event) {
     event.preventDefault();
