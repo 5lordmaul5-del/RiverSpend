@@ -34,7 +34,7 @@ jobs:
           test -f pages/api/signals/push/dispatch.js
           test -f supabase/migrations/20261203120000_signals_web_push_subscriptions.sql
           grep -Fq 'rs_chat_messages_update_recipient_read_receipt' supabase/migrations/20261202123000_signals_recipient_read_receipts.sql
-          grep -Fq "update({ read_at: readAt })" pages/riverspace-signals.js
+          grep -Fq "signals_mark_messages_read" pages/riverspace-signals.js
           grep -Fq 'refreshUnreadCounts(user.id)' pages/riverspace-signals.js
       - name: Next.js production build (dummy build-time config only)
         env:
