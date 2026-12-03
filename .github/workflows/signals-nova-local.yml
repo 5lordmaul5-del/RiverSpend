@@ -34,3 +34,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://example.invalid
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-only-placeholder
         run: npm run build
+      - name: Validate private Nova Docker Compose
+        env:
+          RIVER_SSAI_SIGNALS_TOKEN: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+        run: docker compose -f infra/river-ai/signals-nova.compose.yml config --quiet
