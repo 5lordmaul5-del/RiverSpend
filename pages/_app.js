@@ -17,8 +17,8 @@ const APP_MANIFESTS = [
 ];
 
 export default function App({ Component, pageProps }) {
-  const [pwaUpdateReady, setPwaUpdateReady] = useState(false);
-  const reloadAfterUpdate = useRef(false);
+  const updatePendingRef = useRef(false);
+  const updateReloadingRef = useRef(false);
   const router = useRouter();
   const selectedApp = APP_MANIFESTS.find((app) => router.pathname === app.match || router.pathname.startsWith(app.match + '/'));
   const manifestHref = selectedApp ? selectedApp.href : '/manifest-shop.json?v=5';
@@ -30,50 +30,63 @@ export default function App({ Component, pageProps }) {
       window.__riverspendInstallPrompt = event;
       window.dispatchEvent(new Event('riverspend:install-ready'));
     };
+    const reloadWhenSafe = () => {
+      if (!updatePendingRef.current || updateReloadingRef.current) return;
+      const isSignals = window.location.pathname.startsWith('/riverspace-signals');
+      const signalsCanReload = !isSignals || (typeof window.__rsSignalsCanReload === 'function' && window.__rsSignalsCanReload());
+      if (!signalsCanReload) return;
+      updateReloadingRef.current = true;
+      window.location.reload();
+    };
     const onControllerChange = () => {
-      if (reloadAfterUpdate.current) {
-        reloadAfterUpdate.current = false;
-        window.location.reload();
+      updatePendingRef.current = true;
+      reloadWhenSafe();
+    };
+    const onSignalsSafe = () => reloadWhenSafe();
+    const checkForUpdate = async (registration) => {
+      try {
+        await registration.update();
+      } catch (error) {
+        console.warn('RiverSpend PWA update check failed:', error);
       }
     };
     window.addEventListener('beforeinstallprompt', captureInstall);
+    window.addEventListener('riversignals:safe-to-update', onSignalsSafe);
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).then((registration) => {
-        if (registration.waiting && navigator.serviceWorker.controller) setPwaUpdateReady(true);
+        if (registration.waiting && navigator.serviceWorker.controller) {
+          registration.waiting.postMessage({ type: 'RS_PWA_SKIP_WAITING' });
+        }
         registration.addEventListener('updatefound', () => {
           const installing = registration.installing;
           if (!installing) return;
           installing.addEventListener('statechange', () => {
-            if (installing.state === 'installed' && navigator.serviceWorker.controller) setPwaUpdateReady(true);
+            if (installing.state === 'installed' && navigator.serviceWorker.controller && registration.waiting) {
+              registration.waiting.postMessage({ type: 'RS_PWA_SKIP_WAITING' });
+            }
           });
         });
-        registration.update().catch(() => {});
+        checkForUpdate(registration);
         const onVisible = () => {
-          if (document.visibilityState === 'visible') registration.update().catch(() => {});
+          if (document.visibilityState === 'visible') checkForUpdate(registration);
         };
         document.addEventListener('visibilitychange', onVisible);
+        router.events.on('routeChangeComplete', reloadWhenSafe);
+        registration.__rsCleanup = () => {
+          document.removeEventListener('visibilitychange', onVisible);
+          router.events.off('routeChangeComplete', reloadWhenSafe);
+        };
       }).catch((error) => console.warn('RiverSpend service worker registration failed:', error));
     }
     return () => {
       window.removeEventListener('beforeinstallprompt', captureInstall);
+      window.removeEventListener('riversignals:safe-to-update', onSignalsSafe);
       if ('serviceWorker' in navigator) navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
     };
-  }, []);
+  }, [router]);
 
-  const applyPwaUpdate = async () => {
-    try {
-      const registration = await navigator.serviceWorker.getRegistration('/');
-      if (registration?.waiting) {
-        reloadAfterUpdate.current = true;
-        registration.waiting.postMessage({ type: 'RS_PWA_SKIP_WAITING' });
-      } else {
-        window.location.reload();
-      }
-    } catch (_) {
-      window.location.reload();
-    }
-  };
+
 
   return (
     <>
@@ -84,7 +97,6 @@ export default function App({ Component, pageProps }) {
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
       </Head>
-      {pwaUpdateReady && router.pathname.startsWith('/riverspace-signals') && <div role="status" style={{position:'fixed',bottom:16,left:12,right:12,zIndex:9999,maxWidth:520,margin:'0 auto',padding:14,borderRadius:16,background:'#073b4c',color:'#fff',boxShadow:'0 8px 24px rgba(0,0,0,.25)',display:'flex',alignItems:'center',justifyContent:'space-between',gap:12}}><span style={{fontSize:14,fontWeight:600}}>Nuova versione Signals disponibile</span><button type="button" onClick={applyPwaUpdate} style={{background:'#fff',color:'#073b4c',border:0,borderRadius:999,padding:'9px 14px',fontWeight:800}}>Aggiorna</button></div>}
       <Component {...pageProps} />
       <AnalyticsTracker />
       <CookieConsent />
