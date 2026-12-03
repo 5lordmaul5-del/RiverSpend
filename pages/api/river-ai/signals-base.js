@@ -1,22 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
+import {
+  isValidSignalsConversation,
+  normalizeSignalsMessages
+} from "../../../lib/riverSSAI/signalsGateway.mjs";
 
-const MODEL = process.env.RIVER_SIGNALS_BASE_MODEL || process.env.RIVER_AI_MODEL || "openai/gpt-oss-20b";
-const MAX_HISTORY = 10;
-const MAX_CHARS = 1600;
 const recentRequests = new Map();
 
-const BASE_PROMPT = [
-  "Sei RiverSSAI Base, assistente integrato in RiverSignals.",
-  "Rispondi in italiano, in modo pratico, chiaro e rispettoso.",
-  "Aiuti a scrivere messaggi, riassumere testi incollati dall'utente, tradurre brevi messaggi e orientarsi nelle funzioni RiverSignals.",
-  "Sei una versione leggera: non hai accesso agli strumenti amministrativi di RiverSpend, ai database privati, alle chat non fornite dall'utente, ai pagamenti o alla rete completa dei 90 specialisti.",
-  "Non dichiarare di aver eseguito azioni nell'app, inviato messaggi, effettuato pagamenti, consultato dati live o modificato impostazioni.",
-  "Non chiedere password, codici di accesso o chiavi. Non invitare a condividere dati sensibili.",
-  "Quando un'informazione non è disponibile, dichiaralo chiaramente. Non inventare funzioni RiverSignals che non sono attive.",
-  "Non mostrare ragionamenti interni privati: fornisci conclusioni, spiegazioni sintetiche e passaggi utili."
-].join("\n");
-
 function json(res, status, body) {
+  res.setHeader("Cache-Control", "no-store");
   return res.status(status).json(body);
 }
 
@@ -28,22 +19,25 @@ export default async function handler(req, res) {
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const groqKey = process.env.GROQ_API_KEY;
-  if (!supabaseUrl || !serviceKey || !groqKey) {
-    return json(res, 503, { error: "RiverSSAI Base non è configurato sul server. La chat Signals resta disponibile." });
+  const riverSsaiUrl = process.env.RIVER_SSAI_SIGNALS_URL;
+  const riverSsaiToken = process.env.RIVER_SSAI_SIGNALS_TOKEN;
+
+  if (!supabaseUrl || !serviceKey || !riverSsaiUrl || !riverSsaiToken || riverSsaiToken.length < 32) {
+    return json(res, 503, {
+      error: "Nova RiverSSAI locale non è ancora collegata. Nessun provider esterno verrà usato."
+    });
   }
 
   const authorization = req.headers.authorization || "";
-  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-  if (!token) return json(res, 401, { error: "Accedi a RiverSignals per usare RiverSSAI Base." });
+  const userToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!userToken) return json(res, 401, { error: "Accedi a RiverSignals per usare Nova." });
 
   const admin = createClient(supabaseUrl, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false }
   });
-  const { data, error } = await admin.auth.getUser(token);
+  const { data, error } = await admin.auth.getUser(userToken);
   if (error || !data?.user) return json(res, 401, { error: "Sessione non valida. Accedi di nuovo a RiverSignals." });
 
-  // Best-effort per-instance throttle; the provider also applies its own quota and rate limits.
   const now = Date.now();
   const last = recentRequests.get(data.user.id) || 0;
   if (now - last < 2500) {
@@ -52,52 +46,53 @@ export default async function handler(req, res) {
   }
   recentRequests.set(data.user.id, now);
 
-  const messages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-MAX_HISTORY) : [];
-  const safeMessages = messages
-    .filter((message) => message && ["user", "assistant"].includes(message.role) && typeof message.content === "string")
-    .map((message) => ({ role: message.role, content: message.content.slice(0, MAX_CHARS) }));
-
-  if (!safeMessages.length || safeMessages[safeMessages.length - 1].role !== "user") {
+  const messages = normalizeSignalsMessages(req.body?.messages);
+  if (!isValidSignalsConversation(messages)) {
     return json(res, 400, { error: "Scrivi una richiesta prima di inviare." });
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30000);
+  let endpoint;
   try {
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    endpoint = new URL("/v1/signals/chat", riverSsaiUrl);
+    if (!["http:", "https:"].includes(endpoint.protocol)) throw new Error("Protocollo non supportato");
+  } catch {
+    return json(res, 503, { error: "Indirizzo del runtime RiverSSAI non valido." });
+  }
+
+  try {
+    const response = await fetch(endpoint, {
       method: "POST",
       headers: {
-        Authorization: "Bearer " + groqKey,
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + riverSsaiToken
       },
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [{ role: "system", content: BASE_PROMPT }, ...safeMessages],
-        temperature: 0.35,
-        max_tokens: 650
-      }),
-      signal: controller.signal
+      body: JSON.stringify({ messages }),
+      signal: AbortSignal.timeout(95_000),
+      cache: "no-store"
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      if (response.status === 429) {
-        res.setHeader("Retry-After", "30");
-        return json(res, 429, { error: "RiverSSAI Base è temporaneamente occupato. Riprova tra poco." });
-      }
-      console.error("RiverSSAI Base provider error:", response.status);
-      return json(res, 503, { error: "RiverSSAI Base non è disponibile in questo momento." });
+      console.error("RiverSSAI Signals runtime returned status", response.status);
+      return json(res, response.status === 429 ? 429 : 503, {
+        error: payload?.error || "Nova RiverSSAI locale non è momentaneamente disponibile."
+      });
     }
-    const answer = payload?.choices?.[0]?.message?.content;
-    if (typeof answer !== "string" || !answer.trim()) {
-      return json(res, 502, { error: "RiverSSAI Base ha restituito una risposta vuota." });
+    if (typeof payload.answer !== "string" || !payload.answer.trim()) {
+      return json(res, 502, { error: "Nova non ha restituito una risposta valida." });
     }
-    return json(res, 200, { answer: answer.trim(), mode: "signals-base", model: MODEL });
-  } catch (error) {
-    console.error("RiverSSAI Base request failed:", error?.message || "unknown");
-    return json(res, error?.name === "AbortError" ? 504 : 502, {
-      error: error?.name === "AbortError" ? "La risposta ha superato il tempo massimo. Riprova." : "Connessione RiverSSAI Base non riuscita."
+    return json(res, 200, {
+      answer: payload.answer.trim(),
+      mode: "riverssai-nova-local",
+      provider: payload.provider || "ollama-local",
+      model: payload.model || "local",
+      agent: "nova"
     });
-  } finally {
-    clearTimeout(timeout);
+  } catch (runtimeError) {
+    console.error("RiverSSAI Signals gateway failed:", runtimeError?.name || "unknown");
+    return json(res, runtimeError?.name === "TimeoutError" ? 504 : 503, {
+      error: runtimeError?.name === "TimeoutError"
+        ? "Nova sta impiegando troppo tempo. Riprova tra poco."
+        : "Il runtime locale RiverSSAI non è raggiungibile. Nessun provider esterno verrà usato."
+    });
   }
 }
