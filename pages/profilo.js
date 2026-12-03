@@ -37,6 +37,7 @@ export default function Profilo() {
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, currentSession) => {
       setSession(currentSession || null);
+      if (!currentSession?.user) setAvatarUrl('');
       if (currentSession?.user) {
         loadProfileAvatar(currentSession.user.id);
         const metadata = currentSession.user.user_metadata || {};
@@ -145,7 +146,7 @@ export default function Profilo() {
   async function logout() {
     const { error } = await supabase.auth.signOut();
     setMsg(error ? 'Uscita non riuscita: ' + error.message : 'Hai effettuato la disconnessione.');
-    if (!error) setSession(null);
+    if (!error) { setSession(null); setAvatarUrl(''); }
   }
 
   return (
