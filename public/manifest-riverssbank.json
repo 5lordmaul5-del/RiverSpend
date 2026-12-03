@@ -1,0 +1,16 @@
+{
+  "id": "/riverssbank",
+  "name": "RiverSSBank",
+  "short_name": "RSBank",
+  "description": "RiverMoney, River Token e servizi finanziari dell'ecosistema RiverSpend.",
+  "start_url": "/riverssbank",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#031b2a",
+  "theme_color": "#063b4a",
+  "lang": "it",
+  "icons": [
+    { "src": "/icons/riverssbank.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

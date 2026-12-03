@@ -225,6 +225,7 @@ export default function Home() {
     ['RS Fidelity','/servizi/fidelity'],
     ['RS Nova Shield','/nova-shield'],
     ['RS Local','/servizi/local'],
+    ['🏦 RiverSSBank · RiverMoney & River Token','/riverssbank'],
     ['RiverSpend Pay','/servizi/pay'],
     ['RiverSpend Box','/servizi/box'],
     ['RiverSpend Park','/park'],

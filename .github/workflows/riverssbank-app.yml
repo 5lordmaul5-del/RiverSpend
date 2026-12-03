@@ -1,0 +1,41 @@
+name: RiverSSBank app checks
+
+on:
+  push:
+    branches:
+      - feat/riverssbank-app-rivertoken-2026-12-03
+    paths:
+      - "pages/riverssbank.js"
+      - "pages/app.js"
+      - "pages/_app.js"
+      - "pages/index.js"
+      - "public/manifest-riverssbank.json"
+      - "public/icons/riverssbank.svg"
+      - "tests/riverssbank-app.test.js"
+      - ".github/workflows/riverssbank-app.yml"
+  pull_request:
+    paths:
+      - "pages/riverssbank.js"
+      - "pages/app.js"
+      - "pages/_app.js"
+      - "pages/index.js"
+      - "public/manifest-riverssbank.json"
+      - "public/icons/riverssbank.svg"
+      - "tests/riverssbank-app.test.js"
+      - ".github/workflows/riverssbank-app.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  app-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check PWA manifest
+        run: node -e "const m=require('./public/manifest-riverssbank.json'); if(m.name!=='RiverSSBank'||m.start_url!=='/riverssbank') process.exit(1)"
+      - name: Run RiverSSBank app contract tests
+        run: node --test tests/riverssbank-app.test.js tests/riverssbank-ledger.test.js

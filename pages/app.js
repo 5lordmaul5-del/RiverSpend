@@ -12,6 +12,15 @@ const apps = [
     action: 'Apri RiverSpendShop'
   },
   {
+    name: 'RiverSSBank',
+    subtitle: 'RiverMoney · River Token · Moneyload',
+    description: 'La nuova app finanziaria RiverSpend: due circuiti distinti, registro trasparente, RiverSpendCard in preparazione e programma River Token. Anteprima sandbox.',
+    logo: '/icons/riverssbank.svg',
+    href: '/riverssbank',
+    color: '#0e7490',
+    action: 'Apri e installa RiverSSBank'
+  },
+  {
     name: 'RiverSpaceSignals',
     subtitle: 'Messaggistica RiverSpend · ISSA',
     description: 'App RiverSpendSignals installabile: chat, media, Morse, ENIGMA Beta, strumenti e Nova. Le funzioni Premium richiedono lo sblocco dell’account.',
