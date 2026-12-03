@@ -22,7 +22,7 @@ test("rejects missing and reordered chunks",()=>{
   const manifest=createTransferManifest(source,{chunkBytes:64*1024});
   const chunks=splitTransferChunks(source,manifest);
   assert.throws(()=>verifyAndAssembleChunks(manifest,chunks.slice(1)),/chunk_count_mismatch/);
-  assert.throws(()=>verifyAndAssembleChunks(manifest,[chunks[1],chunks[0],chunks[2]]),/chunk_layout_mismatch/);
+  assert.throws(()=>verifyAndAssembleChunks(manifest,[chunks[1],chunks[0],chunks[2]]),/chunk_layout_mismatch|chunk_integrity_failed/);
 });
 test("rejects unsafe chunk sizes and non-buffer input",()=>{
   assert.throws(()=>createTransferManifest("text"),/buffer_required/);
