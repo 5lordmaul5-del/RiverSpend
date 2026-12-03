@@ -1,9 +1,17 @@
 import { createSignalsAdminClient, getSignalsUser } from '../../../../lib/signals-lifetime-paypal';
 
 function validSubscription(value) {
-  return value && typeof value.endpoint === 'string' && value.endpoint.startsWith('https://') &&
-    typeof value.keys?.p256dh === 'string' && value.keys.p256dh.length >= 20 &&
-    typeof value.keys?.auth === 'string' && value.keys.auth.length >= 10;
+  if (!value || typeof value.endpoint !== 'string' || typeof value.keys?.p256dh !== 'string' ||
+      value.keys.p256dh.length < 20 || typeof value.keys?.auth !== 'string' || value.keys.auth.length < 10) return false;
+  try {
+    const url = new URL(value.endpoint);
+    const host = url.hostname.toLowerCase();
+    const allowed = host === 'fcm.googleapis.com' || host === 'fcmregistrations.googleapis.com' ||
+      host === 'updates.push.services.mozilla.com' || host.endsWith('.push.services.mozilla.com') ||
+      host === 'web.push.apple.com' || host.endsWith('.push.apple.com') ||
+      host.endsWith('.notify.windows.com');
+    return url.protocol === 'https:' && allowed;
+  } catch { return false; }
 }
 
 export default async function handler(req, res) {
