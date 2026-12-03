@@ -1180,7 +1180,7 @@ export default function RiverSpaceSignals() {
         setNotice('Codice di attivazione inviato via email. Inseriscilo qui sotto per entrare in Signals.');
       } else {
         const token = emailOtp.replace(/\s/g, '');
-        if (!/^\d{6}$/.test(token)) throw new Error('Inserisci il codice numerico di 6 cifre ricevuto via email.');
+        if (!/^\d{8}$/.test(token)) throw new Error('Inserisci il codice numerico di 8 cifre ricevuto via email.');
         const { data, error: verifyError } = await supabase.auth.verifyOtp({
           email: cleanEmail,
           token,
@@ -1620,7 +1620,7 @@ export default function RiverSpaceSignals() {
         <form onSubmit={sendLogin} className="mt-6 space-y-3">
           <label className="block text-sm font-semibold">La tua email</label>
           <input type="email" required value={email} onChange={e => setEmail(e.target.value)} disabled={otpSent} placeholder="nome@email.com" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600 disabled:bg-slate-50" />
-          {otpSent && <><label className="block text-sm font-semibold">Codice di attivazione</label><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="123456" className="block box-border w-full min-w-0 rounded-xl border border-slate-300 px-3 py-3 text-center text-xl font-semibold tracking-[0.18em] tabular-nums outline-none focus:border-teal-600" /></>}
+          {otpSent && <><label className="block text-sm font-semibold">Codice di attivazione</label><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\D/g,'').slice(0,8))} placeholder="12345678" className="block box-border w-full min-w-0 rounded-xl border border-slate-300 px-3 py-3 text-center text-xl font-semibold tracking-[0.18em] tabular-nums outline-none focus:border-teal-600" /></>}
           <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Attendi…' : otpSent ? 'Attiva e accedi' : 'Invia codice di attivazione'}</button>
           {otpSent && <button type="button" disabled={busy} onClick={() => { setOtpSent(false); setEmailOtp(''); setNotice('Puoi correggere l’indirizzo email e richiedere un nuovo codice.'); }} className="w-full py-2 text-sm text-teal-800 underline">Cambia email</button>}
         </form>
