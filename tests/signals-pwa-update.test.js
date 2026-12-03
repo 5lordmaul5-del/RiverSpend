@@ -12,10 +12,14 @@ test('PWA service worker supports immediate activation of a new release', () => 
   assert.ok(sw.includes("addEventListener('activate'"));
 });
 
-test('app shell detects updates and applies them automatically without a manual button', () => {
+test('Signals announces a new PWA version and waits for the user to apply it', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'pages', '_app.js'), 'utf8');
-  for (const token of ['registration.waiting', "addEventListener('updatefound'", 'registration.update()', 'visibilitychange', 'controllerchange', 'RS_PWA_SKIP_WAITING', 'window.location.reload()', 'riversignals:safe-to-update']) assert.ok(app.includes(token), token);
-  assert.doesNotMatch(app, /Nuova versione Signals disponibile|>Aggiorna</);
+  const page = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  for (const token of ['registration.waiting', "addEventListener('updatefound'", 'registration.update()', 'visibilitychange', 'controllerchange', 'RS_PWA_SKIP_WAITING', 'window.__riverspendApplyPwaUpdate', 'riverspend:pwa-update-available', 'window.location.reload()', 'riversignals:safe-to-update']) assert.ok(app.includes(token), token);
+  assert.ok(page.includes('Nuovo aggiornamento Signals disponibile'));
+  assert.ok(page.includes('Scarica e aggiorna'));
+  assert.ok(page.includes('pwaCanApplyUpdate'));
+  assert.doesNotMatch(app, /registration\.waiting\.postMessage\(\{ type: 'RS_PWA_SKIP_WAITING' \}\);\s*\}\s*registration\.addEventListener/);
 });
 
 test('Signals delays automatic reload while there is unsent work or an active call', () => {
