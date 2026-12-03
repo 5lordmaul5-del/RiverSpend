@@ -103,8 +103,8 @@ export default function RiverSignalsUniverse() {
       </section>
       <section className="mx-auto max-w-6xl px-4 py-10">
         <div className="grid gap-6 rounded-3xl bg-[#073b4c] p-6 text-white md:grid-cols-[1fr_auto] md:items-center md:p-9">
-          <div><div className="text-xs font-bold uppercase tracking-widest text-amber-300">Politica commerciale proposta</div><h2 className="mt-2 text-3xl font-black">RiverSignals Lifetime · 1 € una tantum</h2><p className="mt-3 max-w-2xl text-sm leading-relaxed text-teal-50">Un solo acquisto per account, senza rinnovo automatico. L’attivazione commerciale sarà mostrata soltanto quando checkout, verifica server-side, rimborsi e ripristino dell’acquisto saranno realmente integrati e testati.</p></div>
-          <div className="rounded-2xl border border-amber-300/60 bg-white/10 px-6 py-5 text-center"><div className="text-4xl font-black text-amber-300">1 €</div><div className="mt-1 text-xs text-teal-50">una sola volta</div></div>
+          <div><div className="text-xs font-bold uppercase tracking-widest text-amber-300">Politica commerciale proposta</div><h2 className="mt-2 text-3xl font-black">RiverSignals Lifetime · 2 € una tantum</h2><p className="mt-3 max-w-2xl text-sm leading-relaxed text-teal-50">Un solo acquisto per account, senza rinnovo automatico. L’attivazione commerciale sarà mostrata soltanto quando checkout, verifica server-side, rimborsi e ripristino dell’acquisto saranno realmente integrati e testati.</p></div>
+          <div className="rounded-2xl border border-amber-300/60 bg-white/10 px-6 py-5 text-center"><div className="text-4xl font-black text-amber-300">2 €</div><div className="mt-1 text-xs text-teal-50">una sola volta</div></div>
         </div>
         <div className="mt-7 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500"><span>RiverSignals · RiverSpend · Progetto in sviluppo</span><Link href="/" className="underline underline-offset-4">RiverSpendShop</Link></div>
       </section>
