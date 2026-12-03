@@ -75,10 +75,30 @@ export default function SignalsArea51({ open, onClose, onOpenFieldTools, onOpenE
   const cropDecoded = () => {
     const payload = cropText.replace(/^\s*⟡CROP1⟡\s*/i, "").trim();
     if (!payload) throw new Error("Inserisci prima un codice Crop Circles.");
-    const chunks = payload.split(/\\s*◉\\s*/);
+    const chunks = payload.split(/\s*◉\s*/);
     if (chunks.some(chunk => !/^[○●]{8}$/.test(chunk))) throw new Error("Codice non valido: ogni cerchio deve contenere 8 simboli ○ o ●.");
     const bytes = new Uint8Array(chunks.map(chunk => chunk.split("").reduce((value, symbol) => (value << 1) | (symbol === "●" ? 1 : 0), 0)));
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  };
+  const cropBytes = Array.from(new TextEncoder().encode(cropText));
+  const cropBits = cropBytes.flatMap(byte => Array.from({ length: 8 }, (_, bit) => (byte & (1 << (7 - bit))) ? 1 : 0));
+  const cropSvgFile = () => {
+    const center = 400, radius = 235;
+    const marks = cropBits.map((bit, index) => {
+      const angle = (index / Math.max(cropBits.length, 1)) * Math.PI * 2 - Math.PI / 2;
+      const ring = Math.floor(index / 96);
+      const r = radius - (ring % 4) * 34;
+      const x = center + Math.cos(angle) * r;
+      const y = center + Math.sin(angle) * r;
+      const size = bit ? 8 : 5;
+      return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${size}" fill="${bit ? "#d9f99d" : "#7dd3fc"}" stroke="#0f172a" stroke-width="2"/>`;
+    }).join("");
+    const petals = Array.from({length:16},(_,i)=> {
+      const angle=i*Math.PI/8, x=center+Math.cos(angle)*150, y=center+Math.sin(angle)*150;
+      return `<ellipse cx="${x}" cy="${y}" rx="28" ry="78" transform="rotate(${i*22.5} ${x} ${y})" fill="none" stroke="#bae6fd" stroke-width="3"/>`;
+    }).join("");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800"><rect width="800" height="800" fill="#07111f"/><g fill="none" stroke="#64748b" stroke-width="2"><circle cx="400" cy="400" r="300"/><circle cx="400" cy="400" r="265"/><circle cx="400" cy="400" r="200"/><circle cx="400" cy="400" r="115"/><circle cx="400" cy="400" r="42"/></g><g>${petals}</g><g>${marks}</g><path d="M400 355 L412 388 L445 400 L412 412 L400 445 L388 412 L355 400 L388 388Z" fill="#fbbf24"/><text x="400" y="755" text-anchor="middle" fill="#e0f2fe" font-family="sans-serif" font-size="18" letter-spacing="5">RIVERSPACE · CROP SIGNAL</text></svg>`;
+    return new File([svg], "riverspace-crop-circle.svg", { type: "image/svg+xml" });
   };
   const cropResult = (() => {
     try { return cropMode === "encode" ? "⟡CROP1⟡\n" + cropEncoded() : cropDecoded(); }
@@ -117,7 +137,7 @@ export default function SignalsArea51({ open, onClose, onOpenFieldTools, onOpenE
         {section === "recon" && <div className="rounded-2xl border border-amber-300/30 bg-[#101810] p-4"><h4 className="font-bold text-amber-200">Taccuino di osservazione</h4><textarea value={reportText} onChange={e=>setReportText(e.target.value)} rows={5} placeholder="Annota condizioni ambientali, ostacoli o informazioni utili alla sicurezza…" className="mt-3 w-full rounded-xl border border-amber-300/30 bg-[#263b2a] p-3 text-sm text-white placeholder:text-emerald-100/50"/><p className="mt-2 text-[10px] text-emerald-50/60">Le note restano temporanee in questa schermata; non sono condivise.</p></div>}
         {section === "nbcr" && <div className="space-y-4"><div className="rounded-xl border-2 border-red-500 bg-red-950/40 p-4"><div className="flex items-center gap-3"><span className="text-4xl">☢️</span><div><b className="text-red-200">ATTENZIONE · NBCR</b><p className="text-xs text-red-100/80">Nucleare · Biologico · Chimico · Radiologico</p></div></div><p className="mt-3 text-xs leading-relaxed text-white/80">In caso di pericolo immediato, allontanati dalla zona solo se è sicuro farlo, evita di toccare sostanze o oggetti sospetti, segui le autorità e chiama il 112. Non avvicinarti per fotografare o verificare.</p></div><form onSubmit={submitReport} className="rounded-xl border border-amber-300/30 bg-[#101810] p-4"><label className="block text-xs font-bold text-amber-200">Tipo di segnalazione</label><select value={reportType} onChange={e=>setReportType(e.target.value)} className="mt-2 w-full rounded-lg bg-[#263b2a] p-3 text-sm text-white"><option>Sospetto evento NBCR</option><option>Odore o nube sospetta</option><option>Oggetto o materiale sospetto</option><option>Avviso ricevuto da autorità</option></select><label className="mt-3 block text-xs font-bold text-amber-200">Descrizione (senza avvicinarti)</label><textarea value={reportText} onChange={e=>setReportText(e.target.value)} rows={3} className="mt-2 w-full rounded-lg bg-[#263b2a] p-3 text-sm text-white" placeholder="Descrivi soltanto ciò che hai osservato da una posizione sicura."/><label className="mt-3 flex items-start gap-2 text-xs text-emerald-50/80"><input type="checkbox" checked={alarmConfirmed} onChange={e=>setAlarmConfirmed(e.target.checked)} className="mt-0.5"/> Ho capito che questa segnalazione non è un allarme ufficiale e non sostituisce il 112.</label><button disabled={!alarmConfirmed || !reportText.trim()} className="mt-4 rounded-lg bg-red-700 px-4 py-3 text-sm font-black text-white disabled:opacity-40">Prepara segnalazione</button>{reportStatus && <p role="status" className="mt-3 rounded-lg bg-amber-100 p-3 text-xs text-amber-950">{reportStatus}</p>}</form></div>}
         {section === "crop" && <div className="space-y-4 rounded-2xl border border-sky-300/30 bg-[#10152f] p-4">
-          <div className="text-center"><div className="text-6xl">🛸</div><h4 className="mt-2 text-lg font-black text-sky-200">CROP CIRCLES · TRANSMISSION</h4><p className="mt-2 text-xs leading-relaxed text-sky-50/75">Trasforma un testo in una sequenza di cerchi: ○ = 0, ● = 1, ◉ separa i gruppi. È un codice creativo RiverSpaceSignals, non una ricezione aliena verificata.</p></div>
+          <div className="text-center"><div className="text-6xl">🛸</div><h4 className="mt-2 text-lg font-black text-sky-200">CROP CIRCLES · ALIEN MESSAGE SYSTEM</h4><p className="mt-2 text-xs leading-relaxed text-sky-50/75">Scrivi un messaggio: RiverSpaceSignals crea un mandala geometrico originale. I punti e gli anelli codificano il testo; il codice allegato consente al destinatario di decodificarlo. È un linguaggio creativo, non una ricezione aliena verificata.</p></div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setCropMode("encode")} className={"rounded-full px-4 py-2 text-xs font-bold " + (cropMode === "encode" ? "bg-sky-200 text-slate-950" : "bg-white/10 text-white")}>Testo → Crop Circles</button>
             <button type="button" onClick={() => setCropMode("decode")} className={"rounded-full px-4 py-2 text-xs font-bold " + (cropMode === "decode" ? "bg-sky-200 text-slate-950" : "bg-white/10 text-white")}>Crop Circles → Testo</button>
@@ -125,9 +145,9 @@ export default function SignalsArea51({ open, onClose, onOpenFieldTools, onOpenE
           <textarea value={cropText} onChange={e => setCropText(e.target.value)} rows={4} maxLength={1200} placeholder={cropMode === "encode" ? "Scrivi il messaggio da trasformare…" : "Incolla ⟡CROP1⟡ e la sequenza di cerchi…"} className="w-full rounded-xl border border-sky-200/30 bg-[#080d18] p-3 font-mono text-sm text-white placeholder:text-sky-100/40" />
           <div className="rounded-xl border border-sky-200/20 bg-black/30 p-3">
             <div className="text-[10px] font-black tracking-widest text-sky-200">SEGNALE GENERATO</div>
-            <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all font-mono text-sm leading-7 text-white">{cropResult || "Il segnale apparirà qui."}</pre>
+            <div className="mt-2 overflow-hidden rounded-xl border border-sky-200/20 bg-[#07111f] p-2"><svg viewBox="0 0 800 800" className="mx-auto w-full max-w-[320px]" role="img" aria-label="Anteprima mandala Crop Circles"><circle cx="400" cy="400" r="300" fill="none" stroke="#64748b" strokeWidth="3"/><circle cx="400" cy="400" r="220" fill="none" stroke="#64748b" strokeWidth="3"/><circle cx="400" cy="400" r="120" fill="none" stroke="#64748b" strokeWidth="3"/>{Array.from({length:16},(_,i)=><ellipse key={i} cx="400" cy="250" rx="28" ry="78" transform={`rotate(${i*22.5} 400 400)`} fill="none" stroke="#bae6fd" strokeWidth="3"/>)}{cropBits.map((bit,i)=>{const a=(i/Math.max(cropBits.length,1))*Math.PI*2-Math.PI/2;const r=235-(Math.floor(i/96)%4)*34;return <circle key={i} cx={400+Math.cos(a)*r} cy={400+Math.sin(a)*r} r={bit?8:5} fill={bit?"#d9f99d":"#7dd3fc"} stroke="#0f172a" strokeWidth="2"/>})}<path d="M400 355 L412 388 L445 400 L412 412 L400 445 L388 412 L355 400 L388 388Z" fill="#fbbf24"/></svg></div><pre className="mt-2 max-h-28 overflow-auto whitespace-pre-wrap break-all font-mono text-[10px] leading-5 text-white">{cropResult || "Scrivi un messaggio per generare il codice."}</pre>
             {cropMode === "decode" && cropText.trim() && !cropResult && <p className="mt-2 text-xs text-rose-200">Codice non valido o testo non UTF-8.</p>}
-            {cropMode === "encode" && cropResult && <button type="button" onClick={() => onPrepareMessage?.(cropResult)} className="mt-3 w-full rounded-xl bg-sky-200 px-4 py-3 text-sm font-black text-slate-950">📡 Prepara invio nella chat</button>}
+            {cropMode === "encode" && cropResult && <button type="button" onClick={() => onPrepareMessage?.(cropResult, cropSvgFile())} className="mt-3 w-full rounded-xl bg-sky-200 px-4 py-3 text-sm font-black text-slate-950">📡 Invia mandala + codice nella chat</button>}
           </div>
           <p className="text-[10px] leading-relaxed text-sky-100/60">L’invio viene preparato nella conversazione aperta: sarai tu a premere Invia. Se ENIGMA è attivo nella chat, il messaggio verrà cifrato dal normale flusso ENIGMA.</p>
         </div>}
