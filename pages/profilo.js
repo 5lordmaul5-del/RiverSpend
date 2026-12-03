@@ -157,7 +157,16 @@ export default function Profilo() {
           <h1 className="mt-2 text-4xl font-bold text-slate-900">Profilo</h1>
           {session ? (
             <>
-              <p className="mt-6 text-slate-700">Accesso effettuato come <strong>{session.user.email}</strong></p>
+              <div className="mt-6 flex flex-wrap items-center gap-4 rounded-2xl border border-teal-200 bg-teal-50 p-4">
+                <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-full border-4 border-white bg-white text-4xl shadow">{avatarUrl ? <img src={avatarUrl} alt="La tua foto profilo" className="h-full w-full object-cover" /> : '🙂'}</div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-bold text-slate-900">La tua foto RiverSpend</h2>
+                  <p className="mt-1 text-sm text-slate-600">Una sola foto profilo, condivisa tra Profilo e RiverSpaceSignals.</p>
+                  <label className="mt-2 inline-flex cursor-pointer items-center rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white">{avatarUploading ? 'Caricamento…' : avatarUrl ? '📷 Cambia foto' : '📷 Carica foto'}<input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={avatarUploading} onChange={event => { uploadProfileAvatar(event.target.files?.[0]); event.target.value = ''; }} /></label>
+                  <p className="mt-1 text-xs text-slate-500">JPG, PNG o WebP · massimo 5 MB</p>
+                </div>
+              </div>
+              <p className="mt-3 text-slate-700">Accesso effettuato come <strong>{session.user.email}</strong></p>
               <section className="mt-4 rounded-2xl border border-teal-200 bg-teal-50 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div><h2 className="text-xl font-bold text-slate-900">Modifica profilo</h2><p className="text-sm text-slate-600">Aggiorna i tuoi dati personali.</p></div>
