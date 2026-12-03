@@ -10,6 +10,7 @@ const SPACE_WALLPAPERS = {
   andromeda: { label: 'Galassia Andromeda', background: 'radial-gradient(ellipse at 68% 42%, #d8c2ff66 0 3%, transparent 28%), radial-gradient(ellipse at 62% 48%, #73c9ff55 0 8%, transparent 42%), radial-gradient(circle at 20% 20%, #fff 0 1px, transparent 2px), radial-gradient(ellipse at 50% 50%, #152b58 0%, #080f24 70%)' },
   orion: { label: 'Costellazione di Orione', background: 'radial-gradient(circle at 30% 25%, #fff 0 2px, transparent 3px), radial-gradient(circle at 42% 42%, #b9e8ff 0 2px, transparent 3px), radial-gradient(circle at 55% 60%, #fff 0 2px, transparent 3px), radial-gradient(circle at 68% 75%, #f8d477 0 2px, transparent 3px), radial-gradient(ellipse at 50% 50%, #132b4a 0%, #050b18 85%)' },
   sagittarius: { label: 'Sagittario', background: 'radial-gradient(ellipse at 54% 46%, #ffb56b55 0 4%, transparent 30%), radial-gradient(circle at 22% 30%, #fff 0 1px, transparent 2px), radial-gradient(circle at 78% 68%, #fff 0 1px, transparent 2px), radial-gradient(ellipse at 50% 50%, #321b3d 0%, #080d20 80%)' },
+  planetarium: { label: 'Planetario orbitale animato', background: 'radial-gradient(circle at 50% 50%, #f9d879 0 2%, #f9a84a 3%, transparent 8%), radial-gradient(ellipse at 50% 50%, transparent 0 17%, #75d9ff88 17.4% 17.8%, transparent 18.2% 28%, #c4a4ff66 28.3% 28.7%, transparent 29.1%), radial-gradient(circle at 18% 24%, #fff 0 1px, transparent 2px), radial-gradient(circle at 78% 68%, #fff 0 1px, transparent 2px), radial-gradient(ellipse at 50% 50%, #15264d 0%, #040916 82%)' },
   wormhole: { label: 'Wormhole olografico', background: 'radial-gradient(ellipse at 50% 50%, transparent 0 12%, #65e7ff66 14%, transparent 30%), conic-gradient(from 25deg at 50% 50%, #123a64, #522c79, #07152f, #146078, #123a64)' },
   solar: { label: 'Sistema solare', background: 'radial-gradient(circle at 50% 48%, #ffd36a 0 5%, #ff8b38 6%, transparent 17%), radial-gradient(circle at 22% 28%, #75c9ff 0 2%, transparent 3%), radial-gradient(circle at 78% 70%, #c9a7ff 0 3%, transparent 4%), radial-gradient(ellipse at 50% 50%, #172447 0%, #050914 85%)' },
   nebula: { label: 'Nebulosa stellare', background: 'radial-gradient(ellipse at 25% 35%, #b05bba66 0 4%, transparent 34%), radial-gradient(ellipse at 75% 65%, #2589bb66 0 6%, transparent 38%), radial-gradient(ellipse at 50% 50%, #151b46 0%, #050914 85%)' }
@@ -148,7 +149,9 @@ export default function RiverSpaceSignals() {
     window.__rsSignalsCanReload = canReloadNow;
     setPwaCanApplyUpdate(canReloadNow());
     window.dispatchEvent(new Event('riversignals:safe-to-update'));
-    return () => {
+    return (
+    <>
+      <style jsx global>{`@keyframes riverspace-orbit { 0% { background-position: 0% 0%; filter: hue-rotate(0deg); } 50% { background-position: 100% 55%; filter: hue-rotate(12deg); } 100% { background-position: 35% 100%; filter: hue-rotate(-8deg); } }`}</style>) => {
       delete window.__rsSignalsCanReload;
     };
   }, [callInfo, incomingCall, draft, attachment, uploading, recording, dictationActive, assistantDraft, assistantBusy, busy, upgradeBusy, statusBusy]);
@@ -1832,7 +1835,7 @@ export default function RiverSpaceSignals() {
                 <div className="flex justify-end"><button type="submit" disabled={busy || !moneyAmount || Number(String(moneyAmount).replace(",", ".")) <= 0} className="rounded-lg bg-[#087e8b] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busy ? "Invio…" : "Invia nella chat"}</button></div>
               </form>
             </div>}
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 md:p-4" style={{ backgroundImage: SPACE_WALLPAPERS[spaceWallpaper].background, backgroundSize: 'cover', backgroundAttachment: 'local' }}>
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 md:p-4" style={{ backgroundImage: SPACE_WALLPAPERS[spaceWallpaper].background, backgroundSize: spaceWallpaper === 'planetarium' ? '170% 170%' : 'cover', backgroundAttachment: 'local', animation: spaceWallpaper === 'planetarium' ? 'riverspace-orbit 42s ease-in-out infinite alternate' : undefined }}>
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
               {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
@@ -1958,7 +1961,8 @@ export default function RiverSpaceSignals() {
                 {!groupSearchBusy && !groupSearchResults.length && <div className="p-3 text-xs text-slate-500">Nessuna persona trovata.</div>}
               </div>
               <button type="button" disabled={groupManageBusy || !groupSelectedIds.length} onClick={addGroupMembers} className="w-full rounded-xl bg-teal-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-40">Aggiungi selezionati</button>
-            </section>}
+            </section>
+    </>
             {groupManageMembers.find(m => m.user_id === user?.id)?.member_role !== 'owner' && <button type="button" disabled={groupManageBusy} onClick={leaveGroup} className="w-full rounded-xl border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 disabled:opacity-40">Esci dal gruppo</button>}
             {groupManageMembers.find(m => m.user_id === user?.id)?.member_role === 'owner' && <p className="text-xs text-slate-500">Il proprietario deve trasferire la proprietà prima di poter uscire.</p>}
           </div>
