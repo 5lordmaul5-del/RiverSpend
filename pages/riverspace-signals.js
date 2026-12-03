@@ -102,6 +102,28 @@ export default function RiverSpaceSignals() {
   const enigmaActive = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id, otherId);
   const myEnigmaConsent = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id);
 
+  useEffect(() => {
+    window.__rsSignalsCanReload = () => (
+      !callRef.current &&
+      !incomingCallRef.current &&
+      !callInfo &&
+      !incomingCall &&
+      !draft.trim() &&
+      !attachment &&
+      !uploading &&
+      !recording &&
+      !assistantDraft.trim() &&
+      !assistantBusy &&
+      !busy &&
+      !upgradeBusy &&
+      !statusBusy
+    );
+    window.dispatchEvent(new Event('riversignals:safe-to-update'));
+    return () => {
+      delete window.__rsSignalsCanReload;
+    };
+  }, [callInfo, incomingCall, draft, attachment, uploading, recording, assistantDraft, assistantBusy, busy, upgradeBusy, statusBusy]);
+
   function openLifetimeUpgrade(feature) {
     setUpgradeMessage(feature
       ? feature + ' è una funzione Signals Premium. Con 2 € una sola volta sblocchi tutto per sempre.'
