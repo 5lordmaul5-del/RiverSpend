@@ -26,3 +26,10 @@ test('Signals delays automatic reload while there is unsent work or an active ca
   const page = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
   for (const token of ['window.__rsSignalsCanReload', '!callRef.current', '!incomingCallRef.current', '!draft.trim()', '!attachment', '!uploading', '!recording', '!assistantDraft.trim()', '!busy', 'riversignals:safe-to-update']) assert.ok(page.includes(token), token);
 });
+
+test('Signals exposes unread badge counts and routes incoming call notification actions', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const sw = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
+  for (const token of ['navigator.setAppBadge(total)', 'navigator.clearAppBadge()', 'unreadCounts', 'RS_SIGNALS_CALL_ACTION', "action: 'answer'", "action: 'reject'", 'registration.showNotification']) assert.ok(page.includes(token), token);
+  for (const token of ["event.action", 'RS_SIGNALS_CALL_ACTION', "action: event.action", 'kind === \'signals-call\'']) assert.ok(sw.includes(token), token);
+});
