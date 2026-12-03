@@ -1,0 +1,33 @@
+name: River Universe foundation
+
+on:
+  pull_request:
+    paths:
+      - "lib/riverUniverse/**"
+      - "tests/riverUniverse/**"
+      - "docs/river-universe/**"
+      - ".github/workflows/river-universe-foundation.yml"
+  push:
+    branches:
+      - feat/river-universe-foundation-2026-12-03
+    paths:
+      - "lib/riverUniverse/**"
+      - "tests/riverUniverse/**"
+      - "docs/river-universe/**"
+      - ".github/workflows/river-universe-foundation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check registry module syntax
+        run: node --check lib/riverUniverse/serviceRegistry.mjs
+      - name: Test service catalog and dependency graph
+        run: node --test tests/riverUniverse/serviceRegistry.test.mjs
