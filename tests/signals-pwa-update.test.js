@@ -33,3 +33,11 @@ test('Signals exposes unread badge counts and routes incoming call notification 
   for (const token of ['navigator.setAppBadge(total)', 'navigator.clearAppBadge()', 'unreadCounts', 'RS_SIGNALS_CALL_ACTION', "action: 'answer'", "action: 'reject'", 'registration.showNotification', 'Notification.requestPermission()', 'Attiva avvisi']) assert.ok(page.includes(token), token);
   for (const token of ["data.kind === 'signals-call'", 'requireInteraction: isSignalsCall', 'vibrate: isSignalsCall']) assert.ok(sw.includes(token), token);
 });
+
+test('Signals does not repeat smooth auto-scroll on every realtime message refresh', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.ok(page.includes('lastScrolledMessageKeyRef'));
+  assert.ok(page.includes("const scrollKey = active + ':' + lastMessageId"));
+  assert.ok(page.includes("scrollIntoView({ behavior: 'auto', block: 'end' })"));
+  assert.doesNotMatch(page, /scrollIntoView\(\{ behavior: 'smooth', block: 'end' \}\)/);
+});
