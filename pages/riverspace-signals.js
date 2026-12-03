@@ -51,6 +51,7 @@ export default function RiverSpaceSignals() {
   const [moneyAmount, setMoneyAmount] = useState('');
   const [moneyReason, setMoneyReason] = useState('');
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [appMenuOpen, setAppMenuOpen] = useState(false);
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupNameDraft, setGroupNameDraft] = useState('');
   const [groupMemberSearch, setGroupMemberSearch] = useState('');
@@ -1580,12 +1581,38 @@ export default function RiverSpaceSignals() {
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
     <main translate="no" className="flex min-h-[100dvh] flex-col overflow-x-hidden overflow-y-auto bg-[#eaf7f7] text-slate-800">
-      <header className="shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <img src="/icons/riverspace-signals-app.jpg" alt="RiverSpaceSignals" className="h-8 w-8 shrink-0 rounded-full bg-white p-1 md:h-10 md:w-10" />
-          <div className="min-w-0"><div className="truncate text-base font-bold tracking-wide md:text-lg">RiverSpaceSignals</div><div className="truncate text-[10px] text-teal-100 md:text-xs">YOUR SPACE · YOUR SIGNAL</div></div>
+      <header className="relative z-30 shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-2.5">
+        <div className="flex min-h-10 items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <img src="/icons/riverspace-signals-app.jpg" alt="RiverSpaceSignals" className="h-9 w-9 shrink-0 rounded-full bg-white p-1" />
+            <div className="min-w-0"><div className="truncate text-base font-bold tracking-wide md:text-lg">RiverSpaceSignals</div><div className="truncate text-[10px] text-teal-100">YOUR SPACE · YOUR SIGNAL</div></div>
+          </div>
+          <div className="relative shrink-0">
+            <button type="button" onClick={() => setAppMenuOpen(v => !v)} aria-label="Apri menu Signals" aria-expanded={appMenuOpen} className="grid h-10 w-11 place-items-center rounded-xl border border-white/30 bg-white/10 text-2xl leading-none hover:bg-white/20">☰</button>
+            {appMenuOpen && <div className="absolute right-0 top-12 z-50 max-h-[78dvh] w-[min(21rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-teal-100 bg-white py-2 text-sm text-slate-800 shadow-2xl">
+              <div className="border-b border-slate-100 px-4 pb-2 pt-1"><div className="font-black text-[#073b4c]">Il tuo spazio Signals</div><div className="text-[11px] text-slate-500">Strumenti, creatività e aree riservate</div></div>
+              {user && !pushSubscriptionReady && <button type="button" onClick={() => { setAppMenuOpen(false); enableSignalsNotifications(); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">🔔 <span>{notificationPermission === 'granted' ? 'Completa notifiche' : 'Attiva notifiche'}</span></button>}
+              <button type="button" onClick={() => { setAppMenuOpen(false); if (requireLifetimeUnlock('ENIGMA')) { if (active) enableEnigma(); else setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); } }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">🔐 ENIGMA {lifetimeUnlocked ? '' : '🔒'}</button>
+              <button type="button" onClick={() => { setAppMenuOpen(false); if (requireLifetimeUnlock('Universo alieno')) setUniverseOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">🌌 Universo alieno</button>
+              <button type="button" onClick={() => { setAppMenuOpen(false); if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">📡 Morse e Walkie</button>
+              <Link href="/karma-zen-relax.html" onClick={() => setAppMenuOpen(false)} className="flex w-full items-center gap-3 px-4 py-3 hover:bg-teal-50">🪷 Mandala · Karma Zen Relax</Link>
+              <button type="button" onClick={() => { setAppMenuOpen(false); if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="flex w-full items-center gap-3 border-y border-emerald-100 bg-emerald-50 px-4 py-3 text-left font-black text-emerald-950">🚨 AREA51 · TOP SECRET {lifetimeUnlocked ? '' : '🔒'}</button>
+              <div className="border-b border-slate-100 px-4 py-2 text-[10px] font-black uppercase tracking-wider text-slate-400">Creatività e profilo</div>
+              <button type="button" onClick={() => { setAppMenuOpen(false); setStickerOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">🎁 Gift e sticker scaricabili <span className="ml-auto text-[10px] text-amber-700">Catalogo da completare</span></button>
+              <button type="button" onClick={() => { setAppMenuOpen(false); setEmojiOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">😊 Emoji e crea le tue emoji</button>
+              <button type="button" onClick={() => { setAppMenuOpen(false); setNotice('Creatore Avatar: modulo da collegare al profilo Signals.'); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">🧑‍🚀 Crea il tuo avatar</button>
+              <button type="button" onClick={() => { setAppMenuOpen(false); setNotice('Editor foto: modulo di modifica immagini da integrare.'); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">🖼️ Modifica le tue foto</button>
+              <button type="button" onClick={() => { setAppMenuOpen(false); if (requireLifetimeUnlock('Posizione in tempo reale')) sendLocation(); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">📍 Condividi posizione</button>
+              <div className="border-t border-slate-100">
+                <button type="button" onClick={() => { setAppMenuOpen(false); installApp(); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">📲 Installa / aggiorna Signals</button>
+                <Link href="/riverworld-live" onClick={() => setAppMenuOpen(false)} className="flex w-full items-center gap-3 px-4 py-3 hover:bg-teal-50">🌍 Mondo in diretta</Link>
+                <Link href="/riversignals-universe" onClick={() => setAppMenuOpen(false)} className="flex w-full items-center gap-3 px-4 py-3 hover:bg-teal-50">✨ Esplora Signals</Link>
+                <Link href="/" onClick={() => setAppMenuOpen(false)} className="flex w-full items-center gap-3 px-4 py-3 hover:bg-teal-50">🛍️ RiverSpendShop</Link>
+                <Link href="/riverspend-social-network" onClick={() => setAppMenuOpen(false)} className="flex w-full items-center gap-3 px-4 py-3 hover:bg-teal-50">👥 Comunità RiverSpend</Link>
+              </div>
+            </div>}
+          </div>
         </div>
-        <nav aria-label="Strumenti RiverSpaceSignals" className="mt-2 flex flex-wrap items-center gap-2 whitespace-normal pb-1 md:justify-end">{user && !pushSubscriptionReady && <button type="button" onClick={enableSignalsNotifications} className="shrink-0 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800">{notificationPermission === 'granted' ? '🔔 Completa avvisi' : '🔔 Attiva avvisi'}</button>}<button type="button" onClick={() => { if (requireLifetimeUnlock('Universo alieno')) setUniverseOpen(true); }} className="shrink-0 rounded-full border border-violet-300 bg-violet-700 px-3 py-1.5 text-xs font-black text-white">🌌 Universo</button><button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="shrink-0 rounded-full border-2 border-amber-300 bg-[#263b2a] px-3 py-1.5 text-xs font-black text-amber-100 shadow-[0_0_12px_#d4b34f44]">🚨 AREA51 {lifetimeUnlocked ? '· TOP SECRET' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('nato'); setFieldToolsOpen(true); } }} className="shrink-0 rounded-full bg-[#dce5d3] px-3 py-1.5 text-xs font-black text-[#263b2a]">🔠 Morse · Walkie {lifetimeUnlocked ? '' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } }} className="shrink-0 rounded-full border border-teal-200 bg-white px-3 py-1.5 text-xs font-black text-[#073b4c]">📡 Alfabeto Morse {lifetimeUnlocked ? '' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Cifratura ENIGMA')) { if (active) enableEnigma(); else setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); } }} className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-black text-amber-950">🔐 ENIGMA {lifetimeUnlocked ? '' : '🔒'}</button><Link href="/riverworld-live" className="shrink-0 rounded-full bg-emerald-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-emerald-200">🌍 Mondo in diretta</Link><Link href="/riversignals-universe" className="shrink-0 rounded-full border border-amber-300/70 bg-white/10 px-3 py-1.5 text-xs font-bold text-amber-100 hover:bg-white/20">✨ Esplora Signals</Link><button type="button" onClick={installApp} className="shrink-0 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-amber-200">📲 Installa Signals</button><Link href="/" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">RiverSpendShop</Link><Link href="/riverspend-social-network" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">Comunità</Link></nav>
       </header>
 
       {pwaUpdateAvailable && <div role="status" aria-live="polite" className="shrink-0 border-b border-teal-200 bg-teal-50 px-3 py-2 text-teal-950 shadow-sm">
