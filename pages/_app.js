@@ -25,6 +25,9 @@ export default function App({ Component, pageProps }) {
   const themeColor = selectedApp ? selectedApp.color : '#06b6d4';
 
   useEffect(() => {
+    let disposed = false;
+    let registrationCleanup = null;
+    let activeRegistration = null;
     const captureInstall = (event) => {
       event.preventDefault();
       window.__riverspendInstallPrompt = event;
@@ -39,7 +42,7 @@ export default function App({ Component, pageProps }) {
       window.location.reload();
     };
     const onControllerChange = () => {
-      updatePendingRef.current = true;
+      if (!updatePendingRef.current) return;
       reloadWhenSafe();
     };
     const onSignalsSafe = () => reloadWhenSafe();
@@ -50,20 +53,38 @@ export default function App({ Component, pageProps }) {
         console.warn('RiverSpend PWA update check failed:', error);
       }
     };
+    const announceOrApplyForOtherApps = (registration) => {
+      if (!registration.waiting || !navigator.serviceWorker.controller) return;
+      if (window.location.pathname.startsWith('/riverspace-signals')) {
+        window.__riverspendPwaUpdateAvailable = true;
+        window.dispatchEvent(new Event('riverspend:pwa-update-available'));
+        return;
+      }
+      registration.waiting.postMessage({ type: 'RS_PWA_SKIP_WAITING' });
+      updatePendingRef.current = true;
+    };
     window.addEventListener('beforeinstallprompt', captureInstall);
     window.addEventListener('riversignals:safe-to-update', onSignalsSafe);
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).then((registration) => {
-        if (registration.waiting && navigator.serviceWorker.controller) {
-          registration.waiting.postMessage({ type: 'RS_PWA_SKIP_WAITING' });
-        }
+        if (disposed) return;
+        activeRegistration = registration;
+        window.__riverspendApplyPwaUpdate = () => {
+          if (!activeRegistration?.waiting || !navigator.serviceWorker.controller) return false;
+          const isSignals = window.location.pathname.startsWith('/riverspace-signals');
+          if (isSignals && !(typeof window.__rsSignalsCanReload === 'function' && window.__rsSignalsCanReload())) return false;
+          updatePendingRef.current = true;
+          activeRegistration.waiting.postMessage({ type: 'RS_PWA_SKIP_WAITING' });
+          return true;
+        };
+        announceOrApplyForOtherApps(registration);
         registration.addEventListener('updatefound', () => {
           const installing = registration.installing;
           if (!installing) return;
           installing.addEventListener('statechange', () => {
-            if (installing.state === 'installed' && navigator.serviceWorker.controller && registration.waiting) {
-              registration.waiting.postMessage({ type: 'RS_PWA_SKIP_WAITING' });
+            if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+              announceOrApplyForOtherApps(registration);
             }
           });
         });
@@ -73,19 +94,21 @@ export default function App({ Component, pageProps }) {
         };
         document.addEventListener('visibilitychange', onVisible);
         router.events.on('routeChangeComplete', reloadWhenSafe);
-        registration.__rsCleanup = () => {
+        registrationCleanup = () => {
           document.removeEventListener('visibilitychange', onVisible);
           router.events.off('routeChangeComplete', reloadWhenSafe);
         };
       }).catch((error) => console.warn('RiverSpend service worker registration failed:', error));
     }
     return () => {
+      disposed = true;
+      registrationCleanup?.();
       window.removeEventListener('beforeinstallprompt', captureInstall);
       window.removeEventListener('riversignals:safe-to-update', onSignalsSafe);
+      if (window.__riverspendApplyPwaUpdate) delete window.__riverspendApplyPwaUpdate;
       if ('serviceWorker' in navigator) navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
     };
   }, [router]);
-
 
 
   return (
