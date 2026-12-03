@@ -6,7 +6,7 @@ Status: implementation foundation / design contract. This document does not clai
 
 RiverVoice is the voice and multimodal interface for the existing RiverSSAI runtime. It is not a second AI brain.
 - RiverVoice: push-to-talk, speech-to-text, text-to-speech, transcript review, and permission prompts.
-- RiverSSAI: model inference and response generation. Reuse the existing Signals gateway and local Ollama runtime; do not create a duplicate model service.
+- RiverSSAI: model inference and response generation. Reuse the existing RiverSpaceSignals gateway and local Ollama runtime; do not create a duplicate model service.
 - RiverCommander: receives typed, policy-checked action proposals and executes only approved capabilities.
 - RiverSpaceSignals: messaging surface and user identity; it does not grant RiverVoice permission to read private conversations automatically.
 
@@ -46,7 +46,7 @@ Permission grants must be scoped by capability, resource, client, and expiry. Re
 
 Expose only models that the configured RiverSSAI runtime reports as available and healthy. A model option contains provider, model ID, locality, capabilities, and readiness state. The server validates every selection against its own allowlist; never accept arbitrary provider URLs or model identifiers from the client.
 
-Initial implementation: the existing local Ollama-backed RiverSSAI Signals runtime. Remote providers are opt-in future adapters, disabled unless configured by an operator. Show the selected provider/model and whether processing is local or remote before sending sensitive content.
+Initial implementation: the existing local Ollama-backed RiverSSAI runtime integrated with RiverSpaceSignals. Remote providers are opt-in future adapters, disabled unless configured by an operator. Show the selected provider/model and whether processing is local or remote before sending sensitive content.
 
 ## Security requirements
 
@@ -100,7 +100,7 @@ The product names below are original RiverSpend working names. They replace Tele
 
 ## RiverPulse channel-feed requirements
 
-- A dedicated Signals destination with two sections: Seguiti and Scopri.
+- A dedicated RiverSpaceSignals destination with two sections: Seguiti and Scopri.
 - Seguiti is chronological and contains only channels the signed-in user follows.
 - Scopri is a separate recommendation feed; recommendations must be labeled and must not be presented as followed content.
 - Feed records require server-side authorization and channel membership checks. Never expose private channel posts to non-members.
