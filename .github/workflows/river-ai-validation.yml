@@ -94,6 +94,9 @@ jobs:
           RIVERDB_PASSWORD=ci-test-password-1234567890
           RIVER_AI_ADMIN_TOKEN=ci-test-admin-token-at-least-32-characters
           RIVER_AI_LOCAL_MODEL=qwen2.5:7b
+          RIVERGIT_ROOT_URL=http://localhost:3001/
+          RIVERCLOUD_ROOT_USER=rivercloud-ci-user
+          RIVERCLOUD_ROOT_PASSWORD=ci-only-minio-password-1234567890
           EOF
           docker compose -f infra/river-ai/docker-compose.yml config --quiet
           bash infra/river-ai/validate-compose.sh
