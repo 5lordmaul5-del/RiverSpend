@@ -6,10 +6,11 @@ const read = (file) => fs.readFileSync(path.join(process.cwd(), file), 'utf8');
 
 test('app catalogue exposes the three RiverSpend financial apps', () => {
   const app = read('pages/app.js');
-  for (const name of ['RiverSSBank', 'RiverSSMoney', 'RiverSSPay']) assert.ok(app.includes("name: '" + name + "'"));
+  for (const name of ['RiverSSBank', 'RiverSSMoney', 'RiverSSPay', 'RiverSpendStyle']) assert.ok(app.includes("name: '" + name + "'"));
   assert.match(app, /href: '\/riverssbank'/);
   assert.match(app, /href: '\/riverssmoney'/);
   assert.match(app, /href: '\/riversspay'/);
+  assert.match(app, /href: '\/riverspendstyle'/);
 });
 
 test('RiverSSBank uses its generated icon and links companion apps', () => {
@@ -38,4 +39,14 @@ test('RSSUniverse finance catalogue includes all three apps', () => {
 test('generated RiverSSBank icon is a valid PNG file signature', () => {
   const icon = fs.readFileSync(path.join(process.cwd(), 'public/icons/riverssbank-app-192.png'));
   assert.equal(icon.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+});
+
+test('RiverSpendStyle page and commerce catalogue are connected', () => {
+  const style = read('pages/riverspendstyle.js');
+  const catalog = JSON.parse(read('config/rssuniverse-catalog.json'));
+  const commerce = catalog.worlds.find((world) => world.id === 'commerce');
+  assert.ok(style.includes('La tua Moda nello Shop'));
+  assert.ok(style.includes('Abbigliamento'));
+  assert.ok(commerce.apps.includes('RiverSpendStyle'));
+  assert.ok(read('public/icons/riverspendstyle.svg').includes('<svg'));
 });
