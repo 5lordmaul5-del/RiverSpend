@@ -12,7 +12,8 @@ const modules = [
   { id: "nato", title: "Alfabeto NATO", tag: "FONETICA", icon: "🔠", art: "from-[#233b2a] via-[#65724b] to-[#151e17]", desc: "Alfabeto fonetico internazionale e pronuncia." },
   { id: "radio", title: "Walkie-talkie", tag: "COMUNICAZIONE", icon: "📻", art: "from-[#17251c] via-[#4c5b43] to-[#101510]", desc: "Push-to-talk per messaggi vocali; radio live da integrare." },
   { id: "crop", title: "Crop Circles · Segnali dallo Spazio", tag: "CODICI COSMICI", icon: "🛸", art: "from-[#10152f] via-[#334b69] to-[#080d18]", desc: "Crea e decodifica messaggi con cerchi e simboli: un linguaggio extraterrestre creativo da inviare in chat." },
-  { id: "alien", title: "Alfabeto Alieno", tag: "LINGUAGGIO GALATTICO", icon: "👽", art: "from-[#10152f] via-[#285b63] to-[#080d18]", desc: "Scrivi e traduci messaggi con 26 glifi originali RiverSpace, dalla A alla Z." }
+  { id: "alien", title: "Alfabeti Galattici", tag: "LINGUAGGI COSMICI", icon: "👽", art: "from-[#10152f] via-[#285b63] to-[#080d18]", desc: "Tre scritture spaziali originali, traduzione A–Z e numeri da 0 a 1000." },
+  { id: "universe", title: "Atlante dell’Universo", tag: "GALASSIE & COSTELLAZIONI", icon: "🌌", art: "from-[#10152f] via-[#3b2864] to-[#080d18]", desc: "Esplora Andromeda, Orione, Sagittario, pianeti, stelle e comete." }
 ];
 
 function CompassRose({ degrees }) {
@@ -37,6 +38,7 @@ export default function SignalsArea51({ open, onClose, onOpenFieldTools, onOpenE
   const [cropMode, setCropMode] = useState("encode");
   const [alienText, setAlienText] = useState("");
   const [alienMode, setAlienMode] = useState("encode");
+  const [alienScript, setAlienScript] = useState("river");
 
   useEffect(() => {
     if (!open) { setSection("home"); setReportStatus(""); }
@@ -72,14 +74,26 @@ export default function SignalsArea51({ open, onClose, onOpenFieldTools, onOpenE
     setReportStatus("Segnalazione preparata solo su questo dispositivo. Non è stata inviata alle autorità né verificata.");
   };
   const openFieldTab = tab => { onClose?.(); onOpenFieldTools?.(tab); };
-  const alienAlphabet = ["⟒","⟟","⟊","⟑","⌖","⌁","⌇","⌑","⌔","⌗","⌘","⌬","⌭","⌮","⌯","⌰","⌳","⌴","⌵","⌶","⌷","⌸","⌹","⌺","⌻","⌼"];
-  const alienToGlyph = Object.fromEntries(alienAlphabet.map((glyph, index) => [String.fromCharCode(65 + index), glyph]));
-  const glyphToAlien = Object.fromEntries(alienAlphabet.map((glyph, index) => [glyph, String.fromCharCode(65 + index)]));
+  const alienScripts = {
+    river: { name: "RiverSpace", glyphs: ["⟆","◡","Ͻ","◜","≋","∿","ʚ","⌒","ı","ʝ","⋔","∽","⋒","∾","◎","ϙ","◉","∽","∪","⋎","⋏","⋔","⋈","⋉","⋊","⊙"] },
+    andromeda: { name: "Andromeda", glyphs: ["ɑ","ɓ","ƈ","ɗ","ɛ","ʄ","ɠ","ɦ","ɩ","ʝ","ƙ","ɭ","ɱ","ɳ","ɵ","ƥ","ɋ","ɾ","ʂ","ŧ","ʋ","ω","ҳ","ყ","ƶ","ʒ"] },
+    orion: { name: "Orione", glyphs: ["△","◒","◓","◔","◇","◈","⊙","⊚","◌","◍","⊗","⊕","⊖","⊘","⊛","⊜","⊝","⊞","⊟","⊠","⊡","⌖","⌑","⌗","⌘","⌬"] }
+  };
+  const alienDigits = ["◯","∩","ϟ","Ɛ","◇","Ϭ","Ͼ","⌁","∞","Ͽ"];
+  const activeScript = alienScripts[alienScript] || alienScripts.river;
+  const alienToGlyph = Object.fromEntries(activeScript.glyphs.map((glyph, index) => [String.fromCharCode(65 + index), glyph]));
+  const glyphToAlien = Object.fromEntries(activeScript.glyphs.map((glyph, index) => [glyph, String.fromCharCode(65 + index)]));
   const encodeAlien = value => Array.from(value.toUpperCase()).map(char => {
     const normalized = char.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
-    return alienToGlyph[normalized] || (normalized === " " ? "　" : normalized);
+    if (alienToGlyph[normalized]) return alienToGlyph[normalized];
+    if (normalized >= "0" && normalized <= "9") return alienDigits[Number(normalized)];
+    return normalized === " " ? "　" : normalized;
   }).join("");
-  const decodeAlien = value => Array.from(value).map(char => glyphToAlien[char] || (char === "　" ? " " : char)).join("");
+  const decodeAlien = value => Array.from(value).map(char => {
+    const letter = glyphToAlien[char];
+    const digit = alienDigits.indexOf(char);
+    return letter || (digit >= 0 ? String(digit) : char === "　" ? " " : char);
+  }).join("");
   const alienResult = alienMode === "encode" ? encodeAlien(alienText) : decodeAlien(alienText);
   const cropEncoded = () => Array.from(new TextEncoder().encode(cropText)).map(byte =>
     Array.from({ length: 8 }, (_, bit) => (byte & (1 << (7 - bit))) ? "●" : "○").join("")
@@ -150,6 +164,7 @@ export default function SignalsArea51({ open, onClose, onOpenFieldTools, onOpenE
         {section === "nbcr" && <div className="space-y-4"><div className="rounded-xl border-2 border-red-500 bg-red-950/40 p-4"><div className="flex items-center gap-3"><span className="text-4xl">☢️</span><div><b className="text-red-200">ATTENZIONE · NBCR</b><p className="text-xs text-red-100/80">Nucleare · Biologico · Chimico · Radiologico</p></div></div><p className="mt-3 text-xs leading-relaxed text-white/80">In caso di pericolo immediato, allontanati dalla zona solo se è sicuro farlo, evita di toccare sostanze o oggetti sospetti, segui le autorità e chiama il 112. Non avvicinarti per fotografare o verificare.</p></div><form onSubmit={submitReport} className="rounded-xl border border-amber-300/30 bg-[#101810] p-4"><label className="block text-xs font-bold text-amber-200">Tipo di segnalazione</label><select value={reportType} onChange={e=>setReportType(e.target.value)} className="mt-2 w-full rounded-lg bg-[#263b2a] p-3 text-sm text-white"><option>Sospetto evento NBCR</option><option>Odore o nube sospetta</option><option>Oggetto o materiale sospetto</option><option>Avviso ricevuto da autorità</option></select><label className="mt-3 block text-xs font-bold text-amber-200">Descrizione (senza avvicinarti)</label><textarea value={reportText} onChange={e=>setReportText(e.target.value)} rows={3} className="mt-2 w-full rounded-lg bg-[#263b2a] p-3 text-sm text-white" placeholder="Descrivi soltanto ciò che hai osservato da una posizione sicura."/><label className="mt-3 flex items-start gap-2 text-xs text-emerald-50/80"><input type="checkbox" checked={alarmConfirmed} onChange={e=>setAlarmConfirmed(e.target.checked)} className="mt-0.5"/> Ho capito che questa segnalazione non è un allarme ufficiale e non sostituisce il 112.</label><button disabled={!alarmConfirmed || !reportText.trim()} className="mt-4 rounded-lg bg-red-700 px-4 py-3 text-sm font-black text-white disabled:opacity-40">Prepara segnalazione</button>{reportStatus && <p role="status" className="mt-3 rounded-lg bg-amber-100 p-3 text-xs text-amber-950">{reportStatus}</p>}</form></div>}
         {section === "alien" && <div className="space-y-4 rounded-2xl border border-cyan-300/30 bg-[#10152f] p-4">
           <div className="text-center"><div className="text-6xl">👽</div><h4 className="mt-2 text-lg font-black text-cyan-200">RIVERSPACE · ALIEN SCRIPT</h4><p className="mt-2 text-xs leading-relaxed text-cyan-50/75">Un alfabeto originale di 26 simboli: ogni glifo corrisponde a una lettera dalla A alla Z. Puoi scrivere, tradurre e inviare messaggi galattici.</p></div>
+          <div className="grid grid-cols-3 gap-2">{Object.entries(alienScripts).map(([key,script])=><button key={key} type="button" onClick={()=>setAlienScript(key)} className={"rounded-full px-2 py-2 text-[11px] font-bold "+(alienScript===key?"bg-cyan-200 text-slate-950":"bg-white/10 text-white")}>{script.name}</button>)}</div>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setAlienMode("encode")} className={"rounded-full px-3 py-2 text-xs font-bold " + (alienMode === "encode" ? "bg-cyan-200 text-slate-950" : "bg-white/10 text-white")}>Italiano → Alieno</button>
             <button type="button" onClick={() => setAlienMode("decode")} className={"rounded-full px-3 py-2 text-xs font-bold " + (alienMode === "decode" ? "bg-cyan-200 text-slate-950" : "bg-white/10 text-white")}>Alieno → Italiano</button>
@@ -161,8 +176,23 @@ export default function SignalsArea51({ open, onClose, onOpenFieldTools, onOpenE
             {alienMode === "encode" && alienResult && <button type="button" onClick={() => onPrepareMessage?.(alienResult)} className="mt-3 w-full rounded-xl bg-cyan-200 px-4 py-3 text-sm font-black text-slate-950">📡 Prepara messaggio alieno nella chat</button>}
             {alienMode === "decode" && alienText && <p className="mt-2 text-xs text-cyan-100/60">Le lettere non riconosciute e la punteggiatura vengono lasciate invariate.</p>}
           </div>
-          <div className="rounded-xl border border-cyan-200/20 bg-black/20 p-3"><div className="mb-3 text-[10px] font-black tracking-widest text-cyan-200">DIZIONARIO · 26 GLIFI</div><div className="grid grid-cols-4 gap-2 sm:grid-cols-7">{alienAlphabet.map((glyph,index)=><div key={glyph} className="rounded-lg border border-cyan-200/15 bg-[#10152f] p-2 text-center"><div className="text-[10px] text-cyan-100/60">{String.fromCharCode(65+index)}</div><div className="text-2xl text-cyan-100">{glyph}</div></div>)}</div></div>
-          <p className="text-[10px] leading-relaxed text-cyan-100/60">È una scrittura simbolica inventata per RiverSpaceSignals, ispirata all'estetica fantascientifica ma con glifi originali. Non è una cifratura di sicurezza: per la segretezza usa ENIGMA.</p>
+          <div className="rounded-xl border border-cyan-200/20 bg-black/20 p-3"><div className="mb-3 text-[10px] font-black tracking-widest text-cyan-200">DIZIONARIO · {activeScript.name.toUpperCase()} · 26 LETTERE + 10 CIFRE</div><div className="grid grid-cols-4 gap-2 sm:grid-cols-7">{activeScript.glyphs.map((glyph,index)=><div key={glyph} className="rounded-lg border border-cyan-200/15 bg-[#10152f] p-2 text-center"><div className="text-[10px] text-cyan-100/60">{String.fromCharCode(65+index)}</div><div className="text-2xl text-cyan-100">{glyph}</div></div>)}</div></div>
+          <div className="rounded-xl border border-cyan-200/20 bg-black/20 p-3"><div className="mb-2 text-[10px] font-black tracking-widest text-cyan-200">NUMERI GALATTICI · 0–9</div><div className="grid grid-cols-5 gap-2">{alienDigits.map((glyph,index)=><div key={glyph} className="rounded-lg bg-[#10152f] p-2 text-center"><div className="text-[10px] text-cyan-100/60">{index}</div><div className="text-2xl text-cyan-100">{glyph}</div></div>)}</div><p className="mt-2 text-[10px] text-cyan-100/60">Da 1 a 1000: combina i glifi delle cifre in ordine decimale.</p></div>
+          <p className="text-[10px] leading-relaxed text-cyan-100/60">Tre alfabeti simbolici originali RiverSpace. Non sono una cifratura di sicurezza: per la segretezza usa ENIGMA.</p>
+        </div>}
+        {section === "universe" && <div className="space-y-4">
+          <div className="rounded-2xl border border-violet-300/30 bg-[radial-gradient(ellipse_at_70%_35%,#604b9a_0%,#17234c_38%,#070d20_78%)] p-5"><div className="text-5xl">🌌</div><h4 className="mt-2 text-xl font-black text-violet-100">ATLANTE RIVERSPACE</h4><p className="mt-2 text-xs leading-relaxed text-violet-100/75">Una guida esplorativa a galassie, costellazioni e corpi celesti. Le descrizioni sono divulgative; l'oroscopo è solo intrattenimento.</p></div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {[
+              ["🌠","Galassia di Andromeda","La grande galassia a spirale vicina alla Via Lattea."],
+              ["✨","Costellazione di Orione","Riconoscibile dalla cintura di tre stelle e dalle stelle brillanti."],
+              ["♐","Sagittario","Costellazione zodiacale nella direzione del centro galattico."],
+              ["🪐","Pianeti","Mondi rocciosi e giganti gassosi del Sistema Solare."],
+              ["☄️","Comete","Corpi ghiacciati che possono sviluppare chioma e coda vicino al Sole."],
+              ["⭐","Stelle","Sfere di plasma che producono energia attraverso la fusione nucleare."]
+            ].map(([icon,title,desc])=><div key={title} className="rounded-xl border border-violet-200/20 bg-[#0b1429] p-4"><div className="text-3xl">{icon}</div><div className="mt-2 font-bold text-violet-100">{title}</div><p className="mt-1 text-xs leading-relaxed text-violet-100/65">{desc}</p></div>)}
+          </div>
+          <div className="rounded-xl border border-amber-200/20 bg-[#17182b] p-4"><div className="font-bold text-amber-200">🔮 Oroscopo stellare</div><p className="mt-2 text-xs text-amber-100/70">Sezione ludica da completare con contenuti giornalieri. Non offre previsioni scientifiche.</p></div>
         </div>}
         {section === "crop" && <div className="space-y-4 rounded-2xl border border-sky-300/30 bg-[#10152f] p-4">
           <div className="text-center"><div className="text-6xl">🛸</div><h4 className="mt-2 text-lg font-black text-sky-200">CROP CIRCLES · ALIEN MESSAGE SYSTEM</h4><p className="mt-2 text-xs leading-relaxed text-sky-50/75">Scrivi un messaggio: RiverSpaceSignals crea un mandala geometrico originale. I punti e gli anelli codificano il testo; il codice allegato consente al destinatario di decodificarlo. È un linguaggio creativo, non una ricezione aliena verificata.</p></div>
