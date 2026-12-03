@@ -5,7 +5,7 @@ const ALPHABET = {
   I:'⟑', J:'⟇', K:'⌁', L:'⋉', M:'⟟̇', N:'⟒̇', O:'⊙', P:'⟠',
   Q:'⌬', R:'⟟̄', S:'⋊', T:'⟊̄', U:'⋎', V:'⩙', W:'⋏', X:'⨳',
   Y:'⟔', Z:'⟕', '0':'◉', '1':'⊙', '2':'⊛', '3':'⌾', '4':'⌽',
-  '5':'⦿', '6':'⦾', '7':'⧖', '8':'⧗', '9':'⧘', ' ':' / '
+  '5':'⦿', '6':'⦾', '7':'⧖', '8':'⧗', '9':'⧘', ' ':'/'
 };
 const REVERSE = Object.fromEntries(Object.entries(ALPHABET).filter(([k]) => k !== ' ').map(([k,v]) => [v,k]));
 const WORLDS = [
@@ -29,7 +29,7 @@ export default function SignalsUniverse({ open, onClose, onRequirePremium }) {
   const [mode, setMode] = useState('encode');
   const output = useMemo(() => {
     const normalized = source.toUpperCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
-    if (mode === 'encode') return Array.from(normalized).map(char => ALPHABET[char] ?? char).join('');
+    if (mode === 'encode') return Array.from(normalized).map(char => ALPHABET[char] ?? char).join(' ');
     return normalized.split(' ').map(token => REVERSE[token] ?? (token === '/' ? ' ' : token)).join('');
   }, [source, mode]);
 
