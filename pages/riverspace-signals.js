@@ -1855,9 +1855,16 @@ export default function RiverSpaceSignals() {
           {active ? <>
             <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
               <button onClick={() => setActive('')} className="rounded-lg px-2 py-1 text-xl md:hidden" aria-label="Torna ai contatti">‹</button>
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-teal-100">👤</span>
-              <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="text-xs text-emerald-600">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : 'Conversazione privata'}</div></div>
-              <div className="ml-auto flex shrink-0 items-center gap-1.5">
+              <div className="relative shrink-0">
+                <button type="button" onClick={() => setAvatarZoom({ url: otherProfile?.avatar_url || '', label: otherProfile?.display_name || 'Contatto' })} className="grid h-14 w-14 place-items-center overflow-hidden rounded-full border-2 border-teal-300 bg-teal-50 text-2xl shadow-sm" aria-label="Ingrandisci foto profilo del contatto">{otherProfile?.avatar_url ? <img src={otherProfile.avatar_url} alt="" className="h-full w-full object-cover" /> : '👤'}</button>
+                <label className="absolute -bottom-1 -right-1 grid h-6 w-6 cursor-pointer place-items-center rounded-full border-2 border-white bg-[#087e8b] text-xs text-white" title="Carica la tua foto profilo">{avatarBusy ? '…' : '＋'}<input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={avatarBusy} onChange={e => { uploadProfileAvatar(e.target.files?.[0]); e.target.value = ''; }} /></label>
+              </div>
+              <button type="button" onClick={() => setAvatarZoom({ url: myAvatarUrl, label: 'La tua foto' })} className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full border border-slate-300 bg-slate-100 text-lg" aria-label="Ingrandisci la tua foto profilo">{myAvatarUrl ? <img src={myAvatarUrl} alt="" className="h-full w-full object-cover" /> : '🙂'}</button>
+              <div className="min-w-0"><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="text-xs text-emerald-600">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : 'Conversazione privata'}</div></div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <select aria-label="Colore del tuo raggio luminoso" value={beamColor} onChange={e => saveBeamColor(e.target.value)} className="h-8 max-w-9 rounded-lg border border-slate-200 bg-white text-xs" title="Colore River Signals Beam">
+                  <option value="#36cfff">🔵</option><option value="#ff4b62">🔴</option><option value="#a879ff">🟣</option><option value="#43d17a">🟢</option><option value="#f2bd4b">🟡</option><option value="#35d6c8">🩵</option>
+                </select>
                 <div className="relative">
                   <button type="button" onClick={() => setCallOptionsOpen(v => !v)} disabled={Boolean(callInfo || incomingCall)} aria-label="Chiama" title="Chiama" className="grid h-9 w-9 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800 disabled:opacity-40">📞</button>
                   {callOptionsOpen && <div className="absolute right-0 top-11 z-40 w-52 rounded-2xl border border-slate-200 bg-white p-2 text-sm text-slate-800 shadow-xl">
