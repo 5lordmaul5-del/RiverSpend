@@ -13,7 +13,7 @@ async function notifyUsers(admin, userIds, payload, eventKind, eventId) {
   const uniqueIds = [...new Set(userIds.filter(Boolean))];
   if (!uniqueIds.length) return { sent: 0, removed: 0 };
   const { data: rows, error } = await admin.from('rs_signals_push_subscriptions')
-    .select('id,endpoint,p256dh,auth').in('user_id', uniqueIds);
+    .select('id,user_id,endpoint,p256dh,auth').in('user_id', uniqueIds);
   if (error) throw error;
   let sent = 0, removed = 0;
   await Promise.all((rows || []).map(async row => {
