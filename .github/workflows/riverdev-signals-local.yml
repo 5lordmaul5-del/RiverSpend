@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: riverdev-signals-local-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   local-database-and-signals:
@@ -41,7 +41,18 @@ jobs:
           docker version
 
       - name: Start isolated local Supabase
-        run: supabase start -x studio,vector,logflare,imgproxy,postgres-meta,supavisor,edge-runtime
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if supabase start -x studio,vector,logflare,imgproxy,postgres-meta,supavisor,edge-runtime; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              echo "Supabase local startup failed after 5 attempts."
+              exit 1
+            fi
+            echo "Supabase image registry unavailable; retrying startup (attempt $((attempt + 1))/5)."
+            sleep 25
+          done
 
       - name: Apply every repository migration to local database
         run: supabase db reset
