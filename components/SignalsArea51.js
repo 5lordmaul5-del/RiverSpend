@@ -34,7 +34,6 @@ export default function SignalsArea51({ open, onClose, onOpenFieldTools, onOpenE
   const [alarmConfirmed, setAlarmConfirmed] = useState(false);
   const [cropText, setCropText] = useState("");
   const [cropMode, setCropMode] = useState("encode");
-  const [cropError, setCropError] = useState("");
 
   useEffect(() => {
     if (!open) { setSection("home"); setReportStatus(""); }
@@ -74,7 +73,7 @@ export default function SignalsArea51({ open, onClose, onOpenFieldTools, onOpenE
     Array.from({ length: 8 }, (_, bit) => (byte & (1 << (7 - bit))) ? "●" : "○").join("")
   ).join(" ◉ ");
   const cropDecoded = () => {
-    const payload = cropText.replace(/^\\s*⟡CROP1⟡\\s*/i, "").trim();
+    const payload = cropText.replace(/^\s*⟡CROP1⟡\s*/i, "").trim();
     if (!payload) throw new Error("Inserisci prima un codice Crop Circles.");
     const chunks = payload.split(/\\s*◉\\s*/);
     if (chunks.some(chunk => !/^[○●]{8}$/.test(chunk))) throw new Error("Codice non valido: ogni cerchio deve contenere 8 simboli ○ o ●.");
@@ -82,7 +81,7 @@ export default function SignalsArea51({ open, onClose, onOpenFieldTools, onOpenE
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   };
   const cropResult = (() => {
-    try { return cropMode === "encode" ? "⟡CROP1⟡\\n" + cropEncoded() : cropDecoded(); }
+    try { return cropMode === "encode" ? "⟡CROP1⟡\n" + cropEncoded() : cropDecoded(); }
     catch (error) { return ""; }
   })();
 
@@ -123,7 +122,7 @@ export default function SignalsArea51({ open, onClose, onOpenFieldTools, onOpenE
             <button type="button" onClick={() => setCropMode("encode")} className={"rounded-full px-4 py-2 text-xs font-bold " + (cropMode === "encode" ? "bg-sky-200 text-slate-950" : "bg-white/10 text-white")}>Testo → Crop Circles</button>
             <button type="button" onClick={() => setCropMode("decode")} className={"rounded-full px-4 py-2 text-xs font-bold " + (cropMode === "decode" ? "bg-sky-200 text-slate-950" : "bg-white/10 text-white")}>Crop Circles → Testo</button>
           </div>
-          <textarea value={cropText} onChange={e => { setCropText(e.target.value); setCropError(""); }} rows={4} maxLength={1200} placeholder={cropMode === "encode" ? "Scrivi il messaggio da trasformare…" : "Incolla ⟡CROP1⟡ e la sequenza di cerchi…"} className="w-full rounded-xl border border-sky-200/30 bg-[#080d18] p-3 font-mono text-sm text-white placeholder:text-sky-100/40" />
+          <textarea value={cropText} onChange={e => setCropText(e.target.value)} rows={4} maxLength={1200} placeholder={cropMode === "encode" ? "Scrivi il messaggio da trasformare…" : "Incolla ⟡CROP1⟡ e la sequenza di cerchi…"} className="w-full rounded-xl border border-sky-200/30 bg-[#080d18] p-3 font-mono text-sm text-white placeholder:text-sky-100/40" />
           <div className="rounded-xl border border-sky-200/20 bg-black/30 p-3">
             <div className="text-[10px] font-black tracking-widest text-sky-200">SEGNALE GENERATO</div>
             <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all font-mono text-sm leading-7 text-white">{cropResult || "Il segnale apparirà qui."}</pre>
