@@ -16,3 +16,14 @@ create index if not exists rs_signals_push_subscriptions_user_idx
 alter table public.rs_signals_push_subscriptions enable row level security;
 revoke all on public.rs_signals_push_subscriptions from anon, authenticated;
 -- Access is server-only through the Supabase service role. No browser policy is granted.
+
+-- Idempotency receipts prevent a caller from replaying the same push event.
+create table if not exists public.rs_signals_push_dispatches (
+  event_kind text not null check (event_kind in ('message','call')),
+  event_id uuid not null,
+  recipient_id uuid not null references auth.users(id) on delete cascade,
+  sent_at timestamptz not null default now(),
+  primary key (event_kind, event_id, recipient_id)
+);
+alter table public.rs_signals_push_dispatches enable row level security;
+revoke all on public.rs_signals_push_dispatches from anon, authenticated;
