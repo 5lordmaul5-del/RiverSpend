@@ -75,6 +75,25 @@ function supervisorRequest(input) {
 function deriveWorkerActorRef(issuer,subject,secret) {
  return createHmac("sha256",secret).update("rivercloud-actor-v1\0").update(issuer).update("\0").update(subject).digest("hex");
 }
+function snapshotWorkerGroups(input) {
+ try {
+  if(!Array.isArray(input)||Object.getPrototypeOf(input)!==Array.prototype||
+     Object.getOwnPropertySymbols(input).length||input.length<1||input.length>20)return null;
+  const keys=Reflect.ownKeys(input);
+  if(keys.length!==input.length+1||!keys.includes("length"))return null;
+  const groups=[];
+  for(let i=0;i<input.length;i++){
+   const descriptor=Object.getOwnPropertyDescriptor(input,String(i));
+   if(!descriptor||!descriptor.enumerable||!Object.hasOwn(descriptor,"value"))return null;
+   const group=descriptor.value;
+   if(typeof group!=="string"||!group.trim()||group.length>128||/[\\r\\n\\0,]/.test(group))return null;
+   groups.push(group);
+  }
+  if(new Set(groups).size!==groups.length)return null;
+  return Object.freeze(groups);
+ }catch{return null;}
+}
+
 export function createOidcWorkerIdentityVerifier(config={}) {
  const required=["issuer","audience","actorPseudonymSecret","workerGroups"];
  const optional=["groupsClaim","fetchImpl","now"];
@@ -96,17 +115,15 @@ export function createOidcWorkerIdentityVerifier(config={}) {
    }
   }
  } catch { options=null; }
+ const workerGroups=options?snapshotWorkerGroups(options.workerGroups):null;
  if(!options||typeof options.issuer!=="string"||typeof options.audience!=="string"||
     typeof options.actorPseudonymSecret!=="string"||options.actorPseudonymSecret.length<32||
-    options.actorPseudonymSecret.startsWith("CHANGE_ME")||
-    !Array.isArray(options.workerGroups)||options.workerGroups.length<1||options.workerGroups.length>20||
-    options.workerGroups.some(group=>typeof group!=="string"||!group.trim()||group.length>128||/[\r\n\0,]/.test(group))||
-    new Set(options.workerGroups).size!==options.workerGroups.length||
+    options.actorPseudonymSecret.startsWith("CHANGE_ME")||!workerGroups||
     (options.groupsClaim!==undefined&&(typeof options.groupsClaim!=="string"||!/^[A-Za-z0-9_]{1,64}$/.test(options.groupsClaim)))) {
   throw new Error("worker_oidc_config_invalid");
  }
  const groupsClaim=options.groupsClaim??"groups";
- const allowedGroups=new Set(options.workerGroups);
+ const allowedGroups=new Set(workerGroups);
  const verifyToken=createOidcTokenVerifier({
   issuer:options.issuer,audience:options.audience,
   ...(options.fetchImpl?{fetchImpl:options.fetchImpl}:{}),
