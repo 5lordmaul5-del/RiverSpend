@@ -32,6 +32,32 @@ bash infra/river-ai/status.sh
 
 Al primo avvio viene creato `infra/river-ai/.env` con credenziali casuali. Non condividerlo e non inserirlo in Git. L'API è pubblicata solo su `127.0.0.1:8787`; RiverGit usa `127.0.0.1:3001`/`2222`, MinIO `127.0.0.1:9000`/`9001`; Ollama non espone porte sull'host.
 
+## RiverSSAI Rescue Network (local-first)
+
+RiverSSAI always attempts its own Ollama model first. Only if local inference fails does the rescue router try configured providers in the order set by `RIVER_AI_RESCUE_ORDER`. The current adapters include Groq, Anthropic Messages API, OpenAI, Gemini's OpenAI-compatible endpoint, and a configurable OpenAI-compatible endpoint for hosted Meta models.
+
+External providers are **disabled by default**, even if keys and model names are present. `RIVER_AI_RESCUE_ENABLED=false` is the default. Only set it to `true` after explicitly choosing to permit external API calls and possible charges. Empty API keys/model names also mean that provider is skipped; no credentials are generated, requested, or stored by the application. Add keys only to the private `.env` file (never commit it). Provider calls require Internet access, use bounded timeouts, and may incur charges under the provider's own account. Set spending limits at each provider before enabling it. Model/provider changes do not replace RiverSSAI memory, agent registry, or RiverCommander.
+
+Example configuration (fill only providers you actually have enabled):
+
+```dotenv
+RIVER_AI_RESCUE_ENABLED=false
+RIVER_AI_RESCUE_ORDER=groq,anthropic,openai,gemini,meta
+RIVER_AI_GROQ_API_KEY=
+RIVER_AI_GROQ_MODEL=
+RIVER_AI_ANTHROPIC_API_KEY=
+RIVER_AI_ANTHROPIC_MODEL=
+RIVER_AI_OPENAI_API_KEY=
+RIVER_AI_OPENAI_MODEL=
+RIVER_AI_GEMINI_API_KEY=
+RIVER_AI_GEMINI_MODEL=
+RIVER_AI_META_API_KEY=
+RIVER_AI_META_MODEL=
+RIVER_AI_META_URL=
+```
+
+The `meta` adapter requires an explicit `RIVER_AI_META_URL`, model ID and API key for an OpenAI-compatible endpoint. No Meta endpoint is assumed or contacted by default. This is a hosted API, not a local copy of Meta model weights. If all providers fail, RiverSSAI returns a controlled error and the worker records the job failure for its existing retry policy. This is not an Internet-independent failover: external providers cannot help during a complete network outage. Local Ollama remains the offline path.
+
 ## Backup cifrato
 
 Installa age (Ubuntu/Debian: `sudo apt-get install age`), poi crea una coppia di chiavi:

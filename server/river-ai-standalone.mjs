@@ -5,6 +5,7 @@ import path from "node:path";
 import pg from "pg";
 import { AGENTS_REGISTRY, AGENT_SQUADS, getAgentPrompt } from "../lib/riverSSAI/agentsRegistry.mjs";
 import { selectTeam } from "../lib/riverSSAI/router.mjs";
+import { callWithRescue, hasConfiguredRescueProvider } from "./river-ai-rescue-network.mjs";
 
 const { Pool } = pg;
 const PORT = Number(process.env.PORT || 8787);
@@ -103,21 +104,15 @@ async function readBody(req) {
   return parsed;
 }
 async function callLocalModel(messages, maxTokens = 900) {
-  const response = await fetch(MODEL_URL, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ model: MODEL, messages, temperature: 0.25, max_tokens: maxTokens }),
-    signal: AbortSignal.timeout(90000)
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error("LOCAL_MODEL_ERROR");
-    error.status = response.status;
-    throw error;
+  try {
+    const result = await callWithRescue({ localUrl: MODEL_URL, localModel: MODEL, messages, maxTokens });
+    return { answer: result.content, provider: result.provider, model: result.model, fallbackUsed: result.fallbackUsed };
+  } catch (error) {
+    const wrapped = new Error(error?.cause?.name === "TimeoutError" ? "LOCAL_MODEL_ERROR" : "LOCAL_MODEL_ERROR");
+    wrapped.status = error?.cause?.status || null;
+    wrapped.rescueFailures = error.rescueFailures || [];
+    throw wrapped;
   }
-  const answer = result?.choices?.[0]?.message?.content;
-  if (typeof answer !== "string" || !answer.trim()) throw new Error("EMPTY_MODEL_RESPONSE");
-  return answer.trim();
 }
 async function runWithLimit(items, limit, worker) {
   const results = new Array(items.length);
@@ -189,14 +184,16 @@ const server = http.createServer(async (req, res) => {
     } catch {
       modelStatus = "unreachable";
     }
-    const ready = database === "connected" && modelStatus === "available";
+    const rescueConfigured = hasConfiguredRescueProvider();
+    const ready = database === "connected" && (modelStatus === "available" || rescueConfigured);
     return send(res, ready ? 200 : 503, {
       ok: ready,
       service: "RiverSSAI Independent Core",
       database,
-      provider: "ollama",
+      provider: modelStatus === "available" ? "ollama" : (rescueConfigured ? "rescue-configured" : "ollama"),
       model: MODEL,
       modelStatus,
+      rescueProvidersConfigured: rescueConfigured,
       status: ready ? "ready" : "not-ready"
     });
   }
@@ -404,15 +401,18 @@ const server = http.createServer(async (req, res) => {
 
     let answer;
     let agentsUsed;
+    const inferenceResults = [];
     if (isTeam) {
       const team = selectTeam(Number(body.teamSize || 4), latestPrompt)
         .filter((key) => key !== "general_assistant")
         .slice(0, MAX_TEAM_SPECIALISTS);
       if (!team.length) {
-        answer = await callLocalModel([
+        const result = await callLocalModel([
           { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext + "\nRUOLO: " + getAgentPrompt("nova") },
           ...safe
         ], 1100);
+        inferenceResults.push(result);
+        answer = result.answer;
         agentsUsed = ["nova"];
       } else {
         const reports = await runWithLimit(team, MAX_PARALLEL, async (specialist) => {
@@ -420,34 +420,43 @@ const server = http.createServer(async (req, res) => {
             { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext + "\nRUOLO SPECIALISTA: " + getAgentPrompt(specialist) + "\nFornisci un contributo breve: analisi, un rischio e una verifica." },
             { role: "user", content: latestPrompt }
           ], 280);
-          return { specialist, report };
+          inferenceResults.push(report);
+          return { specialist, report: report.answer };
         });
-        answer = await callLocalModel([
+        const coordinator = await callLocalModel([
           { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext + "\nSei NOVA, coordinatrice. Integra i contributi, segnala divergenze e restituisci decisione, piano, rischi e verifiche." },
           { role: "user", content: "RICHIESTA:\n" + latestPrompt + "\n\nCONTRIBUTI SPECIALISTI:\n" + reports.map((item) => item.specialist + ":\n" + item.report).join("\n\n") }
         ], 1200);
+        inferenceResults.push(coordinator);
+        answer = coordinator.answer;
         agentsUsed = ["nova", ...team];
       }
     } else {
-      answer = await callLocalModel([
+      const result = await callLocalModel([
         { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext + "\nRUOLO ATTIVO: " + getAgentPrompt(requestedAgent) },
         ...safe
       ], 1200);
+      inferenceResults.push(result);
+      answer = result.answer;
       agentsUsed = [requestedAgent];
     }
+    const providersUsed = [...new Set(inferenceResults.map((item) => item.provider))];
+    const modelsUsed = [...new Set(inferenceResults.map((item) => item.model))];
 
     // Conversation history is not permanent memory; durable memories use /v1/memories explicitly.
     await pool.query(
       "INSERT INTO river_ai_audit(action,status,details) VALUES($1,$2,$3)",
-      ["chat", "success", { model: MODEL, agentsUsed }]
+      ["chat", "success", { providersUsed, modelsUsed, agentsUsed }]
     ).catch((auditError) => {
       // Inference has already completed; audit failure must not turn a valid answer into a failed request.
       console.error("Chat success audit could not be persisted:", auditError.message);
     });
     return send(res, 200, {
       answer,
-      provider: "local",
-      model: MODEL,
+      provider: providersUsed.length === 1 ? providersUsed[0] : "mixed",
+      providersUsed,
+      modelsUsed,
+      fallbackUsed: inferenceResults.some((item) => item.fallbackUsed),
       agent: isTeam ? "team" : requestedAgent,
       agentsUsed,
       teamSize: isTeam ? Math.max(0, agentsUsed.length - 1) : 1,

@@ -1,0 +1,27 @@
+name: RiverSSAI Rescue Network Tests
+
+on:
+  pull_request:
+    paths:
+      - "server/river-ai-rescue-network.mjs"
+      - "server/river-ai-standalone.mjs"
+      - "server/river-ai-worker.mjs"
+      - "tests/river-ai-rescue-network.test.mjs"
+      - ".github/workflows/river-ai-rescue-network.yml"
+  push:
+    branches:
+      - "feat/riverssai-rescue-network-2026-12-02"
+
+permissions:
+  contents: read
+
+jobs:
+  rescue-network:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run local-first and provider failover tests
+        run: node --test tests/river-ai-rescue-network.test.mjs
