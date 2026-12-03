@@ -18,7 +18,7 @@ async function notifyUsers(admin, userIds, payload, eventKind, eventId) {
   let sent = 0, removed = 0;
   await Promise.all((rows || []).map(async row => {
     const { error: claimError } = await admin.from('rs_signals_push_dispatches').insert({
-      event_kind: eventKind, event_id: eventId, recipient_id: row.user_id
+      event_kind: eventKind, event_id: eventId, subscription_id: row.id
     });
     if (claimError?.code === '23505') return;
     if (claimError) { console.warn('Signals push dedupe claim failed:', claimError.message); return; }
@@ -34,7 +34,7 @@ async function notifyUsers(admin, userIds, payload, eventKind, eventId) {
         if (!deleteError) removed++;
       } else {
         await admin.from('rs_signals_push_dispatches').delete()
-          .eq('event_kind', eventKind).eq('event_id', eventId).eq('recipient_id', row.user_id);
+          .eq('event_kind', eventKind).eq('event_id', eventId).eq('subscription_id', row.id);
         console.warn('Signals Web Push delivery failed:', error?.statusCode || error?.message || error);
       }
     }
