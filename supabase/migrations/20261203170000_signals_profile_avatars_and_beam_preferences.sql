@@ -31,7 +31,8 @@ on conflict (id) do update set public = false, file_size_limit = 5242880,
   allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "Signals avatar authenticated read" on storage.objects;
-create policy "Signals avatar public read" on storage.objects
+drop policy if exists "Signals avatar public read" on storage.objects;
+create policy "Signals avatar authenticated read" on storage.objects
   for select to authenticated using (bucket_id = 'signals-profile-avatars');
 
 drop policy if exists "Signals avatar owner upload" on storage.objects;
