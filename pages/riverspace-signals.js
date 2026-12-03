@@ -46,6 +46,8 @@ export default function RiverSpaceSignals() {
   const [mediaUrls, setMediaUrls] = useState({});
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState('');
+  const [dictationActive, setDictationActive] = useState(false);
+  const [dictationPreview, setDictationPreview] = useState('');
   const [moneyAction, setMoneyAction] = useState('');
   const [moneyAmount, setMoneyAmount] = useState('');
   const [moneyReason, setMoneyReason] = useState('');
@@ -81,6 +83,8 @@ export default function RiverSpaceSignals() {
   const [upgradeMessage, setUpgradeMessage] = useState('');
   const upgradeReturnHandledRef = useRef('');
   const recorderRef = useRef(null);
+  const speechRecognitionRef = useRef(null);
+  const dictationBaseDraftRef = useRef('');
   const messagesEndRef = useRef(null);
   const mediaUrlsRef = useRef({});
   const [incomingCall, setIncomingCall] = useState(null);
@@ -1411,6 +1415,53 @@ export default function RiverSpaceSignals() {
     await Promise.all([loadMessages(active), loadConversations(user.id)]);
   }
 
+  function startRiverTypeDictation() {
+    const SpeechRecognition = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+    if (!SpeechRecognition) { setError('Dettatura non disponibile in questo browser. Puoi usare la tastiera vocale del dispositivo.'); return; }
+    if (dictationActive || recording || busy) return;
+    try {
+      const recognition = new SpeechRecognition();
+      speechRecognitionRef.current = recognition;
+      dictationBaseDraftRef.current = draft.trim();
+      setDictationPreview(''); setError('');
+      recognition.lang = (typeof navigator !== 'undefined' && navigator.language) || 'it-IT';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.onresult = event => {
+        let finalText = '', interimText = '';
+        for (let i = 0; i < event.results.length; i++) {
+          const part = event.results[i][0]?.transcript || '';
+          if (event.results[i].isFinal) finalText += part;
+          else interimText += part;
+        }
+        setDictationPreview(interimText.trim());
+        if (finalText.trim()) {
+          setDraft([dictationBaseDraftRef.current, finalText.trim()].filter(Boolean).join(' '));
+          dictationBaseDraftRef.current = [dictationBaseDraftRef.current, finalText.trim()].filter(Boolean).join(' ');
+        }
+      };
+      recognition.onerror = event => {
+        if (event.error !== 'aborted' && event.error !== 'no-speech') setError('RiverType: riconoscimento vocale non riuscito (' + event.error + ').');
+        setDictationActive(false); setDictationPreview(''); speechRecognitionRef.current = null;
+      };
+      recognition.onend = () => { setDictationActive(false); setDictationPreview(''); speechRecognitionRef.current = null; };
+      recognition.start(); setDictationActive(true);
+    } catch (e) { speechRecognitionRef.current = null; setDictationActive(false); setError('RiverType non è riuscito ad avviare la dettatura. Controlla il permesso microfono.'); }
+  }
+  function stopRiverTypeDictation(cancel = false) {
+    const recognition = speechRecognitionRef.current;
+    if (!recognition) return;
+    if (cancel) {
+      recognition.onresult = null;
+      setDraft(dictationBaseDraftRef.current);
+      setDictationPreview('');
+      try { recognition.abort(); } catch {}
+      speechRecognitionRef.current = null; setDictationActive(false);
+      return;
+    }
+    try { recognition.stop(); } catch { setDictationActive(false); }
+  }
+
   async function startMediaRecording(kind) {
     if (kind === 'audio' && !requireLifetimeUnlock('Messaggi vocali')) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setError('Registrazione non supportata da questo browser.'); return; }
@@ -1767,7 +1818,8 @@ export default function RiverSpaceSignals() {
                 </div>
               </div>)}
             </div>
-            <form onSubmit={sendMessage} className="relative flex items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
+            {dictationActive && <div className="mb-2 rounded-lg bg-teal-50 px-3 py-2 text-xs text-teal-900" role="status">RiverType in ascolto · motore vocale del browser/dispositivo. Verifica le impostazioni del sistema per sapere se l'elaborazione è locale. {dictationPreview && <span className="block opacity-75">Anteprima: {dictationPreview}</span>}</div>}
+              <form onSubmit={sendMessage} className="relative flex items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
               <button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
               {attachMenuOpen && <div className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
                 <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">🖼️ <span>Foto e video<input type="file" accept="image/*,video/*" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
@@ -1784,6 +1836,7 @@ export default function RiverSpaceSignals() {
               {emojiOpen && <div className="absolute bottom-16 left-3 z-10 grid max-h-64 grid-cols-5 gap-1 overflow-y-auto rounded-2xl border bg-white p-3 shadow-xl">{['😀','😃','😄','😁','😆','😅','😂','🤣','🥹','😊','😇','🙂','😉','😍','🥰','😘','😋','😎','🤩','🥳','🤗','🤔','🙄','😴','😭','😡','🤯','😱','😌','🤝','🙏','👏','👍','👎','👌','✌️','🤞','💪','👋','❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','💕','💞','💖','💘','💝','🔥','✨','⭐','🌟','🎉','🎊','🎁','🌈','☀️','🌙','🌊','🪷','🌺','🌸','🌻','🍀','🐠','🐬','🦋','🚀','💎','💬','📍','🎵'].map(x => <button key={x} type="button" onClick={() => addEmoji(x)} className="rounded-lg p-1.5 text-3xl hover:bg-slate-100">{x}</button>)}</div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
+              {dictationActive ? <><button type="button" onClick={() => stopRiverTypeDictation()} className="rounded-xl bg-red-600 px-3 py-2.5 text-sm font-semibold text-white">■ Ferma dettatura</button><button type="button" onClick={() => stopRiverTypeDictation(true)} className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">Annulla</button></> : <button type="button" onClick={startRiverTypeDictation} disabled={busy || Boolean(recording)} title="RiverType · dettatura vocale" aria-label="Avvia RiverType" className="rounded-xl border border-teal-700 px-3 py-2.5 text-sm font-semibold text-teal-800 disabled:opacity-40">🎙️</button>}
               <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={1} placeholder="Scrivi un messaggio…" className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
               <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{uploading ? 'Carico…' : busy ? '…' : 'Invia'}</button>
             </form>
