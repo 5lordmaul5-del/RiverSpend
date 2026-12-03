@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createOidcWorkerSupervisor } from "./rc7-worker.mjs";
+import { createOidcWorkerSupervisor, snapshotOidcWorkerGroups } from "./rc7-worker.mjs";
 
 const actorPseudonymSecret="test-only-oidc-supervisor-secret-32-bytes";
 const base={
@@ -50,4 +50,23 @@ test("OIDC supervisor rejects accessor and sparse worker-group arrays without in
  assert.equal(getterCalls,0);
  const sparse=new Array(1);
  assert.throws(()=>createOidcWorkerSupervisor({...base,workerGroups:sparse}),/worker_oidc_config_invalid/);
+});
+
+test("OIDC claim groups are snapshotted without invoking accessors",()=>{
+ let getterCalls=0;
+ const hostile=["RiverCloudWorkers"];
+ Object.defineProperty(hostile,"0",{enumerable:true,configurable:true,get(){getterCalls++;return "RiverCloudWorkers";}});
+ assert.equal(snapshotOidcWorkerGroups(hostile),null);
+ assert.equal(getterCalls,0);
+ const sparse=new Array(1);
+ assert.equal(snapshotOidcWorkerGroups(sparse),null);
+ assert.deepEqual(snapshotOidcWorkerGroups(["RiverCloudWorkers","RiverCloudOperators"]),["RiverCloudWorkers","RiverCloudOperators"]);
+});
+
+test("OIDC claim groups reject duplicates, oversized values and hidden properties",()=>{
+ assert.equal(snapshotOidcWorkerGroups(["RiverCloudWorkers","RiverCloudWorkers"]),null);
+ assert.equal(snapshotOidcWorkerGroups(["x".repeat(129)]),null);
+ const hidden=["RiverCloudWorkers"];
+ Object.defineProperty(hidden,"extra",{value:"unexpected",enumerable:false});
+ assert.equal(snapshotOidcWorkerGroups(hidden),null);
 });
