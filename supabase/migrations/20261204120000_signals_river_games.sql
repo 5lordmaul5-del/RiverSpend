@@ -3,7 +3,7 @@
 create table if not exists public.rs_signals_game_sessions (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.rs_chat_conversations(id) on delete cascade,
-  game_key text not null check (game_key in ('tris','chess','checkers','memory','cards','poker','space-invaders','arcade-duel')),
+  game_key text not null check (game_key in ('tris','chess','checkers','connect-four','battleship','domino','memory','cards','poker','space-invaders','arcade-duel')),
   created_by uuid not null references auth.users(id) on delete cascade,
   opponent_id uuid references auth.users(id) on delete set null,
   mode text not null default 'duel' check (mode in ('duel','ai','random')),
