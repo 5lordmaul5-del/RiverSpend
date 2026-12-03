@@ -57,6 +57,15 @@ const apps = [
     action: 'Esplora RSSUniverse'
   },
   {
+    name: 'Impostazioni RiverSpend',
+    subtitle: 'Il centro preferenze',
+    description: 'Gestisci tema, lingua, notifiche e preferenze del dispositivo.',
+    logo: '/icons/rssuniverse.svg',
+    href: '/riverspend-settings',
+    color: '#0e7490',
+    action: 'Apri Impostazioni'
+  },
+  {
     name: 'RiverSpaceSignals',
     subtitle: 'Messaggistica RiverSpend · ISSA',
     description: 'App RiverSpendSignals installabile: chat, media, Morse, ENIGMA Beta, strumenti e Nova. Le funzioni Premium richiedono lo sblocco dell’account.',
