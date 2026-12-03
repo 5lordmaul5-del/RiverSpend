@@ -80,12 +80,11 @@ export default async function handler(req, res) {
         .select('id,conversation_id,call_id,sender_id,recipient_id,event_type,payload').eq('id', id).maybeSingle();
       if (signalError) throw signalError;
       if (!signal || signal.sender_id !== user.id || signal.event_type !== 'invite') return res.status(404).json({ error: 'Invito chiamata non trovato.' });
-      const { data: profile } = await admin.from('rs_profiles').select('display_name').eq('user_id', user.id).maybeSingle();
       const video = signal.payload?.kind === 'video';
       const result = await notifyUsers(admin, [signal.recipient_id], {
         kind: 'signals-call',
         title: video ? 'Videochiamata RiverSignals' : 'Chiamata RiverSignals',
-        body: (profile?.display_name || 'Un contatto') + ' ti sta chiamando.',
+        body: video ? 'Hai una videochiamata in arrivo.' : 'Hai una chiamata audio in arrivo.',
         url: '/riverspace-signals',
         tag: 'signals-call-' + signal.call_id,
         callId: signal.call_id,
