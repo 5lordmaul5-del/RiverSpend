@@ -34,6 +34,7 @@ if grep -E '0\.0\.0\.0:|:::8787' "$COMPOSE"; then
   echo "Unexpected non-loopback published port found"; exit 1
 fi
 grep -F 'RIVERCLOUD_ROOT_PASSWORD' "$COMPOSE" >/dev/null
+grep -F 'image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z' "$COMPOSE" >/dev/null
 grep -F 'RIVERCLOUD_ROOT_USER' "$COMPOSE" >/dev/null
 grep -F 'RIVERCLOUD_ROOT_USER=' infra/river-ai/.env.example >/dev/null
 grep -F 'RIVERCLOUD_ROOT_PASSWORD=' infra/river-ai/.env.example >/dev/null
