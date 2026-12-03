@@ -497,8 +497,7 @@ export default function RiverSpaceSignals() {
     callRef.current = call;
     setCallInfo({ kind: call.kind, peerId: call.peerId, conversationId: call.conversationId, role: 'callee' });
     setCallStatus('connecting');
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microfono e fotocamera richiedono un browser compatibile e HTTPS.');
+    try {      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microfono e fotocamera richiedono un browser compatibile e HTTPS.');
       call.localStream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
         video: call.kind === 'video' ? { facingMode: 'user' } : false
@@ -997,8 +996,7 @@ export default function RiverSpaceSignals() {
         setEntitlementReady(true);
       } catch (e) {
         if (alive) {
-          setLifetimeUnlocked(false);
-          setPaymentsAvailable(false);
+          setLifetimeUnlocked(false);          setPaymentsAvailable(false);
           setPaymentMessage(e?.message || 'Verifica licenza non disponibile.');
           setEntitlementReady(true);
           setUpgradeMessage(e?.message || 'Verifica licenza non disponibile.');
@@ -1497,8 +1495,7 @@ export default function RiverSpaceSignals() {
     if (enigmaActive) {
       try {
         const { data: peerKeys, error: keyError } = await supabase.from('rs_chat_device_keys').select('device_id').eq('user_id', otherId).order('updated_at', { ascending: false });
-        if (keyError) throw keyError;
-        const peerDeviceId = peerKeys?.[0]?.device_id;
+        if (keyError) throw keyError;        const peerDeviceId = peerKeys?.[0]?.device_id;
         if (!peerDeviceId) throw new Error('Chiave ENIGMA del destinatario non disponibile.');
         body = await encryptEnigmaText(supabase, user.id, active, otherId, peerDeviceId, body);
         metadata = { enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId };
@@ -1582,7 +1579,7 @@ export default function RiverSpaceSignals() {
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
-    <main translate="no" className="flex h-[100dvh] flex-col overflow-hidden bg-[#eaf7f7] text-slate-800">
+    <main translate="no" className="flex min-h-[100dvh] flex-col overflow-x-hidden overflow-y-auto bg-[#eaf7f7] text-slate-800">
       <header className="shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-3">
         <div className="flex min-w-0 items-center gap-2">
           <img src="/icons/riverspace-signals-app.jpg" alt="RiverSpaceSignals" className="h-8 w-8 shrink-0 rounded-full bg-white p-1 md:h-10 md:w-10" />
@@ -1619,7 +1616,7 @@ export default function RiverSpaceSignals() {
       {error && <div role="alert" className="mx-auto mt-3 flex max-w-6xl items-start justify-between gap-3 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800"><span className="min-w-0 break-words">{error}</span><button type="button" onClick={() => setError('')} aria-label="Chiudi avviso" className="shrink-0 rounded-lg border border-red-300 px-2 py-1 text-xs font-bold text-red-900">CHIUDI</button></div>}
       {notice && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
 
-      {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Ripristino della sessione…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 shadow-lg">
+      {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Ripristino della sessione…</section> : !user ? <section className="mx-auto my-4 w-[calc(100%-2rem)] max-w-md shrink-0 rounded-3xl bg-white p-4 shadow-lg sm:my-12 sm:p-7">
         <div className="mb-5 text-center text-5xl">💬</div>
         <h1 className="text-center text-2xl font-bold text-[#073b4c]">Entra in Signals</h1>
         <p className="mt-2 text-center text-sm text-slate-600">Accedi con la tua email per inviare e ricevere messaggi privati.</p>
