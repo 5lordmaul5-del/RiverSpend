@@ -22,6 +22,7 @@ export default function RiverSpaceSignals() {
   const [conversations, setConversations] = useState([]);
   const [unreadCounts, setUnreadCounts] = useState({});
   const [unreadBadgeCount, setUnreadBadgeCount] = useState(0);
+  const [notificationPermission, setNotificationPermission] = useState('default');
   const [incomingToast, setIncomingToast] = useState('');
   const [messages, setMessages] = useState([]);
   const [active, setActive] = useState('');
@@ -146,6 +147,37 @@ export default function RiverSpaceSignals() {
       return;
     }
     setPwaUpdateApplying(true);
+  }
+
+  useEffect(() => {
+    if (typeof Notification !== 'undefined') setNotificationPermission(Notification.permission);
+  }, []);
+
+  async function enableSignalsNotifications() {
+    if (typeof Notification === 'undefined') {
+      setNotice('Le notifiche di sistema non sono supportate da questo browser.');
+      return;
+    }
+    try {
+      const permission = await Notification.requestPermission();
+      setNotificationPermission(permission);
+      if (permission === 'granted') {
+        setNotice('Avvisi Signals attivati su questo dispositivo.');
+        if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
+          const registration = await navigator.serviceWorker.ready;
+          await registration.showNotification('RiverSignals', {
+            body: 'Notifiche attive: riceverai gli avvisi di messaggi e chiamate quando disponibili.',
+            icon: '/icons/riverspace-signals-app.jpg',
+            badge: '/icons/riverspace-signals-app.jpg',
+            tag: 'signals-notifications-enabled'
+          });
+        }
+      } else {
+        setNotice('Le notifiche sono bloccate. Puoi abilitarle dalle impostazioni del browser o del dispositivo.');
+      }
+    } catch (error) {
+      setNotice('Non è stato possibile attivare le notifiche su questo dispositivo.');
+    }
   }
 
   function openLifetimeUpgrade(feature) {
@@ -442,7 +474,7 @@ export default function RiverSpaceSignals() {
         incomingCallRef.current = incoming;
         setIncomingCall(incoming);
         if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate([450, 180, 450, 180, 700]);
-        if (typeof document !== 'undefined' && document.visibilityState !== 'visible' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           navigator.serviceWorker?.ready.then(registration => registration.showNotification(
             incoming.kind === 'video' ? 'Videochiamata RiverSignals' : 'Chiamata RiverSignals',
             {
@@ -1464,7 +1496,7 @@ export default function RiverSpaceSignals() {
           <img src="/icons/riverspace-signals-app.jpg" alt="RiverSpaceSignals" className="h-8 w-8 shrink-0 rounded-full bg-white p-1 md:h-10 md:w-10" />
           <div className="min-w-0"><div className="truncate text-base font-bold tracking-wide md:text-lg">RiverSpaceSignals</div><div className="truncate text-[10px] text-teal-100 md:text-xs">YOUR SPACE · YOUR SIGNAL</div></div>
         </div>
-        <nav aria-label="Strumenti RiverSpaceSignals" className="mt-2 flex flex-wrap items-center gap-2 whitespace-normal pb-1 md:justify-end"><button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="shrink-0 rounded-full border-2 border-amber-300 bg-[#263b2a] px-3 py-1.5 text-xs font-black text-amber-100 shadow-[0_0_12px_#d4b34f44]">🚨 AREA51 {lifetimeUnlocked ? '· TOP SECRET' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('nato'); setFieldToolsOpen(true); } }} className="shrink-0 rounded-full bg-[#dce5d3] px-3 py-1.5 text-xs font-black text-[#263b2a]">🔠 Morse · Walkie {lifetimeUnlocked ? '' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } }} className="shrink-0 rounded-full border border-teal-200 bg-white px-3 py-1.5 text-xs font-black text-[#073b4c]">📡 Alfabeto Morse {lifetimeUnlocked ? '' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Cifratura ENIGMA')) { if (active) enableEnigma(); else setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); } }} className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-black text-amber-950">🔐 ENIGMA {lifetimeUnlocked ? '' : '🔒'}</button><Link href="/riverworld-live" className="shrink-0 rounded-full bg-emerald-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-emerald-200">🌍 Mondo in diretta</Link><Link href="/riversignals-universe" className="shrink-0 rounded-full border border-amber-300/70 bg-white/10 px-3 py-1.5 text-xs font-bold text-amber-100 hover:bg-white/20">✨ Esplora Signals</Link><button type="button" onClick={installApp} className="shrink-0 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-amber-200">📲 Installa Signals</button><Link href="/" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">RiverSpendShop</Link><Link href="/riverspend-social-network" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">Comunità</Link></nav>
+        <nav aria-label="Strumenti RiverSpaceSignals" className="mt-2 flex flex-wrap items-center gap-2 whitespace-normal pb-1 md:justify-end">{notificationPermission !== 'granted' && <button type="button" onClick={enableSignalsNotifications} className="shrink-0 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800">🔔 Attiva avvisi</button>}<button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="shrink-0 rounded-full border-2 border-amber-300 bg-[#263b2a] px-3 py-1.5 text-xs font-black text-amber-100 shadow-[0_0_12px_#d4b34f44]">🚨 AREA51 {lifetimeUnlocked ? '· TOP SECRET' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('nato'); setFieldToolsOpen(true); } }} className="shrink-0 rounded-full bg-[#dce5d3] px-3 py-1.5 text-xs font-black text-[#263b2a]">🔠 Morse · Walkie {lifetimeUnlocked ? '' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } }} className="shrink-0 rounded-full border border-teal-200 bg-white px-3 py-1.5 text-xs font-black text-[#073b4c]">📡 Alfabeto Morse {lifetimeUnlocked ? '' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Cifratura ENIGMA')) { if (active) enableEnigma(); else setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); } }} className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-black text-amber-950">🔐 ENIGMA {lifetimeUnlocked ? '' : '🔒'}</button><Link href="/riverworld-live" className="shrink-0 rounded-full bg-emerald-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-emerald-200">🌍 Mondo in diretta</Link><Link href="/riversignals-universe" className="shrink-0 rounded-full border border-amber-300/70 bg-white/10 px-3 py-1.5 text-xs font-bold text-amber-100 hover:bg-white/20">✨ Esplora Signals</Link><button type="button" onClick={installApp} className="shrink-0 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-amber-200">📲 Installa Signals</button><Link href="/" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">RiverSpendShop</Link><Link href="/riverspend-social-network" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">Comunità</Link></nav>
       </header>
 
       {pwaUpdateAvailable && <div role="status" aria-live="polite" className="shrink-0 border-b border-red-200 bg-red-50 px-3 py-2 text-red-900 shadow-sm">
