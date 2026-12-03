@@ -33,6 +33,9 @@ export default function RiverSpaceSignals() {
   const [stickerOpen, setStickerOpen] = useState(false);
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
+  const [pwaUpdateAvailable, setPwaUpdateAvailable] = useState(false);
+  const [pwaCanApplyUpdate, setPwaCanApplyUpdate] = useState(false);
+  const [pwaUpdateApplying, setPwaUpdateApplying] = useState(false);
   const [installMessage, setInstallMessage] = useState('');
   const [installPanelOpen, setInstallPanelOpen] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
@@ -103,7 +106,7 @@ export default function RiverSpaceSignals() {
   const myEnigmaConsent = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id);
 
   useEffect(() => {
-    window.__rsSignalsCanReload = () => (
+    const canReloadNow = () => (
       !callRef.current &&
       !incomingCallRef.current &&
       !callInfo &&
@@ -118,11 +121,31 @@ export default function RiverSpaceSignals() {
       !upgradeBusy &&
       !statusBusy
     );
+    window.__rsSignalsCanReload = canReloadNow;
+    setPwaCanApplyUpdate(canReloadNow());
     window.dispatchEvent(new Event('riversignals:safe-to-update'));
     return () => {
       delete window.__rsSignalsCanReload;
     };
   }, [callInfo, incomingCall, draft, attachment, uploading, recording, assistantDraft, assistantBusy, busy, upgradeBusy, statusBusy]);
+
+  useEffect(() => {
+    const onUpdateAvailable = () => setPwaUpdateAvailable(true);
+    if (window.__riverspendPwaUpdateAvailable) onUpdateAvailable();
+    window.addEventListener('riverspend:pwa-update-available', onUpdateAvailable);
+    return () => window.removeEventListener('riverspend:pwa-update-available', onUpdateAvailable);
+  }, []);
+
+  function applyAvailablePwaUpdate() {
+    if (!pwaUpdateAvailable || pwaUpdateApplying) return;
+    if (!pwaCanApplyUpdate) return;
+    const apply = window.__riverspendApplyPwaUpdate;
+    if (typeof apply !== 'function' || !apply()) {
+      setNotice('Aggiornamento rilevato, ma il download non è ancora pronto. Riproveremo automaticamente.');
+      return;
+    }
+    setPwaUpdateApplying(true);
+  }
 
   function openLifetimeUpgrade(feature) {
     setUpgradeMessage(feature
@@ -1392,6 +1415,19 @@ export default function RiverSpaceSignals() {
         </div>
         <nav aria-label="Strumenti RiverSpaceSignals" className="mt-2 flex flex-wrap items-center gap-2 whitespace-normal pb-1 md:justify-end"><button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="shrink-0 rounded-full border-2 border-amber-300 bg-[#263b2a] px-3 py-1.5 text-xs font-black text-amber-100 shadow-[0_0_12px_#d4b34f44]">🚨 AREA51 {lifetimeUnlocked ? '· TOP SECRET' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('nato'); setFieldToolsOpen(true); } }} className="shrink-0 rounded-full bg-[#dce5d3] px-3 py-1.5 text-xs font-black text-[#263b2a]">🔠 Morse · Walkie {lifetimeUnlocked ? '' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } }} className="shrink-0 rounded-full border border-teal-200 bg-white px-3 py-1.5 text-xs font-black text-[#073b4c]">📡 Alfabeto Morse {lifetimeUnlocked ? '' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Cifratura ENIGMA')) { if (active) enableEnigma(); else setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); } }} className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-black text-amber-950">🔐 ENIGMA {lifetimeUnlocked ? '' : '🔒'}</button><Link href="/riverworld-live" className="shrink-0 rounded-full bg-emerald-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-emerald-200">🌍 Mondo in diretta</Link><Link href="/riversignals-universe" className="shrink-0 rounded-full border border-amber-300/70 bg-white/10 px-3 py-1.5 text-xs font-bold text-amber-100 hover:bg-white/20">✨ Esplora Signals</Link><button type="button" onClick={installApp} className="shrink-0 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-amber-200">📲 Installa Signals</button><Link href="/" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">RiverSpendShop</Link><Link href="/riverspend-social-network" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">Comunità</Link></nav>
       </header>
+
+      {pwaUpdateAvailable && <div role="status" aria-live="polite" className="shrink-0 border-b border-red-200 bg-red-50 px-3 py-2 text-red-900 shadow-sm">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+            <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-red-600 shadow-[0_0_0_4px_#fecaca]" />
+            <span>Nuovo aggiornamento Signals disponibile</span>
+          </div>
+          <button type="button" onClick={applyAvailablePwaUpdate} disabled={!pwaCanApplyUpdate || pwaUpdateApplying} className="shrink-0 rounded-full bg-red-700 px-4 py-2 text-xs font-black text-white shadow hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50">
+            {pwaUpdateApplying ? 'Download e riavvio…' : '⬇ Scarica e aggiorna'}
+          </button>
+          {!pwaCanApplyUpdate && <p className="w-full text-xs text-red-800">Completa o invia ciò che hai in corso: l’aggiornamento si attiverà appena Signals sarà libero.</p>}
+        </div>
+      </div>}
 
       {user && <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-2 text-[#073b4c]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
