@@ -29,7 +29,7 @@ export default function RiverSSMoney() {
           {services.map(([icon,title,body])=><article key={title} style={{background:'rgba(255,255,255,.06)',border:'1px solid rgba(103,232,249,.25)',borderRadius:18,padding:20}}><div style={{fontSize:28}}>{icon}</div><h2 style={{fontSize:19,fontWeight:900,margin:'10px 0 6px'}}>{title}</h2><p style={{fontSize:13,color:'#c6e8ef',lineHeight:1.6}}>{body}</p></article>)}
         </section>
         <div style={{marginTop:24,padding:18,border:'1px solid rgba(251,191,36,.4)',borderRadius:16,color:'#fef3c7',fontSize:13,lineHeight:1.6}}>Anteprima del servizio. Non è un conto bancario né un deposito: nessun saldo reale viene creato o custodito da questa pagina. I fondi reali, se attivati in futuro, saranno gestiti da un partner autorizzato. River Token resta un programma promozionale separato.</div>
-        <div style={{textAlign:'center',marginTop:24}}><a href="/riverssbank" style={{display:'inline-block',background:'#fbbf24',color:'#082f49',padding:'12px 20px',borderRadius:999,fontWeight:900,textDecoration:'none'}}>Vai a RiverSSBank →</a></div>
+        <div style={{textAlign:'center',marginTop:24,display:'flex',gap:10,justifyContent:'center',flexWrap:'wrap'}}><a href="/creditspace" style={{display:'inline-block',background:'#67e8f9',color:'#082f49',padding:'12px 20px',borderRadius:999,fontWeight:900,textDecoration:'none'}}>Apri CreditSpace →</a><a href="/riverssbank" style={{display:'inline-block',background:'#fbbf24',color:'#082f49',padding:'12px 20px',borderRadius:999,fontWeight:900,textDecoration:'none'}}>Vai a RiverSSBank →</a></div>
       </div>
     </main></>;
 }
