@@ -36,6 +36,12 @@ jobs:
           grep -Fq 'rs_chat_messages_update_recipient_read_receipt' supabase/migrations/20261202123000_signals_recipient_read_receipts.sql
           grep -Fq "signals_mark_messages_read" pages/riverspace-signals.js
           grep -Fq 'refreshUnreadCounts(user.id)' pages/riverspace-signals.js
+          test -f pages/signals-settings.js
+          grep -Fq 'href="/signals-settings"' pages/riverspace-signals.js
+          grep -Fq 'startRiverTypeDictation' pages/riverspace-signals.js
+          grep -Fq 'stopRiverTypeDictation' pages/riverspace-signals.js
+          grep -Fq 'RiverType in ascolto' pages/riverspace-signals.js
+          grep -Fq 'localStorage.setItem(KEY' pages/signals-settings.js
       - name: Next.js production build (dummy build-time config only)
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.invalid

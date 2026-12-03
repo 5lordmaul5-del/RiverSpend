@@ -4,6 +4,18 @@ import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 import SignalsFieldTools from '../components/SignalsFieldTools';
 import SignalsArea51 from '../components/SignalsArea51';
+import SignalsGalaxyPowers from '../components/SignalsGalaxyPowers';
+
+const SPACE_WALLPAPERS = {
+  deep: { label: 'Spazio profondo', background: 'radial-gradient(circle at 18% 22%, #f8d477 0 1px, transparent 2px), radial-gradient(circle at 72% 38%, #b8e9ff 0 1px, transparent 2px), radial-gradient(circle at 48% 78%, #fff 0 1px, transparent 2px), radial-gradient(ellipse at 50% 50%, #183b68 0%, #09152d 48%, #030712 100%)' },
+  andromeda: { label: 'Galassia Andromeda', background: 'radial-gradient(ellipse at 68% 42%, #d8c2ff66 0 3%, transparent 28%), radial-gradient(ellipse at 62% 48%, #73c9ff55 0 8%, transparent 42%), radial-gradient(circle at 20% 20%, #fff 0 1px, transparent 2px), radial-gradient(ellipse at 50% 50%, #152b58 0%, #080f24 70%)' },
+  orion: { label: 'Costellazione di Orione', background: 'radial-gradient(circle at 30% 25%, #fff 0 2px, transparent 3px), radial-gradient(circle at 42% 42%, #b9e8ff 0 2px, transparent 3px), radial-gradient(circle at 55% 60%, #fff 0 2px, transparent 3px), radial-gradient(circle at 68% 75%, #f8d477 0 2px, transparent 3px), radial-gradient(ellipse at 50% 50%, #132b4a 0%, #050b18 85%)' },
+  sagittarius: { label: 'Sagittario', background: 'radial-gradient(ellipse at 54% 46%, #ffb56b55 0 4%, transparent 30%), radial-gradient(circle at 22% 30%, #fff 0 1px, transparent 2px), radial-gradient(circle at 78% 68%, #fff 0 1px, transparent 2px), radial-gradient(ellipse at 50% 50%, #321b3d 0%, #080d20 80%)' },
+  planetarium: { label: 'Planetario orbitale animato', background: 'radial-gradient(circle at 50% 50%, #f9d879 0 2%, #f9a84a 3%, transparent 8%), radial-gradient(ellipse at 50% 50%, transparent 0 17%, #75d9ff88 17.4% 17.8%, transparent 18.2% 28%, #c4a4ff66 28.3% 28.7%, transparent 29.1%), radial-gradient(circle at 18% 24%, #fff 0 1px, transparent 2px), radial-gradient(circle at 78% 68%, #fff 0 1px, transparent 2px), radial-gradient(ellipse at 50% 50%, #15264d 0%, #040916 82%)' },
+  wormhole: { label: 'Wormhole olografico', background: 'radial-gradient(ellipse at 50% 50%, transparent 0 12%, #65e7ff66 14%, transparent 30%), conic-gradient(from 25deg at 50% 50%, #123a64, #522c79, #07152f, #146078, #123a64)' },
+  solar: { label: 'Sistema solare', background: 'radial-gradient(circle at 50% 48%, #ffd36a 0 5%, #ff8b38 6%, transparent 17%), radial-gradient(circle at 22% 28%, #75c9ff 0 2%, transparent 3%), radial-gradient(circle at 78% 70%, #c9a7ff 0 3%, transparent 4%), radial-gradient(ellipse at 50% 50%, #172447 0%, #050914 85%)' },
+  nebula: { label: 'Nebulosa stellare', background: 'radial-gradient(ellipse at 25% 35%, #b05bba66 0 4%, transparent 34%), radial-gradient(ellipse at 75% 65%, #2589bb66 0 6%, transparent 38%), radial-gradient(ellipse at 50% 50%, #151b46 0%, #050914 85%)' }
+};
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 
@@ -28,6 +40,8 @@ export default function RiverSpaceSignals() {
   const [messages, setMessages] = useState([]);
   const [active, setActive] = useState('');
   const [draft, setDraft] = useState('');
+  const [spaceWallpaper, setSpaceWallpaper] = useState('deep');
+  const [wallpaperMenuOpen, setWallpaperMenuOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -46,6 +60,8 @@ export default function RiverSpaceSignals() {
   const [mediaUrls, setMediaUrls] = useState({});
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState('');
+  const [dictationActive, setDictationActive] = useState(false);
+  const [dictationPreview, setDictationPreview] = useState('');
   const [moneyAction, setMoneyAction] = useState('');
   const [moneyAmount, setMoneyAmount] = useState('');
   const [moneyReason, setMoneyReason] = useState('');
@@ -81,6 +97,8 @@ export default function RiverSpaceSignals() {
   const [upgradeMessage, setUpgradeMessage] = useState('');
   const upgradeReturnHandledRef = useRef('');
   const recorderRef = useRef(null);
+  const speechRecognitionRef = useRef(null);
+  const dictationBaseDraftRef = useRef('');
   const messagesEndRef = useRef(null);
   const mediaUrlsRef = useRef({});
   const [incomingCall, setIncomingCall] = useState(null);
@@ -109,6 +127,10 @@ export default function RiverSpaceSignals() {
   const myEnigmaConsent = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id);
 
   useEffect(() => {
+    try { const saved = localStorage.getItem('riverspace-chat-wallpaper-v1'); if (saved && SPACE_WALLPAPERS[saved]) setSpaceWallpaper(saved); } catch {}
+  }, []);
+
+  useEffect(() => {
     const canReloadNow = () => (
       !callRef.current &&
       !incomingCallRef.current &&
@@ -118,6 +140,7 @@ export default function RiverSpaceSignals() {
       !attachment &&
       !uploading &&
       !recording &&
+      !dictationActive &&
       !assistantDraft.trim() &&
       !assistantBusy &&
       !busy &&
@@ -130,7 +153,12 @@ export default function RiverSpaceSignals() {
     return () => {
       delete window.__rsSignalsCanReload;
     };
-  }, [callInfo, incomingCall, draft, attachment, uploading, recording, assistantDraft, assistantBusy, busy, upgradeBusy, statusBusy]);
+  }, [callInfo, incomingCall, draft, attachment, uploading, recording, dictationActive, assistantDraft, assistantBusy, busy, upgradeBusy, statusBusy]);
+
+  useEffect(() => () => {
+    try { speechRecognitionRef.current?.abort(); } catch {}
+    speechRecognitionRef.current = null;
+  }, []);
 
   useEffect(() => {
     const onUpdateAvailable = () => setPwaUpdateAvailable(true);
@@ -945,11 +973,27 @@ export default function RiverSpaceSignals() {
     // Restore the saved device session. Do not let a late getSession response
     // overwrite a newer SIGNED_IN / TOKEN_REFRESHED event from Supabase.
     let authEventReceived = false;
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!alive) return;
-      authEventReceived = true;
-      setUser(session?.user || null);
-      setAuthReady(true);
+
+      // A null INITIAL_SESSION is not proof that the stored session is absent:
+      // let getSession() finish restoring local storage before showing the login.
+      if (event === 'INITIAL_SESSION' && !session) return;
+
+      // Only a real sign-out should clear the current user. Other transient
+      // auth events with a null session must not force an unexpected logout.
+      if (event === 'SIGNED_OUT') {
+        authEventReceived = true;
+        setUser(null);
+        setAuthReady(true);
+        return;
+      }
+
+      if (session?.user) {
+        authEventReceived = true;
+        setUser(session.user);
+        setAuthReady(true);
+      }
     });
     supabase.auth.getSession().then(({ data, error: sessionError }) => {
       if (!alive || authEventReceived) return;
@@ -1411,6 +1455,53 @@ export default function RiverSpaceSignals() {
     await Promise.all([loadMessages(active), loadConversations(user.id)]);
   }
 
+  function startRiverTypeDictation() {
+    const SpeechRecognition = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+    if (!SpeechRecognition) { setError('Dettatura non disponibile in questo browser. Puoi usare la tastiera vocale del dispositivo.'); return; }
+    if (dictationActive || recording || busy) return;
+    try {
+      const recognition = new SpeechRecognition();
+      speechRecognitionRef.current = recognition;
+      dictationBaseDraftRef.current = draft.trim();
+      setDictationPreview(''); setError('');
+      recognition.lang = (typeof navigator !== 'undefined' && navigator.language) || 'it-IT';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.onresult = event => {
+        let finalText = '', interimText = '';
+        for (let i = event.resultIndex || 0; i < event.results.length; i++) {
+          const part = event.results[i][0]?.transcript || '';
+          if (event.results[i].isFinal) finalText += part;
+          else interimText += part;
+        }
+        setDictationPreview(interimText.trim());
+        if (finalText.trim()) {
+          setDraft([dictationBaseDraftRef.current, finalText.trim()].filter(Boolean).join(' '));
+          dictationBaseDraftRef.current = [dictationBaseDraftRef.current, finalText.trim()].filter(Boolean).join(' ');
+        }
+      };
+      recognition.onerror = event => {
+        if (event.error !== 'aborted' && event.error !== 'no-speech') setError('RiverType: riconoscimento vocale non riuscito (' + event.error + ').');
+        setDictationActive(false); setDictationPreview(''); speechRecognitionRef.current = null;
+      };
+      recognition.onend = () => { setDictationActive(false); setDictationPreview(''); speechRecognitionRef.current = null; };
+      recognition.start(); setDictationActive(true);
+    } catch (e) { speechRecognitionRef.current = null; setDictationActive(false); setError('RiverType non è riuscito ad avviare la dettatura. Controlla il permesso microfono.'); }
+  }
+  function stopRiverTypeDictation(cancel = false) {
+    const recognition = speechRecognitionRef.current;
+    if (!recognition) return;
+    if (cancel) {
+      recognition.onresult = null;
+      setDraft(dictationBaseDraftRef.current);
+      setDictationPreview('');
+      try { recognition.abort(); } catch {}
+      speechRecognitionRef.current = null; setDictationActive(false);
+      return;
+    }
+    try { recognition.stop(); } catch { setDictationActive(false); }
+  }
+
   async function startMediaRecording(kind) {
     if (kind === 'audio' && !requireLifetimeUnlock('Messaggi vocali')) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setError('Registrazione non supportata da questo browser.'); return; }
@@ -1575,7 +1666,8 @@ export default function RiverSpaceSignals() {
         <button type="button" onClick={() => setInstallPanelOpen(false)} className="mt-4 text-sm font-semibold text-slate-500 underline">Continua sul sito</button>
       </section>
     </div>}
-    <SignalsArea51 open={area51Open && lifetimeUnlocked} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA con il consenso di entrambi.'); }} />
+    <SignalsGalaxyPowers premiumUnlocked={lifetimeUnlocked} onUpgrade={openLifetimeUpgrade} />
+    <SignalsArea51 open={area51Open && lifetimeUnlocked} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA con il consenso di entrambi.'); }} onPrepareMessage={(value, file) => { if (!active || !user) { setNotice('Apri prima una conversazione: il segnale Crop Circles è pronto da preparare.'); return; } setDraft(value); setAttachment(file || null); setArea51Open(false); setNotice('Mandala Crop Circles e codice inseriti nel composer. Controllali e premi Invia quando vuoi.'); }} />
     <SignalsFieldTools open={fieldToolsOpen && lifetimeUnlocked} onClose={() => setFieldToolsOpen(false)} initialTab={fieldToolsTab} canTalk={Boolean(user && active && lifetimeUnlocked)} onVoiceReady={(file) => {
       setAttachment(file);
       setAttachMenuOpen(false);
@@ -1587,7 +1679,7 @@ export default function RiverSpaceSignals() {
           <img src="/icons/riverspace-signals-app.jpg" alt="RiverSpaceSignals" className="h-8 w-8 shrink-0 rounded-full bg-white p-1 md:h-10 md:w-10" />
           <div className="min-w-0"><div className="truncate text-base font-bold tracking-wide md:text-lg">RiverSpaceSignals</div><div className="truncate text-[10px] text-teal-100 md:text-xs">YOUR SPACE · YOUR SIGNAL</div></div>
         </div>
-        <nav aria-label="Strumenti RiverSpaceSignals" className="mt-2 flex flex-wrap items-center gap-2 whitespace-normal pb-1 md:justify-end">{user && !pushSubscriptionReady && <button type="button" onClick={enableSignalsNotifications} className="shrink-0 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800">{notificationPermission === 'granted' ? '🔔 Completa avvisi' : '🔔 Attiva avvisi'}</button>}<button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="shrink-0 rounded-full border-2 border-amber-300 bg-[#263b2a] px-3 py-1.5 text-xs font-black text-amber-100 shadow-[0_0_12px_#d4b34f44]">🚨 AREA51 {lifetimeUnlocked ? '· TOP SECRET' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('nato'); setFieldToolsOpen(true); } }} className="shrink-0 rounded-full bg-[#dce5d3] px-3 py-1.5 text-xs font-black text-[#263b2a]">🔠 Morse · Walkie {lifetimeUnlocked ? '' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } }} className="shrink-0 rounded-full border border-teal-200 bg-white px-3 py-1.5 text-xs font-black text-[#073b4c]">📡 Alfabeto Morse {lifetimeUnlocked ? '' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Cifratura ENIGMA')) { if (active) enableEnigma(); else setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); } }} className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-black text-amber-950">🔐 ENIGMA {lifetimeUnlocked ? '' : '🔒'}</button><Link href="/riverworld-live" className="shrink-0 rounded-full bg-emerald-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-emerald-200">🌍 Mondo in diretta</Link><Link href="/riversignals-universe" className="shrink-0 rounded-full border border-amber-300/70 bg-white/10 px-3 py-1.5 text-xs font-bold text-amber-100 hover:bg-white/20">✨ Esplora Signals</Link><button type="button" onClick={installApp} className="shrink-0 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-amber-200">📲 Installa Signals</button><Link href="/" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">RiverSpendShop</Link><Link href="/riverspend-social-network" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">Comunità</Link></nav>
+        <nav aria-label="Strumenti RiverSpaceSignals" className="mt-2 flex flex-wrap items-center gap-2 whitespace-normal pb-1 md:justify-end">{user && !pushSubscriptionReady && <button type="button" onClick={enableSignalsNotifications} className="shrink-0 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800">{notificationPermission === 'granted' ? '🔔 Completa avvisi' : '🔔 Attiva avvisi'}</button>}<button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="shrink-0 rounded-full border-2 border-amber-300 bg-[#263b2a] px-3 py-1.5 text-xs font-black text-amber-100 shadow-[0_0_12px_#d4b34f44]">🚨 AREA51 {lifetimeUnlocked ? '· TOP SECRET' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('nato'); setFieldToolsOpen(true); } }} className="shrink-0 rounded-full bg-[#dce5d3] px-3 py-1.5 text-xs font-black text-[#263b2a]">🔠 Morse · Walkie {lifetimeUnlocked ? '' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } }} className="shrink-0 rounded-full border border-teal-200 bg-white px-3 py-1.5 text-xs font-black text-[#073b4c]">📡 Alfabeto Morse {lifetimeUnlocked ? '' : '🔒'}</button><button type="button" onClick={() => { if (requireLifetimeUnlock('Cifratura ENIGMA')) { if (active) enableEnigma(); else setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); } }} className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-black text-amber-950">🔐 ENIGMA {lifetimeUnlocked ? '' : '🔒'}</button><Link href="/riverworld-live" className="shrink-0 rounded-full bg-emerald-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-emerald-200">🌍 Mondo in diretta</Link><Link href="/signals-settings" className="shrink-0 rounded-full border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/20">⚙️ Impostazioni</Link><Link href="/riversignals-universe" className="shrink-0 rounded-full border border-amber-300/70 bg-white/10 px-3 py-1.5 text-xs font-bold text-amber-100 hover:bg-white/20">✨ Esplora Signals</Link><button type="button" onClick={installApp} className="shrink-0 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-amber-200">📲 Installa Signals</button><Link href="/" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">RiverSpendShop</Link><Link href="/riverspend-social-network" className="shrink-0 rounded-full border border-white/40 px-3 py-1.5 text-xs hover:bg-white/10">Comunità</Link></nav>
       </header>
 
       {pwaUpdateAvailable && <div role="status" aria-live="polite" className="shrink-0 border-b border-red-200 bg-red-50 px-3 py-2 text-red-900 shadow-sm">
@@ -1700,6 +1792,14 @@ export default function RiverSpaceSignals() {
               <span className="grid h-10 w-10 place-items-center rounded-full bg-teal-100">👤</span>
               <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="text-xs text-emerald-600">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : 'Conversazione privata'}</div></div>
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                <div className="relative">
+                  <button type="button" onClick={() => setWallpaperMenuOpen(v => !v)} aria-expanded={wallpaperMenuOpen} title="Sfondi spaziali" className="grid h-9 w-9 place-items-center rounded-full border border-indigo-200 bg-indigo-50 text-lg">🌌</button>
+                  {wallpaperMenuOpen && <div className="absolute right-0 top-11 z-50 w-56 rounded-2xl border border-indigo-200 bg-slate-950 p-2 text-white shadow-2xl">
+                    <div className="px-2 py-2 text-[10px] font-bold tracking-widest text-cyan-200">UNIVERSO · SFONDO CHAT</div>
+                    {Object.entries(SPACE_WALLPAPERS).map(([key,item]) => <button key={key} type="button" onClick={() => { setSpaceWallpaper(key); setWallpaperMenuOpen(false); try { localStorage.setItem('riverspace-chat-wallpaper-v1',key); } catch {} }} className={`mb-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs ${spaceWallpaper === key ? 'bg-cyan-900 text-cyan-100' : 'hover:bg-slate-800'}`}><span>✦</span>{item.label}{spaceWallpaper === key && <span className="ml-auto">✓</span>}</button>)}
+                    <p className="px-2 py-1 text-[9px] text-slate-400">Preferenza salvata su questo dispositivo.</p>
+                  </div>}
+                </div>
                 <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall) || activeConversation?.conversation_type === 'group'} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-9 w-9 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800 disabled:opacity-40">📞</button>
                 <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall) || activeConversation?.conversation_type === 'group'} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-9 w-9 place-items-center rounded-full bg-teal-50 text-lg text-teal-800 disabled:opacity-40">🎥</button>
                 <Link href="/karma-zen-relax.html" className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-[#073b4c] px-2 py-1.5 text-[11px] font-semibold text-white"><img src="/images/karma-zen-animated.svg?v=1" alt="" className="h-6 w-6 rounded-full object-cover" />Karma</Link>
@@ -1751,7 +1851,7 @@ export default function RiverSpaceSignals() {
                 <div className="flex justify-end"><button type="submit" disabled={busy || !moneyAmount || Number(String(moneyAmount).replace(",", ".")) <= 0} className="rounded-lg bg-[#087e8b] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busy ? "Invio…" : "Invia nella chat"}</button></div>
               </form>
             </div>}
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f4fafa] p-3 md:p-4">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 md:p-4" style={{ backgroundImage: SPACE_WALLPAPERS[spaceWallpaper].background, backgroundSize: spaceWallpaper === 'planetarium' ? '170% 170%' : 'cover', backgroundAttachment: 'local', animation: spaceWallpaper === 'planetarium' ? 'riverspace-orbit 42s ease-in-out infinite alternate' : undefined }}>
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
               {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
@@ -1767,7 +1867,8 @@ export default function RiverSpaceSignals() {
                 </div>
               </div>)}
             </div>
-            <form onSubmit={sendMessage} className="relative flex items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
+            {dictationActive && <div className="mb-2 rounded-lg bg-teal-50 px-3 py-2 text-xs text-teal-900" role="status">RiverType in ascolto · motore vocale del browser/dispositivo. Verifica le impostazioni del sistema per sapere se l'elaborazione è locale. {dictationPreview && <span className="block opacity-75">Anteprima: {dictationPreview}</span>}</div>}
+              <form onSubmit={sendMessage} className="relative flex items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
               <button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
               {attachMenuOpen && <div className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
                 <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">🖼️ <span>Foto e video<input type="file" accept="image/*,video/*" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
@@ -1784,6 +1885,7 @@ export default function RiverSpaceSignals() {
               {emojiOpen && <div className="absolute bottom-16 left-3 z-10 grid max-h-64 grid-cols-5 gap-1 overflow-y-auto rounded-2xl border bg-white p-3 shadow-xl">{['😀','😃','😄','😁','😆','😅','😂','🤣','🥹','😊','😇','🙂','😉','😍','🥰','😘','😋','😎','🤩','🥳','🤗','🤔','🙄','😴','😭','😡','🤯','😱','😌','🤝','🙏','👏','👍','👎','👌','✌️','🤞','💪','👋','❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','💕','💞','💖','💘','💝','🔥','✨','⭐','🌟','🎉','🎊','🎁','🌈','☀️','🌙','🌊','🪷','🌺','🌸','🌻','🍀','🐠','🐬','🦋','🚀','💎','💬','📍','🎵'].map(x => <button key={x} type="button" onClick={() => addEmoji(x)} className="rounded-lg p-1.5 text-3xl hover:bg-slate-100">{x}</button>)}</div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
+              {dictationActive ? <><button type="button" onClick={() => stopRiverTypeDictation()} className="rounded-xl bg-red-600 px-3 py-2.5 text-sm font-semibold text-white">■ Ferma dettatura</button><button type="button" onClick={() => stopRiverTypeDictation(true)} className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">Annulla</button></> : <button type="button" onClick={startRiverTypeDictation} disabled={busy || Boolean(recording)} title="RiverType · dettatura vocale" aria-label="Avvia RiverType" className="rounded-xl border border-teal-700 px-3 py-2.5 text-sm font-semibold text-teal-800 disabled:opacity-40">🎙️</button>}
               <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={1} placeholder="Scrivi un messaggio…" className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
               <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{uploading ? 'Carico…' : busy ? '…' : 'Invia'}</button>
             </form>

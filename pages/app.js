@@ -31,12 +31,21 @@ const apps = [
   },
   {
     name: 'RiverSSMoney',
-    subtitle: 'RiverMoney · Portafoglio digitale',
-    description: 'Area RiverMoney per consultare i servizi, le ricariche e i movimenti disponibili. I saldi reali richiedono un partner autorizzato; i crediti demo non sono denaro.',
+    subtitle: 'RiverMoney · CreditSpace · Portafoglio digitale',
+    description: 'Area RiverMoney e CreditSpace per consultare servizi, crediti virtuali e movimenti. Il registro CreditSpace è in preparazione; i crediti non sono denaro.',
     logo: '/icons/riverssmoney.svg',
     href: '/riverssmoney',
     color: '#b7791f',
     action: 'Apri RiverSSMoney'
+  },
+  {
+    name: 'CreditSpace',
+    subtitle: 'Crediti virtuali RiverSpend',
+    description: 'Apri il portafoglio CS, consulta il saldo e prova accrediti e spese dimostrative quando il registro sandbox è abilitato.',
+    logo: '/icons/riverssmoney.svg',
+    href: '/creditspace',
+    color: '#4f46e5',
+    action: 'Apri CreditSpace'
   },
   {
     name: 'RiverSSPay',
@@ -55,6 +64,15 @@ const apps = [
     href: '/rssuniverse',
     color: '#0e7490',
     action: 'Esplora RSSUniverse'
+  },
+  {
+    name: 'Impostazioni RiverSpend',
+    subtitle: 'Il centro preferenze',
+    description: 'Gestisci tema, lingua, notifiche e preferenze del dispositivo.',
+    logo: '/icons/rssuniverse.svg',
+    href: '/riverspend-settings',
+    color: '#0e7490',
+    action: 'Apri Impostazioni'
   },
   {
     name: 'RiverSpaceSignals',
