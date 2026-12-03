@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/signals-nova-local-runtime-2026-12-03
+      - feat/signals-complete-shop-pwa-nova-2026-12-03
   pull_request:
     paths:
       - "lib/riverSSAI/signalsGateway.mjs"
@@ -11,6 +12,21 @@ on:
       - "pages/api/river-ai/signals-base.js"
       - "pages/riverspace-signals.js"
       - "tests/riverSSAI/signalsGateway.test.mjs"
+      - "tests/signals-direct-provisioning.test.js"
+      - "tests/signals-entitlements.test.js"
+      - "tests/signals-freemium-migration.test.js"
+      - "tests/signals-pwa-update.test.js"
+      - "tests/signals-webrtc-contract.test.js"
+      - "lib/signals-entitlements.js"
+      - "lib/signals-lifetime-paypal.js"
+      - "lib/signals-enigma.js"
+      - "pages/api/signals/**"
+      - "pages/app.js"
+      - "pages/_app.js"
+      - "pages/riversignals-universe.js"
+      - "public/manifest-signals.json"
+      - "public/sw.js"
+      - "supabase/migrations/**"
       - ".github/workflows/signals-nova-local.yml"
 
 jobs:
@@ -27,6 +43,8 @@ jobs:
         run: node --check pages/api/river-ai/signals-base.js
       - name: Test isolated Nova request contract
         run: node --test tests/riverSSAI/signalsGateway.test.mjs tests/riverSSAI/signalsRuntime.test.mjs
+      - name: Test Signals release contracts and migrations
+        run: node --test tests/signals-direct-provisioning.test.js tests/signals-entitlements.test.js tests/signals-freemium-migration.test.js tests/signals-pwa-update.test.js tests/signals-webrtc-contract.test.js
       - name: Install application dependencies
         run: npm install --no-audit --no-fund
       - name: Build RiverSignals with placeholder-only configuration
