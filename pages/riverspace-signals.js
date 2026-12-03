@@ -911,7 +911,7 @@ export default function RiverSpaceSignals() {
 
   async function installApp() {
     if (!installPrompt) {
-      setInstallMessage('L’installazione diretta non è disponibile in questo browser o dispositivo. Puoi comunque usare Signals qui; su un browser compatibile apparirà automaticamente il pulsante di installazione.');
+      setInstallMessage('Chrome non ha reso disponibile il comando rapido. Su Android: apri il menu ⋮ di Chrome e scegli “Installa app” oppure “Aggiungi a schermata Home”. La nuova versione usa un’identità di installazione aggiornata per consentire il recupero dell’app.');
       return;
     }
     installPrompt.prompt();
@@ -1571,9 +1571,9 @@ export default function RiverSpaceSignals() {
         <p className="mt-2 text-sm leading-relaxed text-slate-600">Aggiungi Signals al telefono e aprilo dalla sua icona, come una normale app.</p>
         <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-extrabold text-white shadow-lg">{installPrompt ? 'INSTALLA RIVERSIGNALS' : 'VERIFICA INSTALLAZIONE'}</button>
         {installMessage && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{installMessage}</p>}
-        {!installPrompt && <p className="mt-3 text-xs text-slate-500">Se il browser segnala che Signals è già installata ma non trovi l’icona, puoi comunque accedere dal sito. L’installazione non è necessaria per usare Signals.</p>}
+        {!installPrompt && <p className="mt-3 text-xs text-slate-500">Se Chrome aveva memorizzato una vecchia installazione non più visibile, questa versione aggiorna l’identità dell’app per permettere una nuova installazione. Se il pulsante automatico non compare, usa il menu ⋮ di Chrome.</p>}
         <button type="button" onClick={() => setInstallPanelOpen(false)} className="mt-3 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-slate-700">CONTINUA SUL SITO</button>
-        <button type="button" onClick={() => setInstallPanelOpen(false)} className="mt-4 text-sm font-semibold text-slate-500 underline">Continua sul sito</button>
+        
       </section>
     </div>}
     <SignalsArea51 open={area51Open && lifetimeUnlocked} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA con il consenso di entrambi.'); }} />
