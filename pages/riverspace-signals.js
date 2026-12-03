@@ -153,30 +153,75 @@ export default function RiverSpaceSignals() {
     if (typeof Notification !== 'undefined') setNotificationPermission(Notification.permission);
   }, []);
 
+  function decodeVapidPublicKey(value) {
+    const padding = '='.repeat((4 - value.length % 4) % 4);
+    const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const raw = atob(base64);
+    return Uint8Array.from(raw, char => char.charCodeAt(0));
+  }
+
   async function enableSignalsNotifications() {
-    if (typeof Notification === 'undefined') {
-      setNotice('Le notifiche di sistema non sono supportate da questo browser.');
+    if (typeof Notification === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      setNotice('Questo browser non supporta le notifiche push Signals.');
       return;
     }
     try {
       const permission = await Notification.requestPermission();
       setNotificationPermission(permission);
-      if (permission === 'granted') {
-        setNotice('Avvisi Signals attivati su questo dispositivo.');
-        if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
-          const registration = await navigator.serviceWorker.ready;
-          await registration.showNotification('RiverSignals', {
-            body: 'Notifiche attive: riceverai gli avvisi di messaggi e chiamate quando disponibili.',
-            icon: '/icons/riverspace-signals-app.jpg',
-            badge: '/icons/riverspace-signals-app.jpg',
-            tag: 'signals-notifications-enabled'
-          });
-        }
-      } else {
+      if (permission !== 'granted') {
         setNotice('Le notifiche sono bloccate. Puoi abilitarle dalle impostazioni del browser o del dispositivo.');
+        return;
+      }
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = sessionData?.session?.access_token;
+      if (!token) throw new Error('Accedi a Signals prima di attivare le notifiche.');
+      const keyResponse = await fetch('/api/signals/push/key');
+      const keyResult = await keyResponse.json().catch(() => ({}));
+      if (!keyResponse.ok || !keyResult.publicKey) throw new Error(keyResult.error || 'Chiave pubblica VAPID non configurata sul server.');
+      const registration = await navigator.serviceWorker.ready;
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: decodeVapidPublicKey(keyResult.publicKey)
+        });
+      }
+      const saveResponse = await fetch('/api/signals/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ subscription: subscription.toJSON() })
+      });
+      const saveResult = await saveResponse.json().catch(() => ({}));
+      if (!saveResponse.ok) throw new Error(saveResult.error || 'Registrazione push non riuscita.');
+      setNotice('Notifiche push Signals attivate su questo dispositivo.');
+      await registration.showNotification('RiverSignals', {
+        body: 'Questo dispositivo è pronto a ricevere messaggi e chiamate.',
+        icon: '/icons/riverspace-signals-app.jpg',
+        badge: '/icons/riverspace-signals-app.jpg',
+        tag: 'signals-notifications-enabled'
+      });
+    } catch (error) {
+      setNotice(error?.message || 'Non è stato possibile attivare le notifiche push.');
+    }
+  }
+
+  async function dispatchSignalsPush(kind, id) {
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (!token || !id) return;
+      const response = await fetch('/api/signals/push/dispatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ kind, id })
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        console.warn('Signals push dispatch unavailable:', result.error || response.status);
       }
     } catch (error) {
-      setNotice('Non è stato possibile attivare le notifiche su questo dispositivo.');
+      console.warn('Signals push dispatch unavailable:', error?.message || error);
     }
   }
 
@@ -254,15 +299,16 @@ export default function RiverSpaceSignals() {
 
   async function sendCallSignal(call, eventType, payload) {
     if (!call?.conversationId || !call?.peerId || !call?.callId) throw new Error('Sessione chiamata non valida.');
-    const { error: signalError } = await supabase.from('rs_chat_call_signals').insert({
+    const { data: insertedSignal, error: signalError } = await supabase.from('rs_chat_call_signals').insert({
       conversation_id: call.conversationId,
       call_id: call.callId,
       sender_id: user?.id,
       recipient_id: call.peerId,
       event_type: eventType,
       payload: payload || {}
-    });
+    }).select('id').single();
     if (signalError) throw signalError;
+    if (eventType === 'invite' && insertedSignal?.id) await dispatchSignalsPush('call', insertedSignal.id);
   }
 
   async function createCallPeerConnection(call) {
@@ -1304,6 +1350,7 @@ export default function RiverSpaceSignals() {
         attachment_size: storedSize, metadata: file ? { ...messageMetadata, upload_status: 'sent' } : messageMetadata
       }).select('id').single();
       if (insertError) throw insertError;
+      await dispatchSignalsPush('message', inserted?.id);
       setDraft(''); setAttachment(null);
       await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
     } catch (sendError) {
@@ -1365,12 +1412,12 @@ export default function RiverSpaceSignals() {
           metadata = { enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId };
         } catch (e) { setBusy(false); setError('Posizione non inviata: ' + e.message); return; }
       }
-      const { error: sendError } = await supabase.from('rs_chat_messages').insert({
+      const { data: insertedLocation, error: sendError } = await supabase.from('rs_chat_messages').insert({
         conversation_id: active, sender_id: user.id, body, message_type: 'location', metadata
-      });
+      }).select('id').single();
       setBusy(false);
       if (sendError) setError(sendError.message);
-      else await loadMessages(active);
+      else { await dispatchSignalsPush('message', insertedLocation?.id); await loadMessages(active); }
     }, err => { setBusy(false); setError(err.message || 'Posizione non disponibile.'); }, { enableHighAccuracy: true, timeout: 12000 });
   }
 
@@ -1390,9 +1437,9 @@ export default function RiverSpaceSignals() {
         metadata = { enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId };
       } catch (e) { setBusy(false); setStickerOpen(false); setError('Sticker non inviato: ' + e.message); return; }
     }
-    const { error: e } = await supabase.from('rs_chat_messages').insert({ conversation_id: active, sender_id: user.id, body, message_type: 'sticker', metadata });
+    const { data: insertedSticker, error: e } = await supabase.from('rs_chat_messages').insert({ conversation_id: active, sender_id: user.id, body, message_type: 'sticker', metadata }).select('id').single();
     setBusy(false); setStickerOpen(false);
-    if (e) setError(e.message); else await Promise.all([loadMessages(active), loadConversations(user.id)]);
+    if (e) setError(e.message); else { await dispatchSignalsPush('message', insertedSticker?.id); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
   }
 
   function addEmoji(emoji) { setDraft(v => v + emoji); setEmojiOpen(false); }
@@ -1416,11 +1463,12 @@ export default function RiverSpaceSignals() {
       } catch (e) { setBusy(false); setError('Proposta non inviata: ' + e.message); return; }
     }
     setBusy(true); setError('');
-    const { error: e1 } = await supabase.from('rs_chat_messages').insert({
+    const { data: insertedMoney, error: e1 } = await supabase.from('rs_chat_messages').insert({
       conversation_id: active, sender_id: user.id, body, message_type: 'text', metadata
-    });
+    }).select('id').single();
     setBusy(false);
     if (e1) { setError('Non è stato possibile inviare la proposta: ' + e1.message); return; }
+    await dispatchSignalsPush('message', insertedMoney?.id);
     setMoneyAction(''); setMoneyAmount(''); setMoneyReason('');
     await Promise.all([loadMessages(active), loadConversations(user.id)]);
   }
