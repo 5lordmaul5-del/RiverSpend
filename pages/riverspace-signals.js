@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 import SignalsFieldTools from '../components/SignalsFieldTools';
 import SignalsUniverse from '../components/SignalsUniverse';
+import SignalsCreativeStudio from '../components/SignalsCreativeStudio';
 import SignalsArea51 from '../components/SignalsArea51';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
@@ -69,6 +70,7 @@ export default function RiverSpaceSignals() {
   const [assistantError, setAssistantError] = useState('');
   const [fieldToolsOpen, setFieldToolsOpen] = useState(false);
   const [universeOpen, setUniverseOpen] = useState(false);
+  const [creativeStudioOpen, setCreativeStudioOpen] = useState(false);
   const [fieldToolsTab, setFieldToolsTab] = useState('nato');
   const [area51Open, setArea51Open] = useState(false);
   const [deviceInfo, setDeviceInfo] = useState(null);
@@ -1573,6 +1575,7 @@ export default function RiverSpaceSignals() {
         
       </section>
     </div>}
+    <SignalsCreativeStudio open={creativeStudioOpen && lifetimeUnlocked} onClose={() => setCreativeStudioOpen(false)} onSendGift={(gift) => { setCreativeStudioOpen(false); sendSticker(gift); }} onAttachFile={(file) => { setAttachment(file); setCreativeStudioOpen(false); setNotice('Contenuto creativo pronto: premi Invia nella chat.'); }} onRequirePremium={() => { setCreativeStudioOpen(false); openLifetimeUpgrade('Creative Studio'); }} />
     <SignalsUniverse open={universeOpen && lifetimeUnlocked} onClose={() => setUniverseOpen(false)} onRequirePremium={() => { setUniverseOpen(false); openLifetimeUpgrade('Universo alieno'); }} />
     <SignalsArea51 open={area51Open && lifetimeUnlocked} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA con il consenso di entrambi.'); }} />
     <SignalsFieldTools open={fieldToolsOpen && lifetimeUnlocked} onClose={() => setFieldToolsOpen(false)} initialTab={fieldToolsTab} canTalk={Boolean(user && active && lifetimeUnlocked)} onVoiceReady={(file) => {
@@ -1598,10 +1601,10 @@ export default function RiverSpaceSignals() {
               <Link href="/karma-zen-relax.html" onClick={() => setAppMenuOpen(false)} className="flex w-full items-center gap-3 px-4 py-3 hover:bg-teal-50">🪷 Mandala · Karma Zen Relax</Link>
               <button type="button" onClick={() => { setAppMenuOpen(false); if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="flex w-full items-center gap-3 border-y border-emerald-100 bg-emerald-50 px-4 py-3 text-left font-black text-emerald-950">🚨 AREA51 · TOP SECRET {lifetimeUnlocked ? '' : '🔒'}</button>
               <div className="border-b border-slate-100 px-4 py-2 text-[10px] font-black uppercase tracking-wider text-slate-400">Creatività e profilo</div>
-              <button type="button" onClick={() => { setAppMenuOpen(false); setStickerOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">🎁 Gift e sticker scaricabili <span className="ml-auto text-[10px] text-amber-700">Catalogo da completare</span></button>
-              <button type="button" onClick={() => { setAppMenuOpen(false); setEmojiOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">😊 Emoji e crea le tue emoji</button>
-              <button type="button" onClick={() => { setAppMenuOpen(false); setNotice('Creatore Avatar: modulo da collegare al profilo Signals.'); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">🧑‍🚀 Crea il tuo avatar</button>
-              <button type="button" onClick={() => { setAppMenuOpen(false); setNotice('Editor foto: modulo di modifica immagini da integrare.'); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">🖼️ Modifica le tue foto</button>
+              <button type="button" onClick={() => { setAppMenuOpen(false); if (requireLifetimeUnlock('Gift e Creative Studio')) setCreativeStudioOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">🎁 Gift e sticker scaricabili</button>
+              <button type="button" onClick={() => { setAppMenuOpen(false); if (requireLifetimeUnlock('Emoji personalizzate')) setCreativeStudioOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">😊 Emoji e crea le tue emoji</button>
+              <button type="button" onClick={() => { setAppMenuOpen(false); if (requireLifetimeUnlock('Avatar personale')) setCreativeStudioOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">🧑‍🚀 Crea il tuo avatar</button>
+              <button type="button" onClick={() => { setAppMenuOpen(false); if (requireLifetimeUnlock('Editor fotografico')) setCreativeStudioOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">🖼️ Modifica le tue foto</button>
               <button type="button" onClick={() => { setAppMenuOpen(false); if (requireLifetimeUnlock('Posizione in tempo reale')) sendLocation(); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">📍 Condividi posizione</button>
               <div className="border-t border-slate-100">
                 <button type="button" onClick={() => { setAppMenuOpen(false); installApp(); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">📲 Installa / aggiorna Signals</button>
