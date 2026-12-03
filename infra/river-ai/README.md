@@ -1,6 +1,6 @@
 # RiverSpend Self-Hosted Core — RiverCloud + RiverSSAI + RiverCommander
 
-This unified local stack reuses **one RiverDB PostgreSQL instance** and adds RiverGit (Forgejo) and RiverCloud object storage (MinIO) alongside the existing RiverSSAI API, Ollama inference, and RiverCommander worker. It avoids starting a second PostgreSQL server for the cloud layer.
+This unified local stack reuses **one RiverDB PostgreSQL instance** and adds RiverGit (Forgejo) and RiverCloud object storage (PGSTY Silo, S3-compatible) alongside the existing RiverSSAI API, Ollama inference, and RiverCommander worker. It avoids starting a second PostgreSQL server for the cloud layer.
 
 ## Local services
 
@@ -9,7 +9,7 @@ This unified local stack reuses **one RiverDB PostgreSQL instance** and adds Riv
 - Ollama: private; no host port published; model download uses its separate outbound network.
 - RiverCommander worker: private; persists its ledger in a named volume.
 - RiverGit Forgejo: `http://127.0.0.1:3001` and SSH `127.0.0.1:2222`; uses its own `forgejo` database inside RiverDB.
-- RiverCloud MinIO: S3 API `http://127.0.0.1:9000`, console `http://127.0.0.1:9001`.
+- RiverCloud Silo: S3 API `http://127.0.0.1:9000`, console `http://127.0.0.1:9001`.
 
 All published ports bind to loopback only. These endpoints are accessible from the same PC, not from the public Internet. Forgejo and MinIO credentials are generated/stored in the private `infra/river-ai/.env`; never commit that file. PostgreSQL init scripts run only when the database volume is first created. On an existing volume, the `forgejo` database must be created with a deliberate, backed-up migration before starting Forgejo; do not delete the volume to force initialization.
 
