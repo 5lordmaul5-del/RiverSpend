@@ -86,7 +86,7 @@ function snapshotWorkerGroups(input) {
    const descriptor=Object.getOwnPropertyDescriptor(input,String(i));
    if(!descriptor||!descriptor.enumerable||!Object.hasOwn(descriptor,"value"))return null;
    const group=descriptor.value;
-   if(typeof group!=="string"||!group.trim()||group.length>128||/[\\r\\n\\0,]/.test(group))return null;
+   if(typeof group!=="string"||!group.trim()||group.length>128||/[\r\n\0,]/.test(group))return null;
    groups.push(group);
   }
   if(new Set(groups).size!==groups.length)return null;
