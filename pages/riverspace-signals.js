@@ -122,6 +122,7 @@ export default function RiverSpaceSignals() {
       !attachment &&
       !uploading &&
       !recording &&
+      !dictationActive &&
       !assistantDraft.trim() &&
       !assistantBusy &&
       !busy &&
@@ -134,7 +135,12 @@ export default function RiverSpaceSignals() {
     return () => {
       delete window.__rsSignalsCanReload;
     };
-  }, [callInfo, incomingCall, draft, attachment, uploading, recording, assistantDraft, assistantBusy, busy, upgradeBusy, statusBusy]);
+  }, [callInfo, incomingCall, draft, attachment, uploading, recording, dictationActive, assistantDraft, assistantBusy, busy, upgradeBusy, statusBusy]);
+
+  useEffect(() => () => {
+    try { speechRecognitionRef.current?.abort(); } catch {}
+    speechRecognitionRef.current = null;
+  }, []);
 
   useEffect(() => {
     const onUpdateAvailable = () => setPwaUpdateAvailable(true);
