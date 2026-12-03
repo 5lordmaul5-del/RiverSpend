@@ -18,7 +18,7 @@ test("rejects altered chunk",()=>{
   assert.throws(()=>verifyAndAssembleChunks(manifest,chunks),/chunk_layout_mismatch|chunk_integrity_failed/);
 });
 test("rejects missing and reordered chunks",()=>{
-  const source=Buffer.alloc(150000,7);
+  const source=Buffer.from(Array.from({length:150000},(_,i)=>i%251));
   const manifest=createTransferManifest(source,{chunkBytes:64*1024});
   const chunks=splitTransferChunks(source,manifest);
   assert.throws(()=>verifyAndAssembleChunks(manifest,chunks.slice(1)),/chunk_count_mismatch/);
