@@ -6,7 +6,8 @@ export default function RiverSSMoney() {
     ['🔄', 'Ricariche ecosistema', 'Richieste di ricarica RiverPay e servizi RiverSpend'],
     ['📊', 'Movimenti', 'Storico unificato quando i dati del partner sono disponibili'],
     ['🌌', 'CreditSpace (CS)', 'Credito virtuale dell’ecosistema RiverSpend, separato da euro e RiverMoney'],
-    ['🌌', 'CreditSpace (CS)', 'Credito virtuale RiverSpend, separato da euro e RiverMoney'],\n    ['🎁', 'River Token', 'Punti promozionali demo separati dal denaro e senza valore monetario']
+    ['🌌', 'CreditSpace (CS)', 'Credito virtuale RiverSpend, separato da euro e RiverMoney'],
+    ['🎁', 'River Token', 'Punti promozionali demo separati dal denaro e senza valore monetario']
   ];
   return <><Head><title>RiverSSMoney | RiverSpend</title><meta name="description" content="RiverSSMoney, l’area RiverMoney dell’ecosistema RiverSpend."/><meta name="theme-color" content="#082f49"/></Head>
     <main style={{minHeight:'100vh',background:'linear-gradient(160deg,#082f49,#041323)',color:'#effcff',padding:'28px 16px 52px'}}>
