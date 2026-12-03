@@ -16,7 +16,19 @@ self.addEventListener('push', (event) => {
     vibrate: isSignalsCall ? [450, 180, 450, 180, 700] : [120, 80, 120],
     ...(isSignalsCall ? { actions: [{ action: 'open', title: 'Apri Signals' }] } : {})
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil((async () => {
+    const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const focusedSignals = clientsList.find(client =>
+      client.url.startsWith(self.location.origin) &&
+      new URL(client.url).pathname.startsWith('/riverspace-signals') &&
+      client.visibilityState === 'visible' && client.focused
+    );
+    if (focusedSignals && data.kind?.startsWith('signals-')) {
+      focusedSignals.postMessage({ type: 'RS_SIGNALS_PUSH_RECEIVED', kind: data.kind });
+      return;
+    }
+    await self.registration.showNotification(title, options);
+  })());
 });
 
 self.addEventListener('notificationclick', (event) => {
