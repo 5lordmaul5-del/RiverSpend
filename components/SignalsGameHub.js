@@ -33,7 +33,7 @@ function aiMove(board) {
   return best;
 }
 
-export default function SignalsGameHub({ open, onClose, conversationId, userId, peerId, peerName, supabase }) {
+export default function SignalsGameHub({ open, onClose, conversationId, userId, peerId, peerName, enigmaActive, supabase }) {
   const [games,setGames]=useState([]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -62,12 +62,22 @@ export default function SignalsGameHub({ open, onClose, conversationId, userId, 
   const invite=async(gameKey)=>{
     if(!conversationId||!userId||!peerId||busy)return;
     setBusy(true);setError('');setNotice('');
-    const {error:e}=await supabase.from('rs_signals_game_sessions').insert({
+    const {data:created,error:e}=await supabase.from('rs_signals_game_sessions').insert({
       conversation_id:conversationId,game_key:gameKey,created_by:userId,opponent_id:peerId,
       mode:'duel',status:'invited',state:{board:gameKey==='tris'?emptyBoard():[],turn:userId}
-    });
+    }).select('id').single();
     if(e)setError('Invito non inviato: '+e.message);
-    else setNotice('Invito inviato! La chat resta disponibile mentre aspetti la risposta.');
+    else {
+      if(!enigmaActive){
+        const gameName=CATALOG.find(g=>g.id===gameKey)?.name||gameKey;
+        const {error:messageError}=await supabase.from('rs_chat_messages').insert({
+          conversation_id:conversationId,sender_id:userId,body:'🎮 Ti ho invitato a giocare a '+gameName+'! Apri River Games per accettare o rifiutare.',
+          message_type:'text',metadata:{river_game_invite:created.id,game_key:gameKey}
+        });
+        if(messageError)setError('Invito creato, ma non ho potuto aggiungere il messaggio in chat: '+messageError.message);
+        else setNotice('Invito inviato nella chat! Potete continuare a scrivervi mentre decidete.');
+      } else setNotice('Invito creato in River Games. In questa chat ENIGMA non inserisco un messaggio non cifrato: apri il pannello giochi per avvisare il contatto.');
+    }
     setBusy(false);loadGames();
   };
 
