@@ -97,6 +97,7 @@ export default function RiverSpaceSignals() {
   const upgradeReturnHandledRef = useRef('');
   const recorderRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const lastScrolledMessageKeyRef = useRef('');
   const mediaUrlsRef = useRef({});
   const messageSnapshotRef = useRef({ conversationId: '', ids: new Set(), initialized: false });
   const [incomingCall, setIncomingCall] = useState(null);
@@ -1181,8 +1182,13 @@ export default function RiverSpaceSignals() {
   }, [active, loadMessages]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages]);
+    if (!active || !messages.length) return;
+    const lastMessageId = messages[messages.length - 1]?.id || '';
+    const scrollKey = active + ':' + lastMessageId;
+    if (!lastMessageId || lastScrolledMessageKeyRef.current === scrollKey) return;
+    lastScrolledMessageKeyRef.current = scrollKey;
+    messagesEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
+  }, [active, messages]);
 
   useEffect(() => () => {
     Object.values(mediaUrlsRef.current).forEach(url => {
