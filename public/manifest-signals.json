@@ -1,9 +1,9 @@
 {
-  "id": "/riverspace-signals",
+  "id": "/riverspace-signals-v2",
   "name": "RiverSpaceSignals",
   "short_name": "Signals",
   "description": "RiverSpaceSignals: chat, media, Morse, ENIGMA Beta e strumenti di comunicazione. Funzioni Premium con sblocco account.",
-  "start_url": "/riverspace-signals?app_version=20261203",
+  "start_url": "/riverspace-signals?app_version=20261204",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
