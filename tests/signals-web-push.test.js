@@ -51,4 +51,6 @@ test('Service worker shows high-priority persistent call notifications', () => {
   assert.ok(sw.includes('requireInteraction: isSignalsCall'));
   assert.ok(sw.includes('vibrate: isSignalsCall'));
   assert.ok(sw.includes("self.registration.showNotification(title, options)"));
+  assert.ok(sw.includes('focusedSignals'));
+  assert.ok(sw.includes("client.visibilityState === 'visible' && client.focused"));
 });
