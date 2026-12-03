@@ -39,6 +39,7 @@ export default function SignalsGameHub({ open, onClose, conversationId, userId, 
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
   const [aiBoard,setAiBoard]=useState(null);
+  const [collapsed,setCollapsed]=useState(false);
 
   const loadGames=useCallback(async()=>{
     if(!conversationId||!userId)return;
@@ -97,13 +98,12 @@ export default function SignalsGameHub({ open, onClose, conversationId, userId, 
   const visibleGames=games.filter(g=>['invited','active','paused','finished'].includes(g.status));
 
   if(!open)return null;
-  return <div className="fixed inset-0 z-[180] flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="River Games">
-    <section className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-[#f3fbfc] shadow-2xl sm:rounded-3xl">
+  return <section className="fixed bottom-20 right-2 z-[180] flex max-h-[72dvh] w-[min(94vw,620px)] flex-col overflow-hidden rounded-3xl border border-teal-200 bg-[#f3fbfc] shadow-2xl" aria-label="River Games">
       <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white">
-        <div><p className="text-xs font-semibold uppercase tracking-[.2em] text-cyan-200">RiverSpaceSignals</p><h2 className="text-xl font-black">🎮 River Games</h2><p className="text-xs text-cyan-100">La partita resta accanto alla conversazione</p></div>
-        <button type="button" onClick={onClose} className="rounded-full bg-white/15 px-3 py-2 text-xl" aria-label="Chiudi River Games">×</button>
+        <div><p className="text-[10px] font-semibold uppercase tracking-[.2em] text-cyan-200">RiverSpaceSignals</p><h2 className="text-lg font-black">🎮 River Games</h2><p className="text-[11px] text-cyan-100">Gioca senza chiudere la chat</p></div>
+        <div className="flex gap-2"><button type="button" onClick={()=>setCollapsed(v=>!v)} className="rounded-full bg-white/15 px-3 py-2 text-sm" aria-label={collapsed?"Espandi River Games":"Riduci River Games"}>{collapsed?'↗':'－'}</button><button type="button" onClick={onClose} className="rounded-full bg-white/15 px-3 py-2 text-xl" aria-label="Nascondi River Games">×</button></div>
       </header>
-      <div className="overflow-y-auto p-4">
+      {collapsed?<button type="button" onClick={()=>setCollapsed(false)} className="p-3 text-sm font-semibold text-teal-900">Partita in standby visivo · tocca per riaprire</button>:<div className="overflow-y-auto p-4">
         {error&&<p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
         {notice&&<p role="status" className="mb-3 rounded-xl bg-teal-50 p-3 text-sm text-teal-900">{notice}</p>}
         {aiBoard&&<div className="mb-4 rounded-2xl border border-violet-200 bg-white p-4">
@@ -135,7 +135,6 @@ export default function SignalsGameHub({ open, onClose, conversationId, userId, 
           {game.state?.winner&&<p className="mt-2 text-center text-sm font-bold text-teal-800">{game.state.winner==='draw'?'Pareggio':game.state.winner===userId?'Hai vinto!':'Ha vinto l’altra persona.'}</p>}
         </section>)}
         <p className="mt-5 rounded-xl bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-900">River Games è pensato per il divertimento. Poker e giochi di carte saranno solo ricreativi: niente puntate, denaro reale o premi convertibili in denaro.</p>
-      </div>
-    </section>
-  </div>;
+      </div>}
+    </section>;
 }
