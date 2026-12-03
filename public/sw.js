@@ -30,3 +30,13 @@ self.addEventListener('notificationclick', (event) => {
     if (self.clients.openWindow) await self.clients.openWindow(target);
   })());
 });
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'RS_PWA_SKIP_WAITING') self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
+// Signals PWA release update: 2026-12-03
