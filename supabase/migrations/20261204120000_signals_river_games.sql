@@ -90,6 +90,7 @@ declare
  v_winner text:='';
  v_row integer;
  v_col integer;
+ v_scan_row integer;
  v_dr integer;
  v_dc integer;
  v_r integer;
@@ -108,8 +109,8 @@ begin
  if coalesce(array_length(v_board,1),0)<>42 then raise exception 'invalid board state'; end if;
 
  v_row:=0;
- for r in reverse 6..1 loop
-   if v_board[(r-1)*7+p_column+1]='' then v_row:=r; exit; end if;
+ for v_scan_row in reverse 6..1 loop
+   if v_board[(v_scan_row-1)*7+p_column+1]='' then v_row:=v_scan_row; exit; end if;
  end loop;
  if v_row=0 then raise exception 'column is full'; end if;
 
