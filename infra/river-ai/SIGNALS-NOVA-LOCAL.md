@@ -12,7 +12,28 @@ Questa prima integrazione sostituisce il provider AI esterno usato dall'assisten
 - Il servizio deve restare su loopback o su una rete Docker privata.
 - Se Ollama non è disponibile, la richiesta fallisce in modo esplicito. Non esiste fallback a Groq, OpenAI o ChatGPT.
 
-## Avvio locale
+## Avvio Docker locale
+
+Prerequisiti: Docker Engine con Docker Compose plugin e almeno 8 GB di RAM consigliati per il modello qwen2.5:3b. Il primo avvio scarica le immagini e il modello.
+
+Dalla root del repository:
+
+    printf 'RIVER_SSAI_SIGNALS_TOKEN=%s\\nRIVER_SSAI_LOCAL_MODEL=qwen2.5:3b\\n' "$(openssl rand -hex 32)" > infra/river-ai/.env.signals
+    docker compose --env-file infra/river-ai/.env.signals -f infra/river-ai/signals-nova.compose.yml up -d --build
+    docker compose --env-file infra/river-ai/.env.signals -f infra/river-ai/signals-nova.compose.yml ps
+
+Verifica del servizio:
+
+    curl http://127.0.0.1:8788/health
+    curl http://127.0.0.1:8788/ready
+
+Per fermare senza cancellare i dati:
+
+    docker compose --env-file infra/river-ai/.env.signals -f infra/river-ai/signals-nova.compose.yml down
+
+Non usare l'opzione -v: cancellerebbe il volume contenente il modello.
+
+## Collegamento del gateway Next.js
 
 Prerequisiti: Node.js 22 o superiore e Ollama installato e avviato.
 
@@ -36,6 +57,8 @@ Configurare esclusivamente lato server:
 - NEXT_PUBLIC_SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY restano necessari per verificare la sessione utente nell'attuale versione di Signals.
 
 Se gateway e runtime sono in container separati, usare il nome DNS del servizio sulla rete Docker privata, non localhost. Non pubblicare la porta 8788 su Internet.
+
+Un gateway ospitato su Vercel non può raggiungere il localhost del computer dell'utente. Per collegarlo a un runtime remoto servirà una rete privata autenticata o un tunnel controllato; non aprire direttamente la porta al pubblico.
 
 ## Limiti della prima fase
 
