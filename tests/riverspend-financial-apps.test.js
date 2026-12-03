@@ -14,9 +14,9 @@ test('app catalogue exposes the three RiverSpend financial apps', () => {
 
 test('RiverSSBank uses its generated icon and links companion apps', () => {
   const bank = read('pages/riverssbank.js');
-  assert.match(bank, /riverssbank-app-192\\.png/);
-  assert.match(bank, /href="\\/riverssmoney"/);
-  assert.match(bank, /href="\\/riversspay"/);
+  assert.ok(bank.includes('/icons/riverssbank-app-192.png'));
+  assert.ok(bank.includes('href="/riverssmoney"'));
+  assert.ok(bank.includes('href="/riversspay"'));
 });
 
 test('Money and Pay pages preserve partner and ledger boundaries', () => {
