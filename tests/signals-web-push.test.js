@@ -14,7 +14,7 @@ test('Signals Web Push keeps VAPID private key server-side and exposes only the 
   assert.ok(!keyRoute.includes('SIGNALS_VAPID_PRIVATE_KEY'));
   assert.ok(dispatch.includes('SIGNALS_VAPID_PRIVATE_KEY'));
   assert.ok(dispatch.includes('webpush.setVapidDetails'));
-  assert.ok(docs.includes('Never commit the generated values'));
+  assert.ok(docs.includes('Do not commit the generated values'));
 });
 
 test('Signals stores authenticated browser push subscriptions server-side only', () => {
