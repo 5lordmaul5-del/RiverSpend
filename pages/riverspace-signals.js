@@ -32,6 +32,7 @@ export default function RiverSpaceSignals() {
   const [pushSubscriptionReady, setPushSubscriptionReady] = useState(false);
   const [incomingToast, setIncomingToast] = useState('');
   const [messages, setMessages] = useState([]);
+  const [beamMessageIds, setBeamMessageIds] = useState([]);
   const [active, setActive] = useState('');
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
@@ -95,6 +96,7 @@ export default function RiverSpaceSignals() {
   const recorderRef = useRef(null);
   const messagesEndRef = useRef(null);
   const mediaUrlsRef = useRef({});
+  const messageSnapshotRef = useRef({ conversationId: '', ids: new Set(), initialized: false });
   const [incomingCall, setIncomingCall] = useState(null);
   const [callInfo, setCallInfo] = useState(null);
   const [callOptionsOpen, setCallOptionsOpen] = useState(false);
@@ -944,6 +946,11 @@ export default function RiverSpaceSignals() {
       if (typeof url === 'string' && url.startsWith('blob:') && !nextMediaValues.includes(url)) URL.revokeObjectURL(url);
     });
     mediaUrlsRef.current = media;
+    const previous = messageSnapshotRef.current;
+    const isSameConversation = previous.conversationId === conversationId;
+    const freshMessages = isSameConversation && previous.initialized ? decoded.filter(message => !previous.ids.has(message.id)) : [];
+    setBeamMessageIds(freshMessages.map(message => message.id));
+    messageSnapshotRef.current = { conversationId, ids: new Set(decoded.map(message => message.id)), initialized: true };
     setMessages(decoded); setMediaUrls(media);
   }, [user, otherId, refreshUnreadCounts]);
 
@@ -1153,7 +1160,9 @@ export default function RiverSpaceSignals() {
   }, [user]);
 
   useEffect(() => {
-    if (!active) { setMessages([]); setEnigmaConsents([]); return; }
+    if (!active) { messageSnapshotRef.current = { conversationId: '', ids: new Set(), initialized: false }; setBeamMessageIds([]); setMessages([]); setEnigmaConsents([]); return; }
+    messageSnapshotRef.current = { conversationId: active, ids: new Set(), initialized: false };
+    setBeamMessageIds([]);
     supabase.from('rs_chat_enigma_consents').select('conversation_id,user_id,accepted_at,revoked_at').eq('conversation_id', active)
       .then(({ data, error: consentError }) => { if (consentError) setError(consentError.message); else setEnigmaConsents(data || []); });
     const consentChannel = supabase.channel('signals-enigma-consent-' + active)
@@ -1723,9 +1732,11 @@ export default function RiverSpaceSignals() {
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
     <style jsx global>{`
-      @keyframes rs-signal-beam-out { 0% { opacity: 0; transform: scaleX(.04); } 18% { opacity: 1; } 100% { opacity: 0; transform: scaleX(1); } }
-      .signals-beam-row::before { content: ''; position: absolute; z-index: 0; top: 50%; left: 8%; right: 8%; height: 2px; pointer-events: none; transform-origin: left center; background: linear-gradient(90deg, transparent, var(--beam-color), #fff, var(--beam-color), transparent); box-shadow: 0 0 8px var(--beam-color), 0 0 18px var(--beam-color); animation: rs-signal-beam-out .72s ease-out both; }
-      @media (prefers-reduced-motion: reduce) { .signals-beam-row::before { animation: none; opacity: 0; } }
+      @keyframes rs-signal-beam-out { 0% { opacity: 0; transform: scaleX(0); } 16% { opacity: 1; } 100% { opacity: 0; transform: scaleX(1); } }
+      .signals-beam-row::before { content: ''; position: absolute; z-index: 0; top: 50%; left: 8%; right: 8%; height: 2px; pointer-events: none; opacity: 0; background: linear-gradient(90deg, transparent, var(--beam-color), #fff, var(--beam-color), transparent); box-shadow: 0 0 8px var(--beam-color), 0 0 18px var(--beam-color); }
+      .signals-beam-active.signals-beam-outgoing::before { transform-origin: right center; animation: rs-signal-beam-out .78s ease-out both; }
+      .signals-beam-active.signals-beam-incoming::before { transform-origin: left center; animation: rs-signal-beam-out .78s ease-out both; }
+      @media (prefers-reduced-motion: reduce) { .signals-beam-row::before { animation: none !important; opacity: 0 !important; } }
     `}</style>
     <main translate="no" className="flex min-h-[100dvh] flex-col overflow-x-hidden overflow-y-auto bg-[#eaf7f7] text-slate-800">
       <header className="relative z-30 shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-2.5">
@@ -1938,7 +1949,7 @@ export default function RiverSpaceSignals() {
             </div>}
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f4fafa] p-3 md:p-4">
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
-              {messages.map(m => <div key={m.id} className={`signals-beam-row relative flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`} style={{ '--beam-color': m.sender_id === user.id ? beamColor : (otherProfile?.beam_color || '#36cfff') }}>
+              {messages.map(m => <div key={m.id} className={`signals-beam-row relative flex ${m.sender_id === user.id ? 'justify-end signals-beam-outgoing' : 'justify-start signals-beam-incoming'} ${beamMessageIds.includes(m.id) ? 'signals-beam-active' : ''}`} style={{ '--beam-color': m.sender_id === user.id ? beamColor : (otherProfile?.beam_color || '#36cfff') }}>
                 <div className={`relative z-[1] max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
                   {m.metadata?.upload_status === 'uploading' && <div className="mb-2 text-xs opacity-80">⏳ Invio del file in corso…</div>}
                   {m.metadata?.upload_status === 'failed' && <div className="mb-2 text-xs text-red-600">⚠️ Invio del file non riuscito<div className="mt-1"><button type="button" onClick={() => removeFailedAttachmentMessage(m)} className="rounded-lg border border-red-300 px-2 py-1 text-xs font-semibold underline">Rimuovi messaggio non riuscito</button></div></div>}
