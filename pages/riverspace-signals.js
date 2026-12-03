@@ -6,6 +6,7 @@ import SignalsFieldTools from '../components/SignalsFieldTools';
 import SignalsUniverse from '../components/SignalsUniverse';
 import SignalsCreativeStudio from '../components/SignalsCreativeStudio';
 import SignalsArea51 from '../components/SignalsArea51';
+import SignalsGameHub from '../components/SignalsGameHub';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 
@@ -76,6 +77,7 @@ export default function RiverSpaceSignals() {
   const [fieldToolsOpen, setFieldToolsOpen] = useState(false);
   const [universeOpen, setUniverseOpen] = useState(false);
   const [creativeStudioOpen, setCreativeStudioOpen] = useState(false);
+  const [gameHubOpen, setGameHubOpen] = useState(false);
   const [liveLocations, setLiveLocations] = useState({});
   const [liveLocationShareId, setLiveLocationShareId] = useState('');
   const liveLocationWatchRef = useRef(null);
@@ -1723,6 +1725,7 @@ export default function RiverSpaceSignals() {
         
       </section>
     </div>}
+    <SignalsGameHub open={gameHubOpen} onClose={() => setGameHubOpen(false)} conversationId={active} userId={user?.id} peerId={otherId} peerName={otherProfile?.display_name || 'il tuo contatto'} supabase={supabase} />
     <SignalsCreativeStudio open={creativeStudioOpen && lifetimeUnlocked} onClose={() => setCreativeStudioOpen(false)} onSendGift={(gift) => { setCreativeStudioOpen(false); sendSticker(gift); }} onAttachFile={(file) => { setAttachment(file); setCreativeStudioOpen(false); setNotice('Contenuto creativo pronto: premi Invia nella chat.'); }} onRequirePremium={() => { setCreativeStudioOpen(false); openLifetimeUpgrade('Creative Studio'); }} />
     <SignalsUniverse open={universeOpen && lifetimeUnlocked} onClose={() => setUniverseOpen(false)} onRequirePremium={() => { setUniverseOpen(false); openLifetimeUpgrade('Universo alieno'); }} />
     <SignalsArea51 open={area51Open && lifetimeUnlocked} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA con il consenso di entrambi.'); }} />
@@ -1891,6 +1894,7 @@ export default function RiverSpaceSignals() {
                 <select aria-label="Colore del tuo raggio luminoso" value={beamColor} onChange={e => saveBeamColor(e.target.value)} className="h-8 max-w-9 rounded-lg border border-slate-200 bg-white text-xs" title="Colore River Signals Beam">
                   <option value="#36cfff">🔵</option><option value="#ff4b62">🔴</option><option value="#a879ff">🟣</option><option value="#43d17a">🟢</option><option value="#f2bd4b">🟡</option><option value="#35d6c8">🩵</option>
                 </select>
+                <button type="button" onClick={() => setGameHubOpen(true)} disabled={!active || activeConversation?.conversation_type !== 'direct'} aria-label="Apri River Games" title="Gioca in chat" className="grid h-9 w-9 place-items-center rounded-full bg-violet-50 text-lg text-violet-800 disabled:opacity-40">🎮</button>
                 <div className="relative">
                   <button type="button" onClick={() => setCallOptionsOpen(v => !v)} disabled={Boolean(callInfo || incomingCall)} aria-label="Chiama" title="Chiama" className="grid h-9 w-9 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800 disabled:opacity-40">📞</button>
                   {callOptionsOpen && <div className="absolute right-0 top-11 z-40 w-52 rounded-2xl border border-slate-200 bg-white p-2 text-sm text-slate-800 shadow-xl">
