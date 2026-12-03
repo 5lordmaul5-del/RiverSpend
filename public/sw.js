@@ -28,9 +28,7 @@ self.addEventListener('notificationclick', (event) => {
     for (const client of clientsList) {
       if (!client.url.startsWith(self.location.origin)) continue;
       await client.focus();
-      if (data.kind === 'signals-call' && event.action) {
-        client.postMessage({ type: 'RS_SIGNALS_CALL_ACTION', action: event.action, callId: data.callId || '' });
-      } else if ('navigate' in client) {
+      if ('navigate' in client && new URL(client.url).pathname !== new URL(target).pathname) {
         await client.navigate(target);
       }
       return;
