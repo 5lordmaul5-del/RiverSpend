@@ -765,6 +765,35 @@ export default function RiverSpaceSignals() {
     setBeamColor(mine?.beam_color || '#36cfff');
     setProfiles(withAvatars);
   }, []);
+  async function uploadProfileAvatar(file) {
+    if (!user || !file || avatarBusy) return;
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) { setError('Scegli una foto JPG, PNG o WebP.'); return; }
+    if (file.size > 5 * 1024 * 1024) { setError('La foto deve essere inferiore a 5 MB.'); return; }
+    setAvatarBusy(true); setError('');
+    const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = user.id + '/' + Date.now() + '.' + extension;
+    try {
+      const { error: uploadError } = await supabase.storage.from('signals-profile-avatars').upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+      const { error: saveError } = await supabase.from('rs_signals_profile_settings').upsert({ user_id: user.id, avatar_path: path, beam_color: beamColor, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+      if (saveError) { await supabase.storage.from('signals-profile-avatars').remove([path]); throw saveError; }
+      setMyAvatarUrl(supabase.storage.from('signals-profile-avatars').getPublicUrl(path).data?.publicUrl || '');
+      setNotice('Foto profilo aggiornata. Ora è visibile nei contatti e nelle chat.');
+      await loadPeople(user.id);
+    } catch (e) { setError('Foto profilo non salvata: ' + (e?.message || 'errore')); }
+    finally { setAvatarBusy(false); }
+  }
+
+  async function saveBeamColor(nextColor) {
+    const allowed = ['#36cfff','#ff4b62','#a879ff','#43d17a','#f2bd4b','#35d6c8'];
+    if (!user || !allowed.includes(nextColor)) return;
+    setBeamColor(nextColor);
+    const { error: saveError } = await supabase.from('rs_signals_profile_settings').upsert({ user_id: user.id, beam_color: nextColor, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    if (saveError) { setError('Colore del raggio non salvato: ' + saveError.message); return; }
+    setNotice('Colore del tuo River Signals Beam aggiornato.');
+    await loadPeople(user.id);
+  }
+
   useEffect(() => {
     if ((!groupDialogOpen && !groupManageOpen) || !user) { setGroupSearchResults([]); return; }
     setGroupSearchBusy(true);
