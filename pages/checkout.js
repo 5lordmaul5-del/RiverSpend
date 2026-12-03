@@ -52,7 +52,7 @@ export default function Checkout() {
       if (active) setUser(session?.user || null);
     });
     try {
-      const saved = JSON.parse(localStorage.getItem('riverspend-rete') || '[]');
+      const saved = JSON.parse(localStorage.getItem('riverspend-cart') || '[]');
       if (Array.isArray(saved)) setItems(saved);
     } catch {}
     return () => {
@@ -223,7 +223,7 @@ export default function Checkout() {
       if (!response.ok) throw new Error(result?.error || 'Impossibile confermare PayPal.');
       setPaypalMessage('Pagamento PayPal completato. Ordine confermato.');
       setOrderId(result.orderId || orderId);
-      try { localStorage.removeItem('riverspend-rete'); setItems([]); } catch {}
+      try { localStorage.removeItem('riverspend-cart'); setItems([]); } catch {}
     } catch (err) {
       setError(err?.message || 'Errore nella conferma PayPal.');
     } finally {
@@ -246,7 +246,7 @@ export default function Checkout() {
       const result = await response.json();
       if (!response.ok) throw new Error(result?.error || 'Pagamento sandbox non riuscito.');
       setPaypalMessage('✅ Test completato: pagamento simulato, nessun denaro reale movimentato. Ordine ' + result.orderId + '.');
-      try { localStorage.removeItem('riverspend-rete'); setItems([]); } catch {}
+      try { localStorage.removeItem('riverspend-cart'); setItems([]); } catch {}
     } catch (err) {
       setError(err?.message || 'Errore nel test di pagamento.');
     }
