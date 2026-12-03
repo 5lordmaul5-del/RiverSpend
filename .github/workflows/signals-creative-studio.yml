@@ -1,0 +1,33 @@
+name: Signals creative studio and live location checks
+on:
+  push:
+    branches:
+      - fix/signals-install-fallback-2026-12-03
+  workflow_dispatch:
+
+jobs:
+  signals-creative:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - name: Verify Signals creative and location modules
+        run: |
+          test -f components/SignalsCreativeStudio.js
+          grep -Fq 'SignalsCreativeStudio' pages/riverspace-signals.js
+          grep -Fq 'Scarica PNG' components/SignalsCreativeStudio.js
+          grep -Fq 'Crea e scarica avatar PNG' components/SignalsCreativeStudio.js
+          grep -Fq 'Modifica foto' components/SignalsCreativeStudio.js || grep -Fq 'Modifica una foto' components/SignalsCreativeStudio.js
+          grep -Fq 'rs_chat_live_locations' pages/riverspace-signals.js
+          grep -Fq 'Interrompi' pages/riverspace-signals.js
+          grep -Fq 'enable row level security' supabase/migrations/20261204100000_signals_live_location_sharing.sql
+      - name: Next.js production build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.invalid
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-only-placeholder
+        run: npm run build
