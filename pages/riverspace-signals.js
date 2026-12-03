@@ -346,7 +346,7 @@ export default function RiverSpaceSignals() {
       payload: payload || {}
     });
     if (signalError) throw signalError;
-    if (eventType === 'invite') await dispatchSignalsPush('call', signalId);
+    if (eventType === 'invite') void dispatchSignalsPush('call', signalId);
   }
 
   async function createCallPeerConnection(call) {
@@ -1390,7 +1390,7 @@ export default function RiverSpaceSignals() {
         attachment_size: storedSize, metadata: file ? { ...messageMetadata, upload_status: 'sent' } : messageMetadata
       });
       if (insertError) throw insertError;
-      await dispatchSignalsPush('message', messageId);
+      void dispatchSignalsPush('message', messageId);
       setDraft(''); setAttachment(null);
       await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
     } catch (sendError) {
@@ -1458,7 +1458,7 @@ export default function RiverSpaceSignals() {
       });
       setBusy(false);
       if (sendError) setError(sendError.message);
-      else { await dispatchSignalsPush('message', messageId); await loadMessages(active); }
+      else { void dispatchSignalsPush('message', messageId); await loadMessages(active); }
     }, err => { setBusy(false); setError(err.message || 'Posizione non disponibile.'); }, { enableHighAccuracy: true, timeout: 12000 });
   }
 
@@ -1481,7 +1481,7 @@ export default function RiverSpaceSignals() {
     const messageId = createCallId();
     const { error: e } = await supabase.from('rs_chat_messages').insert({ id: messageId, conversation_id: active, sender_id: user.id, body, message_type: 'sticker', metadata });
     setBusy(false); setStickerOpen(false);
-    if (e) setError(e.message); else { await dispatchSignalsPush('message', messageId); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
+    if (e) setError(e.message); else { void dispatchSignalsPush('message', messageId); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
   }
 
   function addEmoji(emoji) { setDraft(v => v + emoji); setEmojiOpen(false); }
@@ -1511,7 +1511,7 @@ export default function RiverSpaceSignals() {
     });
     setBusy(false);
     if (e1) { setError('Non è stato possibile inviare la proposta: ' + e1.message); return; }
-    await dispatchSignalsPush('message', messageId);
+    void dispatchSignalsPush('message', messageId);
     setMoneyAction(''); setMoneyAmount(''); setMoneyReason('');
     await Promise.all([loadMessages(active), loadConversations(user.id)]);
   }
