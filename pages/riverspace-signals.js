@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { supabase } from '../lib/supabase';
+import { uploadRiverCloudAttachment, downloadRiverCloudAttachment } from '../lib/rivercloud-transfer';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext } from '../lib/signals-enigma';
 
 export default function RiverSpaceSignals() {
@@ -121,21 +122,25 @@ export default function RiverSpaceSignals() {
         } catch { row.displayBody = '🔒 Messaggio ENIGMA: impossibile decifrare su questo dispositivo.'; }
       }
       if (message.attachment_path) {
-        const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
-        if (!signedError && signed?.signedUrl) {
+        try {
+          let attachmentBlob;
+          if (message.metadata?.rivercloud_transfer === 'rivercloud-chunked-v1') {
+            attachmentBlob = await downloadRiverCloudAttachment(supabase, message.attachment_path);
+          } else {
+            const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
+            if (signedError || !signed?.signedUrl) throw signedError || new Error('URL allegato non disponibile');
+            const response = await fetch(signed.signedUrl);
+            if (!response.ok) throw new Error('Download allegato non riuscito');
+            attachmentBlob = await response.blob();
+          }
           if (message.metadata?.enigma && message.metadata?.enigma_file) {
-            try {
-              const response = await fetch(signed.signedUrl);
-              if (!response.ok) throw new Error('Download cifrato non riuscito');
-              const encryptedBlob = await response.blob();
-              const peerId = message.sender_id === user?.id ? otherId : message.sender_id;
-              const peerDeviceId = message.sender_id === user?.id ? message.metadata.enigma_recipient_device_id : message.metadata.enigma_sender_device_id;
-              const result = await decryptEnigmaFile(supabase, user.id, conversationId, peerId, peerDeviceId, encryptedBlob, message.metadata.enigma_file);
-              media[message.id] = URL.createObjectURL(result.blob);
-              row.attachment_name = result.meta.name; row.attachment_mime = result.meta.mime;
-            } catch { row.displayBody = '🔒 Allegato ENIGMA: impossibile decifrare su questo dispositivo.'; }
-          } else media[message.id] = signed.signedUrl;
-        }
+            const peerId = message.sender_id === user?.id ? otherId : message.sender_id;
+            const peerDeviceId = message.sender_id === user?.id ? message.metadata.enigma_recipient_device_id : message.metadata.enigma_sender_device_id;
+            const result = await decryptEnigmaFile(supabase, user.id, conversationId, peerId, peerDeviceId, attachmentBlob, message.metadata.enigma_file);
+            media[message.id] = URL.createObjectURL(result.blob);
+            row.attachment_name = result.meta.name; row.attachment_mime = result.meta.mime;
+          } else media[message.id] = URL.createObjectURL(attachmentBlob);
+        } catch { row.displayBody = 'Allegato non disponibile o verifica integrità non riuscita.'; }
       }
       return row;
     }));
@@ -302,7 +307,7 @@ export default function RiverSpaceSignals() {
     setBusy(true); setError('');
     const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file';
     const safeName = file ? file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) : null;
-    const attachmentPath = file ? active + '/' + user.id + '/' + Date.now() + '-' + (enigmaActive ? 'enigma.bin' : safeName) : null;
+    let attachmentPath = null;
     const fallbackBody = messageType === 'image' ? 'Immagine' : messageType === 'audio' ? 'Messaggio vocale' : messageType === 'video' ? 'Video messaggio' : 'Documento';
     let storedBody = body || fallbackBody, uploadFile = file;
     let messageMetadata = file ? { upload_status: 'uploading' } : {};
@@ -334,16 +339,19 @@ export default function RiverSpaceSignals() {
     await Promise.all([loadMessages(active), loadConversations(user.id)]);
     if (file) {
       setUploading(true);
-      const { error: uploadError } = await supabase.storage.from('signals-private-media')
-        .upload(attachmentPath, uploadFile, { contentType: uploadFile.type || 'application/octet-stream', upsert: false });
-      if (uploadError) {
-        await supabase.from('rs_chat_messages').update({ metadata: { ...messageMetadata, upload_status: 'failed', upload_error: uploadError.message } }).eq('id', inserted.id);
-        setError('Il messaggio è visibile ma il file non è stato caricato: ' + uploadError.message);
-      } else {
+      try {
+        const transfer = await uploadRiverCloudAttachment(supabase, {
+          userId: user.id, messageId: inserted.id, file: uploadFile
+        });
+        attachmentPath = transfer.path;
         const { error: finishError } = await supabase.from('rs_chat_messages').update({
-          attachment_path: attachmentPath, metadata: { ...messageMetadata, upload_status: 'sent' }
+          attachment_path: attachmentPath,
+          metadata: { ...messageMetadata, rivercloud_transfer: transfer.transport, upload_status: 'sent' }
         }).eq('id', inserted.id);
-        if (finishError) setError('File caricato, ma non è stato possibile completare il messaggio: ' + finishError.message);
+        if (finishError) throw finishError;
+      } catch (uploadError) {
+        await supabase.from('rs_chat_messages').update({ metadata: { ...messageMetadata, upload_status: 'failed', upload_error: uploadError.message } }).eq('id', inserted.id);
+        setError('Caricamento RiverCloud non riuscito: ' + uploadError.message);
       }
     }
     setBusy(false); setUploading(false);
