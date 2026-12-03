@@ -39,6 +39,15 @@ const apps = [
     action: 'Apri RiverSSMoney'
   },
   {
+    name: 'CreditSpace',
+    subtitle: 'Crediti virtuali RiverSpend',
+    description: 'Apri il portafoglio CS, consulta il saldo e prova accrediti e spese dimostrative quando il registro sandbox è abilitato.',
+    logo: '/icons/riverssmoney.svg',
+    href: '/creditspace',
+    color: '#4f46e5',
+    action: 'Apri CreditSpace'
+  },
+  {
     name: 'RiverSSPay',
     subtitle: 'Pagamenti RiverSpend',
     description: 'Esperienza dedicata ai pagamenti e al checkout, collegata all’orchestrazione RiverPay esistente. Nessun doppio circuito di pagamento.',
