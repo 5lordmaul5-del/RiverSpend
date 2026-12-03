@@ -11,7 +11,8 @@
       "name": "Commerce",
       "apps": [
         "RiverSpendShop",
-        "RS Local"
+        "RS Local",
+        "RiverSpendStyle"
       ],
       "status": "mixed"
     },
@@ -20,6 +21,8 @@
       "name": "Financial services",
       "apps": [
         "RiverSSBank",
+        "RiverSSMoney",
+        "RiverSSPay",
         "RiverPay",
         "RiverMoney",
         "RiverSpendCard"

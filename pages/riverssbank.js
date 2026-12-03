@@ -65,7 +65,7 @@ export default function RiverSSBankApp() {
               <span className="rounded-full border border-amber-300/50 bg-amber-300/10 px-3 py-1 text-xs font-extrabold text-amber-200">APP IN PREPARAZIONE</span>
             </div>
             <div className="mt-7 flex flex-wrap items-center gap-5">
-              <div className="grid h-20 w-20 place-items-center rounded-3xl border border-amber-300/40 bg-cyan-400/10 text-5xl">🌊</div>
+              <div className="grid h-20 w-20 place-items-center overflow-hidden rounded-3xl border border-amber-300/50 bg-cyan-400/10 shadow-xl"><img src="/icons/riverssbank-app-192.png" alt="Icona RiverSSBank" className="h-full w-full object-cover" /></div>
               <div>
                 <h1 className="text-4xl font-black tracking-tight sm:text-5xl">RiverSSBank</h1>
                 <p className="mt-2 text-lg font-bold text-amber-200">La finanza dell’ecosistema RiverSpend</p>
@@ -106,6 +106,21 @@ export default function RiverSSBankApp() {
             <button type="button" onClick={addDemoTokens} className="mt-4 rounded-xl border border-amber-300 bg-amber-300 px-5 py-3 font-black text-slate-950 hover:bg-amber-200">Genera 10 RT dimostrativi</button>
             <h3 className="mt-6 font-bold">Registro dimostrativo</h3>
             {demoEvents.length === 0 ? <p className="mt-2 text-sm text-slate-400">Nessuna operazione di prova.</p> : <ul className="mt-3 space-y-2">{demoEvents.map((event) => <li key={event.id} className="flex flex-wrap justify-between gap-2 rounded-xl bg-slate-800 p-3 text-sm"><span>{event.label}</span><strong className="text-amber-300">+{event.amount} RT · saldo {event.balance}</strong></li>)}</ul>}
+          </section>
+
+          <section className="mt-6 grid gap-4 md:grid-cols-2">
+            <Link href="/riverssmoney" className="rounded-2xl border border-amber-300/35 bg-amber-950/25 p-5 transition hover:bg-amber-950/40">
+              <span className="text-xs font-black uppercase tracking-[.2em] text-amber-200">App collegata</span>
+              <h2 className="mt-2 text-xl font-black">🪙 RiverSSMoney</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-200">RiverMoney, ricariche e portafoglio dei servizi RiverSpend.</p>
+              <span className="mt-3 inline-block font-bold text-amber-200">Apri RiverSSMoney →</span>
+            </Link>
+            <Link href="/riversspay" className="rounded-2xl border border-cyan-300/35 bg-cyan-950/25 p-5 transition hover:bg-cyan-950/40">
+              <span className="text-xs font-black uppercase tracking-[.2em] text-cyan-200">App collegata</span>
+              <h2 className="mt-2 text-xl font-black">⌁ RiverSSPay</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-200">Pagamenti e checkout coordinati dal motore RiverPay esistente.</p>
+              <span className="mt-3 inline-block font-bold text-cyan-200">Apri RiverSSPay →</span>
+            </Link>
           </section>
 
           <section className="mt-6">
