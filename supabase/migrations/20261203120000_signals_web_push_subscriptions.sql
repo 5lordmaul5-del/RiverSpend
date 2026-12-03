@@ -21,9 +21,9 @@ revoke all on public.rs_signals_push_subscriptions from anon, authenticated;
 create table if not exists public.rs_signals_push_dispatches (
   event_kind text not null check (event_kind in ('message','call')),
   event_id uuid not null,
-  recipient_id uuid not null references auth.users(id) on delete cascade,
+  subscription_id uuid not null references public.rs_signals_push_subscriptions(id) on delete cascade,
   sent_at timestamptz not null default now(),
-  primary key (event_kind, event_id, recipient_id)
+  primary key (event_kind, event_id, subscription_id)
 );
 alter table public.rs_signals_push_dispatches enable row level security;
 revoke all on public.rs_signals_push_dispatches from anon, authenticated;
