@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-test('PWA service worker supports update activation and claims clients', () => {
+test('PWA service worker supports immediate activation of a new release', () => {
   const sw = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
   assert.ok(sw.includes('RS_PWA_SKIP_WAITING'));
   assert.ok(sw.includes('self.skipWaiting()'));
@@ -12,7 +12,13 @@ test('PWA service worker supports update activation and claims clients', () => {
   assert.ok(sw.includes("addEventListener('activate'"));
 });
 
-test('app shell detects updates and exposes Signals update action', () => {
+test('app shell detects updates and applies them automatically without a manual button', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'pages', '_app.js'), 'utf8');
-  for (const token of ['registration.waiting', "addEventListener('updatefound'", 'registration.update()', 'visibilitychange', 'controllerchange', 'RS_PWA_SKIP_WAITING', 'Nuova versione Signals disponibile', "router.pathname.startsWith('/riverspace-signals')"]) assert.ok(app.includes(token), token);
+  for (const token of ['registration.waiting', "addEventListener('updatefound'", 'registration.update()', 'visibilitychange', 'controllerchange', 'RS_PWA_SKIP_WAITING', 'window.location.reload()', 'riversignals:safe-to-update']) assert.ok(app.includes(token), token);
+  assert.doesNotMatch(app, /Nuova versione Signals disponibile|>Aggiorna</);
+});
+
+test('Signals delays automatic reload while there is unsent work or an active call', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  for (const token of ['window.__rsSignalsCanReload', '!callRef.current', '!incomingCallRef.current', '!draft.trim()', '!attachment', '!uploading', '!recording', '!assistantDraft.trim()', '!busy', 'riversignals:safe-to-update']) assert.ok(page.includes(token), token);
 });
