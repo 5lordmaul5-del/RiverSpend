@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "product": "RiverSSBank",
+  "status": "blueprint_sandbox_only",
+  "default_mode": "demo_no_real_funds",
+  "existing_integrations": {
+    "payment_orchestration": "RiverPay",
+    "duplicate_ledger_allowed": false
+  },
+  "services": [
+    {
+      "id": "salary_and_incoming",
+      "label": "Stipendio e bonifici in entrata",
+      "capabilities": [
+        "salary_credit",
+        "incoming_sepa",
+        "incoming_sepa_instant"
+      ],
+      "mode": "partner_required"
+    },
+    {
+      "id": "transfers",
+      "label": "Bonifici e trasferimenti",
+      "capabilities": [
+        "outgoing_sepa",
+        "outgoing_sepa_instant",
+        "international_remittance",
+        "fx_quote"
+      ],
+      "mode": "partner_required"
+    },
+    {
+      "id": "bills_and_mortgage",
+      "label": "Bollette, domiciliazioni e mutuo",
+      "capabilities": [
+        "bill_payment",
+        "recurring_debit",
+        "mortgage_installment"
+      ],
+      "mode": "partner_required"
+    },
+    {
+      "id": "cards_contactless",
+      "label": "RiverSpendCard e contactless",
+      "capabilities": [
+        "virtual_card",
+        "physical_card",
+        "contactless",
+        "freeze_card"
+      ],
+      "mode": "issuer_required"
+    },
+    {
+      "id": "moneyload_topups",
+      "label": "Moneyload e ricariche ecosistema",
+      "capabilities": [
+        "riverpay_topup",
+        "riverspacesignals_entitlement",
+        "rivermoney_topup"
+      ],
+      "mode": "partner_required_no_client_balance"
+    },
+    {
+      "id": "savings_passbooks",
+      "label": "Risparmio e libretti digitali",
+      "capabilities": [
+        "savings_goals",
+        "digital_passbook",
+        "statements"
+      ],
+      "mode": "bank_partner_required"
+    },
+    {
+      "id": "investments",
+      "label": "Investimenti e quotazioni",
+      "capabilities": [
+        "market_quotes",
+        "portfolio_view",
+        "property_opportunities",
+        "industry_opportunities"
+      ],
+      "mode": "authorised_investment_partner_required"
+    },
+    {
+      "id": "cash_services",
+      "label": "Contanti",
+      "capabilities": [
+        "cash_withdrawal",
+        "cash_deposit"
+      ],
+      "mode": "cash_network_partner_required"
+    },
+    {
+      "id": "insurance",
+      "label": "RiverSSInsurance",
+      "capabilities": [
+        "life",
+        "car",
+        "motorcycle",
+        "home",
+        "boat",
+        "claims",
+        "renewals"
+      ],
+      "mode": "licensed_insurance_partner_required"
+    }
+  ],
+  "safeguards": {
+    "real_funds_enabled": false,
+    "customer_stored_value_enabled": false,
+    "salary_credit_enabled": false,
+    "transfers_enabled": false,
+    "card_issuance_enabled": false,
+    "cash_operations_enabled": false,
+    "investment_execution_enabled": false,
+    "insurance_binding_enabled": false,
+    "river_token": {
+      "purchasable": false,
+      "transferable": false,
+      "redeemable": false,
+      "monetary_value": false
+    }
+  }
+}
