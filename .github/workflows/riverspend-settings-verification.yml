@@ -1,0 +1,27 @@
+name: RiverSpend settings and voice verification
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feat/rivervoice-cross-platform-foundation-2026-12-03]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - name: Verify new settings and voice entrypoints
+        run: |
+          test -f pages/riverspend-settings.js
+          grep -Fq 'startRiverTypeDictation' pages/riverspace-signals.js
+          grep -Fq 'RiverType' pages/riverspace-signals.js
+          grep -Fq 'Impostazioni RiverSpend' pages/app.js
+      - name: Production build with placeholder-only config
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.invalid
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-only-placeholder
+        run: npm run build
