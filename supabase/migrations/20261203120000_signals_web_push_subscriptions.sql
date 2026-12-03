@@ -27,3 +27,6 @@ create table if not exists public.rs_signals_push_dispatches (
 );
 alter table public.rs_signals_push_dispatches enable row level security;
 revoke all on public.rs_signals_push_dispatches from anon, authenticated;
+
+grant all on public.rs_signals_push_subscriptions to service_role;
+grant all on public.rs_signals_push_dispatches to service_role;
