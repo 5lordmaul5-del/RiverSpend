@@ -19,6 +19,12 @@ jobs:
       - name: Verify Signals creative and location modules
         run: |
           test -f components/SignalsCreativeStudio.js
+          test -f components/SignalsGameHub.js
+          grep -Fq 'River Games' components/SignalsGameHub.js
+          grep -Fq 'signals_game_ttt_move' components/SignalsGameHub.js
+          grep -Fq 'signals_game_respond' components/SignalsGameHub.js
+          grep -Fq 'enable row level security' supabase/migrations/20261204120000_signals_river_games.sql
+          grep -Fq 'Poker e giochi di carte saranno solo ricreativi' components/SignalsGameHub.js
           grep -Fq 'SignalsCreativeStudio' pages/riverspace-signals.js
           grep -Fq 'Scarica PNG' components/SignalsCreativeStudio.js
           grep -Fq 'Scarica avatar PNG' components/SignalsCreativeStudio.js
