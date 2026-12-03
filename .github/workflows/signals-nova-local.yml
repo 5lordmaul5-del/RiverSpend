@@ -1,0 +1,29 @@
+name: Signals Nova local runtime checks
+
+on:
+  push:
+    branches:
+      - feat/signals-nova-local-runtime-2026-12-03
+  pull_request:
+    paths:
+      - "lib/riverSSAI/signalsGateway.mjs"
+      - "server/river-ssai-signals.mjs"
+      - "pages/api/river-ai/signals-base.js"
+      - "pages/riverspace-signals.js"
+      - "tests/riverSSAI/signalsGateway.test.mjs"
+      - ".github/workflows/signals-nova-local.yml"
+
+jobs:
+  signals-nova-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check runtime syntax
+        run: node --check server/river-ssai-signals.mjs
+      - name: Check API route syntax
+        run: node --check pages/api/river-ai/signals-base.js
+      - name: Test isolated Nova request contract
+        run: node --test tests/riverSSAI/signalsGateway.test.mjs
