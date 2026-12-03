@@ -13,8 +13,46 @@ const modules = [
   { id: "radio", title: "Walkie-talkie", tag: "COMUNICAZIONE", icon: "📻", art: "from-[#17251c] via-[#4c5b43] to-[#101510]", desc: "Push-to-talk per messaggi vocali; radio live da integrare." },
   { id: "crop", title: "Crop Circles · Segnali dallo Spazio", tag: "CODICI COSMICI", icon: "🛸", art: "from-[#10152f] via-[#334b69] to-[#080d18]", desc: "Crea e decodifica messaggi con cerchi e simboli: un linguaggio extraterrestre creativo da inviare in chat." },
   { id: "alien", title: "Alfabeti Galattici", tag: "LINGUAGGI COSMICI", icon: "👽", art: "from-[#10152f] via-[#285b63] to-[#080d18]", desc: "Tre scritture spaziali originali, traduzione A–Z e numeri da 0 a 1000." },
-  { id: "universe", title: "Atlante dell’Universo", tag: "GALASSIE & COSTELLAZIONI", icon: "🌌", art: "from-[#10152f] via-[#3b2864] to-[#080d18]", desc: "Esplora Andromeda, Orione, Sagittario, pianeti, stelle e comete." }
+  { id: "universe", title: "Atlante dell’Universo", tag: "GALASSIE & COSTELLAZIONI", icon: "🌌", art: "from-[#10152f] via-[#3b2864] to-[#080d18]", desc: "Esplora Andromeda, Orione, Sagittario, pianeti, stelle e comete." },
+  { id: "alienworld", title: "Mondi Alieni · Universo RiverSpace", tag: "ESPLORAZIONE SCI-FI", icon: "🪐", art: "from-[#071b36] via-[#174d68] to-[#241447]", desc: "Visita pianeti immaginari, civiltà, biomi, lingue e archivi di segnali extraterrestri." }
 ];
+
+
+function AlienWorldExplorer() {
+  const worlds = [
+    { id:"aqua", name:"Aqualis", sector:"Settore Nereide · 04", type:"Oceano globale", color:"#38bdf8", icon:"🌊", moons:3, climate:"Mari profondi, isole sospese e tempeste luminose", life:"Arcipelaghi bioluminescenti e creature abissali immaginarie", people:"Nerei", greeting:"Aru’ma vel", signal:"⟆◡∿◎", story:"Gli abitanti dei Nerei comunicano con sequenze di luce riflesse sull’acqua. La loro città più antica è costruita attorno a una sorgente di luce blu." },
+    { id:"ember", name:"Emberion", sector:"Settore Helios · 12", type:"Deserto vulcanico", color:"#fb923c", icon:"🌋", moons:2, climate:"Dune di vetro, canyon rossi e aurore di cenere", life:"Foreste minerali e organismi resistenti al calore", people:"Ember", greeting:"Sha’kor en", signal:"Ͻ◜≋ϙ", story:"La civiltà Ember custodisce archivi di memoria dentro cristalli termici. Ogni cristallo racconta una generazione." },
+    { id:"verdant", name:"Verdantia", sector:"Settore Sylva · 08", type:"Foresta vivente", color:"#86efac", icon:"🌿", moons:1, climate:"Giungle verticali, laghi sospesi e piogge tiepide", life:"Reti vegetali luminescenti e fauna immaginaria simbiotica", people:"Sylvani", greeting:"Eli’ora", signal:"ʚ⌒⋒∪", story:"I Sylvani considerano il pianeta una grande rete vivente. Le loro abitazioni crescono lentamente e cambiano forma con le stagioni." },
+    { id:"crystal", name:"Crysalon", sector:"Settore Polaris · 21", type:"Pianeta cristallino", color:"#c4b5fd", icon:"💎", moons:5, climate:"Pianure di quarzo, montagne trasparenti e cieli viola", life:"Forme di vita minerali immaginarie che vibrano con il vento", people:"Cryon", greeting:"Oru’nai", signal:"◎ϙ◉∺", story:"I Cryon registrano la storia attraverso vibrazioni. Le loro biblioteche sono cattedrali di cristallo che risuonano al passaggio delle stelle." },
+    { id:"umbra", name:"Umbra IX", sector:"Settore Noctis · 31", type:"Mondo crepuscolare", color:"#a5b4fc", icon:"🌘", moons:4, climate:"Notte permanente, aurore e laghi scuri", life:"Specie immaginarie adattate alla luce stellare", people:"Umbri", greeting:"Nox’ira", signal:"⋈⋉⋊⊙", story:"Gli Umbri navigano usando mappe sonore. Per loro ogni stella ha una voce e ogni rotta è una melodia." }
+  ];
+  const [selected,setSelected]=useState("aqua");
+  const [tab,setTab]=useState("world");
+  const [transmission,setTransmission]=useState("");
+  const world=worlds.find(w=>w.id===selected)||worlds[0];
+  return <div className="space-y-4 rounded-2xl border border-cyan-200/25 bg-[#071426] p-3 sm:p-5">
+    <div className="overflow-hidden rounded-2xl border border-cyan-200/20 bg-[radial-gradient(ellipse_at_50%_25%,#164e63_0%,#172554_42%,#080d18_78%)] p-5 text-center">
+      <div className="text-[10px] font-black tracking-[.35em] text-cyan-200">RIVERSPACE · GALACTIC EXPLORER</div>
+      <div className="my-3 text-6xl">🛸</div><h4 className="text-2xl font-black text-white">ARCHIVIO DEI MONDI</h4>
+      <p className="mt-2 text-xs text-cyan-100/70">Un universo narrativo di fantasia: pianeti, popoli, lingue e segnali creati per RiverSpaceSignals.</p>
+      <div className="mt-4 flex flex-wrap justify-center gap-2"><span className="rounded-full border border-cyan-200/30 bg-black/20 px-3 py-1 text-[10px] text-cyan-100">5 mondi catalogati</span><span className="rounded-full border border-cyan-200/30 bg-black/20 px-3 py-1 text-[10px] text-cyan-100">5 civiltà immaginarie</span><span className="rounded-full border border-cyan-200/30 bg-black/20 px-3 py-1 text-[10px] text-cyan-100">Archivio beta</span></div>
+    </div>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">{worlds.map(w=><button key={w.id} type="button" onClick={()=>{setSelected(w.id);setTab("world");}} className={"rounded-xl border p-3 text-left "+(selected===w.id?"border-cyan-200 bg-cyan-200/15":"border-white/10 bg-white/5")}><div className="text-2xl">{w.icon}</div><div className="mt-1 text-xs font-black text-white">{w.name}</div><div className="mt-1 text-[9px] text-cyan-100/60">{w.type}</div></button>)}</div>
+    <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0d1d35]">
+      <div className="p-4" style={{background:"radial-gradient(circle at 75% 30%, "+world.color+"55, transparent 38%),linear-gradient(130deg,#102b4b,#11152d)"}}>
+        <div className="flex items-center justify-between gap-3"><span className="text-[10px] font-black tracking-widest text-cyan-100">{world.sector}</span><span className="rounded-full border border-white/20 px-2 py-1 text-[9px] text-white/80">{world.moons} lune</span></div>
+        <div className="flex items-center gap-4 py-5"><div className="grid h-24 w-24 shrink-0 place-items-center rounded-full text-5xl shadow-[0_0_40px_var(--planet-glow)]" style={{background:"radial-gradient(circle at 30% 25%,"+world.color+",#172554 75%)",boxShadow:"0 0 42px "+world.color+"66"}}>{world.icon}</div><div><h5 className="text-2xl font-black text-white">{world.name}</h5><p className="mt-1 text-xs text-cyan-100/75">{world.type}</p><p className="mt-2 text-[10px] text-white/60">Popolo: {world.people}</p></div></div>
+      </div>
+      <div className="flex gap-2 border-b border-white/10 p-2">{[["world","Pianeta"],["culture","Civiltà"],["signal","Segnale"]].map(([id,label])=><button key={id} onClick={()=>setTab(id)} className={"rounded-full px-3 py-2 text-[11px] font-bold "+(tab===id?"bg-cyan-200 text-slate-950":"bg-white/5 text-white")}>{label}</button>)}</div>
+      <div className="min-h-36 p-4 text-sm leading-relaxed text-cyan-50/80">
+        {tab==="world"&&<><div className="font-bold text-white">Clima e biomi</div><p className="mt-2">{world.climate}</p><div className="mt-4 font-bold text-white">Forme di vita</div><p className="mt-2">{world.life}</p></>}
+        {tab==="culture"&&<><div className="font-bold text-white">La civiltà {world.people}</div><p className="mt-2">{world.story}</p><div className="mt-4 text-xs text-cyan-200">Saluto tradizionale: <strong>{world.greeting}</strong></div></>}
+        {tab==="signal"&&<><div className="font-bold text-white">Firma di trasmissione</div><div className="my-3 rounded-xl border border-cyan-200/20 bg-black/30 p-4 text-center text-3xl tracking-[.3em]" style={{color:world.color}}>{world.signal}</div><p className="text-xs">Codice narrativo associato al mondo {world.name}. Non è un segnale astronomico reale.</p><button type="button" onClick={()=>setTransmission(world.name+" · "+world.greeting+" · "+world.signal)} className="mt-3 w-full rounded-lg bg-cyan-200 px-4 py-3 text-xs font-black text-slate-950">Prepara segnale per la chat</button>{transmission&&<div className="mt-2 break-words rounded-lg bg-black/30 p-3 text-xs text-cyan-100">{transmission}</div>}</>}
+      </div>
+    </div>
+    <p className="text-[10px] leading-relaxed text-cyan-100/50">Tutti i pianeti, popoli, saluti e segnali di questo archivio sono creazioni narrative RiverSpace. Non rappresentano scoperte o contatti extraterrestri verificati.</p>
+  </div>;
+}
 
 function CompassRose({ degrees }) {
   return <div className="relative mx-auto grid h-44 w-44 place-items-center rounded-full border-[7px] border-[#d4b34f] bg-[radial-gradient(circle,#e5e7d4_0%,#879477_54%,#263b2a_56%,#17231a_100%)] shadow-[0_0_0_5px_#111827,0_0_24px_#d4b34f66]">
@@ -75,7 +113,7 @@ export default function SignalsArea51({ open, onClose, onOpenFieldTools, onOpenE
   };
   const openFieldTab = tab => { onClose?.(); onOpenFieldTools?.(tab); };
   const alienScripts = {
-    river: { name: "RiverSpace", glyphs: ["⟆","◡","Ͻ","◜","≋","∿","ʚ","⌒","ı","ʝ","⋔","∽","⋒","∾","◎","ϙ","◉","∽","∪","⋎","⋏","⋔","⋈","⋉","⋊","⊙"] },
+    river: { name: "RiverSpace", glyphs: ["⟆","◡","Ͻ","◜","≋","∿","ʚ","⌒","ı","ʝ","⋔","∽","⋒","∾","◎","ϙ","◉","∺","∪","⋎","⋏","⋓","⋈","⋉","⋊","⊙"] },
     andromeda: { name: "Andromeda", glyphs: ["ɑ","ɓ","ƈ","ɗ","ɛ","ʄ","ɠ","ɦ","ɩ","ʝ","ƙ","ɭ","ɱ","ɳ","ɵ","ƥ","ɋ","ɾ","ʂ","ŧ","ʋ","ω","ҳ","ყ","ƶ","ʒ"] },
     orion: { name: "Orione", glyphs: ["△","◒","◓","◔","◇","◈","⊙","⊚","◌","◍","⊗","⊕","⊖","⊘","⊛","⊜","⊝","⊞","⊟","⊠","⊡","⌖","⌑","⌗","⌘","⌬"] }
   };
@@ -84,7 +122,7 @@ export default function SignalsArea51({ open, onClose, onOpenFieldTools, onOpenE
   const alienToGlyph = Object.fromEntries(activeScript.glyphs.map((glyph, index) => [String.fromCharCode(65 + index), glyph]));
   const glyphToAlien = Object.fromEntries(activeScript.glyphs.map((glyph, index) => [glyph, String.fromCharCode(65 + index)]));
   const encodeAlien = value => Array.from(value.toUpperCase()).map(char => {
-    const normalized = char.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+    const normalized = char.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     if (alienToGlyph[normalized]) return alienToGlyph[normalized];
     if (normalized >= "0" && normalized <= "9") return alienDigits[Number(normalized)];
     return normalized === " " ? "　" : normalized;
@@ -180,6 +218,7 @@ export default function SignalsArea51({ open, onClose, onOpenFieldTools, onOpenE
           <div className="rounded-xl border border-cyan-200/20 bg-black/20 p-3"><div className="mb-2 text-[10px] font-black tracking-widest text-cyan-200">NUMERI GALATTICI · 0–9</div><div className="grid grid-cols-5 gap-2">{alienDigits.map((glyph,index)=><div key={glyph} className="rounded-lg bg-[#10152f] p-2 text-center"><div className="text-[10px] text-cyan-100/60">{index}</div><div className="text-2xl text-cyan-100">{glyph}</div></div>)}</div><p className="mt-2 text-[10px] text-cyan-100/60">Da 1 a 1000: combina i glifi delle cifre in ordine decimale.</p></div>
           <p className="text-[10px] leading-relaxed text-cyan-100/60">Tre alfabeti simbolici originali RiverSpace. Non sono una cifratura di sicurezza: per la segretezza usa ENIGMA.</p>
         </div>}
+        {section === "alienworld" && <AlienWorldExplorer />}
         {section === "universe" && <div className="space-y-4">
           <div className="rounded-2xl border border-violet-300/30 bg-[radial-gradient(ellipse_at_70%_35%,#604b9a_0%,#17234c_38%,#070d20_78%)] p-5"><div className="text-5xl">🌌</div><h4 className="mt-2 text-xl font-black text-violet-100">ATLANTE RIVERSPACE</h4><p className="mt-2 text-xs leading-relaxed text-violet-100/75">Una guida esplorativa a galassie, costellazioni e corpi celesti. Le descrizioni sono divulgative; l'oroscopo è solo intrattenimento.</p></div>
           <div className="grid gap-3 sm:grid-cols-2">
