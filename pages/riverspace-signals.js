@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 import SignalsFieldTools from '../components/SignalsFieldTools';
 import SignalsArea51 from '../components/SignalsArea51';
+import SignalsGalaxyPowers from '../components/SignalsGalaxyPowers';
 
 const SPACE_WALLPAPERS = {
   deep: { label: 'Spazio profondo', background: 'radial-gradient(circle at 18% 22%, #f8d477 0 1px, transparent 2px), radial-gradient(circle at 72% 38%, #b8e9ff 0 1px, transparent 2px), radial-gradient(circle at 48% 78%, #fff 0 1px, transparent 2px), radial-gradient(ellipse at 50% 50%, #183b68 0%, #09152d 48%, #030712 100%)' },
@@ -1651,6 +1652,7 @@ export default function RiverSpaceSignals() {
         <button type="button" onClick={() => setInstallPanelOpen(false)} className="mt-4 text-sm font-semibold text-slate-500 underline">Continua sul sito</button>
       </section>
     </div>}
+    <SignalsGalaxyPowers premiumUnlocked={lifetimeUnlocked} onUpgrade={openLifetimeUpgrade} />
     <SignalsArea51 open={area51Open && lifetimeUnlocked} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA con il consenso di entrambi.'); }} onPrepareMessage={(value, file) => { if (!active || !user) { setNotice('Apri prima una conversazione: il segnale Crop Circles è pronto da preparare.'); return; } setDraft(value); setAttachment(file || null); setArea51Open(false); setNotice('Mandala Crop Circles e codice inseriti nel composer. Controllali e premi Invia quando vuoi.'); }} />
     <SignalsFieldTools open={fieldToolsOpen && lifetimeUnlocked} onClose={() => setFieldToolsOpen(false)} initialTab={fieldToolsTab} canTalk={Boolean(user && active && lifetimeUnlocked)} onVoiceReady={(file) => {
       setAttachment(file);
