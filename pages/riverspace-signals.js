@@ -759,14 +759,14 @@ export default function RiverSpaceSignals() {
       const settings = settingsByUser.get(row.id);
       let avatar = '';
       if (settings?.avatar_path) {
-        const { data: signed } = await supabase.storage.from('signals-profile-avatars').createSignedUrl(settings.avatar_path, 3600);
+        const { data: signed } = await supabase.storage.from('signals-profile-avatars').createSignedUrl(settings.avatar_path, 86400);
         avatar = signed?.signedUrl || '';
       }
       return { ...row, avatar_url: avatar, beam_color: settings?.beam_color || '#36cfff' };
     }));
     const mine = settingsByUser.get(uid);
     if (mine?.avatar_path) {
-      const { data: signed } = await supabase.storage.from('signals-profile-avatars').createSignedUrl(mine.avatar_path, 3600);
+      const { data: signed } = await supabase.storage.from('signals-profile-avatars').createSignedUrl(mine.avatar_path, 86400);
       setMyAvatarUrl(signed?.signedUrl || '');
     } else setMyAvatarUrl('');
     setBeamColor(mine?.beam_color || '#36cfff');
@@ -784,7 +784,7 @@ export default function RiverSpaceSignals() {
       if (uploadError) throw uploadError;
       const { error: saveError } = await supabase.from('rs_signals_profile_settings').upsert({ user_id: user.id, avatar_path: path, beam_color: beamColor, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
       if (saveError) { await supabase.storage.from('signals-profile-avatars').remove([path]); throw saveError; }
-      const { data: signedAvatar } = await supabase.storage.from('signals-profile-avatars').createSignedUrl(path, 3600);
+      const { data: signedAvatar } = await supabase.storage.from('signals-profile-avatars').createSignedUrl(path, 86400);
       setMyAvatarUrl(signedAvatar?.signedUrl || '');
       setNotice('Foto profilo aggiornata. Ora è visibile nei contatti e nelle chat.');
       await loadPeople(user.id);
