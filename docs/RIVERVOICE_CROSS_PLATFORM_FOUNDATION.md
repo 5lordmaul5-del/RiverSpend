@@ -130,3 +130,42 @@ The product names below are original RiverSpend working names. They replace Tele
 5. **RiverCloud Studio:** separate isolated developer-service project only after quotas, cost controls and tenant security are proven.
 
 Do not reuse Telegram source code, logos, icons, product names, distinctive UI artwork, copy, or proprietary assets. Implement common product capabilities independently. A name change alone does not eliminate trademark, copyright, patent, or unfair-competition risk.
+
+
+## RiverSpend account and app settings
+
+The supplied Telegram screenshots are a reference for the breadth and grouping of settings, not for copying its interface. RiverSpend should provide one native-feeling **Impostazioni RiverSpend** area, with original visual design, labels, icons and navigation.
+
+| Area RiverSpend | Settings to provide |
+|---|---|
+| **Profilo e account** | Profile photo, display name, username, bio, verified contact methods, account sessions and account export/deletion |
+| **Aspetto e chat** | Theme, light/dark/system mode, chat background, text size, animations, accessibility and conversation preferences |
+| **Privacy e protezione** | Last-seen visibility, profile visibility, blocked users, passkeys/2FA, active sessions, device approvals, app lock and privacy controls |
+| **Avvisi e notifiche** | Message, group, channel and call alerts; sounds, vibration, badges, quiet hours and per-conversation overrides |
+| **Dati e archivio** | Automatic media downloads, upload quality, cache usage, storage cleanup, network usage and retention controls |
+| **Cartelle e organizzazione** | User-created chat folders, filters, pinned items and channel lists |
+| **Dispositivi collegati** | Active sessions, device names, last activity, revoke session and trusted-device management |
+| **Batteria e prestazioni** | Reduce animations, background refresh controls, media autoplay and low-power behavior; respect OS limits |
+| **Lingua e traduzione** | App language, preferred translation language, RiverLingo preview and local-only/remote processing choice |
+| **RiverSpend Plus** | Clearly described optional paid features and entitlements; no implied activation before server verification |
+| **RiverStars** | Future loyalty/reward points, with clear distinction from money and no cash value unless separately authorized |
+| **RiverSpend Business** | Professional profile and business tools, shown only where available and applicable |
+| **Regali e inviti** | Gift/invitation flows with transparent pricing, eligibility and recipient confirmation |
+| **Centro assistenza** | Help requests, FAQs, service status, privacy notice, terms and report-a-problem |
+
+### Settings behavior and safety
+
+- Settings are grouped into independently navigable pages, searchable, accessible, and responsive on mobile and desktop.
+- Each setting must reflect a real persisted preference or be explicitly labeled as unavailable/planned. No decorative toggles that pretend to change server behavior.
+- Security-sensitive changes (password/passkey, session revocation, privacy grants, account deletion, payment preferences) require re-authentication or a clear confirmation step.
+- Device/session lists must come from authenticated server data; never infer or fabricate connected devices.
+- Battery and background behavior must respect Android, Windows, macOS and browser operating-system controls; do not promise unrestricted background execution.
+- Paid tiers, rewards, business tools, and gifts must not imply real financial or payment capability until the relevant entitlement/provider and legal requirements are verified.
+- Keep an audit trail for security-sensitive changes, with minimal personal data retention.
+
+### Delivery sequence
+
+1. Build the settings shell, navigation, search and profile/preferences pages.
+2. Connect existing authentication, session, privacy and notification controls to real backend state.
+3. Add storage, folders, devices and language preferences with persistence and regression tests.
+4. Add commercial/rewards/business/gift areas only when their underlying services are real and verified.
