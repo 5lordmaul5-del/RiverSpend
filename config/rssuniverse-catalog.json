@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "id": "rssuniverse",
+  "name": "RSSUniverse",
+  "status": "preview",
+  "route": "/rssuniverse",
+  "purpose": "Unified discovery and navigation portal for RiverSpend ecosystem",
+  "worlds": [
+    {
+      "id": "commerce",
+      "name": "Commerce",
+      "apps": [
+        "RiverSpendShop",
+        "RS Local",
+        "RiverSpendStyle"
+      ],
+      "status": "mixed"
+    },
+    {
+      "id": "finance",
+      "name": "Financial services",
+      "apps": [
+        "RiverSSBank",
+        "RiverSSMoney",
+        "RiverSSPay",
+        "RiverPay",
+        "RiverMoney",
+        "RiverSpendCard"
+      ],
+      "status": "partner_required"
+    },
+    {
+      "id": "trust-operations",
+      "name": "Trust and operations",
+      "apps": [
+        "RiverSpend Shield",
+        "RiverSpend Box",
+        "RiverSpend Fortress",
+        "RiverSpend Recovery",
+        "RSPC"
+      ],
+      "status": "mixed"
+    },
+    {
+      "id": "communication",
+      "name": "Communication and community",
+      "apps": [
+        "RiverSpaceSignals",
+        "RiverSpend Social"
+      ],
+      "status": "mixed"
+    },
+    {
+      "id": "intelligence",
+      "name": "Intelligence and knowledge",
+      "apps": [
+        "RiverSSAI",
+        "RiverSpend Oracle"
+      ],
+      "status": "mixed"
+    },
+    {
+      "id": "experiences-media",
+      "name": "Experiences and media",
+      "apps": [
+        "RiverSpend Park",
+        "RiverSpend Streaming",
+        "RiverSpend Music",
+        "RS SoundStudio"
+      ],
+      "status": "mixed"
+    },
+    {
+      "id": "sustainability-loyalty",
+      "name": "Sustainability and loyalty",
+      "apps": [
+        "RiverSpend Ecology",
+        "RiverSpend Fidelity"
+      ],
+      "status": "planned"
+    }
+  ],
+  "capabilities": {
+    "catalogue": true,
+    "deep_links": true,
+    "search": false,
+    "favourites": false,
+    "sso": false,
+    "shared_entitlements": false,
+    "health_monitoring": false
+  },
+  "safeguards": {
+    "shared_session_enabled": false,
+    "cross_app_data_access": false,
+    "global_admin_access": false,
+    "financial_actions": false
+  }
+}

@@ -12,6 +12,51 @@ const apps = [
     action: 'Apri RiverSpendShop'
   },
   {
+    name: 'RiverSpendStyle',
+    subtitle: 'La tua Moda nello Shop',
+    description: 'Scopri abbigliamento, scarpe, borse e accessori per donna, uomo e bambino. Una vetrina moda RiverSpend per venditori privati e negozi professionali.',
+    logo: '/icons/riverspendstyle.svg',
+    href: '/riverspendstyle',
+    color: '#be185d',
+    action: 'Entra in RiverSpendStyle'
+  },
+  {
+    name: 'RiverSSBank',
+    subtitle: 'RiverMoney · River Token · Moneyload',
+    description: 'La nuova app finanziaria RiverSpend: due circuiti distinti, registro trasparente, RiverSpendCard in preparazione e programma River Token. Anteprima sandbox.',
+    logo: '/icons/riverssbank-app-192.png',
+    href: '/riverssbank',
+    color: '#0e7490',
+    action: 'Apri e installa RiverSSBank'
+  },
+  {
+    name: 'RiverSSMoney',
+    subtitle: 'RiverMoney · Portafoglio digitale',
+    description: 'Area RiverMoney per consultare i servizi, le ricariche e i movimenti disponibili. I saldi reali richiedono un partner autorizzato; i crediti demo non sono denaro.',
+    logo: '/icons/riverssmoney.svg',
+    href: '/riverssmoney',
+    color: '#b7791f',
+    action: 'Apri RiverSSMoney'
+  },
+  {
+    name: 'RiverSSPay',
+    subtitle: 'Pagamenti RiverSpend',
+    description: 'Esperienza dedicata ai pagamenti e al checkout, collegata all’orchestrazione RiverPay esistente. Nessun doppio circuito di pagamento.',
+    logo: '/icons/riversspay.svg',
+    href: '/riversspay',
+    color: '#0891b2',
+    action: 'Apri RiverSSPay'
+  },
+  {
+    name: 'RSSUniverse',
+    subtitle: 'Il portale dei mondi RiverSpend',
+    description: 'Un unico punto di accesso per esplorare commercio, finanza, comunicazione, intelligenza artificiale, intrattenimento e servizi RiverSpend.',
+    logo: '/icons/rssuniverse.svg',
+    href: '/rssuniverse',
+    color: '#0e7490',
+    action: 'Esplora RSSUniverse'
+  },
+  {
     name: 'RiverSpaceSignals',
     subtitle: 'Messaggistica RiverSpend · ISSA',
     description: 'App RiverSpendSignals installabile: chat, media, Morse, ENIGMA Beta, strumenti e Nova. Le funzioni Premium richiedono lo sblocco dell’account.',
