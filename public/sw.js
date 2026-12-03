@@ -4,13 +4,17 @@ self.addEventListener('push', (event) => {
     data = { title: 'RiverSpendShop', body: event.data ? event.data.text() : 'Hai una nuova notifica.' };
   }
   const title = data.title || 'RiverSpendShop';
+  const isSignalsCall = data.kind === 'signals-call';
   const options = {
     body: data.body || 'Scopri le novità su RiverSpendShop.',
-    icon: data.icon || '/icons/icon-192.png',
-    badge: data.badge || '/icons/icon-192.png',
-    data: { url: data.url || '/' },
+    icon: data.icon || (data.kind?.startsWith('signals-') ? '/icons/riverspace-signals-app.jpg' : '/icons/icon-192.png'),
+    badge: data.badge || '/icons/riverspace-signals-app.jpg',
+    data: { url: data.url || '/', kind: data.kind || '', callId: data.callId || '' },
     tag: data.tag || 'riverspend-notification',
-    renotify: false
+    renotify: isSignalsCall,
+    requireInteraction: isSignalsCall,
+    vibrate: isSignalsCall ? [450, 180, 450, 180, 700] : [120, 80, 120],
+    ...(isSignalsCall ? { actions: [{ action: 'open', title: 'Apri Signals' }] } : {})
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
