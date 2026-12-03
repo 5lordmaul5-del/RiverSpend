@@ -642,11 +642,11 @@ export default function RiverSpaceSignals() {
         body: JSON.stringify({ messages: nextMessages })
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload?.error || 'RiverSSAI Base non disponibile.');
-      if (typeof payload.answer !== 'string' || !payload.answer.trim()) throw new Error('RiverSSAI Base non ha restituito una risposta valida.');
+      if (!response.ok) throw new Error(payload?.error || 'Nova · RiverSSAI non disponibile.');
+      if (typeof payload.answer !== 'string' || !payload.answer.trim()) throw new Error('Nova · RiverSSAI non ha restituito una risposta valida.');
       setAssistantMessages(current => [...current, { role: 'assistant', content: payload.answer.trim() }].slice(-10));
     } catch (assistantError) {
-      setAssistantError(assistantError?.message || 'Connessione RiverSSAI Base non riuscita.');
+      setAssistantError(assistantError?.message || 'Connessione Nova · RiverSSAI non riuscita.');
       setAssistantDraft(content);
     } finally {
       setAssistantBusy(false);
@@ -863,20 +863,20 @@ export default function RiverSpaceSignals() {
       </div>}
       {user && <div className="fixed bottom-20 right-4 z-30 flex flex-col items-end gap-2">
         {assistantOpen && <section className="flex max-h-[70dvh] w-[min(92vw,360px)] flex-col overflow-hidden rounded-2xl border border-amber-300/70 bg-white shadow-2xl">
-          <header className="flex items-center justify-between gap-2 bg-[#073b4c] px-3 py-3 text-white"><div><strong className="text-sm">RiverSSAI Base</strong><div className="text-[10px] text-teal-100">Assistente leggero integrato in Signals</div></div><button type="button" onClick={() => setAssistantOpen(false)} aria-label="Chiudi assistente" className="text-2xl">×</button></header>
+          <header className="flex items-center justify-between gap-2 bg-[#073b4c] px-3 py-3 text-white"><div><strong className="text-sm">Nova · RiverSSAI</strong><div className="text-[10px] text-teal-100">Assistente leggero integrato in Signals</div></div><button type="button" onClick={() => setAssistantOpen(false)} aria-label="Chiudi assistente" className="text-2xl">×</button></header>
           <div className="min-h-24 flex-1 space-y-2 overflow-y-auto bg-[#f4fafa] p-3">
-            {!assistantMessages.length && <p className="rounded-xl bg-white p-3 text-xs leading-relaxed text-slate-600">Ciao! Sono RiverSSAI Base. Posso aiutarti a scrivere, tradurre o riassumere testi e a orientarti in Signals. Non posso amministrare RiverSpend né accedere alle tue chat private.</p>}
+            {!assistantMessages.length && <p className="rounded-xl bg-white p-3 text-xs leading-relaxed text-slate-600">Ciao! Sono Nova · RiverSSAI. Posso aiutarti a scrivere, tradurre o riassumere testi e a orientarti in Signals. Non posso amministrare RiverSpend né accedere alle tue chat private.</p>}
             {assistantMessages.map((message, index) => <div key={index} className={'max-w-[92%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-xs leading-relaxed ' + (message.role === 'user' ? 'ml-auto bg-[#087e8b] text-white' : 'bg-white text-slate-700 shadow-sm')}>{message.content}</div>)}
-            {assistantBusy && <div className="text-xs text-slate-500">RiverSSAI sta preparando la risposta…</div>}
+            {assistantBusy && <div className="text-xs text-slate-500">Nova sta preparando la risposta…</div>}
             {assistantError && <div role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-800">{assistantError}</div>}
           </div>
           <form onSubmit={sendAssistantMessage} className="flex gap-2 border-t border-slate-200 p-2">
-            <input value={assistantDraft} onChange={e => setAssistantDraft(e.target.value)} maxLength={1600} placeholder="Scrivi a RiverSSAI Base…" className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 outline-none focus:border-teal-600" />
+            <input value={assistantDraft} onChange={e => setAssistantDraft(e.target.value)} maxLength={1600} placeholder="Scrivi a Nova…" className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 outline-none focus:border-teal-600" />
             <button type="submit" disabled={assistantBusy || !assistantDraft.trim()} className="rounded-xl bg-[#087e8b] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Invia</button>
           </form>
-          <div className="flex items-center justify-between px-3 pb-2 text-[10px] text-slate-500"><span>Versione Base · risposte AI reali se il provider è configurato</span><Link href="/river-ai" className="font-semibold text-teal-800 underline">RiverSSAI 10.0</Link></div>
+          <div className="flex items-center justify-between px-3 pb-2 text-[10px] text-slate-500"><span>Intelligenza locale RiverSSAI · Nova</span><Link href="/river-ai" className="font-semibold text-teal-800 underline">RiverSSAI 10.0</Link></div>
         </section>}
-        <button type="button" onClick={() => setAssistantOpen(v => !v)} aria-label="Apri RiverSSAI Base" title="RiverSSAI Base" className="grid h-12 w-12 place-items-center rounded-full border-2 border-amber-300 bg-[#073b4c] text-2xl text-white shadow-xl">🤖</button>
+        <button type="button" onClick={() => setAssistantOpen(v => !v)} aria-label="Apri Nova · RiverSSAI" title="Nova · RiverSSAI" className="grid h-12 w-12 place-items-center rounded-full border-2 border-amber-300 bg-[#073b4c] text-2xl text-white shadow-xl">🤖</button>
       </div>}
       <footer className="hidden shrink-0 flex-wrap items-center justify-center gap-4 py-2 text-xs text-slate-500 md:flex"><span>RiverSpaceSignals · RiverSpend · Comunicazioni private</span><button type="button" onClick={() => window.dispatchEvent(new Event("riverspend:open-cookie-settings"))} className="underline underline-offset-2">Privacy e cookie</button><Link href="/" className="underline underline-offset-2">Torna al sito RiverSpend</Link></footer>
     </main>
