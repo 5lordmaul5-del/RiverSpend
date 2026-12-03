@@ -299,16 +299,18 @@ export default function RiverSpaceSignals() {
 
   async function sendCallSignal(call, eventType, payload) {
     if (!call?.conversationId || !call?.peerId || !call?.callId) throw new Error('Sessione chiamata non valida.');
-    const { data: insertedSignal, error: signalError } = await supabase.from('rs_chat_call_signals').insert({
+    const signalId = createCallId();
+    const { error: signalError } = await supabase.from('rs_chat_call_signals').insert({
+      id: signalId,
       conversation_id: call.conversationId,
       call_id: call.callId,
       sender_id: user?.id,
       recipient_id: call.peerId,
       event_type: eventType,
       payload: payload || {}
-    }).select('id').single();
+    });
     if (signalError) throw signalError;
-    if (eventType === 'invite' && insertedSignal?.id) await dispatchSignalsPush('call', insertedSignal.id);
+    if (eventType === 'invite') await dispatchSignalsPush('call', signalId);
   }
 
   async function createCallPeerConnection(call) {
@@ -1343,14 +1345,16 @@ export default function RiverSpaceSignals() {
         if (uploadError) throw uploadError;
         uploadedPath = attachmentPath;
       }
-      const { data: inserted, error: insertError } = await supabase.from('rs_chat_messages').insert({
+      const messageId = createCallId();
+      const { error: insertError } = await supabase.from('rs_chat_messages').insert({
+        id: messageId,
         conversation_id: conversationId, sender_id: user.id, body: storedBody,
         message_type: messageType, attachment_path: uploadedPath,
         attachment_name: storedName, attachment_mime: storedMime,
         attachment_size: storedSize, metadata: file ? { ...messageMetadata, upload_status: 'sent' } : messageMetadata
-      }).select('id').single();
+      });
       if (insertError) throw insertError;
-      await dispatchSignalsPush('message', inserted?.id);
+      await dispatchSignalsPush('message', messageId);
       setDraft(''); setAttachment(null);
       await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
     } catch (sendError) {
@@ -1412,12 +1416,13 @@ export default function RiverSpaceSignals() {
           metadata = { enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId };
         } catch (e) { setBusy(false); setError('Posizione non inviata: ' + e.message); return; }
       }
-      const { data: insertedLocation, error: sendError } = await supabase.from('rs_chat_messages').insert({
-        conversation_id: active, sender_id: user.id, body, message_type: 'location', metadata
-      }).select('id').single();
+      const messageId = createCallId();
+      const { error: sendError } = await supabase.from('rs_chat_messages').insert({
+        id: messageId, conversation_id: active, sender_id: user.id, body, message_type: 'location', metadata
+      });
       setBusy(false);
       if (sendError) setError(sendError.message);
-      else { await dispatchSignalsPush('message', insertedLocation?.id); await loadMessages(active); }
+      else { await dispatchSignalsPush('message', messageId); await loadMessages(active); }
     }, err => { setBusy(false); setError(err.message || 'Posizione non disponibile.'); }, { enableHighAccuracy: true, timeout: 12000 });
   }
 
@@ -1437,9 +1442,10 @@ export default function RiverSpaceSignals() {
         metadata = { enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId };
       } catch (e) { setBusy(false); setStickerOpen(false); setError('Sticker non inviato: ' + e.message); return; }
     }
-    const { data: insertedSticker, error: e } = await supabase.from('rs_chat_messages').insert({ conversation_id: active, sender_id: user.id, body, message_type: 'sticker', metadata }).select('id').single();
+    const messageId = createCallId();
+    const { error: e } = await supabase.from('rs_chat_messages').insert({ id: messageId, conversation_id: active, sender_id: user.id, body, message_type: 'sticker', metadata });
     setBusy(false); setStickerOpen(false);
-    if (e) setError(e.message); else { await dispatchSignalsPush('message', insertedSticker?.id); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
+    if (e) setError(e.message); else { await dispatchSignalsPush('message', messageId); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
   }
 
   function addEmoji(emoji) { setDraft(v => v + emoji); setEmojiOpen(false); }
@@ -1463,12 +1469,13 @@ export default function RiverSpaceSignals() {
       } catch (e) { setBusy(false); setError('Proposta non inviata: ' + e.message); return; }
     }
     setBusy(true); setError('');
-    const { data: insertedMoney, error: e1 } = await supabase.from('rs_chat_messages').insert({
-      conversation_id: active, sender_id: user.id, body, message_type: 'text', metadata
-    }).select('id').single();
+    const messageId = createCallId();
+    const { error: e1 } = await supabase.from('rs_chat_messages').insert({
+      id: messageId, conversation_id: active, sender_id: user.id, body, message_type: 'text', metadata
+    });
     setBusy(false);
     if (e1) { setError('Non è stato possibile inviare la proposta: ' + e1.message); return; }
-    await dispatchSignalsPush('message', insertedMoney?.id);
+    await dispatchSignalsPush('message', messageId);
     setMoneyAction(''); setMoneyAmount(''); setMoneyReason('');
     await Promise.all([loadMessages(active), loadConversations(user.id)]);
   }
