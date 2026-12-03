@@ -4,7 +4,7 @@ const CATALOG = [
   { id: 'tris', name: 'Tris', icon: '⭕', kind: 'ready', players: '2 giocatori o River AI', desc: 'Una partita veloce, perfetta mentre si chatta.' },
   { id: 'chess', name: 'Scacchi', icon: '♟️', kind: 'soon', players: '2 o River AI', desc: 'Sfide strategiche e partite da riprendere.' },
   { id: 'checkers', name: 'Dama', icon: '🔴', kind: 'soon', players: '2 o River AI', desc: 'La classica sfida sulla scacchiera.' },
-  { id: 'connect-four', name: 'Forza 4', icon: '🟡', kind: 'soon', players: '2 o River AI', desc: 'Allinea quattro pedine prima dell’avversario.' },
+  { id: 'connect-four', name: 'Forza 4', icon: '🟡', kind: 'ready', players: '2 o River AI', desc: 'Allinea quattro pedine prima dell’avversario.' },
   { id: 'battleship', name: 'Battaglia navale', icon: '🚢', kind: 'soon', players: '2 giocatori', desc: 'Trova la flotta nascosta del tuo avversario.' },
   { id: 'domino', name: 'Domino', icon: '🎲', kind: 'soon', players: '2–4 giocatori', desc: 'Tessere, strategia e partite rilassate.' },
   { id: 'memory', name: 'Memory', icon: '🧠', kind: 'soon', players: '2 o River AI', desc: 'Trova le coppie prima dell’avversario.' },
@@ -99,6 +99,14 @@ export default function SignalsGameHub({ open, onClose, conversationId, userId, 
     setBusy(false);loadGames();
   };
 
+  const connectFourMove=async(game,column)=>{
+    if(busy||game.status!=='active'||game.mode!=='duel'||game.state?.turn!==userId||game.state?.winner)return;
+    setBusy(true);setError('');
+    const {error:e}=await supabase.rpc('signals_game_connect_four_move',{p_game_id:game.id,p_column:column});
+    if(e)setError(e.message);
+    setBusy(false);loadGames();
+  };
+
   const startAI=()=>{setAiBoard(emptyBoard());setError('');setNotice('Sfida River AI iniziata. Tu giochi con X.');};
   const playAI=(cell)=>{
     if(!aiBoard||aiBoard[cell]||winnerOf(aiBoard))return;
@@ -127,7 +135,7 @@ export default function SignalsGameHub({ open, onClose, conversationId, userId, 
         <div className="mb-4 flex items-center justify-between gap-2 rounded-2xl border border-cyan-200/10 bg-white/[0.04] p-4"><div><h3 className="font-black tracking-wide text-white">Scegli il tuo tavolo</h3><p className="text-xs text-slate-400">Scegli un gioco e invita {peerName||'la persona in chat'}.</p></div><button type="button" onClick={startAI} className="shrink-0 rounded-xl bg-violet-700 px-3 py-2 text-xs font-bold text-white">🤖 Gioca con River AI</button></div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {CATALOG.map(game=><article key={game.id} className="group relative overflow-hidden rounded-3xl border border-cyan-100/10 bg-gradient-to-br from-[#152b3b] via-[#102333] to-[#101a2b] p-4 shadow-[0_12px_30px_rgba(0,0,0,.22)] transition duration-300 hover:-translate-y-0.5 hover:border-cyan-200/35 hover:shadow-[0_18px_40px_rgba(6,182,212,.12)]">
-            <div className="flex items-start gap-3"><span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-amber-200/20 bg-gradient-to-br from-amber-200/15 to-cyan-300/10 text-4xl shadow-inner">{game.icon}</span><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h4 className="font-bold text-slate-900">{game.name}</h4>{game.kind==='ready'?<span className="rounded-full border border-emerald-300/25 bg-emerald-300/10 px-2 py-0.5 text-[10px] font-bold text-emerald-200">Pronto</span>:<span className="rounded-full border border-slate-400/20 bg-white/5 px-2 py-0.5 text-[10px] font-bold text-slate-400">In sviluppo</span>}</div><p className="mt-1 text-xs leading-relaxed text-slate-300">{game.desc}</p><p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-cyan-100/55">{game.players}</p></div></div>
+            <div className="flex items-start gap-3"><span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-amber-200/20 bg-gradient-to-br from-amber-200/15 to-cyan-300/10 text-4xl shadow-inner">{game.icon}</span><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h4 className="font-extrabold tracking-wide text-white">{game.name}</h4>{game.kind==='ready'?<span className="rounded-full border border-emerald-300/25 bg-emerald-300/10 px-2 py-0.5 text-[10px] font-bold text-emerald-200">Pronto</span>:<span className="rounded-full border border-slate-400/20 bg-white/5 px-2 py-0.5 text-[10px] font-bold text-slate-400">In sviluppo</span>}</div><p className="mt-1 text-xs leading-relaxed text-slate-300">{game.desc}</p><p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-cyan-100/55">{game.players}</p></div></div>
             {game.kind==='ready'?<button type="button" disabled={busy||!peerId} onClick={()=>invite(game.id)} className="mt-4 w-full rounded-xl border border-cyan-200/20 bg-gradient-to-r from-cyan-600 to-teal-500 px-3 py-3 text-xs font-extrabold tracking-wide text-white shadow-lg shadow-cyan-950/40 transition hover:brightness-110 disabled:opacity-40">✉️ Invita in chat</button>:<p className="mt-4 flex items-center gap-2 text-[11px] text-slate-400"><span className="h-1.5 w-1.5 rounded-full bg-amber-300/80" />In arrivo · tavolo in preparazione</p>}
           </article>)}
         </div>
@@ -143,10 +151,21 @@ export default function SignalsGameHub({ open, onClose, conversationId, userId, 
           </article>)}</div>}
         </div>
         {games.filter(g=>['active','finished'].includes(g.status)&&g.game_key==='tris').map(game=><section id={'river-game-board-'+game.id} key={'board-'+game.id} className="mt-4 rounded-3xl border border-cyan-200/20 bg-gradient-to-br from-[#102b3c] to-[#101a2b] p-5 shadow-[0_18px_50px_rgba(0,0,0,.35)]">
-          <div className="mb-3"><h3 className="font-black tracking-wide text-white">⭕ Tris · tavolo live</h3><p className="text-xs text-slate-500">{game.state?.winner?'Partita terminata':game.state?.turn===userId?'Tocca a te':'In attesa della mossa avversaria'}</p></div>
+          <div className="mb-3"><h3 className="font-black tracking-wide text-white">⭕ Tris · tavolo live</h3><p className="text-xs text-slate-400">{game.state?.winner?'Partita terminata':game.state?.turn===userId?'Tocca a te':'In attesa della mossa avversaria'}</p></div>
           <div className="mx-auto grid max-w-[240px] grid-cols-3 gap-2">{(game.state?.board||emptyBoard()).map((v,i)=><button key={i} type="button" disabled={busy||game.status!=='active'||game.state?.turn!==userId||!!v||!!game.state?.winner} onClick={()=>move(game,i)} className="aspect-square rounded-2xl border border-cyan-100/15 bg-gradient-to-br from-[#1b3d50] to-[#102536] text-4xl font-black text-cyan-100 shadow-[inset_0_2px_12px_rgba(0,0,0,.3)] transition hover:border-cyan-200/50 hover:bg-cyan-900/50 disabled:opacity-70">{v}</button>)}</div>
-          {game.state?.winner&&<p className="mt-2 text-center text-sm font-bold text-teal-800">{game.state.winner==='draw'?'Pareggio':game.state.winner===userId?'Hai vinto!':'Ha vinto l’altra persona.'}</p>}
+          {game.state?.winner&&<p className="mt-2 text-center text-sm font-bold text-emerald-200">{game.state.winner==='draw'?'Pareggio':game.state.winner===userId?'Hai vinto!':'Ha vinto l’altra persona.'}</p>}
         </section>)}
+        {games.filter(g=>['active','finished'].includes(g.status)&&g.game_key==='connect-four').map(game=>{
+          const board=game.state?.board||Array(42).fill('');
+          return <section id={'river-game-board-'+game.id} key={'board-'+game.id} className="mt-4 rounded-3xl border border-cyan-200/20 bg-gradient-to-br from-[#102b3c] to-[#101a2b] p-5 shadow-[0_18px_50px_rgba(0,0,0,.35)]">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-black tracking-wide text-white">🟡 Forza 4 · tavolo live</h3><p className="text-xs text-slate-400">{game.state?.winner?'Partita terminata':game.state?.turn===userId?'Tocca a te':'In attesa della mossa avversaria'}</p></div><span className="rounded-full border border-cyan-200/15 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-cyan-100/70">2 giocatori</span></div>
+            <div className="mx-auto max-w-[420px] rounded-[1.5rem] border border-cyan-200/25 bg-gradient-to-b from-[#12627c] to-[#07364d] p-2 shadow-[inset_0_5px_18px_rgba(0,0,0,.35),0_15px_35px_rgba(0,0,0,.25)]">
+              <div className="mb-2 grid grid-cols-7 gap-1">{Array.from({length:7},(_,col)=><button key={col} type="button" disabled={busy||game.status!=='active'||game.state?.turn!==userId||!!game.state?.winner} onClick={()=>connectFourMove(game,col)} aria-label={'Inserisci pedina nella colonna '+(col+1)} className="rounded-lg py-1 text-xs font-black text-cyan-100 transition hover:bg-white/10 disabled:opacity-40">↓</button>)}</div>
+              <div className="grid grid-cols-7 gap-1.5">{board.map((v,i)=><div key={i} className="grid aspect-square place-items-center rounded-full bg-[#06283a]/80 p-[2px] shadow-[inset_0_2px_6px_rgba(0,0,0,.5)]"><div className={'h-full w-full rounded-full border border-white/10 shadow-[inset_0_2px_5px_rgba(255,255,255,.18),0_2px_5px_rgba(0,0,0,.35)] '+(v==='R'?'bg-gradient-to-br from-rose-300 to-red-700':v==='Y'?'bg-gradient-to-br from-amber-200 to-yellow-600':'bg-gradient-to-br from-[#0b2230] to-[#061724]')}/></div>)}</div>
+            </div>
+            {game.state?.winner&&<p className="mt-3 text-center text-sm font-bold text-emerald-200">{game.state.winner==='draw'?'Pareggio':game.state.winner===userId?'Hai vinto!':'Ha vinto l’altra persona.'}</p>}
+          </section>;
+        })}
         <p className="mt-5 rounded-2xl border border-amber-200/15 bg-amber-200/[0.07] p-4 text-[11px] leading-relaxed text-amber-100/80">River Games è pensato per il divertimento. Poker e giochi di carte saranno solo ricreativi: niente puntate, denaro reale o premi convertibili in denaro.</p>
       </div>}
     </section>;
