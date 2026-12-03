@@ -1,0 +1,37 @@
+name: RiverSSBank core checks
+
+on:
+  push:
+    branches:
+      - feat/riverssbank-core-clean-2026-12-03
+    paths:
+      - "lib/riverssbank/**"
+      - "tests/riverssbank-ledger.test.js"
+      - "config/riverssbank.json"
+      - "docs/RIVERSSBANK_CORE.md"
+      - ".github/workflows/riverssbank-core.yml"
+  pull_request:
+    paths:
+      - "lib/riverssbank/**"
+      - "tests/riverssbank-ledger.test.js"
+      - "config/riverssbank.json"
+      - "docs/RIVERSSBANK_CORE.md"
+      - ".github/workflows/riverssbank-core.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  ledger-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check ledger module syntax
+        run: node --check lib/riverssbank/ledger.js
+      - name: Run RiverSSBank ledger tests
+        run: node --test tests/riverssbank-ledger.test.js
+      - name: Validate sandbox configuration
+        run: node -e "const c=require('./config/riverssbank.json'); if(c.environment!=='sandbox_simulation'||c.realFundsEnabled!==false||c.customerBalancesEnabled!==false||c.physicalCardIssuanceEnabled!==false) process.exit(1)"
