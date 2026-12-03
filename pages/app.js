@@ -21,6 +21,15 @@ const apps = [
     action: 'Apri e installa RiverSSBank'
   },
   {
+    name: 'RSSUniverse',
+    subtitle: 'Il portale dei mondi RiverSpend',
+    description: 'Un unico punto di accesso per esplorare commercio, finanza, comunicazione, intelligenza artificiale, intrattenimento e servizi RiverSpend.',
+    logo: '/icons/rssuniverse.svg',
+    href: '/rssuniverse',
+    color: '#0e7490',
+    action: 'Esplora RSSUniverse'
+  },
+  {
     name: 'RiverSpaceSignals',
     subtitle: 'Messaggistica RiverSpend · ISSA',
     description: 'App RiverSpendSignals installabile: chat, media, Morse, ENIGMA Beta, strumenti e Nova. Le funzioni Premium richiedono lo sblocco dell’account.',
