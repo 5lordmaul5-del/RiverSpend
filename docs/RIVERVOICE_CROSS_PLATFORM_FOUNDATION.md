@@ -82,3 +82,51 @@ End-to-end tests on distinct user accounts and physical devices; security review
 ## Definition of done
 
 RiverVoice is not called complete until each supported client can capture a user-initiated voice request, reach the selected healthy RiverSSAI model, show the result, prepare a draft, and safely block an unapproved action. A test must prove that sending, purchases, data mutation, and app-control operations cannot occur without the required explicit approval.
+
+
+## RiverSpend original product naming
+
+The product names below are original RiverSpend working names. They replace Telegram-specific labels and must use RiverSpend visual identity, copy, icons, and implementation. They are not a legal clearance or a guarantee against trademark claims; conduct a trademark/domain review before commercial release.
+
+| Inspired capability (not copied branding) | RiverSpend name | User-facing sections |
+|---|---|---|
+| Chronological feed of followed channels | **RiverPulse** | **Seguiti** (chronological), **Scopri** (recommended) |
+| Personalized discovery | **RiverPulse Scopri** | Recommendations prioritize relevance, originality, educational value and user controls; no engagement-maximizing dark patterns |
+| On-device voice typing and punctuation | **RiverType** | Dettatura, punctuation, editable transcript |
+| In-composer translation | **RiverLingo** | Translate while composing, preview original and translated text, choose target language |
+| Cross-app voice assistant | **RiverVoice** | Push-to-talk, read selected content, prepare drafts, ask RiverSSAI |
+| Approved operation execution | **RiverCommander** | Per-action approval, exact target/recipient/content preview, audit trail |
+| Developer hosting/database/storage platform | **RiverCloud Studio** | App projects, managed runtime, database and object storage with quotas and isolation |
+
+## RiverPulse channel-feed requirements
+
+- A dedicated Signals destination with two sections: Seguiti and Scopri.
+- Seguiti is chronological and contains only channels the signed-in user follows.
+- Scopri is a separate recommendation feed; recommendations must be labeled and must not be presented as followed content.
+- Feed records require server-side authorization and channel membership checks. Never expose private channel posts to non-members.
+- Ranking must support user controls (hide, mute, not interested) and must not optimize solely for time spent.
+- Initial delivery requires a real channel data model, membership policies, pagination, realtime invalidation, and tests for cross-user/channel isolation. Until those exist, a visual mock or empty state is not a live feed.
+
+## RiverType and RiverLingo requirements
+
+- RiverType starts only after a deliberate microphone action, displays a live recording indicator, offers stop/cancel, and inserts a transcript into the composer for editing before send.
+- Prefer an explicitly available on-device speech model. Browser speech recognition is a compatibility fallback only and must be labeled accurately because processing may occur outside the device depending on browser/OS implementation.
+- RiverLingo shows the target language and a preview before sending. Translation must never silently replace the user's original text.
+- Remote translation providers are opt-in and must disclose that text is transmitted. Local-only mode must fail closed rather than silently fall back to a remote service.
+- "100+ languages" is a target, not a launch claim; publish only verified language coverage for each configured engine.
+
+## RiverCloud Studio requirements
+
+- Isolated per-project runtime, database and object storage; strict tenant isolation and quotas.
+- No promise of free unlimited compute/storage. Publish limits, abuse controls, backups, retention, and resource metering.
+- Never expose infrastructure credentials to client apps. No automatic provisioning that can incur charges without explicit operator approval.
+
+## Implementation order
+
+1. **RiverPulse foundation:** channel/follow model and RLS/membership tests; then Seguiti chronological feed; Scopri only after a transparent recommendation source exists.
+2. **RiverType:** push-to-talk dictation with transcript edit/cancel and platform capability detection.
+3. **RiverLingo:** preview-first translation adapter, local/remote disclosure and opt-in.
+4. **RiverVoice + RiverCommander:** connect the above through existing RiverSSAI and approval contracts.
+5. **RiverCloud Studio:** separate isolated developer-service project only after quotas, cost controls and tenant security are proven.
+
+Do not reuse Telegram source code, logos, icons, product names, distinctive UI artwork, copy, or proprietary assets. Implement common product capabilities independently. A name change alone does not eliminate trademark, copyright, patent, or unfair-competition risk.
