@@ -14,9 +14,9 @@ const apps = [
   {
     name: 'RiverSpaceSignals',
     subtitle: 'Messaggistica RiverSpend · ISSA',
-    description: 'La messaggistica integrata in RiverSpendShop, installabile anche come app. Chat, contenuti, emoji e Karma Zen Relax; le funzioni avanzate saranno attivate progressivamente e verificate.',
+    description: 'App RiverSpendSignals installabile: chat, media, Morse, ENIGMA Beta, strumenti e Nova. Le funzioni Premium richiedono lo sblocco dell’account.',
     logo: '/icons/riverspace-signals-app.jpg',
-    href: '/riverspace-signals?install=1',
+    href: '/riverspace-signals?install=1&app_version=20261203',
     color: '#0891b2',
     action: 'Installa RiverSpaceSignals'
   },

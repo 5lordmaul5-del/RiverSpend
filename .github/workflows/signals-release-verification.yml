@@ -23,14 +23,18 @@ jobs:
       - name: Verify Signals app entrypoints and PWA assets
         run: |
           grep -Fq 'href="/riverspace-signals?install=1"' pages/index.js
-          grep -Fq "href: '/riverspace-signals?install=1'" pages/app.js
-          grep -Fq 'Aggiungi a schermata Home' pages/riverspace-signals.js
-          grep -Fq "href: '/manifest-signals.json'" pages/_app.js
+          grep -Fq "href: '/riverspace-signals?install=1&app_version=20261203'" pages/app.js
+          grep -Fq 'Aggiungi Signals al telefono' pages/riverspace-signals.js
+          grep -Fq "href: '/manifest-signals.json?v=20261203'" pages/_app.js
           test -f public/manifest-signals.json
           test -f public/icons/riverspace-signals-192.svg
           test -f public/icons/riverspace-signals-app.jpg
+          test -f pages/api/signals/push/key.js
+          test -f pages/api/signals/push/subscribe.js
+          test -f pages/api/signals/push/dispatch.js
+          test -f supabase/migrations/20261203120000_signals_web_push_subscriptions.sql
           grep -Fq 'rs_chat_messages_update_recipient_read_receipt' supabase/migrations/20261202123000_signals_recipient_read_receipts.sql
-          grep -Fq "update({ read_at: readAt })" pages/riverspace-signals.js
+          grep -Fq "signals_mark_messages_read" pages/riverspace-signals.js
           grep -Fq 'refreshUnreadCounts(user.id)' pages/riverspace-signals.js
       - name: Next.js production build (dummy build-time config only)
         env:

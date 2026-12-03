@@ -1,0 +1,68 @@
+name: Signals Nova local runtime checks
+
+on:
+  push:
+    branches:
+      - feat/signals-nova-local-runtime-2026-12-03
+      - feat/signals-complete-shop-pwa-nova-2026-12-03
+  pull_request:
+    paths:
+      - "lib/riverSSAI/signalsGateway.mjs"
+      - "server/river-ssai-signals.mjs"
+      - "pages/api/river-ai/signals-base.js"
+      - "pages/riverspace-signals.js"
+      - "tests/riverSSAI/signalsGateway.test.mjs"
+      - "tests/signals-direct-provisioning.test.js"
+      - "tests/signals-entitlements.test.js"
+      - "tests/signals-freemium-migration.test.js"
+      - "tests/signals-pwa-update.test.js"
+      - "tests/signals-web-push.test.js"
+      - "scripts/generate-signals-vapid.mjs"
+      - "infra/river-ai/SIGNALS-WEB-PUSH.md"
+      - "package.json"
+      - "package-lock.json"
+      - "tests/signals-webrtc-contract.test.js"
+      - "lib/signals-entitlements.js"
+      - "lib/signals-lifetime-paypal.js"
+      - "lib/signals-enigma.js"
+      - "pages/api/signals/**"
+      - "pages/app.js"
+      - "pages/_app.js"
+      - "pages/riversignals-universe.js"
+      - "public/manifest-signals.json"
+      - "public/sw.js"
+      - "supabase/migrations/**"
+      - ".github/workflows/signals-nova-local.yml"
+
+jobs:
+  signals-nova-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check runtime syntax
+        run: node --check server/river-ssai-signals.mjs
+      - name: Check API route syntax
+        run: |
+          node --check pages/api/river-ai/signals-base.js
+          node --check pages/api/signals/push/key.js
+          node --check pages/api/signals/push/subscribe.js
+          node --check pages/api/signals/push/dispatch.js
+          node --check scripts/generate-signals-vapid.mjs
+      - name: Test isolated Nova request contract
+        run: node --test tests/riverSSAI/signalsGateway.test.mjs tests/riverSSAI/signalsRuntime.test.mjs
+      - name: Test Signals release contracts and migrations
+        run: node --test tests/signals-direct-provisioning.test.js tests/signals-entitlements.test.js tests/signals-freemium-migration.test.js tests/signals-pwa-update.test.js tests/signals-webrtc-contract.test.js tests/signals-web-push.test.js
+      - name: Install application dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build RiverSignals with placeholder-only configuration
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.invalid
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-only-placeholder
+        run: npm run build
+      - name: Validate private Nova Docker Compose
+        env:
+          RIVER_SSAI_SIGNALS_TOKEN: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+        run: docker compose -f infra/river-ai/signals-nova.compose.yml config --quiet

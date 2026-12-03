@@ -1,0 +1,59 @@
+name: river-signals-nova
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - signals_ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks:
+      signals-private: {}
+      ollama-egress: {}
+
+  ollama-model-init:
+    image: ollama/ollama:latest
+    entrypoint: ["ollama"]
+    command: ["pull", "${RIVER_SSAI_LOCAL_MODEL:-qwen2.5:3b}"]
+    environment:
+      OLLAMA_HOST: http://127.0.0.1:11434
+    network_mode: "service:ollama"
+    restart: "no"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    volumes:
+      - signals_ollama_models:/root/.ollama
+
+  signals-nova:
+    build:
+      context: ../..
+      dockerfile: infra/river-ai/Dockerfile.signals-nova
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      RIVER_SSAI_SIGNALS_HOST: 0.0.0.0
+      RIVER_SSAI_SIGNALS_PORT: 8788
+      RIVER_SSAI_SIGNALS_TOKEN: ${RIVER_SSAI_SIGNALS_TOKEN:?Set RIVER_SSAI_SIGNALS_TOKEN in .env.signals}
+      RIVER_SSAI_LOCAL_URL: http://ollama:11434/v1/chat/completions
+      RIVER_SSAI_LOCAL_MODEL: ${RIVER_SSAI_LOCAL_MODEL:-qwen2.5:3b}
+    depends_on:
+      ollama-model-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8788:8788"
+    networks:
+      - signals-private
+
+volumes:
+  signals_ollama_models:
+
+networks:
+  signals-private:
+    internal: true
+  ollama-egress:
