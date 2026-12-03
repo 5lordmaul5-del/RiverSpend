@@ -1,0 +1,25 @@
+name: RiverSpend financial apps checks
+
+on:
+  pull_request:
+    paths:
+      - 'pages/app.js'
+      - 'pages/riverssbank.js'
+      - 'pages/riverssmoney.js'
+      - 'pages/riversspay.js'
+      - 'config/rssuniverse-catalog.json'
+      - 'public/icons/riverssbank-app-192.png'
+      - 'public/icons/riverssmoney.svg'
+      - 'public/icons/riversspay.svg'
+      - 'tests/riverspend-financial-apps.test.js'
+      - '.github/workflows/riverspend-financial-apps.yml'
+
+jobs:
+  app-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/riverspend-financial-apps.test.js
