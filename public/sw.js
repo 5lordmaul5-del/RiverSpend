@@ -17,15 +17,19 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = new URL(event.notification.data && event.notification.data.url || '/', self.location.origin).href;
+  const data = event.notification.data || {};
+  const target = new URL(data.url || '/', self.location.origin).href;
   event.waitUntil((async () => {
     const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of clientsList) {
-      if (client.url.startsWith(self.location.origin) && 'focus' in client) {
-        await client.focus();
-        if ('navigate' in client) await client.navigate(target);
-        return;
+      if (!client.url.startsWith(self.location.origin)) continue;
+      await client.focus();
+      if (data.kind === 'signals-call' && event.action) {
+        client.postMessage({ type: 'RS_SIGNALS_CALL_ACTION', action: event.action, callId: data.callId || '' });
+      } else if ('navigate' in client) {
+        await client.navigate(target);
       }
+      return;
     }
     if (self.clients.openWindow) await self.clients.openWindow(target);
   })());
