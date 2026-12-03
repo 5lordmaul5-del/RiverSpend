@@ -94,6 +94,25 @@ function snapshotWorkerGroups(input) {
  }catch{return null;}
 }
 
+export function snapshotOidcWorkerGroups(input) {
+ try {
+  if(!Array.isArray(input)||Object.getPrototypeOf(input)!==Array.prototype||
+     Object.getOwnPropertySymbols(input).length||input.length<1||input.length>20)return null;
+  const keys=Reflect.ownKeys(input);
+  if(keys.length!==input.length+1||!keys.includes("length"))return null;
+  const groups=[];
+  for(let i=0;i<input.length;i++) {
+   const descriptor=Object.getOwnPropertyDescriptor(input,String(i));
+   if(!descriptor||!descriptor.enumerable||!Object.hasOwn(descriptor,"value"))return null;
+   const group=descriptor.value;
+   if(typeof group!=="string"||!group.trim()||group.length>128||/[\\r\\n\\0,]/.test(group))return null;
+   groups.push(group);
+  }
+  if(new Set(groups).size!==groups.length)return null;
+  return Object.freeze(groups);
+ } catch { return null; }
+}
+
 export function createOidcWorkerIdentityVerifier(config={}) {
  const required=["issuer","audience","actorPseudonymSecret","workerGroups"];
  const optional=["groupsClaim","fetchImpl","now"];
@@ -132,10 +151,8 @@ export function createOidcWorkerIdentityVerifier(config={}) {
  return async function verifyWorkerIdentity(token) {
   let claims;
   try { claims=await verifyToken(token); } catch { throw new Error("worker_identity_invalid"); }
-  const groups=claims[groupsClaim];
-  if(!Array.isArray(groups)||groups.length<1||groups.length>20||
-     groups.some(group=>typeof group!=="string"||!group.trim())||
-     !groups.some(group=>allowedGroups.has(group))) throw new Error("worker_identity_invalid");
+  const groups=snapshotOidcWorkerGroups(claims[groupsClaim]);
+  if(!groups||!groups.some(group=>allowedGroups.has(group))) throw new Error("worker_identity_invalid");
   const actorRef=deriveWorkerActorRef(claims.iss,claims.sub,options.actorPseudonymSecret);
   return Object.freeze({
    actorRef,issuer:claims.iss,subject:claims.sub,roles:Object.freeze(["worker"]),
