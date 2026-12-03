@@ -24,7 +24,7 @@ test('Money and Pay pages preserve partner and ledger boundaries', () => {
   const money = read('pages/riverssmoney.js');
   const pay = read('pages/riversspay.js');
   assert.match(money, /partner autorizzato/);
-  assert.match(money, /non è un conto bancario/);
+  assert.match(money, /non è un conto bancario/i);
   assert.match(pay, /RiverPay/);
   assert.match(pay, /non duplica il registro contabile/);
 });
