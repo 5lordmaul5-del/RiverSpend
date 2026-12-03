@@ -16,6 +16,11 @@ on:
       - "tests/signals-entitlements.test.js"
       - "tests/signals-freemium-migration.test.js"
       - "tests/signals-pwa-update.test.js"
+      - "tests/signals-web-push.test.js"
+      - "scripts/generate-signals-vapid.mjs"
+      - "infra/river-ai/SIGNALS-WEB-PUSH.md"
+      - "package.json"
+      - "package-lock.json"
       - "tests/signals-webrtc-contract.test.js"
       - "lib/signals-entitlements.js"
       - "lib/signals-lifetime-paypal.js"
@@ -40,11 +45,16 @@ jobs:
       - name: Check runtime syntax
         run: node --check server/river-ssai-signals.mjs
       - name: Check API route syntax
-        run: node --check pages/api/river-ai/signals-base.js
+        run: |
+          node --check pages/api/river-ai/signals-base.js
+          node --check pages/api/signals/push/key.js
+          node --check pages/api/signals/push/subscribe.js
+          node --check pages/api/signals/push/dispatch.js
+          node --check scripts/generate-signals-vapid.mjs
       - name: Test isolated Nova request contract
         run: node --test tests/riverSSAI/signalsGateway.test.mjs tests/riverSSAI/signalsRuntime.test.mjs
       - name: Test Signals release contracts and migrations
-        run: node --test tests/signals-direct-provisioning.test.js tests/signals-entitlements.test.js tests/signals-freemium-migration.test.js tests/signals-pwa-update.test.js tests/signals-webrtc-contract.test.js
+        run: node --test tests/signals-direct-provisioning.test.js tests/signals-entitlements.test.js tests/signals-freemium-migration.test.js tests/signals-pwa-update.test.js tests/signals-webrtc-contract.test.js tests/signals-web-push.test.js
       - name: Install application dependencies
         run: npm install --no-audit --no-fund
       - name: Build RiverSignals with placeholder-only configuration
