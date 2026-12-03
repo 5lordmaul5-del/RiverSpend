@@ -59,12 +59,12 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: local-development-placeholder
           SUPABASE_SERVICE_ROLE_KEY: local-development-placeholder
 
-      - name: Start Signals web application
+      - name: Start Signals web application (Next.js production server)
         run: |
           NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 \
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=local-development-placeholder \
           SUPABASE_SERVICE_ROLE_KEY=local-development-placeholder \
-          PORT=3000 npm start > /tmp/riversignals-next.log 2>&1 &
+          PORT=3000 npx next start > /tmp/riversignals-next.log 2>&1 &
           echo $! > /tmp/riversignals-next.pid
           for attempt in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:3000/riverspace-signals > /tmp/riversignals-page.html; then
