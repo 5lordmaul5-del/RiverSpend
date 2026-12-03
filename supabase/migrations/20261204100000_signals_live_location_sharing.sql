@@ -24,7 +24,7 @@ alter table public.rs_chat_live_locations enable row level security;
 drop policy if exists "signals live location participants read" on public.rs_chat_live_locations;
 create policy "signals live location participants read"
   on public.rs_chat_live_locations for select to authenticated
-  using (auth.uid() = sender_id or auth.uid() = recipient_id);
+  using ((auth.uid() = sender_id or auth.uid() = recipient_id) and expires_at > now());
 
 drop policy if exists "signals live location sender insert" on public.rs_chat_live_locations;
 create policy "signals live location sender insert"
@@ -46,7 +46,12 @@ drop policy if exists "signals live location sender update" on public.rs_chat_li
 create policy "signals live location sender update"
   on public.rs_chat_live_locations for update to authenticated
   using (auth.uid() = sender_id)
-  with check (auth.uid() = sender_id);
+  with check (auth.uid() = sender_id and expires_at > now());
+
+-- Clients may update coordinates and stop a share, but cannot redirect it to another user.
+revoke update on public.rs_chat_live_locations from authenticated;
+grant update (latitude, longitude, accuracy_m, updated_at, stopped_at)
+  on public.rs_chat_live_locations to authenticated;
 
 do $$
 begin
