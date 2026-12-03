@@ -26,4 +26,11 @@ jobs:
       - name: Check API route syntax
         run: node --check pages/api/river-ai/signals-base.js
       - name: Test isolated Nova request contract
-        run: node --test tests/riverSSAI/signalsGateway.test.mjs
+        run: node --test tests/riverSSAI/signalsGateway.test.mjs tests/riverSSAI/signalsRuntime.test.mjs
+      - name: Install application dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build RiverSignals with placeholder-only configuration
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.invalid
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-only-placeholder
+        run: npm run build
