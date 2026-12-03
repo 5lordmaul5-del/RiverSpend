@@ -1,0 +1,45 @@
+{
+  "product": "RiverSSBank",
+  "version": "0.1.0",
+  "environment": "sandbox_simulation",
+  "realFundsEnabled": false,
+  "customerBalancesEnabled": false,
+  "storedValueEnabled": false,
+  "physicalCardIssuanceEnabled": false,
+  "cardActivationEnabled": false,
+  "cashWithdrawalEnabled": false,
+  "moneyTransfersEnabled": false,
+  "livePaymentCaptureEnabled": false,
+  "liveRefundsEnabled": false,
+  "livePayoutsEnabled": false,
+  "ledger": {
+    "model": "double_entry",
+    "amountUnit": "integer_minor_units",
+    "immutableJournalProposal": true,
+    "idempotencyRequired": true,
+    "currencyPerJournal": "single"
+  },
+  "cardProgram": {
+    "concept": "RiverSpendCard",
+    "activationMethod": "one_time_activation_code",
+    "currentStatus": "design_only",
+    "requiresIssuerOrAuthorizedProgramManager": true,
+    "requiresLegalAndRegulatoryApproval": true
+  },
+  "moneyload": {
+    "concept": "profile_wallet_area",
+    "currentStatus": "design_only",
+    "withdrawableBalance": false,
+    "realValueBalance": false
+  },
+  "releaseGates": [
+    "Italian_and_EU_regulatory_assessment",
+    "authorized_issuer_or_e_money_partner_contract",
+    "customer_funds_safeguarding_and_redemption_model",
+    "KYC_AML_sanctions_and_complaints_process",
+    "PCI_scope_and_card_data_architecture",
+    "provider_sandbox_end_to_end_tests",
+    "independent_security_and_accounting_review",
+    "explicit_owner_approval_for_live_activation"
+  ]
+}
