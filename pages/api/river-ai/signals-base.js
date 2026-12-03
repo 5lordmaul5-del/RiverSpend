@@ -45,6 +45,13 @@ export default async function handler(req, res) {
     return json(res, 429, { error: "Attendi qualche secondo prima di inviare un'altra richiesta." });
   }
   recentRequests.set(data.user.id, now);
+  if (recentRequests.size > 10_000) {
+    for (const [userId, stamp] of recentRequests) {
+      if (now - stamp > 60_000) recentRequests.delete(userId);
+      if (recentRequests.size <= 10_000) break;
+    }
+    while (recentRequests.size > 10_000) recentRequests.delete(recentRequests.keys().next().value);
+  }
 
   const messages = normalizeSignalsMessages(req.body?.messages);
   if (!isValidSignalsConversation(messages)) {
