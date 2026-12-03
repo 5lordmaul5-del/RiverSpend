@@ -16,6 +16,10 @@ export default function RiverSpaceSignals() {
   const [emailOtp, setEmailOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [profiles, setProfiles] = useState([]);
+  const [myAvatarUrl, setMyAvatarUrl] = useState('');
+  const [beamColor, setBeamColor] = useState('#36cfff');
+  const [avatarZoom, setAvatarZoom] = useState(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const [statuses, setStatuses] = useState([]);
   const [viewStatus, setViewStatus] = useState(null);
   const [statusCaption, setStatusCaption] = useState('');
@@ -743,7 +747,23 @@ export default function RiverSpaceSignals() {
       if (!data || data.length<1000) break;
       offset+=1000;
     }
-    setProfiles(rows);
+    const ids = [...new Set([uid, ...rows.map(row => row.id)])];
+    const settingsRows = [];
+    for (let i = 0; i < ids.length; i += 500) {
+      const { data: settings, error: settingsError } = await supabase.from('rs_signals_profile_settings').select('user_id,avatar_path,beam_color').in('user_id', ids.slice(i, i + 500));
+      if (settingsError) throw settingsError;
+      settingsRows.push(...(settings || []));
+    }
+    const settingsByUser = new Map(settingsRows.map(item => [item.user_id, item]));
+    const withAvatars = rows.map(row => {
+      const settings = settingsByUser.get(row.id);
+      const avatar = settings?.avatar_path ? supabase.storage.from('signals-profile-avatars').getPublicUrl(settings.avatar_path).data?.publicUrl : '';
+      return { ...row, avatar_url: avatar || '', beam_color: settings?.beam_color || '#36cfff' };
+    });
+    const mine = settingsByUser.get(uid);
+    setMyAvatarUrl(mine?.avatar_path ? (supabase.storage.from('signals-profile-avatars').getPublicUrl(mine.avatar_path).data?.publicUrl || '') : '');
+    setBeamColor(mine?.beam_color || '#36cfff');
+    setProfiles(withAvatars);
   }, []);
   useEffect(() => {
     if ((!groupDialogOpen && !groupManageOpen) || !user) { setGroupSearchResults([]); return; }
