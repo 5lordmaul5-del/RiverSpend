@@ -20,6 +20,8 @@
       "name": "Financial services",
       "apps": [
         "RiverSSBank",
+        "RiverSSMoney",
+        "RiverSSPay",
         "RiverPay",
         "RiverMoney",
         "RiverSpendCard"
