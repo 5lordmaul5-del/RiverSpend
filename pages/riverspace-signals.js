@@ -71,6 +71,9 @@ export default function RiverSpaceSignals() {
   const [fieldToolsOpen, setFieldToolsOpen] = useState(false);
   const [universeOpen, setUniverseOpen] = useState(false);
   const [creativeStudioOpen, setCreativeStudioOpen] = useState(false);
+  const [liveLocations, setLiveLocations] = useState({});
+  const [liveLocationShareId, setLiveLocationShareId] = useState('');
+  const liveLocationWatchRef = useRef(null);
   const [fieldToolsTab, setFieldToolsTab] = useState('nato');
   const [area51Open, setArea51Open] = useState(false);
   const [deviceInfo, setDeviceInfo] = useState(null);
@@ -1463,6 +1466,82 @@ export default function RiverSpaceSignals() {
     }, err => { setBusy(false); setError(err.message || 'Posizione non disponibile.'); }, { enableHighAccuracy: true, timeout: 12000 });
   }
 
+  async function startLiveLocationShare() {
+    if (!requireLifetimeUnlock('Posizione in tempo reale')) return;
+    if (!navigator.geolocation || !active || !user || busy || activeConversation?.conversation_type === 'group') {
+      setError('La posizione in tempo reale è disponibile nelle chat private dirette.'); return;
+    }
+    if (liveLocationWatchRef.current !== null) { setNotice('La condivisione della posizione è già attiva.'); return; }
+    const shareId = createCallId();
+    setBusy(true); setError(''); setAttachMenuOpen(false);
+    navigator.geolocation.getCurrentPosition(async position => {
+      try {
+        const row = { id: shareId, conversation_id: active, sender_id: user.id, recipient_id: otherId,
+          latitude: position.coords.latitude, longitude: position.coords.longitude,
+          accuracy_m: Math.round(position.coords.accuracy), expires_at: new Date(Date.now()+3600000).toISOString(),
+          updated_at: new Date().toISOString() };
+        const { error: saveError } = await supabase.from('rs_chat_live_locations').insert(row);
+        if (saveError) throw saveError;
+        const messageId = createCallId();
+        const { error: messageError } = await supabase.from('rs_chat_messages').insert({
+          id: messageId, conversation_id: active, sender_id: user.id,
+          body: '📍 Condivisione posizione in tempo reale avviata · massimo 1 ora o fino a interruzione.',
+          message_type: 'location', metadata: { live_location_id: shareId, live_location: true }
+        });
+        if (messageError) {
+          await supabase.from('rs_chat_live_locations').update({ stopped_at: new Date().toISOString() }).eq('id', shareId);
+          throw messageError;
+        }
+        setLiveLocationShareId(shareId);
+        setLiveLocations(prev => ({ ...prev, [shareId]: row }));
+        void dispatchSignalsPush('message', messageId);
+        liveLocationWatchRef.current = navigator.geolocation.watchPosition(async next => {
+          const update = { latitude: next.coords.latitude, longitude: next.coords.longitude,
+            accuracy_m: Math.round(next.coords.accuracy), updated_at: new Date().toISOString() };
+          const { error: updateError } = await supabase.from('rs_chat_live_locations').update(update).eq('id', shareId);
+          if (!updateError) setLiveLocations(prev => ({ ...prev, [shareId]: { ...prev[shareId], ...update } }));
+          else console.warn('Signals live location update:', updateError.message);
+        }, geoError => setNotice('Aggiornamento posizione sospeso: ' + (geoError.message || 'GPS non disponibile')),
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+        setNotice('Posizione condivisa. La condivisione termina dopo un’ora o quando premi Interrompi.');
+        await loadMessages(active);
+      } catch (e) { setError('Posizione in tempo reale non avviata: ' + (e.message || 'errore')); }
+      finally { setBusy(false); }
+    }, err => { setBusy(false); setError(err.message || 'Posizione non disponibile.'); },
+    { enableHighAccuracy: true, timeout: 15000 });
+  }
+
+  async function stopLiveLocationShare() {
+    const shareId = liveLocationShareId;
+    if (!shareId) return;
+    if (liveLocationWatchRef.current !== null && navigator.geolocation) navigator.geolocation.clearWatch(liveLocationWatchRef.current);
+    liveLocationWatchRef.current = null; setLiveLocationShareId('');
+    const { error: stopError } = await supabase.from('rs_chat_live_locations')
+      .update({ stopped_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', shareId);
+    if (stopError) setError('GPS fermato sul dispositivo, ma chiusura server non confermata: ' + stopError.message);
+    else setNotice('Condivisione della posizione interrotta.');
+  }
+
+  useEffect(() => {
+    if (!user || !active) { setLiveLocations({}); return; }
+    let alive = true;
+    const channel = supabase.channel('signals-live-location-' + active)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_chat_live_locations', filter: 'conversation_id=eq.' + active }, payload => {
+        if (payload.new?.id) setLiveLocations(prev => ({ ...prev, [payload.new.id]: payload.new }));
+      }).subscribe();
+    supabase.from('rs_chat_live_locations').select('*').eq('conversation_id', active)
+      .gt('expires_at', new Date().toISOString()).is('stopped_at', null)
+      .then(({ data, error: loadError }) => {
+        if (alive && !loadError) setLiveLocations(prev => ({ ...prev, ...Object.fromEntries((data || []).map(row => [row.id, row])) }));
+      });
+    return () => { alive = false; supabase.removeChannel(channel); };
+  }, [user, active]);
+
+  useEffect(() => () => {
+    if (liveLocationWatchRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation)
+      navigator.geolocation.clearWatch(liveLocationWatchRef.current);
+  }, []);
+
   async function sendSticker(sticker) {
     if (!requireLifetimeUnlock('Sticker')) return;
     if (!active || !user || busy) return;
@@ -1791,6 +1870,11 @@ export default function RiverSpaceSignals() {
                   {m.message_type === 'video' && mediaUrls[m.id] && <video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" />}
                   {m.message_type === 'file' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm underline">📎 {m.attachment_name || 'Apri documento'}</a>}
                   <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || m.body}</p>
+                  {m.metadata?.live_location_id && liveLocations[m.metadata.live_location_id] && <div className="mt-2 space-y-1 rounded-xl bg-black/10 p-2 text-xs">
+                    <div>{liveLocations[m.metadata.live_location_id].stopped_at ? 'Condivisione terminata' : new Date(liveLocations[m.metadata.live_location_id].expires_at).getTime() < Date.now() ? 'Condivisione scaduta' : '📍 Posizione aggiornata in tempo reale'}</div>
+                    <a className="font-bold underline" target="_blank" rel="noreferrer" href={'https://www.google.com/maps?q=' + liveLocations[m.metadata.live_location_id].latitude + ',' + liveLocations[m.metadata.live_location_id].longitude}>Apri ultima posizione sulla mappa</a>
+                    {m.sender_id === user.id && liveLocationShareId === m.metadata.live_location_id && <button type="button" onClick={stopLiveLocationShare} className="ml-2 rounded-lg border border-current px-2 py-1 font-bold">Interrompi</button>}
+                  </div>}
                   <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
                 </div>
               </div>)}
@@ -1802,7 +1886,7 @@ export default function RiverSpaceSignals() {
                 {lifetimeUnlocked ? <>
                   <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">📄 <span>Documenti<input type="file" accept=".pdf,.txt,.doc,.docx,.xls,.xlsx" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
                   <button type="button" onClick={() => { setAttachMenuOpen(false); setStickerOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎨 Sticker</button>
-                  <button type="button" onClick={() => { setAttachMenuOpen(false); sendLocation(); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">📍 Posizione GPS</button>
+                  <button type="button" onClick={startLiveLocationShare} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">📍 Posizione in tempo reale</button>
                   <button type="button" onClick={() => startMediaRecording("audio")} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎙️ Registra vocale</button>
                 </> : <button type="button" onClick={() => { setAttachMenuOpen(false); openLifetimeUpgrade('Documenti, sticker, posizione e messaggi vocali'); }} className="rounded-xl bg-amber-50 p-3 text-left text-sm font-semibold text-amber-950">🔒 Altri allegati e strumenti · Premium</button>}
                 <button type="button" onClick={() => { setAttachMenuOpen(false); setEmojiOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">😊 Emoji</button>
