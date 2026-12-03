@@ -169,3 +169,39 @@ The supplied Telegram screenshots are a reference for the breadth and grouping o
 2. Connect existing authentication, session, privacy and notification controls to real backend state.
 3. Add storage, folders, devices and language preferences with persistence and regression tests.
 4. Add commercial/rewards/business/gift areas only when their underlying services are real and verified.
+
+
+## RiverFace Studio — original real-time face effects
+
+RiverFace Studio is the RiverSpend name for optional camera effects in RiverSpaceSignals video calls and status capture. This is a new feature proposal; it is not implemented by this document.
+
+### User experience
+- A camera-effects button appears before starting a video call and while a call is active.
+- A separate effects tray is available while recording a photo/video status.
+- Initial original RiverSpend effect pack: River Aqua, Golden Glow, Neon Current, Star Explorer, playful animal ears/nose, and a clean/no-effect option.
+- Effects can be previewed, switched, and removed at any time. The camera indicator remains visible.
+- Status media is shown to the user for review before upload. No status is published automatically.
+- If the device cannot sustain real-time tracking, RiverFace offers a clearly labeled fallback (simple color effects) or disables face masks; it must not freeze or silently send unprocessed frames while claiming an effect is active.
+
+### Technical pipeline
+1. Capture the camera stream only after explicit OS/browser permission.
+2. Run on-device face landmark detection (MediaPipe Face Landmarker, Apache-2.0 package; verify current package/model license and attribution at release).
+3. Render original overlays and effects into an offscreen canvas using tracked landmarks.
+4. For WebRTC calls, use the processed canvas `captureStream()` video track as the outgoing video track via `RTCRtpSender.replaceTrack()`; retain the original audio track unchanged. Local preview and outgoing track must show the same selected effect.
+5. For status capture, record the processed canvas stream with the existing MediaRecorder flow, combine it with the original microphone audio only when the user explicitly chooses video-with-audio, then provide preview and cancel/publish controls.
+6. On stop, camera switch, call end, route change, or permission revocation, cancel animation loops, close the landmarker, stop derived tracks and restore/release the raw camera stream correctly.
+
+### Privacy and performance
+- Face detection and rendering run on-device; camera frames are not sent to a face-processing provider.
+- The model/WASM assets must be version-pinned, cached safely, and have a documented offline/first-load fallback.
+- Do not persist face landmarks, biometric templates, embeddings, or identity inferences.
+- Effects are cosmetic only and must not identify, recognize, classify, or infer sensitive traits about a person.
+- Respect reduced-motion, low-power and thermal constraints; target adaptive 15–30 fps based on device capability rather than promise a fixed frame rate.
+- Test mobile Safari/Chrome and desktop Chromium/WebKit, front/back camera switching, incoming/outgoing calls, dropped frames, low memory, and two-user remote visibility.
+
+### Release gates
+- Verify that the remote participant receives the processed video, not just a local preview.
+- Verify that recorded status playback contains the selected effect.
+- Verify no audio is altered or lost when replacing the video track.
+- Verify clean stop/release and fallback on unsupported devices.
+- Do not advertise AR face masks as available until the above end-to-end tests pass on real devices.
