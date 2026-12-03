@@ -95,6 +95,7 @@ declare
  v_r integer;
  v_c integer;
  v_count integer;
+ v_step integer;
  v_full boolean:=true;
 begin
  if v_uid is null then raise exception 'authentication required'; end if;
@@ -115,23 +116,20 @@ begin
  v_mark:=case when v_uid=v_game.created_by then 'R' else 'Y' end;
  v_board[(v_row-1)*7+p_column+1]:=v_mark;
 
- foreach v_dr in array array[0,1,1,1] loop
-   null;
- end loop;
  for v_dr,v_dc in select * from (values (0,1),(1,0),(1,1),(1,-1)) as directions(dr,dc) loop
    v_count:=1;
-   for v_r in 1..3 loop
-     v_r:=v_row+v_dr*v_r;
-     v_c:=p_column+v_dc*v_r;
+   for v_step in 1..3 loop
+     v_r:=v_row+v_dr*v_step;
+     v_c:=p_column+v_dc*v_step;
      if v_r between 1 and 6 and v_c between 0 and 6 and v_board[(v_r-1)*7+v_c+1]=v_mark then
        v_count:=v_count+1;
      else
        exit;
      end if;
    end loop;
-   for v_r in 1..3 loop
-     v_r:=v_row-v_dr*v_r;
-     v_c:=p_column-v_dc*v_r;
+   for v_step in 1..3 loop
+     v_r:=v_row-v_dr*v_step;
+     v_c:=p_column-v_dc*v_step;
      if v_r between 1 and 6 and v_c between 0 and 6 and v_board[(v_r-1)*7+v_c+1]=v_mark then
        v_count:=v_count+1;
      else
