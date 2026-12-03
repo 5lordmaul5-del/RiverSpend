@@ -1725,7 +1725,7 @@ export default function RiverSpaceSignals() {
         
       </section>
     </div>}
-    <SignalsGameHub open={gameHubOpen} onClose={() => setGameHubOpen(false)} conversationId={active} userId={user?.id} peerId={otherId} peerName={otherProfile?.display_name || 'il tuo contatto'} supabase={supabase} />
+    <SignalsGameHub open={gameHubOpen} onClose={() => setGameHubOpen(false)} conversationId={active} userId={user?.id} peerId={otherId} peerName={otherProfile?.display_name || 'il tuo contatto'} enigmaActive={enigmaActive} supabase={supabase} />
     <SignalsCreativeStudio open={creativeStudioOpen && lifetimeUnlocked} onClose={() => setCreativeStudioOpen(false)} onSendGift={(gift) => { setCreativeStudioOpen(false); sendSticker(gift); }} onAttachFile={(file) => { setAttachment(file); setCreativeStudioOpen(false); setNotice('Contenuto creativo pronto: premi Invia nella chat.'); }} onRequirePremium={() => { setCreativeStudioOpen(false); openLifetimeUpgrade('Creative Studio'); }} />
     <SignalsUniverse open={universeOpen && lifetimeUnlocked} onClose={() => setUniverseOpen(false)} onRequirePremium={() => { setUniverseOpen(false); openLifetimeUpgrade('Universo alieno'); }} />
     <SignalsArea51 open={area51Open && lifetimeUnlocked} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA con il consenso di entrambi.'); }} />
