@@ -4,6 +4,16 @@ import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 import SignalsFieldTools from '../components/SignalsFieldTools';
 import SignalsArea51 from '../components/SignalsArea51';
+
+const SPACE_WALLPAPERS = {
+  deep: { label: 'Spazio profondo', background: 'radial-gradient(circle at 18% 22%, #f8d477 0 1px, transparent 2px), radial-gradient(circle at 72% 38%, #b8e9ff 0 1px, transparent 2px), radial-gradient(circle at 48% 78%, #fff 0 1px, transparent 2px), radial-gradient(ellipse at 50% 50%, #183b68 0%, #09152d 48%, #030712 100%)' },
+  andromeda: { label: 'Galassia Andromeda', background: 'radial-gradient(ellipse at 68% 42%, #d8c2ff66 0 3%, transparent 28%), radial-gradient(ellipse at 62% 48%, #73c9ff55 0 8%, transparent 42%), radial-gradient(circle at 20% 20%, #fff 0 1px, transparent 2px), radial-gradient(ellipse at 50% 50%, #152b58 0%, #080f24 70%)' },
+  orion: { label: 'Costellazione di Orione', background: 'radial-gradient(circle at 30% 25%, #fff 0 2px, transparent 3px), radial-gradient(circle at 42% 42%, #b9e8ff 0 2px, transparent 3px), radial-gradient(circle at 55% 60%, #fff 0 2px, transparent 3px), radial-gradient(circle at 68% 75%, #f8d477 0 2px, transparent 3px), radial-gradient(ellipse at 50% 50%, #132b4a 0%, #050b18 85%)' },
+  sagittarius: { label: 'Sagittario', background: 'radial-gradient(ellipse at 54% 46%, #ffb56b55 0 4%, transparent 30%), radial-gradient(circle at 22% 30%, #fff 0 1px, transparent 2px), radial-gradient(circle at 78% 68%, #fff 0 1px, transparent 2px), radial-gradient(ellipse at 50% 50%, #321b3d 0%, #080d20 80%)' },
+  wormhole: { label: 'Wormhole olografico', background: 'radial-gradient(ellipse at 50% 50%, transparent 0 12%, #65e7ff66 14%, transparent 30%), conic-gradient(from 25deg at 50% 50%, #123a64, #522c79, #07152f, #146078, #123a64)' },
+  solar: { label: 'Sistema solare', background: 'radial-gradient(circle at 50% 48%, #ffd36a 0 5%, #ff8b38 6%, transparent 17%), radial-gradient(circle at 22% 28%, #75c9ff 0 2%, transparent 3%), radial-gradient(circle at 78% 70%, #c9a7ff 0 3%, transparent 4%), radial-gradient(ellipse at 50% 50%, #172447 0%, #050914 85%)' },
+  nebula: { label: 'Nebulosa stellare', background: 'radial-gradient(ellipse at 25% 35%, #b05bba66 0 4%, transparent 34%), radial-gradient(ellipse at 75% 65%, #2589bb66 0 6%, transparent 38%), radial-gradient(ellipse at 50% 50%, #151b46 0%, #050914 85%)' }
+};
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 
@@ -28,6 +38,8 @@ export default function RiverSpaceSignals() {
   const [messages, setMessages] = useState([]);
   const [active, setActive] = useState('');
   const [draft, setDraft] = useState('');
+  const [spaceWallpaper, setSpaceWallpaper] = useState('deep');
+  const [wallpaperMenuOpen, setWallpaperMenuOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -111,6 +123,10 @@ export default function RiverSpaceSignals() {
   const otherProfile = profiles.find(p => p.id === otherId);
   const enigmaActive = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id, otherId);
   const myEnigmaConsent = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id);
+
+  useEffect(() => {
+    try { const saved = localStorage.getItem('riverspace-chat-wallpaper-v1'); if (saved && SPACE_WALLPAPERS[saved]) setSpaceWallpaper(saved); } catch {}
+  }, []);
 
   useEffect(() => {
     const canReloadNow = () => (
@@ -1757,6 +1773,14 @@ export default function RiverSpaceSignals() {
               <span className="grid h-10 w-10 place-items-center rounded-full bg-teal-100">👤</span>
               <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="text-xs text-emerald-600">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : 'Conversazione privata'}</div></div>
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                <div className="relative">
+                  <button type="button" onClick={() => setWallpaperMenuOpen(v => !v)} aria-expanded={wallpaperMenuOpen} title="Sfondi spaziali" className="grid h-9 w-9 place-items-center rounded-full border border-indigo-200 bg-indigo-50 text-lg">🌌</button>
+                  {wallpaperMenuOpen && <div className="absolute right-0 top-11 z-50 w-56 rounded-2xl border border-indigo-200 bg-slate-950 p-2 text-white shadow-2xl">
+                    <div className="px-2 py-2 text-[10px] font-bold tracking-widest text-cyan-200">UNIVERSO · SFONDO CHAT</div>
+                    {Object.entries(SPACE_WALLPAPERS).map(([key,item]) => <button key={key} type="button" onClick={() => { setSpaceWallpaper(key); setWallpaperMenuOpen(false); try { localStorage.setItem('riverspace-chat-wallpaper-v1',key); } catch {} }} className={`mb-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs ${spaceWallpaper === key ? 'bg-cyan-900 text-cyan-100' : 'hover:bg-slate-800'}`}><span>✦</span>{item.label}{spaceWallpaper === key && <span className="ml-auto">✓</span>}</button>)}
+                    <p className="px-2 py-1 text-[9px] text-slate-400">Preferenza salvata su questo dispositivo.</p>
+                  </div>}
+                </div>
                 <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall) || activeConversation?.conversation_type === 'group'} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-9 w-9 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800 disabled:opacity-40">📞</button>
                 <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall) || activeConversation?.conversation_type === 'group'} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-9 w-9 place-items-center rounded-full bg-teal-50 text-lg text-teal-800 disabled:opacity-40">🎥</button>
                 <Link href="/karma-zen-relax.html" className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-[#073b4c] px-2 py-1.5 text-[11px] font-semibold text-white"><img src="/images/karma-zen-animated.svg?v=1" alt="" className="h-6 w-6 rounded-full object-cover" />Karma</Link>
@@ -1808,7 +1832,7 @@ export default function RiverSpaceSignals() {
                 <div className="flex justify-end"><button type="submit" disabled={busy || !moneyAmount || Number(String(moneyAmount).replace(",", ".")) <= 0} className="rounded-lg bg-[#087e8b] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busy ? "Invio…" : "Invia nella chat"}</button></div>
               </form>
             </div>}
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f4fafa] p-3 md:p-4">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 md:p-4" style={{ backgroundImage: SPACE_WALLPAPERS[spaceWallpaper].background, backgroundSize: 'cover', backgroundAttachment: 'local' }}>
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
               {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
