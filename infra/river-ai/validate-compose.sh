@@ -3,6 +3,8 @@ set -Eeuo pipefail
 COMPOSE=infra/river-ai/docker-compose.yml
 export RIVERDB_PASSWORD='validation-only-placeholder'
 export RIVER_AI_ADMIN_TOKEN='validation-only-placeholder'
+export RIVERCLOUD_ROOT_USER='validation-only-user'
+export RIVERCLOUD_ROOT_PASSWORD='validation-only-password'
 echo "Validate Compose file structure and exposure controls (static)"
 test -f "$COMPOSE"
 for service in riverdb ollama ollama-model-init rivercommander-volume-init river-ai-worker river-ai rivercommander-worker rivergit rivercloud; do
