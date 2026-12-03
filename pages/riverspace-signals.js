@@ -21,6 +21,7 @@ export default function RiverSpaceSignals() {
   const [statusBusy, setStatusBusy] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [unreadCounts, setUnreadCounts] = useState({});
+  const [unreadBadgeCount, setUnreadBadgeCount] = useState(0);
   const [incomingToast, setIncomingToast] = useState('');
   const [messages, setMessages] = useState([]);
   const [active, setActive] = useState('');
@@ -440,6 +441,23 @@ export default function RiverSpaceSignals() {
         };
         incomingCallRef.current = incoming;
         setIncomingCall(incoming);
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate([450, 180, 450, 180, 700]);
+        if (typeof document !== 'undefined' && document.visibilityState !== 'visible' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          navigator.serviceWorker?.ready.then(registration => registration.showNotification(
+            incoming.kind === 'video' ? 'Videochiamata RiverSignals' : 'Chiamata RiverSignals',
+            {
+              body: incoming.callerName + ' ti sta chiamando',
+              icon: '/icons/riverspace-signals-app.jpg',
+              badge: '/icons/riverspace-signals-app.jpg',
+              tag: 'signals-call-' + incoming.callId,
+              renotify: true,
+              requireInteraction: true,
+              vibrate: [450, 180, 450, 180, 700],
+              actions: [{ action: 'answer', title: 'Rispondi' }, { action: 'reject', title: 'Rifiuta' }],
+              data: { kind: 'signals-call', callId: incoming.callId, url: '/riverspace-signals' }
+            }
+          )).catch(() => {});
+        }
         incomingTimeoutRef.current = setTimeout(() => {
           if (incomingCallRef.current?.callId === incoming.callId) rejectIncomingCall().catch(() => {});
         }, 45000);
@@ -496,6 +514,19 @@ export default function RiverSpaceSignals() {
     callRef.current?.localStream?.getVideoTracks().forEach(track => { track.enabled = !next; });
     setCameraOff(next);
   }
+
+  useEffect(() => {
+    const onServiceWorkerMessage = (event) => {
+      const data = event.data || {};
+      if (data.type !== 'RS_SIGNALS_CALL_ACTION') return;
+      const incoming = incomingCallRef.current;
+      if (!incoming || (data.callId && incoming.callId !== data.callId)) return;
+      if (data.action === 'answer') acceptIncomingCall().catch(error => setCallError(error?.message || 'Impossibile rispondere alla chiamata.'));
+      if (data.action === 'reject') rejectIncomingCall().catch(() => {});
+    };
+    navigator.serviceWorker?.addEventListener('message', onServiceWorkerMessage);
+    return () => navigator.serviceWorker?.removeEventListener('message', onServiceWorkerMessage);
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -638,6 +669,20 @@ export default function RiverSpaceSignals() {
     });
     setConversations(rows);
   }, []);
+
+  useEffect(() => {
+    const total = Object.values(unreadCounts).reduce((sum, count) => sum + (Number(count) || 0), 0);
+    setUnreadBadgeCount(total);
+    if (typeof navigator === 'undefined') return;
+    if (total > 0 && typeof navigator.setAppBadge === 'function') {
+      navigator.setAppBadge(total).catch(() => {});
+    } else if (total === 0 && typeof navigator.clearAppBadge === 'function') {
+      navigator.clearAppBadge().catch(() => {});
+    }
+    if (typeof document !== 'undefined') {
+      document.title = (total > 0 ? '(' + Math.min(total, 99) + ') ' : '') + 'RiverSpaceSignals · RiverSpend';
+    }
+  }, [unreadCounts]);
 
   const refreshUnreadCounts = useCallback(async (uid) => {
     if (!uid) { setUnreadCounts({}); return; }
@@ -991,8 +1036,14 @@ export default function RiverSpaceSignals() {
         if (msg.conversation_id === active) { loadMessages(active).catch(e => setError(e.message)); return; }
         refreshUnreadCounts(user.id);
         setIncomingToast('Nuovo messaggio ricevuto');
-        if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-          try { new Notification('RiverSignals', { body: 'Hai ricevuto un nuovo messaggio', icon: '/icons/riverspace-signals-app.jpg' }); } catch {}
+        if (typeof document !== 'undefined' && document.visibilityState !== 'visible' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          navigator.serviceWorker?.ready.then(registration => registration.showNotification('RiverSignals', {
+            body: 'Hai ricevuto un nuovo messaggio',
+            icon: '/icons/riverspace-signals-app.jpg',
+            badge: '/icons/riverspace-signals-app.jpg',
+            tag: 'signals-message-' + msg.id,
+            data: { url: '/riverspace-signals' }
+          })).catch(() => {});
         }
       }).subscribe();
     return () => { supabase.removeChannel(channel); };
