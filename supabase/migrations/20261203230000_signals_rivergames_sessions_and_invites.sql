@@ -72,7 +72,7 @@ create policy "RiverGames participants read events"
   on public.rs_signals_game_events for select to authenticated
   using (exists (
     select 1 from public.rs_signals_game_players p
-    where p.session_id = session_id and p.user_id = auth.uid()
+    where p.session_id = rs_signals_game_events.session_id and p.user_id = auth.uid()
       and p.status = 'accepted'
   ));
 
