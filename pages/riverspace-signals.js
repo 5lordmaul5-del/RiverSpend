@@ -975,11 +975,27 @@ export default function RiverSpaceSignals() {
     // Restore the saved device session. Do not let a late getSession response
     // overwrite a newer SIGNED_IN / TOKEN_REFRESHED event from Supabase.
     let authEventReceived = false;
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!alive) return;
-      authEventReceived = true;
-      setUser(session?.user || null);
-      setAuthReady(true);
+
+      // A null INITIAL_SESSION is not proof that the stored session is absent:
+      // let getSession() finish restoring local storage before showing the login.
+      if (event === 'INITIAL_SESSION' && !session) return;
+
+      // Only a real sign-out should clear the current user. Other transient
+      // auth events with a null session must not force an unexpected logout.
+      if (event === 'SIGNED_OUT') {
+        authEventReceived = true;
+        setUser(null);
+        setAuthReady(true);
+        return;
+      }
+
+      if (session?.user) {
+        authEventReceived = true;
+        setUser(session.user);
+        setAuthReady(true);
+      }
     });
     supabase.auth.getSession().then(({ data, error: sessionError }) => {
       if (!alive || authEventReceived) return;
