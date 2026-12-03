@@ -150,9 +150,7 @@ export default function RiverSpaceSignals() {
     window.__rsSignalsCanReload = canReloadNow;
     setPwaCanApplyUpdate(canReloadNow());
     window.dispatchEvent(new Event('riversignals:safe-to-update'));
-    return (
-    <>
-      <style jsx global>{`@keyframes riverspace-orbit { 0% { background-position: 0% 0%; filter: hue-rotate(0deg); } 50% { background-position: 100% 55%; filter: hue-rotate(12deg); } 100% { background-position: 35% 100%; filter: hue-rotate(-8deg); } }`}</style>) => {
+    return () => {
       delete window.__rsSignalsCanReload;
     };
   }, [callInfo, incomingCall, draft, attachment, uploading, recording, dictationActive, assistantDraft, assistantBusy, busy, upgradeBusy, statusBusy]);
