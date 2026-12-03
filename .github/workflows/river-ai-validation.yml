@@ -19,6 +19,7 @@ on:
       - fix/riverworld-header-fortress-2026-11-16
       - feat/riverssai-autonomous-workers
       - feat/rivercommander-software-factory-core-2026-12-01
+      - feat/river-universe-foundation-2026-12-03
     paths:
       - "infra/river-ai/**"
       - "server/river-ai-standalone.mjs"
