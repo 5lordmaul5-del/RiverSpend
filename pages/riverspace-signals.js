@@ -1835,8 +1835,12 @@ export default function RiverSpaceSignals() {
       <header className="relative z-30 shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-2.5">
         <div className="flex min-h-10 items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <img src="/icons/riverspace-signals-app.jpg" alt="RiverSpaceSignals" className="h-9 w-9 shrink-0 rounded-full bg-white p-1" />
-            <div className="min-w-0"><div className="truncate text-base font-bold tracking-wide md:text-lg">RiverSpaceSignals</div><div className="truncate text-[10px] text-teal-100">YOUR SPACE · YOUR SIGNAL</div></div>
+            <img src="/icons/riverspace-signals-app.jpg" alt="SpaceSignals by RiverSpend" className="h-9 w-9 shrink-0 rounded-full bg-white p-1" />
+            <div className="min-w-0">
+              <div className="truncate text-base font-black tracking-wide md:text-lg"><span className="text-white">Space</span><span className="text-cyan-300">Signals</span></div>
+              <div className="truncate text-[10px] font-semibold text-teal-100">by RiverSpend · Messaggi, persone, idee... senza confini.</div>
+              <svg viewBox="0 0 220 16" aria-hidden="true" className="mt-0.5 h-3 w-36 max-w-full"><path d="M2 9 C42 -2 65 21 108 8 S174 1 218 7" fill="none" stroke="#11d8f5" strokeWidth="2.5" strokeLinecap="round"/></svg>
+            </div>
           </div>
           <div className="relative shrink-0">
             <button type="button" onClick={() => setAppMenuOpen(v => !v)} aria-label="Apri menu Signals" aria-expanded={appMenuOpen} className="grid h-10 w-11 place-items-center rounded-xl border border-white/30 bg-white/10 text-2xl leading-none hover:bg-white/20">☰</button>
