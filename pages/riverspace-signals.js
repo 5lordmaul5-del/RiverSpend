@@ -14,6 +14,10 @@ export default function SpaceSignals() {
   const [emailOtp, setEmailOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [profiles, setProfiles] = useState([]);
+  const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
+  const [myAppearance, setMyAppearance] = useState({ avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
+  const [avatarFile, setAvatarFile] = useState(null);
+  const [appearanceBusy, setAppearanceBusy] = useState(false);
   const [statuses, setStatuses] = useState([]);
   const [viewStatus, setViewStatus] = useState(null);
   const [statusCaption, setStatusCaption] = useState('');
