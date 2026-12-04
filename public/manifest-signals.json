@@ -3,24 +3,24 @@
   "name": "SpaceSignals by RiverSpend",
   "short_name": "SpaceSignals",
   "description": "SpaceSignals by RiverSpend: messaggi, persone, idee senza confini. Chat, media e strumenti di comunicazione.",
-  "start_url": "/riverspace-signals?app_version=20261204-space",
+  "start_url": "/riverspace-signals?app_version=20261204-ss",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#eaf7f7",
-  "theme_color": "#073b4c",
+  "background_color": "#030914",
+  "theme_color": "#03172d",
   "lang": "it",
   "icons": [
     {
-      "src": "/icons/riverspace-signals-192.svg?v=20261122",
+      "src": "/icons/space-signals-app.svg?v=20261204-ss",
       "sizes": "192x192",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/icons/riverspace-signals-app.jpg?v=signals-20261122",
+      "src": "/icons/space-signals-app.svg?v=20261204-ss",
       "sizes": "512x512",
-      "type": "image/jpeg",
+      "type": "image/svg+xml",
       "purpose": "any"
     }
   ],
