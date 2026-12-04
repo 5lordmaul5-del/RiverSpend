@@ -353,6 +353,42 @@ test("thrown non-retryable executor errors are terminal and never invoke repair"
   } finally { await rm(d, { recursive: true, force: true }); }
 });
 
+test("changed task revision can resume after a prior non-retryable terminal block", async () => {
+  const d = await mkdtemp(join(tmpdir(), "riverfactory-revision-terminal-"));
+  try {
+    const p = join(d, "ledger.jsonl");
+    let calls = 0;
+    let run = await startAutonomousRuntime({
+      ledgerPath: p,
+      maxRetries: 2,
+      execute: async () => {
+        calls++;
+        return { testsPassed: false, acceptancePassed: false, failure: "old revision denied", retryable: false };
+      }
+    });
+    const original = { id: "revision-terminal", title: "first revision" };
+    assert.equal((await run(original)).reason, undefined);
+    const first = await createPersistentLedger(p);
+    assert.equal(first.get(original.id).some(event => event.type === "terminal_block"), true);
+
+    run = await startAutonomousRuntime({
+      ledgerPath: p,
+      maxRetries: 0,
+      execute: async task => {
+        calls++;
+        assert.equal(task.title, "corrected revision");
+        return { testsPassed: true, acceptancePassed: true };
+      }
+    });
+    const resumed = await run({ id: original.id, title: "corrected revision" });
+    assert.equal(resumed.status, "completed");
+    assert.equal(calls, 2);
+    const ledger = await createPersistentLedger(p);
+    assert.equal(ledger.get(original.id).filter(event => event.type === "task_resumed").length, 1);
+    assert.equal(ledger.get(original.id).filter(event => event.type === "terminal_block").length, 1);
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
+
 test("resumed task revision receives a fresh retry budget while prior attempts remain audited", async () => {
   const d = await mkdtemp(join(tmpdir(), "riverfactory-revision-budget-"));
   try {
