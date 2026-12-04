@@ -1640,10 +1640,9 @@ export default function SpaceSignals() {
           {signalsMenuOpen && <nav aria-label="Menu SpaceSignals" className="absolute right-0 top-12 z-50 grid w-[min(88vw,340px)] grid-cols-2 gap-2 rounded-2xl border border-cyan-200/30 bg-[#06283b] p-3 text-sm text-white shadow-2xl">
             {user && !pushSubscriptionReady && <button type="button" onClick={() => { enableSignalsNotifications(); setSignalsMenuOpen(false); }} className="col-span-2 rounded-xl border border-red-200/40 bg-red-950/40 px-3 py-3 text-left font-semibold">🔔 {notificationPermission === 'granted' ? 'Completa gli avvisi' : 'Attiva avvisi'}</button>}
             <button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-[#263b2a] px-3 py-3 text-left font-bold text-amber-100">🚨 AREA51 · TOP SECRET {lifetimeUnlocked ? '' : '🔒'}</button>
-            <button type="button" onClick={() => { openLifetimeUpgrade(); setSignalsMenuOpen(false); }} className="rounded-xl bg-amber-300 px-3 py-3 text-left font-bold text-slate-900">{lifetimeUnlocked ? '✓ Premium attivo' : '⭐ Signals Premium · 2 €'}</button>
+            <button type="button" onClick={() => { if (lifetimeUnlocked) setNotice('Signals Premium è già attivo su questo account.'); else openLifetimeUpgrade(); setSignalsMenuOpen(false); }} className="rounded-xl bg-amber-300 px-3 py-3 text-left font-bold text-slate-900">{lifetimeUnlocked ? '✓ Premium attivo' : '⭐ Signals Premium · 2 €'}</button>
             <button type="button" onClick={() => { if (activeConversation?.conversation_type === 'group') setNotice('ENIGMA è disponibile solo nelle chat private.'); else if (lifetimeUnlocked && active) (enigmaActive ? disableEnigma() : enableEnigma()); else if (!active) setNotice('Apri una conversazione privata per gestire ENIGMA.'); else openLifetimeUpgrade('ENIGMA'); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-amber-50/10 px-3 py-3 text-left font-semibold text-amber-100">🔐 ENIGMA · {enigmaActive ? 'Disattiva' : lifetimeUnlocked ? 'Attiva' : 'Sblocca'}</button>
             <button type="button" onClick={() => { if (requireLifetimeUnlock('Invia e richiedi denaro')) setMoneyAction('send'); setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">💸 Invia / richiedi denaro</button>
-            <button type="button" onClick={() => { if (requireLifetimeUnlock('ENIGMA')) { if (active) enableEnigma(); else setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); } setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-amber-50/10 px-3 py-3 text-left font-bold text-amber-100">🔐 ENIGMA {lifetimeUnlocked ? '' : '🔒'}</button>
             <button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('nato'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">🔠 Morse · Walkie</button>
             <button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">📡 Alfabeto Morse</button>
             <Link href="/karma-zen-relax.html" onClick={() => setSignalsMenuOpen(false)} className="col-span-2 rounded-xl border border-cyan-200/40 bg-gradient-to-r from-[#0c536d] to-[#263b52] px-3 py-3 font-semibold text-cyan-50">🪷 Karma · Zen Relax · Mandala</Link>
@@ -1720,13 +1719,7 @@ export default function SpaceSignals() {
                 <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => { setStatusFile(null); setStatusCaption(''); }} className="text-xs text-slate-500">Annulla</button><button type="button" disabled={statusBusy || (!statusFile && !statusCaption.trim())} onClick={publishStatus} className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{statusBusy ? 'Pubblico…' : 'Condividi'}</button></div>
               </div>}
             </div>
-            ) : (
-              <div className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                <div className="text-sm font-bold text-amber-950">🔒 Stati e aggiornamenti</div>
-                <p className="mt-1 text-xs leading-relaxed text-amber-900">Pubblica foto, video e aggiornamenti per 24 ore con Signals Premium.</p>
-                <button type="button" onClick={() => openLifetimeUpgrade('Stati e aggiornamenti')} className="mt-2 rounded-full bg-[#073b4c] px-3 py-2 text-xs font-bold text-white">Sblocca con 2 € una volta</button>
-              </div>
-            )}
+            ) : null}
             <div className="flex items-center justify-between"><h1 className="text-xl font-bold text-[#073b4c]">Messaggi</h1><span className="text-[11px] text-emerald-700">● Sessione salvata</span></div>
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cerca persone…" className="mt-3 w-full rounded-xl bg-slate-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
