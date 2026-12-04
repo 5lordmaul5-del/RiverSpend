@@ -1818,7 +1818,7 @@ export default function RiverSpaceSignals() {
       .rs-chat-header { background: linear-gradient(115deg,#03172d 0%,#073b62 48%,#03172d 100%) !important; border-bottom:1px solid rgba(31,203,255,.55); box-shadow:0 8px 26px rgba(0,0,0,.32),inset 0 -2px 0 rgba(25,190,255,.18); }
       .rs-chat-header .rs-chat-avatar { border-color:#e5b64e !important; box-shadow:0 0 0 2px rgba(15,191,255,.24),0 0 16px rgba(238,183,66,.22); }
       .rs-chat-header button,.rs-chat-header a { border-color:rgba(236,185,76,.58) !important; }
-      .rs-chat-history { background-color:#031a31 !important; background-image:radial-gradient(ellipse at 18% 12%,rgba(0,175,255,.17),transparent 36%),radial-gradient(ellipse at 86% 76%,rgba(0,104,181,.18),transparent 42%),linear-gradient(145deg,#04172c,#062b4d 52%,#03172c) !important; }
+      .rs-chat-history { background-color:#031a31 !important; background-image:linear-gradient(rgba(2,17,32,.16),rgba(2,17,32,.34)),url("/images/signals-river-base.svg") !important; background-size:cover !important; background-position:center !important; background-attachment:local !important; }
       .rs-chat-history .rs-incoming { background:linear-gradient(145deg,rgba(13,42,68,.97),rgba(4,22,40,.98)) !important; color:#f3f8ff !important; border:1px solid rgba(236,183,72,.88); box-shadow:0 3px 14px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.08); }
       .rs-chat-history .rs-outgoing { background:linear-gradient(135deg,#075b91,#087da9 68%,#07547f) !important; color:#fff !important; border:1px solid rgba(28,211,255,.95); box-shadow:0 3px 16px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.16); }
       .rs-chat-history .rs-incoming time,.rs-chat-history .rs-outgoing time { color:#c7e4f6 !important; }
