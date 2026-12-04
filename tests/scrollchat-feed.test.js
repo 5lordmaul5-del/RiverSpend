@@ -1,0 +1,38 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+const page = read('pages/scrollchat.js');
+const migration = read('supabase/migrations/20261204193000_scrollchat_media_feed.sql');
+
+test('ScrollChat publishes only after an authenticated shared SpaceSignals session', () => {
+  assert.match(page, /supabase\.auth\.getSession\(\)/);
+  assert.match(page, /if \(sessionError \|\| !user\)/);
+  assert.match(page, /\.from\('rs_scrollchat_posts'\)\.insert/);
+});
+
+test('ScrollChat validates accepted media types and file size before upload', () => {
+  assert.match(page, /const ALLOWED_TYPES = new Set/);
+  assert.match(page, /MAX_IMAGE_BYTES = 15 \* 1024 \* 1024/);
+  assert.match(page, /MAX_VIDEO_BYTES = 100 \* 1024 \* 1024/);
+  assert.match(page, /if \(!ALLOWED_TYPES\.has\(file\.type\)\)/);
+});
+
+test('ScrollChat removes an uploaded object if feed record creation fails', () => {
+  assert.match(page, /if \(insertError\) \{\s*await supabase\.storage\.from\('scrollchat-media'\)\.remove\(\[path\]\);/);
+});
+
+test('ScrollChat feed migration scopes writes and media paths to the authenticated owner', () => {
+  assert.match(migration, /auth\.uid\(\) = user_id/);
+  assert.match(migration, /split_part\(media_path, '\/', 1\) = user_id::text/);
+  assert.match(migration, /storage\.foldername\(name\)\)\[1\] = auth\.uid\(\)::text/);
+});
+
+test('ScrollChat feed migration permits public feed reads but keeps uploads owner-scoped', () => {
+  assert.match(migration, /for select\s+to anon, authenticated using \(true\)/);
+  assert.match(migration, /bucket_id = 'scrollchat-media'/);
+  assert.match(migration, /file_size_limit/);
+});
