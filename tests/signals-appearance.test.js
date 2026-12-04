@@ -36,3 +36,10 @@ test('hologram beam is limited to direct chats and follows sender direction and 
   assert.match(ui, /fromSelf \? 'is-forward' : 'is-reverse'/);
   assert.match(ui, /payload\.eventType === 'INSERT'.*setBeamSignal\(\{ id: payload\.new\.id, senderId: payload\.new\.sender_id \}\)/);
 });
+
+test('both beam directions fade after the pulse and respect reduced motion', () => {
+  const css = fs.readFileSync(path.join(root, 'styles', 'globals.css'), 'utf8');
+  assert.match(css, /@keyframes signals-beam-forward[\s\S]*?100% \{[^}]*opacity: 0/);
+  assert.match(css, /@keyframes signals-beam-reverse[\s\S]*?100% \{[^}]*opacity: 0/);
+  assert.match(css, /prefers-reduced-motion: reduce[\s\S]*?signals-energy-beam\.is-reverse \{ animation: none !important; \}/);
+});
