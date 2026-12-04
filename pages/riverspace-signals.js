@@ -1740,12 +1740,25 @@ export default function RiverSpaceSignals() {
     );
   }, [profiles, search, conversations, user]);
 
+  const filteredConversations = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase('it');
+    if (!term) return conversations;
+    return conversations.filter(conversation => {
+      if (conversation.conversation_type === 'group') {
+        return (conversation.group_name || 'Gruppo RiverSpace').toLocaleLowerCase('it').includes(term);
+      }
+      const peerId = conversation.participant_one === user?.id ? conversation.participant_two : conversation.participant_one;
+      const peer = profiles.find(profile => profile.id === peerId);
+      return (peer?.display_name || 'Membro RiverSpend').toLocaleLowerCase('it').includes(term);
+    });
+  }, [conversations, profiles, search, user]);
+
   return <>
     <Head>
       <title>RiverSpaceSignals · RiverSpend</title>
       <meta name="description" content="Messaggi privati RiverSpaceSignals" />
       <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-      <meta name="theme-color" content="#050505" />
+      <meta name="theme-color" content="#063b4b" />
       <link rel="icon" href="/icons/riverspace-signals-app.jpg" type="image/jpeg" />
       <link rel="apple-touch-icon" href="/icons/riverspace-signals-app.jpg" />
     </Head>
@@ -1893,13 +1906,13 @@ export default function RiverSpaceSignals() {
               </div>
             )}
             <div className="flex items-center justify-between"><h1 className="text-xl font-bold text-[#073b4c]">Messaggi</h1><span className="text-[11px] text-emerald-700">● Sessione salvata</span></div>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cerca persone…" className="mt-3 w-full rounded-xl bg-slate-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal-500" />\n            <button type="button" onClick={inviteFriends} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#087e8b] to-[#0b6574] px-4 py-3 text-sm font-bold text-white shadow-sm hover:brightness-105">
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cerca chat o persone…" className="mt-3 w-full rounded-xl bg-slate-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal-500" />\n            <button type="button" onClick={inviteFriends} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#087e8b] to-[#0b6574] px-4 py-3 text-sm font-bold text-white shadow-sm hover:brightness-105">
               <span aria-hidden="true">💌</span> Invita amici su SpaceSignals
             </button>
           </div>
           <div className="p-3">
             <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Le tue conversazioni</div>
-            {conversations.filter(c => lifetimeUnlocked || c.conversation_type !== 'group').map(c => {
+            {filteredConversations.filter(c => lifetimeUnlocked || c.conversation_type !== 'group').map(c => {
               const id = c.conversation_type === 'group' ? '' : c.participant_one === user.id ? c.participant_two : c.participant_one;
               const person = profiles.find(p => p.id === id);
               const label = c.conversation_type === 'group' ? (c.group_name || 'Gruppo RiverSpace') : (person?.display_name || 'Membro RiverSpend');
@@ -1908,6 +1921,7 @@ export default function RiverSpaceSignals() {
                 <span className="min-w-0"><span className="block truncate font-semibold">{label}</span><span className="text-xs text-slate-500">{c.conversation_type === 'group' ? 'Gruppo · apri conversazione' : 'Apri conversazione'}</span></span>{(unreadCounts[c.id] || 0) > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}
               </button>;
             })}
+            {!filteredConversations.length && search.trim() && <p className="px-3 py-4 text-sm text-slate-500">Nessuna chat trovata. Puoi cercare una persona qui sotto.</p>}
             <div className="mb-2 mt-5 text-xs font-bold uppercase tracking-wider text-slate-400">Trova persone</div>
             {filteredPeople.map(p => <button key={p.id} disabled={busy} onClick={() => startChat(p)} className="mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left hover:bg-slate-50 disabled:opacity-50">
               <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-amber-100 text-lg">{p.avatar_url ? <img src={p.avatar_url} alt="" className="h-full w-full object-cover" /> : '👤'}</span>
