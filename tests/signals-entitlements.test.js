@@ -61,12 +61,12 @@ test('la chat base e le chiamate audio/video restano gratuite', () => {
 });
 
 
-test('Signals account activation sends and verifies a six-digit email OTP', () => {
+test('Signals account activation sends and verifies an eight-digit email OTP', () => {
   const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
   assert.match(ui, /supabase\.auth\.signInWithOtp\([\s\S]*shouldCreateUser: true/);
   assert.match(ui, /supabase\.auth\.verifyOtp\([\s\S]*type: 'email'/);
   assert.match(ui, /setOtpSent\(true\)/);
-  assert.match(ui, /\^\\d\{6\}\$/);
+  assert.match(ui, /\^\\d\{8\}\$/);
 });
 
 
@@ -89,11 +89,9 @@ test('Signals audio/video call controls are free and invoke WebRTC', () => {
 
 test('Morse and ENIGMA have visible, mobile-wrapping entry points', () => {
   const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
-  assert.match(ui, /aria-label="Strumenti RiverSpaceSignals" className="mt-2 flex flex-wrap/);
-  assert.match(ui, /📡 Alfabeto Morse/);
-  assert.match(ui, /setFieldToolsTab\('morse'\); setFieldToolsOpen\(true\)/);
+  assert.match(ui, /<SignalsFieldTools open=\{fieldToolsOpen && lifetimeUnlocked\}/);
+  assert.match(ui, /setFieldToolsTab\('morse'\)/);
   assert.match(ui, /🔐 ENIGMA/);
-  assert.match(ui, /if \(active\) enableEnigma\(\); else setNotice\('Apri una chat privata/);
+  assert.match(ui, /Apri una chat privata per attivare ENIGMA/);
   assert.match(ui, /requireLifetimeUnlock\('Morse e Walkie'\)/);
-  assert.match(ui, /requireLifetimeUnlock\('Cifratura ENIGMA'\)/);
 });

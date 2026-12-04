@@ -22,13 +22,14 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Verify Signals app entrypoints and PWA assets
         run: |
-          grep -Fq 'href="/riverspace-signals?install=1"' pages/index.js
-          grep -Fq "href: '/riverspace-signals?install=1&app_version=20261203'" pages/app.js
+          grep -Fq 'href="/riverspace-signals?install=1&app_version=20261204"' pages/index.js
+          grep -Fq "href: '/riverspace-signals?install=1&app_version=20261204'" pages/app.js
           grep -Fq 'Aggiungi Signals al telefono' pages/riverspace-signals.js
-          grep -Fq "href: '/manifest-signals.json?v=20261203'" pages/_app.js
+          grep -Fq "href: '/manifest-signals.json?v=20261204'" pages/_app.js
           test -f public/manifest-signals.json
           test -f public/icons/riverspace-signals-192.svg
-          test -f public/icons/riverspace-signals-app.jpg
+          test -f public/icons/space-signals-app.svg
+          grep -Fq 'SpaceSignals by RiverSpend' public/manifest-signals.json
           test -f pages/api/signals/push/key.js
           test -f pages/api/signals/push/subscribe.js
           test -f pages/api/signals/push/dispatch.js
@@ -36,6 +37,8 @@ jobs:
           grep -Fq 'rs_chat_messages_update_recipient_read_receipt' supabase/migrations/20261202123000_signals_recipient_read_receipts.sql
           grep -Fq "signals_mark_messages_read" pages/riverspace-signals.js
           grep -Fq 'refreshUnreadCounts(user.id)' pages/riverspace-signals.js
+      - name: Run Signals appearance and hologram contract tests
+        run: node --test tests/signals-appearance.test.js
       - name: Next.js production build (dummy build-time config only)
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.invalid
