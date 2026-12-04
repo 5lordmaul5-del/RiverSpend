@@ -44,11 +44,11 @@ test("normalizes a valid unterminated final record before append and restart", a
     const p = join(d, "ledger.jsonl");
     await writeFile(p, '{"id":"first","type":"started"}');
     const ledger = await createPersistentLedger(p);
-    assert.equal((await readFile(p, "utf8")).endsWith("\\n"), true);
+    assert.equal((await readFile(p, "utf8")).endsWith("\n"), true);
     await ledger.append({ id: "second", type: "attempt" });
     const restarted = await createPersistentLedger(p);
     assert.equal(restarted.get("first").length, 1);
     assert.equal(restarted.get("second").length, 1);
-    assert.equal((await readFile(p, "utf8")).split("\\n").filter(Boolean).length, 2);
+    assert.equal((await readFile(p, "utf8")).split("\n").filter(Boolean).length, 2);
   } finally { await rm(d, { recursive: true, force: true }); }
 });
