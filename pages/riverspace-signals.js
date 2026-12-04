@@ -1108,6 +1108,7 @@ export default function SpaceSignals() {
   }, [user]);
 
   useEffect(() => {
+    setBeamSignal(null);
     if (!active) { setMessages([]); setEnigmaConsents([]); return; }
     supabase.from('rs_chat_enigma_consents').select('conversation_id,user_id,accepted_at,revoked_at').eq('conversation_id', active)
       .then(({ data, error: consentError }) => { if (consentError) setError(consentError.message); else setEnigmaConsents(data || []); });
