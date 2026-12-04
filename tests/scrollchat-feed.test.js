@@ -36,3 +36,17 @@ test('ScrollChat feed migration permits public feed reads but keeps uploads owne
   assert.match(migration, /bucket_id = 'scrollchat-media'/);
   assert.match(migration, /file_size_limit/);
 });
+
+test('ScrollChat Stories are uploaded under the authenticated owner story folder', () => {
+  assert.match(page, /user\.id \+ '\/stories\//);
+  assert.match(page, /from\('rs_scrollchat_stories'\)\.insert/);
+  assert.match(page, /await loadStories\(\)/);
+});
+
+test('ScrollChat Stories are filtered by expiry and expire exactly after 24 hours', () => {
+  const storyMigration = read('supabase/migrations/20261204200000_scrollchat_stories_24h.sql');
+  assert.match(page, /\.gt\('expires_at', new Date\(\)\.toISOString\(\)\)/);
+  assert.match(storyMigration, /new\.expires_at := new\.created_at \+ interval '24 hours'/);
+  assert.match(storyMigration, /using \(expires_at > now\(\)\)/);
+  assert.match(storyMigration, /split_part\(media_path, '\/', 2\) = 'stories'/);
+});
