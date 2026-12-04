@@ -1362,6 +1362,32 @@ export default function SpaceSignals() {
     setEnigmaBusy(false);
   }
 
+  async function saveSignalsAppearance() {
+    if (!user || appearanceBusy) return;
+    setAppearanceBusy(true); setError('');
+    try {
+      let avatarPath = myAppearance.avatar_path || null;
+      let avatarKind = myAppearance.avatar_kind || 'preset';
+      if (avatarFile) {
+        if (!['image/jpeg','image/png','image/webp'].includes(avatarFile.type)) throw new Error('Usa un’immagine JPG, PNG o WebP.');
+        if (avatarFile.size > 5 * 1024 * 1024) throw new Error('L’immagine deve essere inferiore a 5 MB.');
+        const extension = avatarFile.type === 'image/png' ? 'png' : avatarFile.type === 'image/webp' ? 'webp' : 'jpg';
+        avatarPath = user.id + '/profile-' + Date.now() + '.' + extension;
+        const { error: uploadError } = await supabase.storage.from('signals-avatars').upload(avatarPath, avatarFile, { contentType: avatarFile.type, upsert: false });
+        if (uploadError) throw uploadError;
+        avatarKind = 'photo';
+      }
+      const payload = { user_id: user.id, avatar_kind: avatarKind, avatar_preset: myAppearance.avatar_preset || '🌊', avatar_path: avatarKind === 'photo' ? avatarPath : null, beam_color: myAppearance.beam_color || 'cyan', updated_at: new Date().toISOString() };
+      const { error: saveError } = await supabase.from('rs_signals_profile_appearance').upsert(payload, { onConflict: 'user_id' });
+      if (saveError) throw saveError;
+      setAvatarFile(null);
+      await loadPeople(user.id);
+      setNotice('Aspetto Signals salvato.');
+      setAvatarDialogOpen(false);
+    } catch (e) { setError('Salvataggio avatar non riuscito: ' + (e?.message || 'errore')); }
+    finally { setAppearanceBusy(false); }
+  }
+
   async function sendMessage(e) {
     e.preventDefault();
     const body = draft.trim(), file = attachment, conversationId = active, conversation = activeConversation;
