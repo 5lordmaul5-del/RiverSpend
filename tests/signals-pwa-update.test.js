@@ -41,3 +41,11 @@ test('Signals does not repeat smooth auto-scroll on every realtime message refre
   assert.ok(page.includes("scrollIntoView({ behavior: 'auto', block: 'end' })"));
   assert.doesNotMatch(page, /scrollIntoView\(\{ behavior: 'smooth', block: 'end' \}\)/);
 });
+
+test('Signals accepts both six-digit and eight-digit email activation codes', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.ok(page.includes('pattern="(?:[0-9]{6}|[0-9]{8})"'));
+  assert.ok(page.includes('maxLength={8}'));
+  assert.ok(page.includes('.slice(0,8)'));
+  assert.ok(page.includes('6 oppure 8 cifre'));
+});
