@@ -1745,12 +1745,12 @@ export default function RiverSpaceSignals() {
       <title>RiverSpaceSignals · RiverSpend</title>
       <meta name="description" content="Messaggi privati RiverSpaceSignals" />
       <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-      <meta name="theme-color" content="#063b4b" />
+      <meta name="theme-color" content="#050505" />
       <link rel="icon" href="/icons/riverspace-signals-app.jpg" type="image/jpeg" />
       <link rel="apple-touch-icon" href="/icons/riverspace-signals-app.jpg" />
     </Head>
     {installPanelOpen && !isInstalled && <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-install-title">
-      <section className="w-full max-w-sm rounded-3xl border border-amber-300/70 bg-white p-6 text-center shadow-2xl">
+      <section className="signals-install-panel w-full max-w-sm rounded-3xl border border-amber-400 bg-[#101010] p-6 text-center shadow-2xl">
         <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-teal-50"><img src="/icons/riverspace-signals-app.jpg" alt="RiverSignals" className="h-full w-full object-contain" /></div>
         <h2 id="signals-install-title" className="text-2xl font-black text-[#073b4c]">Installa RiverSignals</h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">Aggiungi Signals al telefono e aprilo dalla sua icona, come una normale app.</p>
@@ -1776,8 +1776,22 @@ export default function RiverSpaceSignals() {
       .signals-beam-active.signals-beam-outgoing::before { transform-origin: right center; animation: rs-signal-beam-out .78s ease-out both; }
       .signals-beam-active.signals-beam-incoming::before { transform-origin: left center; animation: rs-signal-beam-out .78s ease-out both; }
       @media (prefers-reduced-motion: reduce) { .signals-beam-row::before { animation: none !important; opacity: 0 !important; } }
+      /* RiverSpaceSignals premium black-and-gold visual system */
+      .signals-shell { background: radial-gradient(ellipse at 50% 0%, rgba(201,145,35,.10), transparent 34rem), #050505 !important; color: #f7e7bf !important; }
+      .signals-shell > header { background: linear-gradient(180deg,#17130b,#050505 85%) !important; color: #f8e8c1 !important; border-bottom: 1px solid rgba(226,177,73,.8); box-shadow: 0 8px 28px rgba(0,0,0,.65), inset 0 -1px rgba(255,215,130,.18); }
+      .signals-shell > header button { color: #f5d98d !important; border-color: #b9852d !important; background: linear-gradient(145deg,#211a0d,#080808) !important; box-shadow: 0 0 14px rgba(226,177,73,.14); }
+      .signals-app-menu { background: linear-gradient(180deg,#17130c,#050505) !important; border-color: #c4933c !important; color: #f6e8c7 !important; box-shadow: 0 18px 48px rgba(0,0,0,.8),0 0 18px rgba(210,160,55,.16) !important; }
+      .signals-app-menu button,.signals-app-menu a { color: #f5e4bd !important; border-color: rgba(207,158,63,.24) !important; }
+      .signals-app-menu button:hover,.signals-app-menu a:hover { background: rgba(201,145,35,.14) !important; }
+      .signals-install-panel { color: #f6e7c2 !important; background: linear-gradient(155deg,#1b160d,#050505) !important; }
+      .signals-shell section.bg-white { background: linear-gradient(155deg,#171717,#080808) !important; color: #f4e5c1 !important; border: 1px solid rgba(208,158,62,.45); }
+      .signals-shell input,.signals-shell textarea,.signals-shell select { background: #111 !important; color: #fff0cf !important; border-color: #80602a !important; }
+      .signals-shell input::placeholder,.signals-shell textarea::placeholder { color: #b6a17a !important; }
+      .signals-shell button { -webkit-tap-highlight-color: transparent; }
+      .signals-shell button:focus-visible,.signals-shell a:focus-visible,.signals-shell input:focus-visible { outline-color: #e5b64e !important; }
+
     `}</style>
-    <main translate="no" className="flex min-h-[100dvh] flex-col overflow-x-hidden overflow-y-auto bg-[#eaf7f7] text-slate-800">
+    <main translate="no" className="signals-shell flex min-h-[100dvh] flex-col overflow-x-hidden overflow-y-auto bg-[#050505] text-amber-50">
       <header className="relative z-30 shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-2.5">
         <div className="flex min-h-10 items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
@@ -1786,7 +1800,7 @@ export default function RiverSpaceSignals() {
           </div>
           <div className="relative shrink-0">
             <button type="button" onClick={() => setAppMenuOpen(v => !v)} aria-label="Apri menu Signals" aria-expanded={appMenuOpen} className="grid h-10 w-11 place-items-center rounded-xl border border-white/30 bg-white/10 text-2xl leading-none hover:bg-white/20">☰</button>
-            {appMenuOpen && <div className="absolute right-0 top-12 z-50 max-h-[78dvh] w-[min(21rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-teal-100 bg-white py-2 text-sm text-slate-800 shadow-2xl">
+            {appMenuOpen && <div className="signals-app-menu absolute right-0 top-12 z-50 max-h-[78dvh] w-[min(21rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-amber-400 bg-[#101010] py-2 text-sm text-amber-50 shadow-2xl">
               <div className="border-b border-slate-100 px-4 pb-2 pt-1"><div className="font-black text-[#073b4c]">Il tuo spazio Signals</div><div className="text-[11px] text-slate-500">Strumenti, creatività e aree riservate</div></div>
               {user && !pushSubscriptionReady && <button type="button" onClick={() => { setAppMenuOpen(false); enableSignalsNotifications(); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">🔔 <span>{notificationPermission === 'granted' ? 'Completa notifiche' : 'Attiva notifiche'}</span></button>}
               <button type="button" onClick={() => { setAppMenuOpen(false); if (requireLifetimeUnlock('ENIGMA')) { if (active) enableEnigma(); else setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); } }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50">🔐 ENIGMA {lifetimeUnlocked ? '' : '🔒'}</button>
