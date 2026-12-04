@@ -279,6 +279,36 @@ export default function RiverSpaceSignals() {
     }
   }
 
+  async function inviteFriends() {
+    const inviteUrl = typeof window !== 'undefined'
+      ? window.location.origin + '/riverspace-signals'
+      : 'https://www.riverspend.com/riverspace-signals';
+    const inviteText = 'Hey ciao! 👋😊 Sto usando SpaceSignals, una nuova app per comunicare, conoscere persone e divertirsi. Mi farebbe piacere se la scaricassi anche tu! Così possiamo rimanere in contatto, scambiarci messaggi, foto, video e magari giocare insieme. Le funzioni principali sono gratuite e ci sono tante cose da scoprire! Ti aspetto su SpaceSignals! 🚀';
+    const shareData = { title: 'SpaceSignals', text: inviteText, url: inviteUrl };
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share(shareData);
+        setNotice('Invito pronto per essere condiviso. Grazie per far conoscere SpaceSignals!');
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(inviteText + '\\n' + inviteUrl);
+        setNotice('Messaggio e link copiati. Ora puoi inviarli a uno o più amici.');
+        return;
+      }
+      setNotice('Condividi questo link: ' + inviteUrl);
+    } catch (shareError) {
+      if (shareError?.name !== 'AbortError') {
+        try {
+          await navigator.clipboard.writeText(inviteText + '\\n' + inviteUrl);
+          setNotice('Invito copiato: puoi inviarlo a uno o più amici.');
+        } catch {
+          setNotice('Puoi invitare gli amici condividendo questo link: ' + inviteUrl);
+        }
+      }
+    }
+  }
+
   function openLifetimeUpgrade(feature) {
     setUpgradeMessage(feature
       ? feature + ' è una funzione Signals Premium. Con 2 € una sola volta sblocchi tutto per sempre.'
@@ -1863,7 +1893,9 @@ export default function RiverSpaceSignals() {
               </div>
             )}
             <div className="flex items-center justify-between"><h1 className="text-xl font-bold text-[#073b4c]">Messaggi</h1><span className="text-[11px] text-emerald-700">● Sessione salvata</span></div>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cerca persone…" className="mt-3 w-full rounded-xl bg-slate-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal-500" />
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cerca persone…" className="mt-3 w-full rounded-xl bg-slate-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal-500" />\n            <button type="button" onClick={inviteFriends} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#087e8b] to-[#0b6574] px-4 py-3 text-sm font-bold text-white shadow-sm hover:brightness-105">
+              <span aria-hidden="true">💌</span> Invita amici su SpaceSignals
+            </button>
           </div>
           <div className="p-3">
             <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Le tue conversazioni</div>
