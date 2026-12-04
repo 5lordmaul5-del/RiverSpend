@@ -4,6 +4,7 @@ create table if not exists public.rs_scrollchat_posts (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   media_path text not null unique,
+  constraint rs_scrollchat_media_owner_path check (split_part(media_path, '/', 1) = user_id::text),
   media_type text not null check (media_type in ('image','video')),
   caption text not null default '' check (char_length(caption) <= 500),
   created_at timestamptz not null default now()
