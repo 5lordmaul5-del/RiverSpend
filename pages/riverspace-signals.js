@@ -292,7 +292,7 @@ export default function RiverSpaceSignals() {
         return;
       }
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(inviteText + '\\n' + inviteUrl);
+        await navigator.clipboard.writeText(inviteText + '\n' + inviteUrl);
         setNotice('Messaggio e link copiati. Ora puoi inviarli a uno o più amici.');
         return;
       }
@@ -300,7 +300,7 @@ export default function RiverSpaceSignals() {
     } catch (shareError) {
       if (shareError?.name !== 'AbortError') {
         try {
-          await navigator.clipboard.writeText(inviteText + '\\n' + inviteUrl);
+          await navigator.clipboard.writeText(inviteText + '\n' + inviteUrl);
           setNotice('Invito copiato: puoi inviarlo a uno o più amici.');
         } catch {
           setNotice('Puoi invitare gli amici condividendo questo link: ' + inviteUrl);
