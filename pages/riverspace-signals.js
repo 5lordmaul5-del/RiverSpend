@@ -884,7 +884,31 @@ export default function RiverSpaceSignals() {
       const byMessage = messageTime(b) - messageTime(a);
       return byMessage || Date.parse(b.created_at) - Date.parse(a.created_at);
     });
-    setConversations(rows);
+
+    // Load a bounded recent-message window to show useful inbox previews without
+    // issuing one database request per conversation.
+    const latestByConversation = new Map();
+    for (let i = 0; i < ids.length; i += 100) {
+      const batch = ids.slice(i, i + 100);
+      const { data: recentMessages, error: previewError } = await supabase
+        .from('rs_chat_messages')
+        .select('id,conversation_id,sender_id,body,created_at,message_type,attachment_name')
+        .in('conversation_id', batch)
+        .order('created_at', { ascending: false })
+        .limit(1000);
+      if (previewError) throw previewError;
+      for (const message of recentMessages || []) {
+        if (!latestByConversation.has(message.conversation_id)) {
+          latestByConversation.set(message.conversation_id, message);
+        }
+      }
+    }
+    const withPreviews = rows.map(row => ({ ...row, inboxPreview: latestByConversation.get(row.id) || null }));
+    withPreviews.sort((a, b) => {
+      const time = row => row.inboxPreview?.created_at || row.last_message_at || row.created_at;
+      return Date.parse(time(b)) - Date.parse(time(a));
+    });
+    setConversations(withPreviews);
   }, []);
 
   useEffect(() => {
@@ -1916,9 +1940,15 @@ export default function RiverSpaceSignals() {
               const id = c.conversation_type === 'group' ? '' : c.participant_one === user.id ? c.participant_two : c.participant_one;
               const person = profiles.find(p => p.id === id);
               const label = c.conversation_type === 'group' ? (c.group_name || 'Gruppo RiverSpace') : (person?.display_name || 'Membro RiverSpend');
+              const preview = c.inboxPreview;
+              const previewText = preview
+                ? (preview.body || (preview.message_type === 'image' ? '📷 Foto' : preview.message_type === 'video' ? '🎥 Video' : preview.message_type === 'file' ? '📎 Allegato' : preview.message_type === 'sticker' ? '🎨 Sticker' : 'Messaggio'))
+                : 'Nessun messaggio · Inizia a scrivere';
+              const previewTime = preview?.created_at || c.last_message_at;
               return <button key={c.id} onClick={() => setActive(c.id)} className={`mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left ${active === c.id ? 'bg-teal-50 ring-1 ring-teal-200' : 'hover:bg-slate-50'}`}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? '👥' : person?.avatar_url ? <img src={person.avatar_url} alt="" className="h-full w-full object-cover" /> : '👤'}</span>
-                <span className="min-w-0"><span className="block truncate font-semibold">{label}</span><span className="text-xs text-slate-500">{c.conversation_type === 'group' ? 'Gruppo · apri conversazione' : 'Apri conversazione'}</span></span>{(unreadCounts[c.id] || 0) > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}
+                <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? '👥' : person?.avatar_url ? <img src={person.avatar_url} alt="" className="h-full w-full object-cover" /> : '👤'}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{label}</span><span className="block truncate text-xs text-slate-500">{preview?.sender_id === user.id ? 'Tu: ' : ''}{previewText}</span></span>
+                <span className="flex shrink-0 flex-col items-end gap-1">{previewTime && <time className="text-[10px] text-slate-400">{new Date(previewTime).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}</time>}{(unreadCounts[c.id] || 0) > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[#087e8b] px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}</span>
               </button>;
             })}
             {!filteredConversations.length && search.trim() && <p className="px-3 py-4 text-sm text-slate-500">Nessuna chat trovata. Puoi cercare una persona qui sotto.</p>}
