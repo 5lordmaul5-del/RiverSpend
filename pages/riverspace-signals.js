@@ -30,6 +30,7 @@ export default function SpaceSignals() {
   const [pushSubscriptionReady, setPushSubscriptionReady] = useState(false);
   const [incomingToast, setIncomingToast] = useState('');
   const [messages, setMessages] = useState([]);
+  const [beamSignal, setBeamSignal] = useState(null);
   const [active, setActive] = useState('');
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
@@ -1117,7 +1118,8 @@ export default function SpaceSignals() {
       }).subscribe();
     loadMessages(active).catch(e => setError(e.message || 'Non riesco a caricare i messaggi.'));
     const channel = supabase.channel('signals-messages-' + active)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_chat_messages', filter: 'conversation_id=eq.' + active }, () => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_chat_messages', filter: 'conversation_id=eq.' + active }, payload => {
+        if (payload.eventType === 'INSERT' && payload.new?.id) setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
         loadMessages(active).catch(e => setError(e.message));
       }).subscribe();
     return () => { supabase.removeChannel(channel); supabase.removeChannel(consentChannel); };
@@ -1435,6 +1437,7 @@ export default function SpaceSignals() {
       });
       if (insertError) throw insertError;
       void dispatchSignalsPush('message', messageId);
+      setBeamSignal({ id: messageId, senderId: user.id });
       setDraft(''); setAttachment(null);
       await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
     } catch (sendError) {
@@ -1810,6 +1813,24 @@ export default function SpaceSignals() {
                 <p className="text-[11px] leading-snug text-amber-900">Questa funzione invia una proposta nella chat. Non trasferisce denaro: il pagamento reale sarà attivato solo dopo il collegamento sicuro del gestore.</p>
                 <div className="flex justify-end"><button type="submit" disabled={busy || !moneyAmount || Number(String(moneyAmount).replace(",", ".")) <= 0} className="rounded-lg bg-[#087e8b] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busy ? "Invio…" : "Invia nella chat"}</button></div>
               </form>
+            </div>}
+            {activeConversation?.conversation_type !== 'group' && <div className="signals-beam-stage shrink-0 border-b border-cyan-100 bg-[#061d31] px-4 py-3" aria-label="Collegamento energetico Signals">
+              {(() => {
+                const selfColor = ({ red: '#ff334f', blue: '#268cff', green: '#35e58c', yellow: '#ffd43b', cyan: '#25eaff' })[myAppearance.beam_color] || '#25eaff';
+                const peerColor = ({ red: '#ff334f', blue: '#268cff', green: '#35e58c', yellow: '#ffd43b', cyan: '#25eaff' })[otherProfile?.appearance?.beam_color] || '#25eaff';
+                const fromSelf = beamSignal?.senderId === user?.id;
+                const beamColor = fromSelf ? selfColor : peerColor;
+                const senderName = beamSignal ? (fromSelf ? 'Tu' : (otherProfile?.display_name || 'Contatto')) : 'Pronto';
+                const Avatar = ({ appearance, fallback, label }) => <div className="signals-holo-avatar" title={label}>{appearance?.avatar_kind === 'photo' && appearance?.avatarUrl ? <img src={appearance.avatarUrl} alt={label} /> : <span>{appearance?.avatar_preset || fallback}</span>}</div>;
+                return <div className="flex items-center gap-3">
+                  <div className="flex w-12 shrink-0 flex-col items-center gap-1"><Avatar appearance={myAppearance} fallback="🌊" label="Il tuo avatar" /><span className="text-[9px] text-cyan-100">TU</span></div>
+                  <div className="relative flex h-12 min-w-0 flex-1 items-center">
+                    <div className={`signals-energy-beam ${beamSignal ? (fromSelf ? 'is-forward' : 'is-reverse') : ''}`} style={{ '--beam-color': beamColor }} key={beamSignal?.id || 'idle'} />
+                    <span className="relative z-10 mx-auto rounded-full border border-cyan-200/20 bg-[#061d31]/90 px-2 py-1 text-[9px] font-semibold tracking-widest text-cyan-100">{beamSignal ? `✦ ${senderName} ha inviato un segnale` : 'RIVER SIGNALS BEAM'}</span>
+                  </div>
+                  <div className="flex w-12 shrink-0 flex-col items-center gap-1"><Avatar appearance={otherProfile?.appearance} fallback="✨" label={otherProfile?.display_name || 'Contatto'} /><span className="max-w-12 truncate text-[9px] text-cyan-100">CONTATTO</span></div>
+                </div>;
+              })()}
             </div>}
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f4fafa] p-3 md:p-4">
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
