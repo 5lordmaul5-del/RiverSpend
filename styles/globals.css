@@ -274,3 +274,16 @@ body { background: #f7f3e9; color: #17343a; }
 }
 
 
+
+/* River Signals Beam — lightweight CSS energy pulse, no WebGL */
+.signals-beam-stage { position: relative; overflow: hidden; }
+.signals-holo-avatar { width: 42px; height: 42px; display: grid; place-items: center; overflow: hidden; border-radius: 9999px; color: #e8fbff; font-size: 23px; background: radial-gradient(circle at 35% 25%, #1b6b88, #071b31 72%); border: 1px solid rgba(123,235,255,.9); box-shadow: 0 0 9px rgba(41,220,255,.8), inset 0 0 12px rgba(41,220,255,.35); animation: signals-holo-float 3s ease-in-out infinite; }
+.signals-holo-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.signals-energy-beam { position: absolute; left: 0; right: 0; top: 50%; height: 3px; transform: translateY(-50%); opacity: .25; background: linear-gradient(90deg, transparent, var(--beam-color), #fff, var(--beam-color), transparent); box-shadow: 0 0 8px var(--beam-color); }
+.signals-energy-beam.is-forward { transform-origin: left center; animation: signals-beam-forward 850ms ease-out both; }
+.signals-energy-beam.is-reverse { transform-origin: right center; animation: signals-beam-reverse 850ms ease-out both; }
+.signals-energy-beam.is-forward::after, .signals-energy-beam.is-reverse::after { content: ''; position: absolute; inset: -5px 0; background: linear-gradient(90deg, transparent, var(--beam-color), #fff, var(--beam-color), transparent); filter: blur(5px); opacity: .95; }
+@keyframes signals-beam-forward { 0% { transform: translateY(-50%) scaleX(.04); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-50%) scaleX(1); opacity: .9; } }
+@keyframes signals-beam-reverse { 0% { transform: translateY(-50%) scaleX(.04); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-50%) scaleX(1); opacity: .9; } }
+@keyframes signals-holo-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .signals-holo-avatar, .signals-energy-beam.is-forward, .signals-energy-beam.is-reverse { animation: none !important; } }
