@@ -1954,7 +1954,6 @@ export default function RiverSpaceSignals() {
             {!filteredConversations.length && search.trim() && <p className="px-3 py-4 text-sm text-slate-500">Nessuna chat trovata. Puoi cercare una persona qui sotto.</p>}
             {search.trim() && <div className="mb-2 mt-5 text-xs font-bold uppercase tracking-wider text-slate-400">Nuove persone</div>}
             {search.trim() && filteredPeople.map(p => <button key={p.id} disabled={busy} onClick={() => startChat(p)} className="mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left hover:bg-slate-50 disabled:opacity-50">
-            {filteredPeople.map(p => <button key={p.id} disabled={busy} onClick={() => startChat(p)} className="mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left hover:bg-slate-50 disabled:opacity-50">
               <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-amber-100 text-lg">{p.avatar_url ? <img src={p.avatar_url} alt="" className="h-full w-full object-cover" /> : '👤'}</span>
               <span className="truncate font-medium">{p.display_name || 'Membro RiverSpend'}</span>
               <span className="ml-auto text-xs text-teal-700">Scrivi</span>
