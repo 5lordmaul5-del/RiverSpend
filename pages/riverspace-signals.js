@@ -1640,6 +1640,9 @@ export default function SpaceSignals() {
           {signalsMenuOpen && <nav aria-label="Menu SpaceSignals" className="absolute right-0 top-12 z-50 grid w-[min(88vw,340px)] grid-cols-2 gap-2 rounded-2xl border border-cyan-200/30 bg-[#06283b] p-3 text-sm text-white shadow-2xl">
             {user && !pushSubscriptionReady && <button type="button" onClick={() => { enableSignalsNotifications(); setSignalsMenuOpen(false); }} className="col-span-2 rounded-xl border border-red-200/40 bg-red-950/40 px-3 py-3 text-left font-semibold">🔔 {notificationPermission === 'granted' ? 'Completa gli avvisi' : 'Attiva avvisi'}</button>}
             <button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-[#263b2a] px-3 py-3 text-left font-bold text-amber-100">🚨 AREA51 · TOP SECRET {lifetimeUnlocked ? '' : '🔒'}</button>
+            <button type="button" onClick={() => { openLifetimeUpgrade(); setSignalsMenuOpen(false); }} className="rounded-xl bg-amber-300 px-3 py-3 text-left font-bold text-slate-900">{lifetimeUnlocked ? '✓ Premium attivo' : '⭐ Signals Premium · 2 €'}</button>
+            <button type="button" onClick={() => { if (activeConversation?.conversation_type === 'group') setNotice('ENIGMA è disponibile solo nelle chat private.'); else if (lifetimeUnlocked && active) (enigmaActive ? disableEnigma() : enableEnigma()); else if (!active) setNotice('Apri una conversazione privata per gestire ENIGMA.'); else openLifetimeUpgrade('ENIGMA'); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-amber-50/10 px-3 py-3 text-left font-semibold text-amber-100">🔐 ENIGMA · {enigmaActive ? 'Disattiva' : lifetimeUnlocked ? 'Attiva' : 'Sblocca'}</button>
+            <button type="button" onClick={() => { if (requireLifetimeUnlock('Invia e richiedi denaro')) setMoneyAction('send'); setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">💸 Invia / richiedi denaro</button>
             <button type="button" onClick={() => { if (requireLifetimeUnlock('ENIGMA')) { if (active) enableEnigma(); else setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); } setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-amber-50/10 px-3 py-3 text-left font-bold text-amber-100">🔐 ENIGMA {lifetimeUnlocked ? '' : '🔒'}</button>
             <button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('nato'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">🔠 Morse · Walkie</button>
             <button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">📡 Alfabeto Morse</button>
@@ -1666,15 +1669,7 @@ export default function SpaceSignals() {
         </div>
       </div>}
 
-      {user && <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-2 text-[#073b4c]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="text-xs font-black uppercase tracking-wide">{lifetimeUnlocked ? '✓ Signals Premium · licenza a vita attiva' : 'SpaceSignals · piano gratuito'}</div>
-            <div className="text-xs leading-relaxed">{lifetimeUnlocked ? 'Tutte le funzioni avanzate sono sbloccate su questo account, anche cambiando dispositivo.' : 'Gratis: messaggi diretti, testo, foto e video. Tutto il resto si sblocca con 2 € una sola volta, per sempre.'}</div>
-          </div>
-          {!lifetimeUnlocked && <button type="button" onClick={() => openLifetimeUpgrade()} className="shrink-0 rounded-full bg-[#073b4c] px-4 py-2 text-xs font-black text-white shadow">{entitlementLoading ? 'Verifica licenza…' : 'Sblocca tutto · 2 €'}</button>}
-        </div>
-      </div>}
+
 
       {incomingToast && <div role="status" className="fixed left-3 right-3 top-3 z-50 mx-auto max-w-md rounded-2xl bg-[#073b4c] px-4 py-3 text-sm font-semibold text-white shadow-xl">💬 {incomingToast}</div>}
       {installMessage && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-amber-100 px-4 py-3 text-sm text-amber-900">{installMessage}</div>}
@@ -1785,27 +1780,7 @@ export default function SpaceSignals() {
                 </div>
               </div>
             </div>
-            {lifetimeUnlocked ? (
-              <>
-            <div className="flex shrink-0 items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-amber-200 bg-amber-50 px-2 py-1.5">
-              <div className="min-w-0 flex-1 truncate text-[11px] text-amber-950">{activeConversation?.conversation_type === 'group' ? '🛡️ Chat di gruppo · ENIGMA individuale non disponibile nei gruppi' : enigmaActive ? '🔐 ENIGMA Beta attivo · cifratura ECDH/AES-GCM su questa chat' : myEnigmaConsent ? '🔐 Hai chiesto ENIGMA: in attesa del consenso dell’altra persona' : '🛡️ Chat normale · ENIGMA Beta è facoltativo e richiede il consenso di entrambi'}</div>
-              {enigmaActive
-                ? <button type="button" disabled={enigmaBusy} onClick={disableEnigma} className="shrink-0 rounded-full border border-amber-700 px-2.5 py-1 text-[11px] font-semibold text-amber-900">Disattiva ENIGMA</button>
-                : <button type="button" disabled={enigmaBusy || !deviceInfo || activeConversation?.conversation_type === 'group'} onClick={enableEnigma} className="shrink-0 rounded-full bg-[#073b4c] px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50">{activeConversation?.conversation_type === 'group' ? 'ENIGMA solo chat dirette' : enigmaBusy ? 'Attendo…' : myEnigmaConsent ? 'Consenso inviato' : 'Attiva ENIGMA'}</button>}
-            </div>
-            <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 pb-2 text-[10px] leading-relaxed text-amber-950">ENIGMA è una beta non sottoposta ad audit indipendente: le chiavi sono conservate nel browser di ciascun dispositivo e non esiste ancora una verifica dell’impronta con il contatto. Non cancellare i dati del browser o disinstallare prima di aver protetto le chiavi.</p>
-              </>
-            ) : (
-              <div className="shrink-0 flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-3 py-2">
-                <div className="min-w-0"><div className="text-xs font-bold text-amber-950">🔒 ENIGMA · cifratura avanzata</div><div className="text-[10px] text-amber-900">Disponibile con la licenza a vita Signals.</div></div>
-                <button type="button" onClick={() => openLifetimeUpgrade('ENIGMA')} className="shrink-0 rounded-full bg-[#073b4c] px-3 py-2 text-[10px] font-bold text-white">Sblocca · 2 €</button>
-              </div>
-            )}
-            <div className="flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-teal-100 bg-teal-50 px-1.5 py-1">
-              {lifetimeUnlocked ? [
-                ["💸","Invia","send"],["💰","Richiedi","request"],["🎁","Dona","donate"],["🙏","Ricevi","receive_donation"]
-              ].map(([icon,label,action]) => <button key={action} type="button" onClick={() => setMoneyAction(action)} aria-label={({send:"Invia denaro",request:"Richiedi denaro",donate:"Fai una donazione",receive_donation:"Ricevi una donazione"})[action]} className="flex h-7 shrink-0 items-center gap-0.5 rounded-md bg-white px-1.5 text-[9px] font-semibold text-teal-900 shadow-sm">{icon} {label}</button>) : <button type="button" onClick={() => openLifetimeUpgrade('Richieste di denaro e donazioni in chat')} className="flex h-7 shrink-0 items-center gap-1 rounded-md bg-white px-2 text-[10px] font-semibold text-teal-900 shadow-sm">🔒 Invia / richiedi denaro · Premium</button>}
-            </div>
+
             {lifetimeUnlocked && moneyAction && <div className="shrink-0 border-b border-amber-200 bg-amber-50 p-3">
               <form onSubmit={sendMoneyIntent} className="mx-auto max-w-xl space-y-2">
                 <div className="flex items-center justify-between gap-2"><strong className="text-sm text-amber-950">{({send:"Invia denaro",request:"Richiedi denaro",donate:"Invia una donazione",receive_donation:"Richiedi una donazione"})[moneyAction]}</strong><button type="button" onClick={() => setMoneyAction("")} className="rounded-full px-2 text-lg text-slate-500" aria-label="Chiudi">×</button></div>
