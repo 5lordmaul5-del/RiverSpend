@@ -57,6 +57,15 @@ const apps = [
     action: 'Esplora RSSUniverse'
   },
   {
+    name: 'ScrollChat by RiverSpend',
+    subtitle: 'Video brevi · Storie · Community',
+    description: 'Scopri contenuti verticali, condividi momenti e interagisci con la community RiverSpend. Accessibile anche da SpaceSignals.',
+    logo: '/icons/scrollchat.svg',
+    href: '/scrollchat',
+    color: '#7c3aed',
+    action: 'Apri ScrollChat'
+  },
+  {
     name: 'SpaceSignals by RiverSpend',
     subtitle: 'Messaggistica RiverSpend · ISSA',
     description: 'SpaceSignals by RiverSpend: chat, chiamate, media, strumenti Morse, ENIGMA e Karma Zen Relax. Le funzioni Premium richiedono lo sblocco dell’account.',
