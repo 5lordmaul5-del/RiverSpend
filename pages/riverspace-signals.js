@@ -741,7 +741,20 @@ export default function SpaceSignals() {
       if (!data || data.length<1000) break;
       offset+=1000;
     }
-    setProfiles(rows);
+    const ids = [...rows.map(row => row.id), uid];
+    const { data: appearanceRows, error: appearanceError } = await supabase.from('rs_signals_profile_appearance').select('user_id,avatar_kind,avatar_preset,avatar_path,beam_color').in('user_id', ids);
+    if (appearanceError) throw appearanceError;
+    const appearances = await Promise.all((appearanceRows || []).map(async item => {
+      let avatarUrl = '';
+      if (item.avatar_kind === 'photo' && item.avatar_path) {
+        const { data: signed } = await supabase.storage.from('signals-avatars').createSignedUrl(item.avatar_path, 3600);
+        avatarUrl = signed?.signedUrl || '';
+      }
+      return [item.user_id, { ...item, avatarUrl }];
+    }));
+    const byUser = Object.fromEntries(appearances);
+    setProfiles(rows.map(row => ({ ...row, appearance: byUser[row.id] || null })));
+    setMyAppearance(byUser[uid] || { avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
   }, []);
   useEffect(() => {
     if ((!groupDialogOpen && !groupManageOpen) || !user) { setGroupSearchResults([]); return; }
