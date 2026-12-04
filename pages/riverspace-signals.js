@@ -10,7 +10,7 @@ import SignalsGameHub from '../components/SignalsGameHub';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 
-export default function SpaceSignals() {
+export default function SpaceSignalS() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState('');
@@ -215,7 +215,7 @@ export default function SpaceSignals() {
       if (!saveResponse.ok) throw new Error(saveResult.error || 'Registrazione push non riuscita.');
       setPushSubscriptionReady(true);
       setNotice('Notifiche push Signals attivate su questo dispositivo.');
-      await registration.showNotification('SpaceSignals', {
+      await registration.showNotification('SpaceSignalS', {
         body: 'Questo dispositivo è pronto a ricevere messaggi e chiamate.',
         icon: '/icons/space-signals-app.svg?v=20261204-ss',
         badge: '/icons/space-signals-app.svg?v=20261204-ss',
@@ -283,12 +283,12 @@ export default function SpaceSignals() {
     const inviteUrl = typeof window !== 'undefined'
       ? window.location.origin + '/riverspace-signals'
       : 'https://www.riverspend.com/riverspace-signals';
-    const inviteText = 'Hey ciao! 👋😊 Sto usando SpaceSignals, una nuova app per comunicare, conoscere persone e divertirsi. Mi farebbe piacere se la scaricassi anche tu! Così possiamo rimanere in contatto, scambiarci messaggi, foto, video e magari giocare insieme. Le funzioni principali sono gratuite e ci sono tante cose da scoprire! Ti aspetto su SpaceSignals! 🚀';
-    const shareData = { title: 'SpaceSignals', text: inviteText, url: inviteUrl };
+    const inviteText = 'Hey ciao! 👋😊 Sto usando SpaceSignalS, una nuova app per comunicare, conoscere persone e divertirsi. Mi farebbe piacere se la scaricassi anche tu! Così possiamo rimanere in contatto, scambiarci messaggi, foto, video e magari giocare insieme. Le funzioni principali sono gratuite e ci sono tante cose da scoprire! Ti aspetto su SpaceSignalS! 🚀';
+    const shareData = { title: 'SpaceSignalS', text: inviteText, url: inviteUrl };
     try {
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         await navigator.share(shareData);
-        setNotice('Invito pronto per essere condiviso. Grazie per far conoscere SpaceSignals!');
+        setNotice('Invito pronto per essere condiviso. Grazie per far conoscere SpaceSignalS!');
         return;
       }
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -312,7 +312,7 @@ export default function SpaceSignals() {
   function openLifetimeUpgrade(feature) {
     setUpgradeMessage(feature
       ? feature + ' è una funzione Signals Premium. Con 2 € una sola volta sblocchi tutto per sempre.'
-      : 'Sblocca per sempre tutte le funzioni avanzate di SpaceSignals con un unico pagamento di 2 €.');
+      : 'Sblocca per sempre tutte le funzioni avanzate di SpaceSignalS con un unico pagamento di 2 €.');
     setUpgradeOpen(true);
   }
 
@@ -340,7 +340,7 @@ export default function SpaceSignals() {
       if (!response.ok) throw new Error(result?.error || 'Pagamento Signals non disponibile.');
       if (result.unlocked || result.alreadyUnlocked) {
         setLifetimeUnlocked(true); setUpgradeOpen(false);
-        setNotice('Licenza SpaceSignals a vita già attiva su questo account.');
+        setNotice('Licenza SpaceSignalS a vita già attiva su questo account.');
         return;
       }
       if (!result.approvalUrl) throw new Error('PayPal non ha restituito il link di pagamento.');
@@ -606,7 +606,7 @@ export default function SpaceSignals() {
         if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate([450, 180, 450, 180, 700]);
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           navigator.serviceWorker?.ready.then(registration => registration.showNotification(
-            incoming.kind === 'video' ? 'Videochiamata SpaceSignals' : 'Chiamata SpaceSignals',
+            incoming.kind === 'video' ? 'Videochiamata SpaceSignalS' : 'Chiamata SpaceSignalS',
             {
               body: incoming.callerName + ' ti sta chiamando',
               icon: '/icons/space-signals-app.svg?v=20261204-ss',
@@ -835,7 +835,7 @@ export default function SpaceSignals() {
     if (readError) { setError('Preferenza non salvata: ' + readError.message); return; }
     const { error: saveError } = await supabase.from('rs_signals_profile_settings').upsert({ user_id: user.id, avatar_path: currentSettings?.avatar_path || null, beam_color: nextColor, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
     if (saveError) { setError('Colore del raggio non salvato: ' + saveError.message); return; }
-    setNotice('Colore del tuo SpaceSignals Beam aggiornato.');
+    setNotice('Colore del tuo SpaceSignalS Beam aggiornato.');
     await loadPeople(user.id);
   }
 
@@ -921,7 +921,7 @@ export default function SpaceSignals() {
       navigator.clearAppBadge().catch(() => {});
     }
     if (typeof document !== 'undefined') {
-      document.title = (total > 0 ? '(' + Math.min(total, 99) + ') ' : '') + 'SpaceSignals by RiverSpend';
+      document.title = (total > 0 ? '(' + Math.min(total, 99) + ') ' : '') + 'SpaceSignalS by RiverSpend';
     }
   }, [unreadCounts]);
 
@@ -1021,7 +1021,7 @@ export default function SpaceSignals() {
     function installed() {
       setInstallPrompt(null);
       setIsInstalled(true);
-      setInstallMessage('SpaceSignals è stata installata sul dispositivo. Ora puoi aprirla dalla sua icona.');
+      setInstallMessage('SpaceSignalS è stata installata sul dispositivo. Ora puoi aprirla dalla sua icona.');
     }
     const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
     setIsInstalled(standalone);
@@ -1064,7 +1064,7 @@ export default function SpaceSignals() {
       return;
     }
     if (user && url.searchParams.get('auth_return') === '1') {
-      setNotice('Accesso confermato. La sessione SpaceSignals è stata ripristinata su questo dispositivo.');
+      setNotice('Accesso confermato. La sessione SpaceSignalS è stata ripristinata su questo dispositivo.');
       url.searchParams.delete('auth_return');
       window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
     }
@@ -1288,7 +1288,7 @@ export default function SpaceSignals() {
         refreshUnreadCounts(user.id);
         setIncomingToast('Nuovo messaggio ricevuto');
         if (typeof document !== 'undefined' && document.visibilityState !== 'visible' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-          navigator.serviceWorker?.ready.then(registration => registration.showNotification('SpaceSignals', {
+          navigator.serviceWorker?.ready.then(registration => registration.showNotification('SpaceSignalS', {
             body: 'Hai ricevuto un nuovo messaggio',
             icon: '/icons/space-signals-app.svg?v=20261204-ss',
             badge: '/icons/space-signals-app.svg?v=20261204-ss',
@@ -1327,7 +1327,7 @@ export default function SpaceSignals() {
         });
         if (verifyError) throw verifyError;
         if (!data?.session || !data?.user) throw new Error('Il codice non ha attivato una sessione valida. Richiedi un nuovo codice.');
-        setNotice('Account attivato. Benvenuto in SpaceSignals.');
+        setNotice('Account attivato. Benvenuto in SpaceSignalS.');
       }
     } catch (authError) {
       setError(String(authError?.message || 'Attivazione non riuscita.'));
@@ -1739,7 +1739,7 @@ export default function SpaceSignals() {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
       const token = sessionData?.session?.access_token;
-      if (!token) throw new Error('La sessione non è attiva. Accedi di nuovo a SpaceSignals.');
+      if (!token) throw new Error('La sessione non è attiva. Accedi di nuovo a SpaceSignalS.');
       const response = await fetch('/api/river-ai/signals-base', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
@@ -1779,8 +1779,8 @@ export default function SpaceSignals() {
 
   return <>
     <Head>
-      <title>SpaceSignals by RiverSpend</title>
-      <meta name="description" content="Messaggi privati SpaceSignals" />
+      <title>SpaceSignalS by RiverSpend</title>
+      <meta name="description" content="Messaggi privati SpaceSignalS" />
       <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
       <meta name="theme-color" content="#063b4b" />
       <link rel="icon" href="/icons/space-signals-app.svg?v=20261204-ss" type="image/jpeg" />
@@ -1788,8 +1788,8 @@ export default function SpaceSignals() {
     </Head>
     {installPanelOpen && !isInstalled && <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-install-title">
       <section className="w-full max-w-sm rounded-3xl border border-amber-300/70 bg-white p-6 text-center shadow-2xl">
-        <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-teal-50"><img src="/icons/space-signals-app.svg?v=20261204-ss" alt="SpaceSignals" className="h-full w-full object-contain" /></div>
-        <h2 id="signals-install-title" className="text-2xl font-black text-[#073b4c]">Installa SpaceSignals</h2>
+        <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-teal-50"><img src="/icons/space-signals-app.svg?v=20261204-ss" alt="SpaceSignalS" className="h-full w-full object-contain" /></div>
+        <h2 id="signals-install-title" className="text-2xl font-black text-[#073b4c]">Installa SpaceSignalS</h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">Aggiungi Signals al telefono e aprilo dalla sua icona, come una normale app.</p>
         <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-extrabold text-white shadow-lg">{installPrompt ? 'INSTALLA SPACESIGNALS' : 'ISTRUZIONI PER INSTALLARE'}</button>
         {installMessage && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{installMessage}</p>}
@@ -1814,7 +1814,7 @@ export default function SpaceSignals() {
       .signals-beam-active.signals-beam-incoming::before { transform-origin: left center; animation: rs-signal-beam-out .78s ease-out both; }
       @media (prefers-reduced-motion: reduce) { .signals-beam-row::before { animation: none !important; opacity: 0 !important; } }
 
-      /* SpaceSignals original chat identity: deep river blue, cyan waves and gold accents */
+      /* SpaceSignalS original chat identity: deep river blue, cyan waves and gold accents */
       .rs-chat-header { background: linear-gradient(115deg,#03172d 0%,#073b62 48%,#03172d 100%) !important; border-bottom:1px solid rgba(31,203,255,.55); box-shadow:0 8px 26px rgba(0,0,0,.32),inset 0 -2px 0 rgba(25,190,255,.18); }
       .rs-chat-header .rs-chat-avatar { border-color:#e5b64e !important; box-shadow:0 0 0 2px rgba(15,191,255,.24),0 0 16px rgba(238,183,66,.22); }
       .rs-chat-header button,.rs-chat-header a { border-color:rgba(236,185,76,.58) !important; }
@@ -1835,7 +1835,7 @@ export default function SpaceSignals() {
       <header className="relative z-30 shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-2.5">
         <div className="flex min-h-10 items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <img src="/icons/space-signals-app.svg?v=20261204-ss" alt="SpaceSignals by RiverSpend" className="h-9 w-9 shrink-0 rounded-full bg-white p-1" />
+            <img src="/icons/space-signals-app.svg?v=20261204-ss" alt="SpaceSignalS by RiverSpend" className="h-9 w-9 shrink-0 rounded-full bg-white p-1" />
             <div className="min-w-0">
               <div className="truncate text-base font-black tracking-wide md:text-lg"><span className="text-white">Space</span><span className="text-cyan-300">Signals</span></div>
               <div className="truncate text-[10px] font-semibold text-teal-100">by RiverSpend · Messaggi, persone, idee... senza confini.</div>
@@ -1887,7 +1887,7 @@ export default function SpaceSignals() {
       {user && <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-2 text-[#073b4c]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-xs font-black uppercase tracking-wide">{lifetimeUnlocked ? '✓ Signals Premium · licenza a vita attiva' : 'SpaceSignals · piano gratuito'}</div>
+            <div className="text-xs font-black uppercase tracking-wide">{lifetimeUnlocked ? '✓ Signals Premium · licenza a vita attiva' : 'SpaceSignalS · piano gratuito'}</div>
             <div className="text-xs leading-relaxed">{lifetimeUnlocked ? 'Tutte le funzioni avanzate sono sbloccate su questo account, anche cambiando dispositivo.' : 'Gratis: messaggi diretti, testo, foto e video. Tutto il resto si sblocca con 2 € una sola volta, per sempre.'}</div>
           </div>
           {!lifetimeUnlocked && <button type="button" onClick={() => openLifetimeUpgrade()} className="shrink-0 rounded-full bg-[#073b4c] px-4 py-2 text-xs font-black text-white shadow">{entitlementLoading ? 'Verifica licenza…' : 'Sblocca tutto · 2 €'}</button>}
@@ -1952,7 +1952,7 @@ export default function SpaceSignals() {
             )}
             <div className="flex items-center justify-between"><h1 className="text-xl font-bold text-[#073b4c]">Messaggi</h1><span className="text-[11px] text-emerald-700">● Sessione salvata</span></div>
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cerca chat o persone…" className="mt-3 w-full rounded-xl bg-slate-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal-500" />\n            <button type="button" onClick={inviteFriends} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#087e8b] to-[#0b6574] px-4 py-3 text-sm font-bold text-white shadow-sm hover:brightness-105">
-              <span aria-hidden="true">💌</span> Invita amici su SpaceSignals
+              <span aria-hidden="true">💌</span> Invita amici su SpaceSignalS
             </button>
           </div>
           <div className="p-3">
@@ -1994,7 +1994,7 @@ export default function SpaceSignals() {
               </div>
               <div className="min-w-0"><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="text-xs text-emerald-600">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : 'Conversazione privata'}</div></div>
               <div className="flex shrink-0 items-center gap-1.5">
-                <select aria-label="Colore del tuo raggio luminoso" value={beamColor} onChange={e => saveBeamColor(e.target.value)} className="h-8 max-w-9 rounded-lg border border-slate-200 bg-white text-xs" title="Colore SpaceSignals Beam">
+                <select aria-label="Colore del tuo raggio luminoso" value={beamColor} onChange={e => saveBeamColor(e.target.value)} className="h-8 max-w-9 rounded-lg border border-slate-200 bg-white text-xs" title="Colore SpaceSignalS Beam">
                   <option value="#36cfff">🔵</option><option value="#ff4b62">🔴</option><option value="#a879ff">🟣</option><option value="#43d17a">🟢</option><option value="#f2bd4b">🟡</option><option value="#35d6c8">🩵</option>
                 </select>
                 <button type="button" onClick={() => setGameHubOpen(true)} disabled={!active || activeConversation?.conversation_type !== 'direct'} aria-label="Apri River Games" title="Gioca in chat" className="grid h-9 w-9 place-items-center rounded-full bg-violet-50 text-lg text-violet-800 disabled:opacity-40">🎮</button>
@@ -2013,11 +2013,11 @@ export default function SpaceSignals() {
                   {[
                       ['👥','Crea gruppo','__CREATE_GROUP__'],
                       ['📱','Collega un dispositivo','Apri Signals sul secondo dispositivo e completa il collegamento ENIGMA.'],
-                      ['🛟','Centro assistenza','Centro assistenza SpaceSignals in preparazione.'],
-                      ['✉️','Invia un feedback','Feedback SpaceSignals: funzione di invio da collegare.'],
+                      ['🛟','Centro assistenza','Centro assistenza SpaceSignalS in preparazione.'],
+                      ['✉️','Invia un feedback','Feedback SpaceSignalS: funzione di invio da collegare.'],
                       ['🛡️','Info sulla privacy','ENIGMA è beta e richiede il consenso di entrambi.'],
                       ['🚩','Segnalazioni persone e canali','Le segnalazioni richiedono ancora un flusso dedicato.'],
-                      ['ℹ️','Info App','SpaceSignals · RiverSpend']
+                      ['ℹ️','Info App','SpaceSignalS · RiverSpend']
                     ].map(([icon,label,detail]) => <button key={label} type="button" onClick={async () => { setMoreMenuOpen(false); if (label === 'Crea gruppo') { if (!requireLifetimeUnlock('Chat di gruppo')) return; setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); } else if (label === 'Collega un dispositivo') { if (!requireLifetimeUnlock('Collegamento dispositivi ENIGMA')) return; setNotice(detail); } else setNotice(detail); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50"><span className="text-lg">{icon}</span><span>{label}{['Crea gruppo','Collega un dispositivo'].includes(label) && !lifetimeUnlocked ? ' 🔒' : ''}</span></button>)}
                     <button type="button" onClick={() => { setMoreMenuOpen(false); if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50"><span className="text-lg">🚨</span><span>AREA51 · TOP SECRET{lifetimeUnlocked ? '' : ' 🔒'}</span></button>
                   </div>}
@@ -2122,7 +2122,7 @@ export default function SpaceSignals() {
           </div>
         </section>
       </div>}
-      {callInfo && <div className="fixed inset-0 z-[125] flex flex-col items-center justify-center bg-[#041d28] p-3 text-white" role="dialog" aria-modal="true" aria-label={callInfo.kind === 'video' ? 'Videochiamata SpaceSignals' : 'Chiamata audio SpaceSignals'}>
+      {callInfo && <div className="fixed inset-0 z-[125] flex flex-col items-center justify-center bg-[#041d28] p-3 text-white" role="dialog" aria-modal="true" aria-label={callInfo.kind === 'video' ? 'Videochiamata SpaceSignalS' : 'Chiamata audio SpaceSignalS'}>
         <div className="mb-3 text-center">
           <div className="text-sm font-bold">{profiles.find(profile => profile.id === callInfo.peerId)?.display_name || 'Contatto RiverSpend'}</div>
           <div className="mt-1 text-xs text-teal-200">{callStatus === 'outgoing' ? 'Chiamata in uscita…' : callStatus === 'connecting' ? 'Collegamento…' : callStatus === 'connected' ? 'Connesso' : callStatus === 'reconnecting' ? 'Riconnessione…' : callStatus === 'failed' ? 'Connessione non riuscita' : 'Chiamata in corso'}</div>
@@ -2243,7 +2243,7 @@ export default function SpaceSignals() {
           <button type="button" onClick={() => setUpgradeOpen(false)} className="mt-3 w-full py-2 text-sm font-semibold text-slate-500">Continua con Signals gratis</button>
         </section>
       </div>}
-      <footer className="hidden shrink-0 flex-wrap items-center justify-center gap-4 py-2 text-xs text-slate-500 md:flex"><span>SpaceSignals by RiverSpend · Comunicazioni private</span><button type="button" onClick={() => window.dispatchEvent(new Event("riverspend:open-cookie-settings"))} className="underline underline-offset-2">Privacy e cookie</button><Link href="/" className="underline underline-offset-2">Torna al sito RiverSpend</Link></footer>
+      <footer className="hidden shrink-0 flex-wrap items-center justify-center gap-4 py-2 text-xs text-slate-500 md:flex"><span>SpaceSignalS by RiverSpend · Comunicazioni private</span><button type="button" onClick={() => window.dispatchEvent(new Event("riverspend:open-cookie-settings"))} className="underline underline-offset-2">Privacy e cookie</button><Link href="/" className="underline underline-offset-2">Torna al sito RiverSpend</Link></footer>
     </main>
   </>;
 }
