@@ -1813,6 +1813,23 @@ export default function RiverSpaceSignals() {
       .signals-beam-active.signals-beam-outgoing::before { transform-origin: right center; animation: rs-signal-beam-out .78s ease-out both; }
       .signals-beam-active.signals-beam-incoming::before { transform-origin: left center; animation: rs-signal-beam-out .78s ease-out both; }
       @media (prefers-reduced-motion: reduce) { .signals-beam-row::before { animation: none !important; opacity: 0 !important; } }
+
+      /* RiverSpaceSignals original chat identity: deep river blue, cyan waves and gold accents */
+      .rs-chat-header { background: linear-gradient(115deg,#03172d 0%,#073b62 48%,#03172d 100%) !important; border-bottom:1px solid rgba(31,203,255,.55); box-shadow:0 8px 26px rgba(0,0,0,.32),inset 0 -2px 0 rgba(25,190,255,.18); }
+      .rs-chat-header .rs-chat-avatar { border-color:#e5b64e !important; box-shadow:0 0 0 2px rgba(15,191,255,.24),0 0 16px rgba(238,183,66,.22); }
+      .rs-chat-header button,.rs-chat-header a { border-color:rgba(236,185,76,.58) !important; }
+      .rs-chat-history { background-color:#031a31 !important; background-image:radial-gradient(ellipse at 18% 12%,rgba(0,175,255,.17),transparent 36%),radial-gradient(ellipse at 86% 76%,rgba(0,104,181,.18),transparent 42%),linear-gradient(145deg,#04172c,#062b4d 52%,#03172c) !important; }
+      .rs-chat-history .rs-incoming { background:linear-gradient(145deg,rgba(13,42,68,.97),rgba(4,22,40,.98)) !important; color:#f3f8ff !important; border:1px solid rgba(236,183,72,.88); box-shadow:0 3px 14px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.08); }
+      .rs-chat-history .rs-outgoing { background:linear-gradient(135deg,#075b91,#087da9 68%,#07547f) !important; color:#fff !important; border:1px solid rgba(28,211,255,.95); box-shadow:0 3px 16px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.16); }
+      .rs-chat-history .rs-incoming time,.rs-chat-history .rs-outgoing time { color:#c7e4f6 !important; }
+      .rs-chat-composer { background:linear-gradient(110deg,#03172c,#082e50,#03172c) !important; border-top:1px solid rgba(28,193,245,.58) !important; }
+      .rs-chat-composer textarea { background:rgba(3,19,35,.92) !important; color:#f4f9ff !important; border:1px solid rgba(64,177,220,.72); }
+      .rs-chat-composer textarea::placeholder { color:#a9c5d8 !important; }
+      .rs-chat-composer button { border-color:rgba(235,185,76,.55); }
+      .rs-chat-popup { background:linear-gradient(150deg,#082d4d,#03172b) !important; color:#f4f8ff !important; border:1px solid rgba(226,177,73,.8) !important; box-shadow:0 16px 42px rgba(0,0,0,.55) !important; }
+      .rs-chat-popup button,.rs-chat-popup label { color:#f5e8ca !important; }
+      .rs-chat-popup button:hover,.rs-chat-popup label:hover { background:rgba(10,177,225,.14) !important; }
+
 `}</style>
     <main translate="no" className="flex min-h-[100dvh] flex-col overflow-x-hidden overflow-y-auto bg-[#eaf7f7] text-slate-800">
       <header className="relative z-30 shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-2.5">
@@ -1964,9 +1981,9 @@ export default function RiverSpaceSignals() {
 
         <div className={`flex min-h-0 flex-col overflow-hidden ${active ? 'flex' : 'hidden md:flex'}`}>
           {active ? <>
-            <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
+            <div className="rs-chat-header flex items-center gap-3 border-b border-slate-200 px-4 py-3">
               <button onClick={() => setActive('')} className="rounded-lg px-2 py-1 text-xl md:hidden" aria-label="Torna ai contatti">‹</button>
-              <button type="button" onClick={() => setAvatarZoom({ url: otherProfile?.avatar_url || '', label: otherProfile?.display_name || 'Contatto' })} className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-teal-300 bg-teal-50 text-2xl shadow-sm" aria-label="Ingrandisci foto profilo del contatto">{otherProfile?.avatar_url ? <img src={otherProfile.avatar_url} alt="" className="h-full w-full object-cover" /> : '👤'}</button>
+              <button type="button" onClick={() => setAvatarZoom({ url: otherProfile?.avatar_url || '', label: otherProfile?.display_name || 'Contatto' })} className="rs-chat-avatar grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-teal-300 bg-teal-50 text-2xl shadow-sm" aria-label="Ingrandisci foto profilo del contatto">{otherProfile?.avatar_url ? <img src={otherProfile.avatar_url} alt="" className="h-full w-full object-cover" /> : '👤'}</button>
               <div className="relative shrink-0">
                 <button type="button" onClick={() => setAvatarZoom({ url: myAvatarUrl, label: 'La tua foto' })} className="grid h-11 w-11 place-items-center overflow-hidden rounded-full border border-slate-300 bg-slate-100 text-lg" aria-label="Ingrandisci la tua foto profilo">{myAvatarUrl ? <img src={myAvatarUrl} alt="" className="h-full w-full object-cover" /> : '🙂'}</button>
                 <label className="absolute -bottom-1 -right-1 grid h-6 w-6 cursor-pointer place-items-center rounded-full border-2 border-white bg-[#087e8b] text-xs text-white" title="Carica la tua foto profilo">{avatarBusy ? '…' : '＋'}<input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={avatarBusy} onChange={e => { uploadProfileAvatar(e.target.files?.[0]); e.target.value = ''; }} /></label>
@@ -2033,10 +2050,10 @@ export default function RiverSpaceSignals() {
                 <div className="flex justify-end"><button type="submit" disabled={busy || !moneyAmount || Number(String(moneyAmount).replace(",", ".")) <= 0} className="rounded-lg bg-[#087e8b] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busy ? "Invio…" : "Invia nella chat"}</button></div>
               </form>
             </div>}
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f4fafa] p-3 md:p-4">
+            <div className="rs-chat-history min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 md:p-4">
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
               {messages.map(m => <div key={m.id} className={`signals-beam-row relative flex ${m.sender_id === user.id ? 'justify-end signals-beam-outgoing' : 'justify-start signals-beam-incoming'} ${beamMessageIds.includes(m.id) ? 'signals-beam-active' : ''}`} style={{ '--beam-color': m.sender_id === user.id ? beamColor : (otherProfile?.beam_color || '#36cfff') }}>
-                <div className={`relative z-[1] max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
+                <div className={`relative z-[1] max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rs-outgoing rounded-br-sm bg-[#087e8b] text-white' : 'rs-incoming rounded-bl-sm bg-white text-slate-800'}`}>
                   {m.metadata?.upload_status === 'uploading' && <div className="mb-2 text-xs opacity-80">⏳ Invio del file in corso…</div>}
                   {m.metadata?.upload_status === 'failed' && <div className="mb-2 text-xs text-red-600">⚠️ Invio del file non riuscito<div className="mt-1"><button type="button" onClick={() => removeFailedAttachmentMessage(m)} className="rounded-lg border border-red-300 px-2 py-1 text-xs font-semibold underline">Rimuovi messaggio non riuscito</button></div></div>}
                   {m.message_type === 'sticker' && <div className="py-1 text-center text-6xl">{m.displayBody || m.body}</div>}
@@ -2054,10 +2071,10 @@ export default function RiverSpaceSignals() {
                 </div>
               </div>)}
             </div>
-            <form onSubmit={sendMessage} className="relative flex items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
+            <form onSubmit={sendMessage} className="rs-chat-composer relative flex items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
               <button type="button" onClick={() => { setEmojiOpen(v => !v); setAttachMenuOpen(false); }} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xl text-slate-600 hover:bg-slate-100" title="Apri emoji" aria-label="Apri emoji">😊</button>
               <button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); }} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xl text-slate-600 hover:bg-slate-100" title="Foto, video e allegati" aria-label="Apri menu allegati">📎</button>
-              {attachMenuOpen && <div className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
+              {attachMenuOpen && <div className="rs-chat-popup absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
                 <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">🖼️ <span>Foto e video<input type="file" accept="image/*,video/*" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
                 {lifetimeUnlocked ? <>
                   <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">📄 <span>Documenti<input type="file" accept=".pdf,.txt,.doc,.docx,.xls,.xlsx" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
@@ -2068,8 +2085,8 @@ export default function RiverSpaceSignals() {
                 <button type="button" onClick={() => { setAttachMenuOpen(false); setEmojiOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">😊 Emoji</button>
                 <button type="button" onClick={() => startMediaRecording("video")} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎥 Registra video</button>
               </div>}
-              {stickerOpen && lifetimeUnlocked && <div className="absolute bottom-16 left-2 z-20 grid w-[min(320px,calc(100vw-24px))] grid-cols-3 gap-2 rounded-2xl border bg-white p-3 shadow-xl"><div className="col-span-3 flex items-center justify-between text-sm font-semibold"><span>Sticker RiverSpace</span><button type="button" onClick={() => setStickerOpen(false)}>✕</button></div>{['🌊','🐠','🪷','💎','🚀','💚','🌟','🎁','🤗','❤️','🔥','👏','🥳','🦋','🐬'].map((x,i) => <button key={i} type="button" onClick={() => sendSticker(x)} className="grid aspect-square place-items-center rounded-xl bg-teal-50 text-5xl">{x}</button>)}</div>}
-              {emojiOpen && <div className="absolute bottom-16 left-3 z-10 grid max-h-64 grid-cols-5 gap-1 overflow-y-auto rounded-2xl border bg-white p-3 shadow-xl">{['😀','😃','😄','😁','😆','😅','😂','🤣','🥹','😊','😇','🙂','😉','😍','🥰','😘','😋','😎','🤩','🥳','🤗','🤔','🙄','😴','😭','😡','🤯','😱','😌','🤝','🙏','👏','👍','👎','👌','✌️','🤞','💪','👋','❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','💕','💞','💖','💘','💝','🔥','✨','⭐','🌟','🎉','🎊','🎁','🌈','☀️','🌙','🌊','🪷','🌺','🌸','🌻','🍀','🐠','🐬','🦋','🚀','💎','💬','📍','🎵'].map(x => <button key={x} type="button" onClick={() => addEmoji(x)} className="rounded-lg p-1.5 text-3xl hover:bg-slate-100">{x}</button>)}</div>}
+              {stickerOpen && lifetimeUnlocked && <div className="rs-chat-popup absolute bottom-16 left-2 z-20 grid w-[min(320px,calc(100vw-24px))] grid-cols-3 gap-2 rounded-2xl border bg-white p-3 shadow-xl"><div className="col-span-3 flex items-center justify-between text-sm font-semibold"><span>Sticker RiverSpace</span><button type="button" onClick={() => setStickerOpen(false)}>✕</button></div>{['🌊','🐠','🪷','💎','🚀','💚','🌟','🎁','🤗','❤️','🔥','👏','🥳','🦋','🐬'].map((x,i) => <button key={i} type="button" onClick={() => sendSticker(x)} className="grid aspect-square place-items-center rounded-xl bg-teal-50 text-5xl">{x}</button>)}</div>}
+              {emojiOpen && <div className="rs-chat-popup absolute bottom-16 left-3 z-10 grid max-h-64 grid-cols-5 gap-1 overflow-y-auto rounded-2xl border bg-white p-3 shadow-xl">{['😀','😃','😄','😁','😆','😅','😂','🤣','🥹','😊','😇','🙂','😉','😍','🥰','😘','😋','😎','🤩','🥳','🤗','🤔','🙄','😴','😭','😡','🤯','😱','😌','🤝','🙏','👏','👍','👎','👌','✌️','🤞','💪','👋','❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','💕','💞','💖','💘','💝','🔥','✨','⭐','🌟','🎉','🎊','🎁','🌈','☀️','🌙','🌊','🪷','🌺','🌸','🌻','🍀','🐠','🐬','🦋','🚀','💎','💬','📍','🎵'].map(x => <button key={x} type="button" onClick={() => addEmoji(x)} className="rounded-lg p-1.5 text-3xl hover:bg-slate-100">{x}</button>)}</div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
               <textarea value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} rows={1} placeholder="Scrivi un messaggio…" aria-label="Scrivi un messaggio" className="max-h-28 min-h-10 flex-1 resize-none rounded-2xl bg-slate-100 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-teal-500 md:max-h-36 md:min-h-12 md:px-4 md:py-3" />
