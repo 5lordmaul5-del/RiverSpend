@@ -25,7 +25,7 @@ jobs:
           grep -Fq 'href="/riverspace-signals?install=1"' pages/index.js
           grep -Fq "href: '/riverspace-signals?install=1&app_version=20261203'" pages/app.js
           grep -Fq 'Aggiungi Signals al telefono' pages/riverspace-signals.js
-          grep -Fq "href: '/manifest-signals.json?v=20261203'" pages/_app.js
+          grep -Fq "href: '/manifest-signals.json?v=20261204'" pages/_app.js
           test -f public/manifest-signals.json
           test -f public/icons/riverspace-signals-192.svg
           test -f public/icons/riverspace-signals-app.jpg
