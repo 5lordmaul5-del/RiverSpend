@@ -57,13 +57,13 @@ const apps = [
     action: 'Esplora RSSUniverse'
   },
   {
-    name: 'RiverSpaceSignals',
-    subtitle: 'Messaggistica RiverSpend · ISSA',
-    description: 'App RiverSpendSignals installabile: chat, media, Morse, ENIGMA Beta, strumenti e Nova. Le funzioni Premium richiedono lo sblocco dell’account.',
-    logo: '/icons/riverspace-signals-app.jpg',
-    href: '/riverspace-signals?install=1&app_version=20261204',
+    name: 'SpaceSignals by RiverSpend',
+    subtitle: 'Messaggi, persone, idee · senza confini',
+    description: 'SpaceSignals by RiverSpend: chat, audio e videochiamate, foto, video, GIF, posizione e privacy. App di messaggistica RiverSpend.',
+    logo: '/icons/space-signals-app.svg',
+    href: '/riverspace-signals?install=1&app_version=20261204-ss',
     color: '#0891b2',
-    action: 'Installa RiverSpaceSignals'
+    action: 'Installa SpaceSignals'
   },
   {
     name: 'RiverSSAI 10.0 · Pure Power',
