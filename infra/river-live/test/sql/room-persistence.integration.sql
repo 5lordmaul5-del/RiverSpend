@@ -76,6 +76,11 @@ begin
   end;
 
 
+  perform public.riverlive_leave_room(v_room_id, '00000000-0000-4000-8000-000000000001');
+  if (public.riverlive_get_room(v_room_id)->>'status') <> 'closed' then
+    raise exception 'owner departure did not close room';
+  end if;
+
   -- Simulate an owner device disappearing. A live member's lookup prunes
   -- only the stale owner; the same owner can rejoin and retain ownership.
   v_recovery_room := public.riverlive_create_room(
