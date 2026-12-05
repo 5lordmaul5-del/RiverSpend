@@ -263,6 +263,25 @@ export default function ScrollChat() {
     }
   }
 
+  const renderPostCard = (post) => {
+    const owner = profiles[post.user_id];
+    const ownerName = owner?.display_name || 'Membro ScrollChat';
+    const ownerHandle = owner?.handle ? '@' + owner.handle : 'profilo non configurato';
+    return <article key={post.id} className="overflow-hidden rounded-3xl border border-white/10 bg-white/[.04]">
+      <div className="flex items-center justify-between gap-3 px-4 py-3">
+        <div className="min-w-0"><div className="truncate text-sm font-bold">{ownerName}</div><div className="text-xs text-slate-400">{ownerHandle}</div><time className="text-[11px] text-slate-500">{formatDate(post.created_at)}</time></div>
+        {currentUser && currentUser.id !== post.user_id && <button onClick={() => toggleFollow(post.user_id)} className="shrink-0 rounded-full border border-violet-300/30 px-3 py-2 text-xs font-bold text-violet-200">{followedIds.includes(post.user_id) ? 'Seguito ✓' : '＋ Segui'}</button>}
+      </div>
+      {post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline className="max-h-[70vh] w-full bg-black" /> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />}
+      {post.caption && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
+      <div className="border-t border-white/10 px-4 py-3">
+        <button onClick={() => toggleLike(post.id)} className="text-sm font-bold text-pink-200">{likedIds.includes(post.id) ? '♥ Ti piace' : '♡ Mi piace'} · {likeCounts[post.id] || 0}</button>
+        <div className="mt-3 space-y-2">{(comments[post.id] || []).map((comment) => <p key={comment.id} className="text-xs text-slate-300"><span className="font-bold">{profiles[comment.user_id]?.display_name || 'Membro'}:</span> {comment.body}</p>)}</div>
+        <div className="mt-3 flex gap-2"><input aria-label="Scrivi un commento" value={commentDrafts[post.id] || ''} onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value.slice(0,500) }))} maxLength={500} placeholder="Aggiungi un commento…" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/20 p-2 text-xs text-white" /><button onClick={() => addComment(post.id)} className="rounded-xl bg-violet-600 px-3 text-xs font-bold">Invia</button></div>
+      </div>
+    </article>;
+  };
+
   return (
     <>
       <Head>
@@ -337,24 +356,7 @@ export default function ScrollChat() {
             </div>}
           </section> : <section className="mt-5 space-y-4">
             {loading ? <p className="py-8 text-center text-sm text-slate-400">Caricamento feed…</p> :
-              posts.length ? posts.map((post) => {
-                const owner = profiles[post.user_id];
-                const ownerName = owner?.display_name || 'Membro ScrollChat';
-                const ownerHandle = owner?.handle ? '@' + owner.handle : 'profilo non configurato';
-                return <article key={post.id} className="overflow-hidden rounded-3xl border border-white/10 bg-white/[.04]">
-                  <div className="flex items-center justify-between gap-3 px-4 py-3">
-                    <div className="min-w-0"><div className="truncate text-sm font-bold">{ownerName}</div><div className="text-xs text-slate-400">{ownerHandle}</div><time className="text-[11px] text-slate-500">{formatDate(post.created_at)}</time></div>
-                    {currentUser && currentUser.id !== post.user_id && <button onClick={() => toggleFollow(post.user_id)} className="shrink-0 rounded-full border border-violet-300/30 px-3 py-2 text-xs font-bold text-violet-200">{followedIds.includes(post.user_id) ? 'Seguito ✓' : '＋ Segui'}</button>}
-                  </div>
-                  {post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline className="max-h-[70vh] w-full bg-black" /> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />}
-                  {post.caption && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
-                  <div className="border-t border-white/10 px-4 py-3">
-                    <button onClick={() => toggleLike(post.id)} className="text-sm font-bold text-pink-200">{likedIds.includes(post.id) ? '♥ Ti piace' : '♡ Mi piace'} · {likeCounts[post.id] || 0}</button>
-                    <div className="mt-3 space-y-2">{(comments[post.id] || []).map((comment) => <p key={comment.id} className="text-xs text-slate-300"><span className="font-bold">{profiles[comment.user_id]?.display_name || 'Membro'}:</span> {comment.body}</p>)}</div>
-                    <div className="mt-3 flex gap-2"><input aria-label="Scrivi un commento" value={commentDrafts[post.id] || ''} onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value.slice(0,500) }))} maxLength={500} placeholder="Aggiungi un commento…" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/20 p-2 text-xs text-white" /><button onClick={() => addComment(post.id)} className="rounded-xl bg-violet-600 px-3 text-xs font-bold">Invia</button></div>
-                  </div>
-                </article>;
-              }) : <div className="rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">🎬</div><h2 className="mt-3 text-xl font-extrabold">Il feed ti aspetta</h2><p className="mt-2 text-sm leading-6 text-slate-300">Pubblica il primo video o la prima foto per iniziare la community.</p></div>}
+              posts.length ? posts.map(renderPostCard) : <div className="rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">🎬</div><h2 className="mt-3 text-xl font-extrabold">Il feed ti aspetta</h2><p className="mt-2 text-sm leading-6 text-slate-300">Pubblica il primo video o la prima foto per iniziare la community.</p></div>}
           </section>}
           <footer className="mt-6 text-center text-xs text-slate-500">ScrollChat by RiverSpend · Collegato a SpaceSignals</footer>
         </section>
