@@ -66,7 +66,14 @@ test('Signals account activation sends and verifies an eight-digit email OTP', (
   assert.match(ui, /supabase\.auth\.signInWithOtp\([\s\S]*shouldCreateUser: true/);
   assert.match(ui, /supabase\.auth\.verifyOtp\([\s\S]*type: 'email'/);
   assert.match(ui, /setOtpSent\(true\)/);
+  assert.match(ui, /pattern="\[0-9\]\{8\}" maxLength=\{8\}/);
+  assert.match(ui, /slice\(0,8\)/);
   assert.match(ui, /\^\\d\{8\}\$/);
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', '_app.js'), 'utf8');
+  const manifest = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'manifest-signals.json'), 'utf8');
+  assert.match(app, /manifest-signals\.json\?v=20261205/);
+  assert.match(manifest, /riverspace-signals\?app_version=20261205/);
+  assert.match(manifest, /space-signals-app\.svg\?v=20261205/);
 });
 
 
