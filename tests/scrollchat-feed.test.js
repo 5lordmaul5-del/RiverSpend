@@ -410,7 +410,10 @@ test('ScrollChat LiveKit issues authenticated host/viewer tokens and keeps secre
   assert.ok(studio.includes('livekit-client.umd.min.js'));
   assert.ok(studio.includes('/api/scrollchat/live-token'));
   assert.ok(studio.includes('/api/scrollchat/live-state'));
-  assert.ok(studio.includes('createLocalTracks'));
+  assert.ok(studio.includes('createLocalAudioTrack'));
+  assert.ok(studio.includes('createLocalVideoTrack'));
+  assert.ok(studio.includes('Non riesco ad accedere né al microfono né alla videocamera'));
+  assert.ok(studio.includes('Diretta avviata solo con '));
   assert.ok(studio.includes('TrackSubscribed'));
   assert.ok(page.includes('<ScrollChatLiveStudio'));
   assert.ok(page.includes("room.status === 'live'"));
@@ -426,4 +429,17 @@ test('ScrollChat Live cleanup uses a persistent host-live ref and deduplicates d
   assert.ok(studio.includes('disconnectInFlightRef.current'));
   assert.ok(studio.includes('useEffect(() => () => { void disconnect(); }, [])'));
   assert.ok(!studio.includes('if (connected && role === \'host\')'));
+});
+
+
+test('ScrollChat Live host requests microphone and camera independently and continues with either one', () => {
+  const studio = read('components/ScrollChatLiveStudio.js');
+  const audioRequest = studio.indexOf('const audioTrack = await sdk.createLocalAudioTrack()');
+  const videoRequest = studio.indexOf('const videoTrack = await sdk.createLocalVideoTrack()');
+  const noMediaGuard = studio.indexOf('if (!availableTracks.length)');
+  const publish = studio.indexOf('room.localParticipant.publishTrack(track)');
+  assert.ok(audioRequest >= 0 && videoRequest > audioRequest);
+  assert.ok(noMediaGuard > videoRequest);
+  assert.ok(publish > noMediaGuard);
+  assert.ok(studio.includes("role=\"status\" className=\"mt-2 rounded-lg bg-amber-500/10"));
 });
