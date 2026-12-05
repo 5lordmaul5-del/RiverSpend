@@ -40,6 +40,12 @@ With media disabled, the health response identifies `mode: control-plane-scaffol
 
 The caller must supply a server-controlled `listenIps` configuration, including `announcedAddress` when behind NAT. Never accept listen IPs or public addresses from a browser. Do not enable the media worker on a public host until the UDP range, public address and firewall are configured.
 
+## Authenticated media-session boundary
+
+`src/media-session-service.mjs` now binds the media-engine transport lifecycle to an authenticated SpaceSignals room service. Each request first renews/validates the participant's persisted room presence; send and receive transports are scoped to the server-authenticated user and room. Producers are registered to their originating room and user, and consumers can only subscribe to another participant's producer in the same room. Consumer resume and participant cleanup are scoped to the owning session. ICE listen addresses are injected by server configuration and are never accepted from client payloads.
+
+The service is an application boundary with mocked unit tests. It is not yet exposed as an HTTP/WebSocket signaling endpoint, and the media worker is not wired into the production SpaceSignals runtime. A real network call has not been demonstrated.
+
 ## Next implementation increments
 
 1. Bind authenticated SpaceSignals principals and persisted room membership to per-room/per-participant media sessions.
