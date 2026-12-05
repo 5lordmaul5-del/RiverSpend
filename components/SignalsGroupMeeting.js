@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { createRiverLiveClient } from '../infra/river-live/src/browser-sdk.mjs';
 
 const SDK_URL = 'https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js';
 
 export default function SignalsGroupMeeting({ conversationId, title, onClose }) {
   const [sdkReady, setSdkReady] = useState(false);
+  const [riverLiveActive, setRiverLiveActive] = useState(false);
   const [joining, setJoining] = useState(false);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState('');
@@ -19,6 +21,10 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   const [screenSharing, setScreenSharing] = useState(false);
   const [screenNotice, setScreenNotice] = useState('');
   const roomRef = useRef(null);
+  const riverLiveRef = useRef(null);
+  const riverLiveStreamRef = useRef(null);
+  const riverLivePollRef = useRef(null);
+  const riverLiveConsumedRef = useRef(new Set());
   const persistedRoomRef = useRef(null);
   const mediaRef = useRef(null);
   const localTracksRef = useRef([]);
@@ -78,6 +84,10 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   }
 
   async function startScreenShare() {
+    if (riverLiveActive) {
+      setScreenNotice('La condivisione schermo RiverLive non è ancora abilitata. Il meeting audio-video resta disponibile.');
+      return;
+    }
     if (!roomRef.current || screenSharing) return;
     setScreenNotice('');
     const sdk = window.LivekitClient;
@@ -107,6 +117,19 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   }
   async function disposeMediaConnection() {
     await stopScreenShare();
+    if (riverLivePollRef.current) window.clearInterval(riverLivePollRef.current);
+    riverLivePollRef.current = null;
+    if (riverLiveStreamRef.current) {
+      riverLiveStreamRef.current.getTracks().forEach((track) => { try { track.stop(); } catch {} });
+      riverLiveStreamRef.current = null;
+    }
+    if (riverLiveRef.current) {
+      const client = riverLiveRef.current;
+      riverLiveRef.current = null;
+      try { await client.close(); } catch {}
+    }
+    riverLiveConsumedRef.current.clear();
+    setRiverLiveActive(false);
     localTracksRef.current.forEach((track) => {
       try { track.stop(); track.detach().forEach((node) => node.remove()); } catch {}
     });
@@ -172,6 +195,58 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
         durableRoom = joinPayload.room || durableRoom;
       }
       persistedRoomRef.current = durableRoom.roomId;
+
+      // RiverLive is opt-in until its media network is configured and tested.
+      // LiveKit remains the automatic fallback when the flag or endpoint is absent.
+      const riverLiveEnabled = process.env.NEXT_PUBLIC_RIVERLIVE_MEDIA_ENABLED === 'true';
+      const riverLiveSignalingUrl = process.env.NEXT_PUBLIC_RIVERLIVE_SIGNALING_URL;
+      if (riverLiveEnabled && riverLiveSignalingUrl) {
+        const client = await createRiverLiveClient({
+          signalingUrl: riverLiveSignalingUrl,
+          accessToken,
+          roomId: durableRoom.roomId
+        });
+        riverLiveRef.current = client;
+        await client.connect();
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+        riverLiveStreamRef.current = stream;
+        for (const track of stream.getTracks()) await client.publishLocalTrack(track);
+
+        const attachRemote = async () => {
+          if (!riverLiveRef.current || !mountedRef.current) return;
+          const producers = await client.listRemoteProducers();
+          const nextParticipants = new Map();
+          for (const producer of producers) {
+            nextParticipants.set(producer.userId, { id: producer.userId, name: 'Partecipante ' + producer.userId.slice(0, 6) });
+            if (riverLiveConsumedRef.current.has(producer.producerId)) continue;
+            const consumer = await client.consumeRemoteProducer(producer.producerId);
+            riverLiveConsumedRef.current.add(producer.producerId);
+            const element = document.createElement('video');
+            element.autoplay = true;
+            element.playsInline = true;
+            element.className = 'w-full aspect-video rounded-xl bg-black object-contain';
+            element.dataset.participant = producer.userId;
+            element.srcObject = new MediaStream([consumer.track]);
+            mediaRef.current?.appendChild(element);
+            void element.play().catch(() => {});
+          }
+          setParticipants([{ id: 'local-riverlive', name: 'Tu' }, ...nextParticipants.values()]);
+        };
+        await attachRemote();
+        riverLivePollRef.current = window.setInterval(() => {
+          void attachRemote().catch((pollError) => {
+            if (mountedRef.current) setMediaNotice(pollError?.message || 'Connessione RiverLive instabile.');
+          });
+        }, 2000);
+        setRiverLiveActive(true);
+        setMicOn(stream.getAudioTracks().some((track) => track.enabled));
+        setCameraOn(stream.getVideoTracks().some((track) => track.enabled));
+        setConnected(true);
+        setCanModerate(false);
+        setMediaNotice('RiverLive collegato. La ricezione dei partecipanti viene aggiornata automaticamente.');
+        return;
+      }
+
       const response = await fetch('/api/signals/group-meeting-token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
@@ -304,6 +379,11 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
 
   function toggleMic() {
     const next = !micOn;
+    if (riverLiveActive && riverLiveStreamRef.current) {
+      riverLiveStreamRef.current.getAudioTracks().forEach((track) => { track.enabled = next; });
+      setMicOn(next);
+      return;
+    }
     roomRef.current?.localParticipant?.audioTrackPublications?.forEach((publication) => {
       if (next) publication.track?.unmute?.(); else publication.track?.mute?.();
     });
@@ -311,6 +391,11 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   }
   function toggleCamera() {
     const next = !cameraOn;
+    if (riverLiveActive && riverLiveStreamRef.current) {
+      riverLiveStreamRef.current.getVideoTracks().forEach((track) => { track.enabled = next; });
+      setCameraOn(next);
+      return;
+    }
     roomRef.current?.localParticipant?.videoTrackPublications?.forEach((publication) => {
       if (next) publication.track?.unmute?.(); else publication.track?.mute?.();
     });
@@ -335,7 +420,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
       {!connected ? <button type="button" disabled={!sdkReady || joining} onClick={join} className="rounded-full bg-cyan-400 px-5 py-3 font-black text-slate-950 disabled:opacity-40">{joining ? 'Collegamento…' : sdkReady ? (persistedRoomRef.current ? 'Rientra nel meeting' : 'Entra nel meeting') : 'Caricamento motore…'}</button> : <>
         {localTracksRef.current.some((track) => track.kind === 'audio') && <button type="button" onClick={toggleMic} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{micOn ? '🎙️ Microfono' : '🔇 Microfono spento'}</button>}
         {localTracksRef.current.some((track) => track.kind === 'video') && <button type="button" onClick={toggleCamera} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{cameraOn ? '📷 Videocamera' : '🚫 Video spento'}</button>}
-        <button type="button" onClick={toggleScreenShare} className="rounded-full bg-cyan-700 px-4 py-3 text-sm font-bold">{screenSharing ? '🛑 Interrompi schermo' : '🖥️ Condividi schermo'}</button>
+        <button type="button" onClick={toggleScreenShare} className="rounded-full bg-cyan-700 px-4 py-3 text-sm font-bold">{riverLiveActive ? '🖥️ Schermo non ancora disponibile' : screenSharing ? '🛑 Interrompi schermo' : '🖥️ Condividi schermo'}</button>
         <button type="button" onClick={() => leave({ notifyServer: true })} className="rounded-full bg-red-600 px-5 py-3 text-sm font-black">☎ Esci dal meeting</button>
       </>}
     </footer>
