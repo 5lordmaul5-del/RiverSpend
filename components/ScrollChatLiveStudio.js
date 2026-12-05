@@ -12,6 +12,8 @@ export default function ScrollChatLiveStudio({ roomId, role = 'viewer', onClose 
   const mediaRef = useRef(null);
   const roomRef = useRef(null);
   const localTracksRef = useRef([]);
+  const hostLiveRef = useRef(false);
+  const disconnectInFlightRef = useRef(null);
 
   useEffect(() => {
     if (window.LivekitClient) { setSdkReady(true); return; }
@@ -74,6 +76,7 @@ export default function ScrollChatLiveStudio({ roomId, role = 'viewer', onClose 
         const lifecyclePayload = await lifecycleResponse.json().catch(() => ({}));
         if (!lifecycleResponse.ok) throw new Error(lifecyclePayload.error || 'Non riesco ad attivare la diretta.');
       }
+      if (role === 'host') hostLiveRef.current = true;
       setConnected(true); setStatus(role === 'host' ? 'Diretta attiva · sei in regia' : 'Collegato alla diretta');
     } catch (e) {
       setError(e?.message || 'Connessione Live non riuscita.');
@@ -83,23 +86,32 @@ export default function ScrollChatLiveStudio({ roomId, role = 'viewer', onClose 
   }
 
   async function disconnect() {
-    if (connected && role === 'host') {
-      try {
-        const { data } = await supabase.auth.getSession();
-        const accessToken = data?.session?.access_token;
-        if (accessToken) await fetch('/api/scrollchat/live-state', {
-          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
-          body: JSON.stringify({ roomId, action: 'end' })
-        });
-      } catch (stateError) { console.warn('ScrollChat Live end state:', stateError?.message || stateError); }
-    }
-    try { localTracksRef.current.forEach((track) => { try { track.stop(); track.detach().forEach((element) => element.remove()); } catch {} }); } catch {}
-    localTracksRef.current = [];
-    try { await roomRef.current?.disconnect(); } catch {}
-    roomRef.current = null;
-    if (mediaRef.current) mediaRef.current.replaceChildren();
-    setConnected(false); setConnecting(false);
-    setStatus('Connessione terminata');
+    if (disconnectInFlightRef.current) return disconnectInFlightRef.current;
+    const task = (async () => {
+      // The ref survives React's effect cleanup and avoids reading stale state.
+      if (hostLiveRef.current && role === 'host') {
+        hostLiveRef.current = false;
+        try {
+          const { data } = await supabase.auth.getSession();
+          const accessToken = data?.session?.access_token;
+          if (accessToken) {
+            await fetch('/api/scrollchat/live-state', {
+              method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+              body: JSON.stringify({ roomId, action: 'end' })
+            });
+          }
+        } catch (stateError) { console.warn('ScrollChat Live end state:', stateError?.message || stateError); }
+      }
+      try { localTracksRef.current.forEach((track) => { try { track.stop(); track.detach().forEach((element) => element.remove()); } catch {} }); } catch {}
+      localTracksRef.current = [];
+      try { await roomRef.current?.disconnect(); } catch {}
+      roomRef.current = null;
+      if (mediaRef.current) mediaRef.current.replaceChildren();
+      setConnected(false); setConnecting(false);
+      setStatus('Connessione terminata');
+    })();
+    disconnectInFlightRef.current = task;
+    try { await task; } finally { disconnectInFlightRef.current = null; }
   }
 
   useEffect(() => () => { void disconnect(); }, []);
