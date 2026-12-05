@@ -11,6 +11,7 @@
     "node": ">=22"
   },
   "dependencies": {
-    "mediasoup": "3.33.0"
+    "mediasoup": "3.33.0",
+    "@supabase/supabase-js": "2.116.0"
   }
 }
