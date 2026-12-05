@@ -13,7 +13,7 @@ export function createPersistentSpaceSignalsRoomService({ admin, store }) {
     async findActive(user, conversationId) {
       const resolved = await resolve(user, conversationId);
       if (!resolved.ok) return resolved;
-      return store.findActive(conversationId);
+      return store.findActive(resolved.principal, conversationId);
     },
     async create(user, conversationId) {
       const resolved = await resolve(user, conversationId);
