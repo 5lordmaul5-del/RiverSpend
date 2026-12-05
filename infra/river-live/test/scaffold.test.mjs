@@ -24,7 +24,7 @@ test('RiverLive container binds its port to localhost by default', async () => {
 
 test('RiverLive documentation forbids production cutover before media tests', async () => {
   const docs = await read('../README.md');
-  assert.match(docs, /does \*\*not\*\* yet relay audio\/video/);
+  assert.match(docs, /create WebRTC transports/);
   assert.match(docs, /two-user and multi-user device tests pass/);
   assert.match(docs, /LiveKit fallback/);
 });
