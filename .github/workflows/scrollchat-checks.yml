@@ -6,6 +6,9 @@ on:
       - 'pages/scrollchat.js'
       - 'tests/scrollchat-feed.test.js'
       - 'supabase/migrations/*scrollchat*.sql'
+      - 'supabase/functions/scrollchat-story-cleanup/**'
+      - 'supabase/config.toml'
+      - '.github/workflows/scrollchat-story-cleanup.yml'
       - 'package.json'
       - '.github/workflows/scrollchat-checks.yml'
   push:
@@ -15,6 +18,9 @@ on:
       - 'pages/scrollchat.js'
       - 'tests/scrollchat-feed.test.js'
       - 'supabase/migrations/*scrollchat*.sql'
+      - 'supabase/functions/scrollchat-story-cleanup/**'
+      - 'supabase/config.toml'
+      - '.github/workflows/scrollchat-story-cleanup.yml'
       - 'package.json'
       - '.github/workflows/scrollchat-checks.yml'
 
