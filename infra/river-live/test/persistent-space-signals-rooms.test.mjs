@@ -35,7 +35,8 @@ function makeStore() {
       rooms.set('room-1', room);
       return { ok: true, room };
     },
-    async get(id) { return rooms.get(id) || null; },\n    async findActive(principal, groupId) { calls.push(['findActive', principal.userId, groupId]); return { ok: true, room: null }; },
+    async get(id) { return rooms.get(id) || null; },
+    async findActive(principal, groupId) { calls.push(['findActive', principal.userId, groupId]); return { ok: true, room: null }; },
     async join(principal, id) { calls.push(['join', principal.userId]); return { ok: true, room: rooms.get(id) }; },
     async leave(principal, id) { calls.push(['leave', principal.userId]); return { ok: true, closed: false }; },
     async touch(principal, id) { calls.push(['touch', principal.userId]); return { ok: true }; },
