@@ -112,9 +112,10 @@ test('ScrollChat database writes are owner-bound and cannot be reassigned by cli
   assert.ok(posts.includes('using (auth.uid() = user_id)'));
   assert.ok(posts.includes('split_part(media_path, \'/\', 1) = user_id::text'));
   assert.ok(posts.includes('(storage.foldername(name))[1] = auth.uid()::text'));
-  const postPolicies = posts.match(/create policy[\\s\\S]*?;/gi) || [];
-  assert.ok(!postPolicies.some((policy) => /on public\\.rs_scrollchat_posts/i.test(policy) && /for update/i.test(policy)));
-  assert.ok(!/grant\\s+[^;]*\\bupdate\\b[^;]*on\\s+(?:table\\s+)?public\\.rs_scrollchat_posts/i.test(posts));
+  const postPolicies = posts.split(';').filter((statement) => statement.toLowerCase().includes('create policy') && statement.includes('public.rs_scrollchat_posts'));
+  assert.ok(!postPolicies.some((policy) => policy.toLowerCase().includes('for update')));
+  const postGrants = posts.split(';').filter((statement) => statement.toLowerCase().includes('grant') && statement.includes('public.rs_scrollchat_posts'));
+  assert.ok(!postGrants.some((grant) => grant.toLowerCase().includes('update')));
 
   assert.ok(stories.includes('with check (auth.uid() = user_id)'));
   assert.ok(stories.includes('using (auth.uid() = user_id)'));
@@ -122,9 +123,10 @@ test('ScrollChat database writes are owner-bound and cannot be reassigned by cli
   assert.ok(stories.includes("(storage.foldername(name))[2] = 'stories'"));
   assert.ok(stories.includes("bucket_id = 'scrollchat-stories'"));
   assert.ok(stories.includes('s.expires_at > now()'));
-  const storyPolicies = stories.match(/create policy[\\s\\S]*?;/gi) || [];
-  assert.ok(!storyPolicies.some((policy) => /on public\\.rs_scrollchat_stories/i.test(policy) && /for update/i.test(policy)));
-  assert.ok(!/grant\\s+[^;]*\\bupdate\\b[^;]*on\\s+(?:table\\s+)?public\\.rs_scrollchat_stories/i.test(stories));
+  const storyPolicies = stories.split(';').filter((statement) => statement.toLowerCase().includes('create policy') && statement.includes('public.rs_scrollchat_stories'));
+  assert.ok(!storyPolicies.some((policy) => policy.toLowerCase().includes('for update')));
+  const storyGrants = stories.split(';').filter((statement) => statement.toLowerCase().includes('grant') && statement.includes('public.rs_scrollchat_stories'));
+  assert.ok(!storyGrants.some((grant) => grant.toLowerCase().includes('update')));
 
   for (const [table, owner] of [
     ['profiles', 'user_id'],
@@ -136,8 +138,8 @@ test('ScrollChat database writes are owner-bound and cannot be reassigned by cli
   }
   assert.ok(community.includes('auth.uid() = user_id);'));
   assert.ok(community.includes('using (auth.uid() = user_id)'));
-  const communityPolicies = community.match(/create policy[\\s\\S]*?;/gi) || [];
-  assert.ok(!communityPolicies.some((policy) => /on public\\.rs_scrollchat_(follows|likes|comments)/i.test(policy) && /for update/i.test(policy)));
+  const communityPolicies = community.split(';').filter((statement) => statement.toLowerCase().includes('create policy') && /public\.rs_scrollchat_(follows|likes|comments)/i.test(statement));
+  assert.ok(!communityPolicies.some((policy) => policy.toLowerCase().includes('for update')));
 });
 
 test('ScrollChat UI exposes profile editing, follow, likes and comments', () => {
