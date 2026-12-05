@@ -181,10 +181,19 @@ export default function ScrollChat() {
       bio: profile.bio.trim(),
       updated_at: new Date().toISOString()
     };
-    const { error } = await supabase.from('rs_scrollchat_profiles').upsert(payload, { onConflict: 'user_id' });
-    setSavingProfile(false);
-    setMessage(error ? (error.message || 'Salvataggio profilo non riuscito.') : 'Profilo ScrollChat salvato.');
-    if (!error) setProfiles((prev) => ({ ...prev, [currentUser.id]: payload }));
+    try {
+      const { error } = await supabase.from('rs_scrollchat_profiles').upsert(payload, { onConflict: 'user_id' });
+      if (error) {
+        setMessage(error.message || 'Salvataggio profilo non riuscito.');
+        return;
+      }
+      setProfiles((prev) => ({ ...prev, [currentUser.id]: payload }));
+      setMessage('Profilo ScrollChat salvato.');
+    } catch (error) {
+      setMessage(error?.message || 'Connessione non disponibile: profilo non salvato. Riprova.');
+    } finally {
+      setSavingProfile(false);
+    }
   }
 
   async function toggleFollow(userId) {
