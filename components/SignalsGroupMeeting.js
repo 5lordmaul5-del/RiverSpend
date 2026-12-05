@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { createRiverLiveClient } from '../infra/river-live/src/browser-sdk.mjs';
 import { hasFailedMediaTransport, areMediaTransportsConnected } from '../infra/river-live/src/connection-state.mjs';
+import { recoverRiverLiveSession } from '../infra/river-live/src/reconnect-session.mjs';
 
 const SDK_URL = 'https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js';
 
@@ -214,32 +215,34 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     riverLiveReconnectAttemptsRef.current += 1;
     const attempt = riverLiveReconnectAttemptsRef.current;
     try {
-      // Refresh the Supabase session before reconnecting so an expired access
-      // token does not make every media retry fail with the same 401.
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-      const refreshedAccessToken = sessionData?.session?.access_token;
-      if (!refreshedAccessToken) throw new Error('Sessione scaduta: accedi di nuovo a SpaceSignals.');
-      accessToken = refreshedAccessToken;
-      riverLiveAccessTokenRef.current = refreshedAccessToken;
-      if (!mountedRef.current || persistedRoomRef.current !== roomId) return;
-      riverLiveConnectionUnsubscribeRef.current?.();
-      riverLiveConnectionUnsubscribeRef.current = null;
-      const previous = riverLiveRef.current;
-      riverLiveRef.current = null;
-      if (previous) { try { await previous.close(); } catch {} }
+      // Keep the durable room and local capture alive while rebuilding only
+      // the media client. The helper guards every async boundary against leave
+      // or unmount, including a client that resolves after the user has exited.
       for (const [producerId, entry] of riverLiveRemoteElementsRef.current) {
         try { entry.element.pause(); entry.element.srcObject = null; entry.element.remove(); } catch {}
         riverLiveRemoteElementsRef.current.delete(producerId);
       }
       riverLiveConsumedRef.current.clear();
-      if (!mountedRef.current || persistedRoomRef.current !== roomId) return;
-      const client = await createRiverLiveClient({ signalingUrl, accessToken, roomId });
-      riverLiveRef.current = client;
-      await client.connect();
-      for (const track of stream.getTracks()) {
-        if (track.readyState === 'live') await client.publishLocalTrack(track);
-      }
+      const recovery = await recoverRiverLiveSession({
+        roomId,
+        getCurrentRoomId: () => persistedRoomRef.current,
+        isMounted: () => mountedRef.current,
+        getSession: () => supabase.auth.getSession(),
+        getPreviousClient: () => riverLiveRef.current,
+        setActiveClient: (client) => { riverLiveRef.current = client; },
+        unsubscribe: () => {
+          riverLiveConnectionUnsubscribeRef.current?.();
+          riverLiveConnectionUnsubscribeRef.current = null;
+        },
+        createClient: (config) => createRiverLiveClient(config),
+        signalingUrl,
+        tracks: stream.getTracks(),
+        attachRemote: () => riverLiveAttachRemoteRef.current?.()
+      });
+      if (recovery.stale) return;
+      accessToken = recovery.accessToken;
+      riverLiveAccessTokenRef.current = accessToken;
+      const client = recovery.client;
       riverLiveConnectionUnsubscribeRef.current = client.onConnectionStateChange((event) => {
         if (!mountedRef.current || riverLiveRef.current !== client) return;
         const states = client.getConnectionStates();
