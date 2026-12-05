@@ -167,3 +167,12 @@ test('ScrollChat Stories display the publishing profile name and handle', () => 
   assert.ok(page.includes("profiles[story.user_id]?.display_name || 'Membro ScrollChat'"));
   assert.ok(page.includes("profiles[story.user_id]?.handle ? '@' + profiles[story.user_id].handle"));
 });
+
+test('ScrollChat lets only the story owner delete their Story media and record', () => {
+  assert.ok(page.includes('async function deleteStory(story)'));
+  assert.ok(page.includes('story.user_id !== currentUser.id'));
+  assert.ok(page.includes(".from('scrollchat-stories').remove([story.media_path])"));
+  assert.ok(page.includes(".delete().eq('id', story.id).eq('user_id', currentUser.id)"));
+  assert.ok(page.includes("currentUser?.id === story.user_id && <button"));
+  assert.ok(page.includes('Elimina la tua Storia'));
+});
