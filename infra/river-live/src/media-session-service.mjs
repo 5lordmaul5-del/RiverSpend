@@ -31,6 +31,12 @@ export function createMediaSessionService({ rooms, mediaEngine, listenIps }) {
   }
 
   return Object.freeze({
+    async getRtpCapabilities(user, roomId) {
+      const access = await authorize(user, roomId);
+      if (!access.ok) return access;
+      return { ok: true, rtpCapabilities: mediaEngine.rtpCapabilities };
+    },
+
     async createTransport(user, roomId, { direction = 'send' } = {}) {
       const access = await authorize(user, roomId);
       if (!access.ok) return access;
