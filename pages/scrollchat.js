@@ -53,6 +53,7 @@ export default function ScrollChat() {
   const [sponsDraftReady, setSponsDraftReady] = useState(false);
   const selectedSponsPost = posts.find((post) => post.id === sponsPostId && post.user_id === currentUser?.id);
   const fileRef = useRef(null);
+  const authUserIdRef = useRef(null);
 
   const loadFeed = useCallback(async () => {
     setLoading(true);
@@ -155,16 +156,38 @@ export default function ScrollChat() {
     setStories(signedStories.filter(Boolean));
   }, []);
 
+  function clearAccountScopedState() {
+    setProfile({ handle: '', display_name: '', bio: '' });
+    setFollowedIds([]);
+    setLikedIds([]);
+    setCommentDrafts({});
+    setShowSponsPanel(false);
+    setSponsPostId('');
+    setSponsDraftReady(false);
+    setPreview('');
+    setSelectedFile(null);
+    setCaption('');
+    if (fileRef.current) fileRef.current.value = '';
+  }
+
   useEffect(() => {
     let alive = true;
     // Keep ScrollChat aligned with the shared SpaceSignals session even when
     // the feed API is unavailable. A newer auth event always wins over the
     // initial getSession() response.
     let authEventReceived = false;
+    const syncUser = (nextUser) => {
+      const nextUserId = nextUser?.id || null;
+      if (authUserIdRef.current !== nextUserId) {
+        authUserIdRef.current = nextUserId;
+        clearAccountScopedState();
+      }
+      setCurrentUser(nextUser);
+    };
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!alive) return;
       authEventReceived = true;
-      setCurrentUser(session?.user || null);
+      syncUser(session?.user || null);
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
         Promise.resolve().then(() => { if (alive) loadFeed(); });
       }
@@ -172,7 +195,7 @@ export default function ScrollChat() {
     supabase.auth.getSession().then(({ data, error }) => {
       if (!alive || authEventReceived) return;
       if (error) setMessage('Ripristino sessione non riuscito: ' + error.message);
-      setCurrentUser(data?.session?.user || null);
+      syncUser(data?.session?.user || null);
     }).catch((error) => {
       if (!alive || authEventReceived) return;
       setMessage('Non riesco a ripristinare la sessione: ' + (error?.message || 'errore sconosciuto'));
