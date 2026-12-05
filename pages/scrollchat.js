@@ -39,6 +39,7 @@ export default function ScrollChat() {
   const [sponsPostId, setSponsPostId] = useState('');
   const [sponsBudget, setSponsBudget] = useState('5');
   const [sponsDays, setSponsDays] = useState('3');
+  const [sponsAudience, setSponsAudience] = useState('automatico');
   const [sponsDraftReady, setSponsDraftReady] = useState(false);
   const fileRef = useRef(null);
 
@@ -416,8 +417,20 @@ export default function ScrollChat() {
                     </select>
                   </label>
                 </div>
+                <label className="block text-xs font-semibold text-slate-300">Pubblico
+                  <select value={sponsAudience} onChange={(event) => { setSponsAudience(event.target.value); setSponsDraftReady(false); }} className="mt-1 w-full rounded-xl border border-white/15 bg-slate-900 p-3 text-sm text-white">
+                    <option value="automatico">Consigliato da River AI (automatico)</option>
+                    <option value="moda">Moda e lifestyle</option>
+                    <option value="tecnologia">Tecnologia e innovazione</option>
+                    <option value="gaming">Gaming e intrattenimento</option>
+                    <option value="sport">Sport e benessere</option>
+                    <option value="arte">Arte e creatività</option>
+                    <option value="food">Cucina e food</option>
+                    <option value="viaggi">Viaggi e tempo libero</option>
+                  </select>
+                </label>
                 <button type="button" disabled={!sponsPostId} onClick={() => setSponsDraftReady(true)} className="w-full rounded-full bg-amber-400 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-40">Prepara bozza RS Spons</button>
-                {sponsDraftReady && <p role="status" className="rounded-xl border border-amber-300/20 bg-amber-400/10 p-3 text-sm text-amber-100">Bozza pronta: {Number(sponsBudget).toFixed(2).replace('.', ',')} € per {sponsDays} {sponsDays === '1' ? 'giorno' : 'giorni'}. Non è stato effettuato alcun pagamento e la campagna non è stata pubblicata.</p>}
+                {sponsDraftReady && <p role="status" className="rounded-xl border border-amber-300/20 bg-amber-400/10 p-3 text-sm text-amber-100">Bozza pronta: {Number(sponsBudget).toFixed(2).replace('.', ',')} € per {sponsDays} {sponsDays === '1' ? 'giorno' : 'giorni'}, pubblico {sponsAudience === 'automatico' ? 'consigliato da River AI' : sponsAudience}. Non è stato effettuato alcun pagamento e la campagna non è stata pubblicata.</p>}
               </div>
               <p className="mt-3 rounded-lg bg-white/5 p-3 text-xs text-slate-300">Anteprima non vincolante. Pagamenti, campagne e distribuzione pubblicitaria non sono ancora attivi. Nessun addebito viene effettuato.</p>
             </div>}
