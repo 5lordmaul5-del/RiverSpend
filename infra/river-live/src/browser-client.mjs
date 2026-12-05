@@ -35,7 +35,7 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
     connectionStates.set(direction, state);
     const event = Object.freeze({ direction, transportId: transport.id, state });
     for (const listener of connectionListeners) {
-      try { listener(event); } catch (error) { queueMicrotask(() => { throw error; }); }
+      try { listener(event); } catch {}
     }
   }
 
