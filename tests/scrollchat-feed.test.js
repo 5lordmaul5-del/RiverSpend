@@ -415,3 +415,15 @@ test('ScrollChat LiveKit issues authenticated host/viewer tokens and keeps secre
   assert.ok(page.includes('<ScrollChatLiveStudio'));
   assert.ok(page.includes("room.status === 'live'"));
 });
+
+
+test('ScrollChat Live cleanup uses a persistent host-live ref and deduplicates disconnect', () => {
+  const studio = read('components/ScrollChatLiveStudio.js');
+  assert.ok(studio.includes('const hostLiveRef = useRef(false)'));
+  assert.ok(studio.includes('if (role === \'host\') hostLiveRef.current = true'));
+  assert.ok(studio.includes('if (hostLiveRef.current && role === \'host\')'));
+  assert.ok(studio.includes('hostLiveRef.current = false'));
+  assert.ok(studio.includes('disconnectInFlightRef.current'));
+  assert.ok(studio.includes('useEffect(() => () => { void disconnect(); }, [])'));
+  assert.ok(!studio.includes('if (connected && role === \'host\')'));
+});
