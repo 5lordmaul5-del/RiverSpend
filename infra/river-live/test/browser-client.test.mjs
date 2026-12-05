@@ -176,3 +176,43 @@ test('deduplicates concurrent remote subscriptions and closes consumers when pro
   assert.equal(client.getRemoteConsumers().length, 0);
   await client.close();
 });
+
+
+test('reports send and receive transport connection state changes and supports unsubscribe', async () => {
+  const transports = [];
+  class FakeTransport {
+    constructor(options) { this.id = options.id; this.handlers = {}; this.connectionState = 'new'; transports.push(this); }
+    on(name, handler) { this.handlers[name] = handler; }
+    emit(name, value) { this.handlers[name]?.(value); }
+    close() { this.closed = true; }
+  }
+  class FakeDevice {
+    async load() { this.rtpCapabilities = { codecs: ['opus'] }; }
+    canProduce() { return true; }
+    createSendTransport(options) { return new FakeTransport(options); }
+    createRecvTransport(options) { return new FakeTransport(options); }
+  }
+  const client = createRiverLiveBrowserClient({
+    Device: FakeDevice, signalingUrl: 'https://media.example.test', accessToken: 'token',
+    roomId, fetchImpl: async (url, options) => ({
+      ok: true,
+      json: async () => url.endsWith('/router.capabilities')
+        ? { rtpCapabilities: { codecs: ['opus'] } }
+        : { transport: { id: 'transport-' + JSON.parse(options.body).direction } }
+    })
+  });
+  const events = [];
+  const unsubscribe = client.onConnectionStateChange((event) => events.push(event));
+  await client.connect();
+  transports[0].emit('connectionstatechange', 'connected');
+  transports[1].emit('connectionstatechange', 'disconnected');
+  assert.deepEqual(events.map(({ direction, state }) => ({ direction, state })), [
+    { direction: 'send', state: 'connected' },
+    { direction: 'recv', state: 'disconnected' }
+  ]);
+  assert.deepEqual(client.getConnectionStates(), { send: 'connected', recv: 'disconnected' });
+  unsubscribe();
+  transports[0].emit('connectionstatechange', 'failed');
+  assert.equal(events.length, 2);
+  await client.close();
+});
