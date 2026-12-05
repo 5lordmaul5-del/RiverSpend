@@ -141,3 +141,6 @@ and has not been applied to Supabase.
 - Stale participant rows are marked as left. The room is closed only when no active participants remain; an owner going offline does not close a room while another participant is still present.
 - If the owner returns while the room remains active, the existing owner role is preserved by the join RPC. If every participant has been stale beyond the grace period, the room is closed and a fresh meeting is created on the next start.
 - Cleanup is demand-driven on authenticated room lookup, not a background cron. This SQL remains review-only and must be copied into a reviewed local migration and tested before any live database application.
+
+
+Presence cleanup and heartbeat renewal both lock the parent room row before changing participant presence. This gives lookup cleanup, heartbeat, join and leave a consistent room-first lock order, preventing a concurrent valid heartbeat from being expired by the same cleanup pass.
