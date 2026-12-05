@@ -54,3 +54,14 @@ the process restarts and are not shared across instances. It is a tested domain
 prototype, not a production room service. Next: connect the principal to the
 existing RiverSpend identity and active group-membership checks, add durable
 storage and multi-instance coordination, then wire authenticated signaling.
+
+
+## SpaceSignals identity adapter
+
+`src/space-signals-auth.mjs` resolves a trusted Supabase-authenticated user
+into a RiverLive principal only after checking that the conversation is a group
+and that the user has an active membership (`left_at IS NULL`). The caller must
+supply the user returned by the existing server-side `getSignalsUser` helper;
+request-body identity and role fields are never trusted. Database errors fail
+closed. This adapter is not yet wired to a public RiverLive HTTP/WebSocket
+endpoint, and no endpoint is exposed by this milestone.
