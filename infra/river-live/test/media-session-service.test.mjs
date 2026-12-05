@@ -111,3 +111,17 @@ test('participant cleanup closes scoped producers, consumers and transports', as
   assert.deepEqual(await service.closeParticipant(bob, 'room-1'), { ok: true, closed: false });
   assert.equal(consumer.consumer.id, 'consumer-' + receive.transport.id);
 });
+
+
+test('lists only remote producers from the authorized room', async () => {
+  const { service } = fixture();
+  const alice = { id: 'alice' }, bob = { id: 'bob' };
+  const sendA = await service.createTransport(alice, 'room-1', { direction: 'send' });
+  const own = await service.produce(alice, 'room-1', { transportId: sendA.transport.id, kind: 'audio', rtpParameters: {} });
+  const sendB = await service.createTransport(bob, 'room-2', { direction: 'send' });
+  await service.produce(bob, 'room-2', { transportId: sendB.transport.id, kind: 'video', rtpParameters: {} });
+  const list = await service.listProducers(bob, 'room-1');
+  assert.equal(list.ok, true);
+  assert.deepEqual(list.producers, [{ producerId: own.producerId, kind: 'audio', userId: 'alice' }]);
+  assert.deepEqual(await service.listProducers(null, 'room-1'), { ok: false, error: 'unauthenticated' });
+});
