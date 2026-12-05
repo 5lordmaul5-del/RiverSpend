@@ -65,7 +65,7 @@ drop policy if exists "ScrollChat users upload story media to own folder" on sto
 drop policy if exists "ScrollChat users delete own story media" on storage.objects;
 drop policy if exists "ScrollChat stories are readable by authenticated users" on storage.objects;
 create policy "ScrollChat stories are readable by authenticated users"
-  on storage.objects for select to authenticated
+  on storage.objects for select to anon, authenticated
   using (
     bucket_id = 'scrollchat-stories'
     and exists (
