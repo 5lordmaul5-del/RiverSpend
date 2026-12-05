@@ -63,3 +63,37 @@ test('browser client rejects invalid signaling configuration and closes local tr
   await client.close();
   assert.equal(closed.length, 2);
 });
+
+
+test('discovers and consumes a remote producer, then resumes its consumer', async () => {
+  const calls = [];
+  class FakeTransport {
+    constructor(options) { this.id = options.id; this.handlers = {}; }
+    on(name, handler) { this.handlers[name] = handler; }
+    async consume(options) { calls.push(['consume-local', options]); return { id: options.id, track: { kind: options.kind }, close() {} }; }
+    close() {}
+  }
+  class FakeDevice {
+    async load() { this.rtpCapabilities = { codecs: ['opus'] }; }
+    canProduce() { return true; }
+    createSendTransport(options) { return new FakeTransport(options); }
+    createRecvTransport(options) { return new FakeTransport(options); }
+  }
+  const fetchImpl = async (url, options) => {
+    const action = url.split('/').pop();
+    calls.push([action, options?.body]);
+    const body = action === 'router.capabilities' ? { rtpCapabilities: { codecs: [{ mimeType: 'audio/opus' }] } }
+      : action === 'transport.create' ? { transport: { id: 'recv-transport' } }
+      : action === 'producers.list' ? { producers: [{ producerId: 'remote-1', kind: 'audio', userId: 'alice' }] }
+      : action === 'track.consume' ? { consumer: { id: 'consumer-1', producerId: 'remote-1', kind: 'audio', rtpParameters: {} } }
+      : {};
+    return { ok: true, json: async () => body };
+  };
+  const client = createRiverLiveBrowserClient({ Device: FakeDevice, signalingUrl: 'https://media.example.test', accessToken: 'token', roomId, fetchImpl });
+  await client.connect();
+  const producers = await client.listRemoteProducers();
+  assert.equal(producers[0].producerId, 'remote-1');
+  const consumer = await client.consumeRemoteProducer('remote-1');
+  assert.equal(consumer.id, 'consumer-1');
+  assert.deepEqual(calls.map(([action]) => action), ['router.capabilities', 'transport.create', 'transport.create', 'producers.list', 'track.consume', 'track.resume']);
+});
