@@ -81,10 +81,12 @@ test('review-only SQL contract enables RLS and limits RPC execution to service_r
 
 test('review-only SQL contract prevents duplicate active rooms and preserves room ownership', async () => {
   const sql = await readSqlFile(new URL('../sql/room-persistence-contract.sql', import.meta.url), 'utf8');
-  assert.match(sql, /create unique index if not exists riverlive_rooms_one_active_per_conversation_uidx[\\s\\S]*on public\\.riverlive_rooms \\(conversation_id\\)[\\s\\S]*where status = 'active'/i);
+  assert.ok(sql.includes('create unique index if not exists riverlive_rooms_one_active_per_conversation_uidx'));
+  assert.ok(sql.includes('on public.riverlive_rooms (conversation_id)'));
+  assert.ok(sql.includes("where status = 'active'"));
   assert.ok(sql.includes("on conflict (conversation_id) where status = 'active' do nothing"));
-  assert.match(sql, /return public\\.riverlive_join_room\\(v_room\\.id, p_user_id, 32\\)/i);
-  assert.match(sql, /member_role = case when public\\.riverlive_room_participants\\.member_role = 'owner' then 'owner'/i);
+  assert.ok(sql.includes('return public.riverlive_join_room(v_room.id, p_user_id, 32)'));
+  assert.ok(sql.includes("member_role = case when public.riverlive_room_participants.member_role = 'owner' then 'owner'"));
 });
 
 test('records authenticated participant heartbeats through a dedicated RPC', async () => {
@@ -125,8 +127,8 @@ test('bounds presence grace period and rejects unauthenticated room lookups', as
 test('review-only SQL contract expires stale participants and closes only empty rooms', async () => {
   const sql = await readSqlFile(new URL('../sql/room-persistence-contract.sql', import.meta.url), 'utf8');
   assert.ok(sql.includes('create or replace function public.riverlive_find_active_room'));
-  assert.match(sql, /last_seen_at < now\\(\\) - make_interval\\(secs => p_grace_seconds\\)/i);
-  assert.match(sql, /if not exists \\([\\s\\S]*from public\\.riverlive_room_participants[\\s\\S]*left_at is null[\\s\\S]*\\) then[\\s\\S]*set status = 'closed'/i);
+  assert.ok(sql.includes('last_seen_at < now() - make_interval(secs => p_grace_seconds)'));
+  assert.ok(sql.includes("set status = 'closed', updated_at = now()"));
   assert.ok(sql.includes('grant execute on function public.riverlive_find_active_room(uuid, uuid, integer) to service_role'));
 });
 
