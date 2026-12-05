@@ -25,6 +25,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   const riverLiveStreamRef = useRef(null);
   const riverLivePollRef = useRef(null);
   const riverLiveConsumedRef = useRef(new Set());
+  const riverLiveRemoteElementsRef = useRef(new Map());
   const persistedRoomRef = useRef(null);
   const mediaRef = useRef(null);
   const localTracksRef = useRef([]);
@@ -132,6 +133,12 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
       riverLiveRef.current = null;
       try { await client.close(); } catch {}
     }
+    for (const [producerId, entry] of riverLiveRemoteElementsRef.current) {
+      try { entry.element.pause(); entry.element.srcObject = null; entry.element.remove(); } catch {}
+      try { entry.consumer.track?.stop?.(); } catch {}
+      try { riverLiveRef.current?.closeRemoteProducer?.(producerId); } catch {}
+    }
+    riverLiveRemoteElementsRef.current.clear();
     riverLiveConsumedRef.current.clear();
     setRiverLiveActive(false);
     localTracksRef.current.forEach((track) => {
@@ -225,6 +232,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
         if (!localTracks.length) throw new Error('Non riesco ad accedere né al microfono né alla videocamera. Controlla i permessi del dispositivo.');
         const stream = new MediaStream(localTracks);
         riverLiveStreamRef.current = stream;
+        localTracksRef.current = stream.getTracks();
         const localVideo = document.createElement('video');
         localVideo.autoplay = true;
         localVideo.muted = true;
@@ -243,6 +251,14 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
           try {
           const producers = await client.listRemoteProducers();
           const nextParticipants = new Map();
+          const activeProducerIds = new Set(producers.map((producer) => producer.producerId));
+          for (const [staleProducerId, staleEntry] of riverLiveRemoteElementsRef.current) {
+            if (activeProducerIds.has(staleProducerId)) continue;
+            try { staleEntry.element.pause(); staleEntry.element.srcObject = null; staleEntry.element.remove(); } catch {}
+            client.closeRemoteProducer(staleProducerId);
+            riverLiveRemoteElementsRef.current.delete(staleProducerId);
+            riverLiveConsumedRef.current.delete(staleProducerId);
+          }
           for (const producer of producers) {
             nextParticipants.set(producer.userId, { id: producer.userId, name: 'Partecipante ' + producer.userId.slice(0, 6) });
             if (riverLiveConsumedRef.current.has(producer.producerId)) continue;
@@ -255,7 +271,10 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
             element.dataset.participant = producer.userId;
             element.srcObject = new MediaStream([consumer.track]);
             mediaRef.current?.appendChild(element);
-            void element.play().catch(() => {});
+            riverLiveRemoteElementsRef.current.set(producer.producerId, { element, consumer });
+            void element.play().catch(() => {
+              if (mountedRef.current) setMediaNotice('Tocca lo schermo o abilita l’audio per consentire la riproduzione del partecipante.');
+            });
           }
           setParticipants([{ id: 'local-riverlive', name: 'Tu' }, ...nextParticipants.values()]);
           } finally { pollingRemote = false; }
