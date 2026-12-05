@@ -205,7 +205,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   async function recoverRiverLiveConnection() {
     if (riverLiveReconnectInProgressRef.current || !mountedRef.current) return;
     const roomId = persistedRoomRef.current;
-    const accessToken = riverLiveAccessTokenRef.current;
+    let accessToken = riverLiveAccessTokenRef.current;
     const stream = riverLiveStreamRef.current;
     const signalingUrl = process.env.NEXT_PUBLIC_RIVERLIVE_SIGNALING_URL;
     if (!roomId || !accessToken || !stream || !signalingUrl) return;
@@ -213,6 +213,15 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     riverLiveReconnectAttemptsRef.current += 1;
     const attempt = riverLiveReconnectAttemptsRef.current;
     try {
+      // Refresh the Supabase session before reconnecting so an expired access
+      // token does not make every media retry fail with the same 401.
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const refreshedAccessToken = sessionData?.session?.access_token;
+      if (!refreshedAccessToken) throw new Error('Sessione scaduta: accedi di nuovo a SpaceSignals.');
+      accessToken = refreshedAccessToken;
+      riverLiveAccessTokenRef.current = refreshedAccessToken;
+      if (!mountedRef.current || persistedRoomRef.current !== roomId) return;
       riverLiveConnectionUnsubscribeRef.current?.();
       riverLiveConnectionUnsubscribeRef.current = null;
       const previous = riverLiveRef.current;
@@ -253,8 +262,14 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
           });
         }, 2000);
       }
-      setConnected(true);
-      setMediaNotice('Audio e video ricollegati. Partecipazione alla stanza mantenuta.');
+      const finalStates = client.getConnectionStates();
+      if (finalStates.send === 'connected' && finalStates.recv === 'connected') {
+        riverLiveReconnectAttemptsRef.current = 0;
+        setConnected(true);
+        setMediaNotice('Audio e video ricollegati. Partecipazione alla stanza mantenuta.');
+      } else {
+        setMediaNotice('Segnalazione RiverLive riaperta; attendo la conferma dei trasporti audio e video…');
+      }
     } catch (reconnectError) {
       if (mountedRef.current) {
         setMediaNotice('Tentativo ' + attempt + ' non riuscito: ' + (reconnectError?.message || 'rete non disponibile') + '.');
