@@ -100,10 +100,18 @@ export default function ScrollChat() {
         : 'Non riesco a caricare le Storie.');
       return;
     }
-    setStories((data || []).map((story) => ({
-      ...story,
-      mediaUrl: supabase.storage.from('scrollchat-media').getPublicUrl(story.media_path).data.publicUrl
-    })));
+    const storyRows = data || [];
+    const signedStories = await Promise.all(storyRows.map(async (story) => {
+      const { data: signed, error: signedError } = await supabase.storage
+        .from('scrollchat-stories')
+        .createSignedUrl(story.media_path, 10 * 60);
+      if (signedError) {
+        console.warn('ScrollChat story URL unavailable:', signedError.message);
+        return null;
+      }
+      return { ...story, mediaUrl: signed.signedUrl };
+    }));
+    setStories(signedStories.filter(Boolean));
   }, []);
 
   useEffect(() => { loadFeed(); }, [loadFeed]);
@@ -197,7 +205,7 @@ export default function ScrollChat() {
       }
       const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
       const path = user.id + '/stories/' + crypto.randomUUID() + '.' + extension;
-      const { error: uploadError } = await supabase.storage.from('scrollchat-media')
+      const { error: uploadError } = await supabase.storage.from('scrollchat-stories')
         .upload(path, selectedFile, { contentType: selectedFile.type, upsert: false });
       if (uploadError) throw uploadError;
       const { error: insertError } = await supabase.from('rs_scrollchat_stories').insert({
@@ -207,7 +215,7 @@ export default function ScrollChat() {
         caption: caption.trim()
       });
       if (insertError) {
-        await supabase.storage.from('scrollchat-media').remove([path]);
+        await supabase.storage.from('scrollchat-stories').remove([path]);
         throw insertError;
       }
       setPreview('');
