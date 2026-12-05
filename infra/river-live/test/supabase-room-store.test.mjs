@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createSupabaseRoomStore } from '../src/supabase-room-store.mjs';
+
+function mockAdmin({ data = null, error = null } = {}) {
+  const calls = [];
+  return {
+    calls,
+    async rpc(name, args) {
+      calls.push({ name, args });
+      return { data, error };
+    }
+  };
+}
+
+const owner = { authenticated: true, userId: 'user-1', role: 'owner' };
+
+test('persists room creation through the server-side RPC contract', async () => {
+  const admin = mockAdmin({ data: {
+    roomId: 'room-1', conversationId: 'group-1', status: 'active',
+    participants: [{ userId: 'user-1', role: 'owner', muted: false }]
+  } });
+  const store = createSupabaseRoomStore({ admin });
+  const result = await store.create(owner, { conversationId: 'group-1' });
+  assert.equal(result.ok, true);
+  assert.equal(result.room.roomId, 'room-1');
+  assert.equal(admin.calls[0].name, 'riverlive_create_room');
+  assert.equal(admin.calls[0].args.p_user_id, 'user-1');
+});
+
+test('rejects unauthenticated operations before calling Supabase', async () => {
+  const admin = mockAdmin();
+  const store = createSupabaseRoomStore({ admin });
+  assert.equal((await store.create(null, { conversationId: 'group-1' })).error, 'unauthenticated');
+  assert.equal(admin.calls.length, 0);
+});
+
+test('maps database errors to stable non-sensitive error codes', async () => {
+  const admin = mockAdmin({ error: { message: 'not_active_group_member: denied' } });
+  const store = createSupabaseRoomStore({ admin });
+  assert.equal((await store.join(owner, 'room-1')).error, 'not_active_group_member');
+
+  const broken = createSupabaseRoomStore({ admin: mockAdmin({ error: { message: 'database connection failed' } }) });
+  assert.equal((await broken.join(owner, 'room-1')).error, 'persistence_unavailable');
+});
+
+test('uses bounded participant capacity for atomic join RPC', async () => {
+  const admin = mockAdmin({ data: { roomId: 'room-1', participants: [] } });
+  const store = createSupabaseRoomStore({ admin, maxParticipants: 12 });
+  await store.join(owner, 'room-1');
+  assert.equal(admin.calls[0].args.p_max_participants, 12);
+});
+
+test('rejects unsafe capacity configuration', () => {
+  assert.throws(() => createSupabaseRoomStore({ admin: mockAdmin(), maxParticipants: 1 }), /invalid_max_participants/);
+});
+
+test('maps leave and moderation to dedicated RPC operations', async () => {
+  const admin = mockAdmin({ data: { closed: false, room: { roomId: 'room-1', participants: [] } } });
+  const store = createSupabaseRoomStore({ admin });
+  assert.equal((await store.leave(owner, 'room-1')).ok, true);
+  assert.equal(admin.calls[0].name, 'riverlive_leave_room');
+
+  const admin2 = mockAdmin({ data: { roomId: 'room-1', participants: [] } });
+  const store2 = createSupabaseRoomStore({ admin: admin2 });
+  assert.equal((await store2.setMuted(owner, 'room-1', 'user-2', true)).ok, true);
+  assert.equal(admin2.calls[0].name, 'riverlive_set_muted');
+});
