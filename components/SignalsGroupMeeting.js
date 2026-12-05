@@ -272,6 +272,14 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
             element.srcObject = new MediaStream([consumer.track]);
             mediaRef.current?.appendChild(element);
             riverLiveRemoteElementsRef.current.set(producer.producerId, { element, consumer });
+            const removeRemoteTrack = () => {
+              try { element.pause(); element.srcObject = null; element.remove(); } catch {}
+              riverLiveRemoteElementsRef.current.delete(producer.producerId);
+              riverLiveConsumedRef.current.delete(producer.producerId);
+            };
+            consumer.on?.('producerclose', removeRemoteTrack);
+            consumer.on?.('transportclose', removeRemoteTrack);
+            consumer.on?.('trackended', removeRemoteTrack);
             void element.play().catch(() => {
               if (mountedRef.current) setMediaNotice('Tocca lo schermo o abilita l’audio per consentire la riproduzione del partecipante.');
             });
