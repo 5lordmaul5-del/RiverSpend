@@ -43,7 +43,7 @@ export function createMediaSessionService({ rooms, mediaEngine, listenIps }) {
         appData: { roomId, userId: user.id, direction }
       });
       const key = sessionKey(roomId, user.id);
-      const session = ownedSession(roomId, user.id) || { send: new Map(), recv: new Map(), producers: new Set() };
+      const session = ownedSession(roomId, user.id) || { send: new Map(), recv: new Map(), producers: new Set(), consumers: new Map() };
       session[direction].set(transport.id, transport);
       sessions.set(key, session);
       return {
@@ -114,7 +114,7 @@ export function createMediaSessionService({ rooms, mediaEngine, listenIps }) {
       const session = ownedSession(roomId, user.id);
       const transport = session?.recv.get(transportId);
       if (!transport) return fail('recv_transport_not_found');
-      const consumer = transport.consumers?.get?.(consumerId);
+      const consumer = session.consumers.get(consumerId);
       if (!consumer || consumer.closed) return fail('consumer_not_found');
       await consumer.resume();
       return { ok: true, resumed: true };
@@ -126,7 +126,7 @@ export function createMediaSessionService({ rooms, mediaEngine, listenIps }) {
       const key = sessionKey(roomId, user.id);
       const session = sessions.get(key);
       if (!session) return { ok: true, closed: false };
-      for (const producerId of session.producers) producers.delete(producerId);
+      for (const producerId of session.producers) producers.delete(producerId);\n      for (const consumer of session.consumers.values()) consumer.close();
       for (const transport of [...session.send.values(), ...session.recv.values()]) {
         mediaEngine.closeTransport(transport);
       }
