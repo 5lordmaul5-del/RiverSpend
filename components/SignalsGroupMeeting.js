@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { createRiverLiveClient } from '../infra/river-live/src/browser-sdk.mjs';
 import { hasFailedMediaTransport, areMediaTransportsConnected } from '../infra/river-live/src/connection-state.mjs';
 import { recoverRiverLiveSession } from '../infra/river-live/src/reconnect-session.mjs';
+import { createRiverLiveRetryController } from '../infra/river-live/src/reconnect-retry-controller.mjs';
 
 const SDK_URL = 'https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js';
 
@@ -30,6 +31,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   const riverLiveRemoteElementsRef = useRef(new Map());
   const riverLiveAttachRemoteRef = useRef(null);
   const riverLiveReconnectTimerRef = useRef(null);
+  const riverLiveRetryControllerRef = useRef(null);
   const riverLiveReconnectAttemptsRef = useRef(0);
   const riverLiveReconnectInProgressRef = useRef(false);
   const riverLiveConnectionUnsubscribeRef = useRef(null);
@@ -130,6 +132,8 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   }
   async function disposeMediaConnection() {
     await stopScreenShare();
+    riverLiveRetryControllerRef.current?.cancel();
+    riverLiveRetryControllerRef.current = null;
     if (riverLiveReconnectTimerRef.current) window.clearTimeout(riverLiveReconnectTimerRef.current);
     riverLiveReconnectTimerRef.current = null;
     riverLiveReconnectAttemptsRef.current = 0;
@@ -189,19 +193,25 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     setScreenNotice('');
   }
 
+  function getRiverLiveRetryController() {
+    if (!riverLiveRetryControllerRef.current) {
+      riverLiveRetryControllerRef.current = createRiverLiveRetryController({
+        isActive: () => mountedRef.current && Boolean(persistedRoomRef.current) && Boolean(riverLiveStreamRef.current),
+        runAttempt: () => recoverRiverLiveConnection(),
+        setTimer: (callback, delay) => window.setTimeout(callback, delay),
+        clearTimer: (timer) => window.clearTimeout(timer),
+        onAttemptStart: (attempt) => { riverLiveReconnectAttemptsRef.current = attempt; },
+        onScheduled: ({ delay, nextAttempt }) => setMediaNotice('Connessione instabile: tentativo ' + nextAttempt + ' tra ' + Math.round(delay / 1000) + ' secondi…'),
+        onExhausted: () => setMediaNotice('Connessione media non ripristinata dopo 3 tentativi. Resti nella stanza: puoi riprovare senza uscire.')
+      });
+    }
+    return riverLiveRetryControllerRef.current;
+  }
+
   function scheduleRiverLiveReconnect() {
     if (!mountedRef.current || !persistedRoomRef.current || !riverLiveStreamRef.current ||
-        riverLiveReconnectTimerRef.current || riverLiveReconnectInProgressRef.current) return;
-    if (riverLiveReconnectAttemptsRef.current >= 3) {
-      setMediaNotice('Connessione media non ripristinata dopo 3 tentativi. Resti nella stanza: puoi riprovare senza uscire.');
-      return;
-    }
-    const delay = Math.min(1000 * (2 ** riverLiveReconnectAttemptsRef.current), 4000);
-    riverLiveReconnectTimerRef.current = window.setTimeout(() => {
-      riverLiveReconnectTimerRef.current = null;
-      void recoverRiverLiveConnection();
-    }, delay);
-    setMediaNotice('Connessione instabile: nuovo tentativo automatico tra ' + Math.round(delay / 1000) + ' secondi…');
+        riverLiveReconnectInProgressRef.current) return;
+    getRiverLiveRetryController().schedule();
   }
 
   async function recoverRiverLiveConnection() {
@@ -239,7 +249,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
         tracks: stream.getTracks(),
         attachRemote: () => riverLiveAttachRemoteRef.current?.()
       });
-      if (recovery.stale) return;
+      if (recovery.stale) return true;
       accessToken = recovery.accessToken;
       riverLiveAccessTokenRef.current = accessToken;
       const client = recovery.client;
@@ -247,6 +257,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
         if (!mountedRef.current || riverLiveRef.current !== client) return;
         const states = client.getConnectionStates();
         if (areMediaTransportsConnected(states)) {
+          riverLiveRetryControllerRef.current?.reset();
           riverLiveReconnectAttemptsRef.current = 0;
           if (riverLiveReconnectTimerRef.current) window.clearTimeout(riverLiveReconnectTimerRef.current);
           riverLiveReconnectTimerRef.current = null;
@@ -268,17 +279,19 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
       }
       const finalStates = client.getConnectionStates();
       if (areMediaTransportsConnected(finalStates)) {
+        riverLiveRetryControllerRef.current?.reset();
         riverLiveReconnectAttemptsRef.current = 0;
         setConnected(true);
         setMediaNotice('Audio e video ricollegati. Partecipazione alla stanza mantenuta.');
       } else {
         setMediaNotice('Segnalazione RiverLive riaperta; attendo la conferma dei trasporti audio e video…');
       }
+      return !hasFailedMediaTransport(finalStates);
     } catch (reconnectError) {
       if (mountedRef.current) {
         setMediaNotice('Tentativo ' + attempt + ' non riuscito: ' + (reconnectError?.message || 'rete non disponibile') + '.');
-        window.setTimeout(() => scheduleRiverLiveReconnect(), 0);
       }
+      return false;
     } finally {
       riverLiveReconnectInProgressRef.current = false;
       // A transport may already be failed before its listener is attached.
@@ -288,7 +301,8 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
       const activeStates = activeClient?.getConnectionStates?.();
       if (mountedRef.current && persistedRoomRef.current === roomId &&
           riverLiveStreamRef.current && hasFailedMediaTransport(activeStates)) {
-        scheduleRiverLiveReconnect();
+        // The retry controller schedules the next attempt from the false
+        // result; events emitted during recovery are intentionally coalesced.
       }
     }
   }
@@ -608,7 +622,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     {error && <p role="alert" className="mt-2 rounded-xl bg-red-950 p-3 text-sm text-red-100">{error}</p>}
     <footer className="mt-3 flex flex-wrap justify-center gap-2 border-t border-white/10 pt-3">
       {!connected ? <button type="button" disabled={!sdkReady || joining} onClick={join} className="rounded-full bg-cyan-400 px-5 py-3 font-black text-slate-950 disabled:opacity-40">{joining ? 'Collegamento…' : sdkReady ? (persistedRoomRef.current ? 'Rientra nel meeting' : 'Entra nel meeting') : 'Caricamento motore…'}</button> : <>
-        {riverLiveActive && riverLiveReconnectAttemptsRef.current >= 3 && <button type="button" onClick={() => { riverLiveReconnectAttemptsRef.current = 0; scheduleRiverLiveReconnect(); }} className="rounded-full bg-amber-500 px-4 py-3 text-sm font-bold text-slate-950">↻ Riprova connessione</button>}
+        {riverLiveActive && riverLiveReconnectAttemptsRef.current >= 3 && <button type="button" onClick={() => { getRiverLiveRetryController().reset(); riverLiveReconnectAttemptsRef.current = 0; scheduleRiverLiveReconnect(); }} className="rounded-full bg-amber-500 px-4 py-3 text-sm font-bold text-slate-950">↻ Riprova connessione</button>}
         {localTracksRef.current.some((track) => track.kind === 'audio') && <button type="button" onClick={toggleMic} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{micOn ? '🎙️ Microfono' : '🔇 Microfono spento'}</button>}
         {localTracksRef.current.some((track) => track.kind === 'video') && <button type="button" onClick={toggleCamera} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{cameraOn ? '📷 Videocamera' : '🚫 Video spento'}</button>}
         <button type="button" onClick={toggleScreenShare} className="rounded-full bg-cyan-700 px-4 py-3 text-sm font-bold">{riverLiveActive ? '🖥️ Schermo non ancora disponibile' : screenSharing ? '🛑 Interrompi schermo' : '🖥️ Condividi schermo'}</button>
