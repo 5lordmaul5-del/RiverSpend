@@ -84,3 +84,17 @@ test('ScrollChat UI exposes profile editing, follow, likes and comments', () => 
   }
   assert.ok(page.includes('followedIds.includes(post.user_id)'));
 });
+
+
+test('Expired story cleanup is bounded, server-only and removes storage before rows', () => {
+  const cleanup = read('supabase/functions/scrollchat-story-cleanup/index.ts');
+  assert.ok(cleanup.includes('const BATCH_SIZE = 100'));
+  assert.ok(cleanup.includes('Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")'));
+  assert.ok(cleanup.includes('.lte("expires_at", now)'));
+  assert.ok(cleanup.includes('.limit(BATCH_SIZE)'));
+  assert.ok(cleanup.includes('admin.storage.from(BUCKET).remove(paths)'));
+  assert.ok(cleanup.indexOf('remove(paths)') < cleanup.indexOf('.from("rs_scrollchat_stories")\n    .delete'));
+  assert.ok(cleanup.includes('if (storageError)'));
+  assert.ok(cleanup.includes('retryable: true'));
+  assert.ok(cleanup.includes('req.method !== "POST"'));
+});
