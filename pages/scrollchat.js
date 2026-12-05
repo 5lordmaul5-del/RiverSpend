@@ -35,6 +35,7 @@ export default function ScrollChat() {
   const [commentDrafts, setCommentDrafts] = useState({});
   const [savingProfile, setSavingProfile] = useState(false);
   const [deletingStoryId, setDeletingStoryId] = useState(null);
+  const [showSponsPanel, setShowSponsPanel] = useState(false);
   const fileRef = useRef(null);
 
   const loadFeed = useCallback(async () => {
@@ -385,6 +386,15 @@ export default function ScrollChat() {
             </div>
             <textarea aria-label="Biografia" value={profile.bio} onChange={(e) => setProfile((p) => ({ ...p, bio: e.target.value.slice(0,160) }))} maxLength={160} rows={2} placeholder="Una breve descrizione..." className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" />
             <div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs text-slate-400">La tua scheda è pubblica</span><button onClick={saveProfile} disabled={savingProfile || !profile.handle.trim() || !profile.display_name.trim()} className="rounded-full bg-violet-600 px-4 py-2 text-xs font-bold disabled:opacity-50">{savingProfile ? 'Salvo…' : 'Salva profilo'}</button></div>
+            <button type="button" onClick={() => setShowSponsPanel((open) => !open)} aria-expanded={showSponsPanel} className="mt-4 w-full rounded-xl border border-amber-300/40 bg-gradient-to-r from-amber-500/15 to-violet-500/15 px-4 py-3 text-left">
+              <span className="block text-sm font-extrabold text-amber-200">★ Diventa Influencer · RS Spons</span>
+              <span className="mt-1 block text-xs text-slate-300">Promuovi i tuoi contenuti e raggiungi più persone.</span>
+            </button>
+            {showSponsPanel && <div className="mt-3 rounded-xl border border-amber-300/20 bg-black/20 p-4">
+              <h3 className="font-bold text-amber-100">La tua promozione, con RS Spons</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-300">In futuro potrai scegliere un contenuto, definire il budget e il pubblico. River AI potrà aiutare a distribuire la campagna in base agli interessi e a misurarne i risultati.</p>
+              <p className="mt-3 rounded-lg bg-white/5 p-3 text-xs text-slate-300">RS Spons è in preparazione. Pagamenti, campagne e distribuzione pubblicitaria non sono ancora attivi. Nessun addebito viene effettuato da questa schermata.</p>
+            </div>}
           </section>}
           <nav aria-label="Sezioni ScrollChat" className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/5 p-1">
             {[['per-te','✨ Per te'],['seguiti','👥 Seguiti'],['storie','⭕ Storie']].map(([key,label]) =>
