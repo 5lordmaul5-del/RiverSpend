@@ -10,6 +10,7 @@ export default function ScrollChatLiveStudio({ roomId, role = 'viewer', onClose 
   const [error, setError] = useState('');
   const [status, setStatus] = useState('Pronto per collegarsi');
   const [mediaNotice, setMediaNotice] = useState('');
+  const [participants, setParticipants] = useState([]);
   const mediaRef = useRef(null);
   const roomRef = useRef(null);
   const localTracksRef = useRef([]);
@@ -34,6 +35,16 @@ export default function ScrollChatLiveStudio({ roomId, role = 'viewer', onClose 
     if (window.LivekitClient) ready();
     return () => { script?.removeEventListener('load', ready); script?.removeEventListener('error', failed); if (created && !window.LivekitClient) script?.remove(); };
   }, []);
+
+  function refreshParticipants(room) {
+    if (!room) { setParticipants([]); return; }
+    const entries = [];
+    if (room.localParticipant) entries.push({ id: room.localParticipant.identity, name: room.localParticipant.name || 'Tu' });
+    room.remoteParticipants?.forEach((participant) => {
+      entries.push({ id: participant.identity, name: participant.name || participant.identity || 'Partecipante' });
+    });
+    setParticipants(entries);
+  }
 
   function attachTrack(track) {
     const element = track.attach();
@@ -60,10 +71,13 @@ export default function ScrollChatLiveStudio({ roomId, role = 'viewer', onClose 
       if (!sdk?.Room) throw new Error('Libreria Live non caricata correttamente.');
       const room = new sdk.Room({ adaptiveStream: true, dynacast: true });
       roomRef.current = room;
+      room.on(sdk.RoomEvent.ParticipantConnected, () => refreshParticipants(room));
+      room.on(sdk.RoomEvent.ParticipantDisconnected, () => refreshParticipants(room));
       room.on(sdk.RoomEvent.TrackSubscribed, (track) => attachTrack(track));
       room.on(sdk.RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach((element) => element.remove()));
       room.on(sdk.RoomEvent.Disconnected, () => { setConnected(false); setStatus('Connessione terminata'); });
       await room.connect(payload.serverUrl, payload.token);
+      refreshParticipants(room);
       if (role === 'host') {
         const availableTracks = [];
         const mediaErrors = [];
@@ -130,6 +144,7 @@ export default function ScrollChatLiveStudio({ roomId, role = 'viewer', onClose 
       localTracksRef.current = [];
       try { await roomRef.current?.disconnect(); } catch {}
       roomRef.current = null;
+      setParticipants([]);
       if (mediaRef.current) mediaRef.current.replaceChildren();
       setConnected(false); setConnecting(false);
       setStatus('Connessione terminata');
@@ -142,6 +157,8 @@ export default function ScrollChatLiveStudio({ roomId, role = 'viewer', onClose 
 
   return <section className="mt-3 rounded-2xl border border-cyan-300/20 bg-black/30 p-3">
     <div className="flex items-center justify-between gap-2"><strong className="text-sm">{role === 'host' ? '🎥 Regia della diretta' : '▶ Guarda la diretta'}</strong><span className="text-[10px] text-cyan-100">{status}</span></div>
+    <div className="mt-3 flex items-center justify-between rounded-xl bg-white/5 px-3 py-2 text-xs"><strong>Partecipanti</strong><span>{participants.length} {participants.length === 1 ? 'persona' : 'persone'}</span></div>
+    {participants.length > 0 && <ul aria-label="Elenco partecipanti" className="mt-2 flex flex-wrap gap-2">{participants.map((participant) => <li key={participant.id} className="rounded-full border border-white/10 px-3 py-1 text-[11px]">{participant.name}</li>)}</ul>}
     <div ref={mediaRef} className="mt-3 grid gap-2" />
     {mediaNotice && <p role="status" className="mt-2 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-100">{mediaNotice}</p>}
     {error && <p role="alert" className="mt-2 rounded-lg bg-rose-500/10 p-2 text-xs text-rose-200">{error}</p>}
