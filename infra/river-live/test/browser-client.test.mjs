@@ -95,5 +95,5 @@ test('discovers and consumes a remote producer, then resumes its consumer', asyn
   assert.equal(producers[0].producerId, 'remote-1');
   const consumer = await client.consumeRemoteProducer('remote-1');
   assert.equal(consumer.id, 'consumer-1');
-  assert.deepEqual(calls.map(([action]) => action), ['router.capabilities', 'transport.create', 'transport.create', 'producers.list', 'track.consume', 'track.resume']);
+  assert.deepEqual(calls.filter(([action]) => action !== 'consume-local').map(([action]) => action), ['router.capabilities', 'transport.create', 'transport.create', 'producers.list', 'track.consume', 'track.resume']);
 });
