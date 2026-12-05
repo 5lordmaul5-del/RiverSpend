@@ -10,7 +10,7 @@ test('RiverLive health endpoint is explicit that media is not configured', async
   const server = await read('../src/server.mjs');
   assert.match(server, /GET.*healthz/);
   assert.match(server, /control-plane-scaffold/);
-  assert.match(server, /mediaEngine: 'not-configured'/);
+  assert.match(server, /mediaEngine: ready \? 'mediasoup-ready' : mediaEnabled \? 'failed' : 'not-configured'/);\n  assert.match(server, /createMediasoupMediaEngine/);
 });
 
 test('RiverLive container binds its port to localhost by default', async () => {
