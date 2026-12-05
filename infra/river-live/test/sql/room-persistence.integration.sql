@@ -143,6 +143,6 @@ begin
     raise exception 'new meeting reused the closed room';
   end if;
 
-end $;
+end $$;
 
 rollback;
