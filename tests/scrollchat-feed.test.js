@@ -207,3 +207,13 @@ test('ScrollChat exposes the RS Spons influencer entry only in the signed-in pro
   assert.ok(profileStart >= 0 && profileEnd > profileStart);
   assert.ok(page.slice(profileStart, profileEnd).includes('Diventa Influencer · RS Spons'));
 });
+
+test('RS Spons campaign draft uses only the signed-in user posts and records budget and duration locally', () => {
+  assert.ok(page.includes("const [sponsPostId, setSponsPostId] = useState('')"));
+  assert.ok(page.includes("const [sponsBudget, setSponsBudget] = useState('5')"));
+  assert.ok(page.includes("const [sponsDays, setSponsDays] = useState('3')"));
+  assert.ok(page.includes("posts.filter((post) => post.user_id === currentUser.id)"));
+  assert.ok(page.includes('Prepara bozza RS Spons'));
+  assert.ok(page.includes('Non è stato effettuato alcun pagamento e la campagna non è stata pubblicata.'));
+  assert.ok(page.includes('value="5">5 €</option><option value="15">15 €</option><option value="30">30 €</option>'));
+});
