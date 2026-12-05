@@ -1,11 +1,11 @@
 import { createHmac } from 'node:crypto';
 import { createSignalsAdminClient, getSignalsUser } from '../../../lib/signals-lifetime-paypal';
 
-function b64url(value) { return Buffer.from(value).toString('base64').replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_'); }
+function b64url(value) { return Buffer.from(value).toString('base64').replace(/=/g, '').split('+').join('-').split('/').join('_'); }
 function makeLiveKitToken(apiKey, apiSecret, claims) {
   const head = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const body = b64url(JSON.stringify(claims));
-  const signature = createHmac('sha256', apiSecret).update(head + '.' + body).digest('base64').replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
+  const signature = createHmac('sha256', apiSecret).update(head + '.' + body).digest('base64').replace(/=/g, '').split('+').join('-').split('/').join('_');
   return head + '.' + body + '.' + signature;
 }
 
