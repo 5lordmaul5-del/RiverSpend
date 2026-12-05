@@ -41,6 +41,7 @@ export default function ScrollChat() {
   const [sponsDays, setSponsDays] = useState('3');
   const [sponsAudience, setSponsAudience] = useState('automatico');
   const [sponsDraftReady, setSponsDraftReady] = useState(false);
+  const selectedSponsPost = posts.find((post) => post.id === sponsPostId && post.user_id === currentUser?.id);
   const fileRef = useRef(null);
 
   const loadFeed = useCallback(async () => {
@@ -429,8 +430,15 @@ export default function ScrollChat() {
                     <option value="viaggi">Viaggi e tempo libero</option>
                   </select>
                 </label>
-                <button type="button" disabled={!sponsPostId} onClick={() => setSponsDraftReady(true)} className="w-full rounded-full bg-amber-400 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-40">Prepara bozza RS Spons</button>
-                {sponsDraftReady && <p role="status" className="rounded-xl border border-amber-300/20 bg-amber-400/10 p-3 text-sm text-amber-100">Bozza pronta: {Number(sponsBudget).toFixed(2).replace('.', ',')} € per {sponsDays} {sponsDays === '1' ? 'giorno' : 'giorni'}, pubblico {sponsAudience === 'automatico' ? 'consigliato da River AI' : sponsAudience}. Non è stato effettuato alcun pagamento e la campagna non è stata pubblicata.</p>}
+                <button type="button" disabled={!selectedSponsPost} onClick={() => setSponsDraftReady(true)} className="w-full rounded-full bg-amber-400 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-40">Prepara bozza RS Spons</button>
+                {sponsDraftReady && selectedSponsPost && <div role="status" className="space-y-2 rounded-xl border border-amber-300/20 bg-amber-400/10 p-3 text-sm text-amber-100">
+                  <div className="font-extrabold">Riepilogo della bozza</div>
+                  <p><strong>Contenuto:</strong> {selectedSponsPost.media_type === 'video' ? 'Video' : 'Foto'} · {selectedSponsPost.caption?.trim() || 'Senza didascalia'}</p>
+                  <p><strong>Budget:</strong> {Number(sponsBudget).toFixed(2).replace('.', ',')} €</p>
+                  <p><strong>Durata:</strong> {sponsDays} {sponsDays === '1' ? 'giorno' : 'giorni'}</p>
+                  <p><strong>Pubblico:</strong> {sponsAudience === 'automatico' ? 'consigliato da River AI' : sponsAudience}</p>
+                  <p className="text-xs text-amber-200">Bozza non inviata: nessun pagamento effettuato e nessuna campagna pubblicata.</p>
+                </div>}
               </div>
               <p className="mt-3 rounded-lg bg-white/5 p-3 text-xs text-slate-300">Anteprima non vincolante. Pagamenti, campagne e distribuzione pubblicitaria non sono ancora attivi. Nessun addebito viene effettuato.</p>
             </div>}
