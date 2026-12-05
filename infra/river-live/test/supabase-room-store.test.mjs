@@ -86,3 +86,18 @@ test('review-only SQL contract prevents duplicate active rooms and preserves roo
   assert.match(sql, /return public\\.riverlive_join_room\\(v_room\\.id, p_user_id, 32\\)/i);
   assert.match(sql, /member_role = case when public\\.riverlive_room_participants\\.member_role = 'owner' then 'owner'/i);
 });
+
+test('records authenticated participant heartbeats through a dedicated RPC', async () => {
+  const admin = mockAdmin({ data: { roomId: 'room-1', participants: [] } });
+  const store = createSupabaseRoomStore({ admin });
+  assert.equal((await store.touch(owner, 'room-1')).ok, true);
+  assert.equal(admin.calls[0].name, 'riverlive_touch_participant');
+  assert.equal(admin.calls[0].args.p_user_id, 'user-1');
+});
+
+test('review-only SQL contract defines heartbeat storage and restricts heartbeat RPC', async () => {
+  const sql = await readSqlFile(new URL('../sql/room-persistence-contract.sql', import.meta.url), 'utf8');
+  assert.match(sql, /last_seen_at timestamptz not null default now\(\)/i);
+  assert.match(sql, /create or replace function public\.riverlive_touch_participant/i);
+  assert.match(sql, /grant execute on function public\.riverlive_touch_participant\(uuid, uuid\) to service_role/i);
+});
