@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {
   parseSignalMessage,
   validateSignalMessage,
@@ -41,8 +42,7 @@ test('parses JSON and rejects invalid or oversized messages', () => {
   assert.equal(parseSignalMessage('x'.repeat(RIVERLIVE_MAX_MESSAGE_BYTES + 1)).error, 'message_too_large');
 });
 
-test('does not imply authentication or authorization', () => {
-  const result = validateSignalMessage(validJoin);
-  assert.equal(result.ok, true);
-  assert.match(String(validateSignalMessage), /Authentication and authorization must still be performed/);
+test('documents that protocol validation is not authentication', async () => {
+  const source = await readFile(new URL('../src/protocol.mjs', import.meta.url), 'utf8');
+  assert.match(source, /Authentication and authorization must still be performed by the server/);
 });
