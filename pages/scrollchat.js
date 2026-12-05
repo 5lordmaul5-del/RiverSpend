@@ -145,10 +145,20 @@ export default function ScrollChat() {
     if (!currentUser || savingProfile) return;
     setSavingProfile(true);
     setMessage('');
+    const handle = profile.handle.trim().replace(/^@/, '');
+    const displayName = profile.display_name.trim();
+    if (!/^[a-zA-Z0-9_]{3,24}$/.test(handle)) {
+      setMessage('Il nome utente deve contenere da 3 a 24 caratteri: solo lettere, numeri e trattino basso.');
+      return;
+    }
+    if (!displayName || displayName.length > 40 || profile.bio.trim().length > 160) {
+      setMessage('Controlla il nome pubblico (1-40 caratteri) e la biografia (massimo 160 caratteri).');
+      return;
+    }
     const payload = {
       user_id: currentUser.id,
-      handle: profile.handle.trim().replace(/^@/, ''),
-      display_name: profile.display_name.trim(),
+      handle,
+      display_name: displayName,
       bio: profile.bio.trim(),
       updated_at: new Date().toISOString()
     };
