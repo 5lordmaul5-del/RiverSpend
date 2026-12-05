@@ -11,6 +11,7 @@ on:
       - 'feat/riverlive-core-2026-12-05'
     paths:
       - 'infra/river-live/**'
+      - 'components/SignalsGroupMeeting.js'
       - '.github/workflows/riverlive-scaffold-checks.yml'
 
 jobs:
