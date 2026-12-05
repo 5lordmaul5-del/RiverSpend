@@ -161,3 +161,9 @@ test('ScrollChat loads profile names for comment authors as well as post owners'
   assert.ok(page.includes('const profileUserIds = [...new Set([...postUserIds, ...commentUserIds])]'));
   assert.ok(page.includes("profiles[comment.user_id]?.display_name || 'Membro'"));
 });
+
+test('ScrollChat Stories display the publishing profile name and handle', () => {
+  assert.ok(page.includes('const storyUserIds = [...new Set(storyRows.map((story) => story.user_id))]'));
+  assert.ok(page.includes("profiles[story.user_id]?.display_name || 'Membro ScrollChat'"));
+  assert.ok(page.includes("profiles[story.user_id]?.handle ? '@' + profiles[story.user_id].handle"));
+});
