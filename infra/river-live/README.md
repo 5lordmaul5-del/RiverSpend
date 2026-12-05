@@ -46,6 +46,10 @@ The caller must supply a server-controlled `listenIps` configuration, including 
 
 The service is an application boundary with mocked unit tests. It is not yet exposed as an HTTP/WebSocket signaling endpoint, and the media worker is not wired into the production SpaceSignals runtime. A real network call has not been demonstrated.
 
+## Authenticated HTTP media signaling contract
+
+`src/media-http-handler.mjs` now provides a POST-only room-scoped signaling handler for transport creation/DTLS connection, track produce/consume/resume, and participant cleanup. It authenticates before dispatch, takes user identity only from the server authentication adapter, validates the room UUID and action, rejects unknown payload fields (including client-supplied user/role/participant identity), bounds request size, and returns non-cacheable JSON. The handler is dependency-injected and tested with mocked authentication/media services; it is not yet mounted in the deployed SpaceSignals API runtime.
+
 ## Next implementation increments
 
 1. Bind authenticated SpaceSignals principals and persisted room membership to per-room/per-participant media sessions.
