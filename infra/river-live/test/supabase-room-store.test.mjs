@@ -143,3 +143,28 @@ test('serializes heartbeat renewal against stale-room cleanup with a room-row lo
   assert.ok(touch.includes('for update'));
   assert.ok(touch.indexOf('for update') < touch.indexOf('update public.riverlive_room_participants'));
 });
+
+
+test('room lifecycle contract permits the owner to recover while the room is active', async () => {
+  const sql = await readSqlFile(new URL('../sql/room-persistence-contract.sql', import.meta.url), 'utf8');
+  const joinStart = sql.indexOf('create or replace function public.riverlive_join_room');
+  const joinEnd = sql.indexOf('create or replace function public.riverlive_leave_room', joinStart);
+  const join = sql.slice(joinStart, joinEnd);
+  assert.ok(join.includes("member_role = case when public.riverlive_room_participants.member_role = 'owner' then 'owner' else excluded.member_role end"));
+  assert.ok(join.includes('last_seen_at = now()'));
+  assert.ok(join.includes('left_at = null'));
+});
+
+test('room lifecycle contract closes an empty recovered room and permits a fresh active room', async () => {
+  const sql = await readSqlFile(new URL('../sql/room-persistence-contract.sql', import.meta.url), 'utf8');
+  const cleanupStart = sql.indexOf('create or replace function public.riverlive_find_active_room');
+  const cleanupEnd = sql.indexOf('$riverlive_presence$;', cleanupStart);
+  const cleanup = sql.slice(cleanupStart, cleanupEnd);
+  const createStart = sql.indexOf('create or replace function public.riverlive_create_room');
+  const createEnd = sql.indexOf('create or replace function public.riverlive_join_room', createStart);
+  const create = sql.slice(createStart, createEnd);
+  assert.ok(cleanup.includes("set status = 'closed', updated_at = now()"));
+  assert.ok(cleanup.includes('where room_id = v_room.id and left_at is null'));
+  assert.ok(create.includes('insert into public.riverlive_rooms (conversation_id, created_by)'));
+  assert.ok(create.includes("on conflict (conversation_id) where status = 'active' do nothing"));
+});
