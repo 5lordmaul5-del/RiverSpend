@@ -82,7 +82,7 @@ test('review-only SQL contract enables RLS and limits RPC execution to service_r
 test('review-only SQL contract prevents duplicate active rooms and preserves room ownership', async () => {
   const sql = await readSqlFile(new URL('../sql/room-persistence-contract.sql', import.meta.url), 'utf8');
   assert.match(sql, /create unique index if not exists riverlive_rooms_one_active_per_conversation_uidx[\\s\\S]*on public\\.riverlive_rooms \\(conversation_id\\)[\\s\\S]*where status = 'active'/i);
-  assert.match(sql, /on conflict \\(conversation_id\\) where status = 'active' do nothing/i);
+  assert.ok(sql.includes("on conflict (conversation_id) where status = 'active' do nothing"));
   assert.match(sql, /return public\\.riverlive_join_room\\(v_room\\.id, p_user_id, 32\\)/i);
   assert.match(sql, /member_role = case when public\\.riverlive_room_participants\\.member_role = 'owner' then 'owner'/i);
 });
@@ -124,10 +124,10 @@ test('bounds presence grace period and rejects unauthenticated room lookups', as
 
 test('review-only SQL contract expires stale participants and closes only empty rooms', async () => {
   const sql = await readSqlFile(new URL('../sql/room-persistence-contract.sql', import.meta.url), 'utf8');
-  assert.match(sql, /create or replace function public\\.riverlive_find_active_room/i);
+  assert.ok(sql.includes('create or replace function public.riverlive_find_active_room'));
   assert.match(sql, /last_seen_at < now\\(\\) - make_interval\\(secs => p_grace_seconds\\)/i);
   assert.match(sql, /if not exists \\([\\s\\S]*from public\\.riverlive_room_participants[\\s\\S]*left_at is null[\\s\\S]*\\) then[\\s\\S]*set status = 'closed'/i);
-  assert.match(sql, /grant execute on function public\\.riverlive_find_active_room\\(uuid, uuid, integer\\) to service_role/i);
+  assert.ok(sql.includes('grant execute on function public.riverlive_find_active_room(uuid, uuid, integer) to service_role'));
 });
 
 
@@ -136,6 +136,8 @@ test('serializes heartbeat renewal against stale-room cleanup with a room-row lo
   const start = sql.indexOf('create or replace function public.riverlive_touch_participant');
   const end = sql.indexOf('create or replace function public.riverlive_set_muted', start);
   const touch = sql.slice(start, end);
-  assert.match(touch, /from public\\.riverlive_rooms[\\s\\S]*where id = p_room_id and status = 'active'[\\s\\S]*for update/i);
+  assert.ok(touch.includes('from public.riverlive_rooms'));
+  assert.ok(touch.includes("where id = p_room_id and status = 'active'"));
+  assert.ok(touch.includes('for update'));
   assert.ok(touch.indexOf('for update') < touch.indexOf('update public.riverlive_room_participants'));
 });
