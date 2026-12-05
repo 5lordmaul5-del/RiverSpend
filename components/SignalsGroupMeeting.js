@@ -105,11 +105,11 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     if (screenSharing) await stopScreenShare();
     else await startScreenShare();
   }
-  async function leave() {
+  async function leave({ notifyServer = false } = {}) {
     await stopScreenShare();
     const persistedRoomId = persistedRoomRef.current;
     persistedRoomRef.current = null;
-    if (persistedRoomId) {
+    if (notifyServer && persistedRoomId) {
       try {
         const { data } = await supabase.auth.getSession();
         const accessToken = data?.session?.access_token;
@@ -178,7 +178,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
       room.on(sdk.RoomEvent.ParticipantDisconnected, () => refreshParticipants(room));
       room.on(sdk.RoomEvent.TrackSubscribed, (track, publication, participant) => attachTrack(track, participant));
       room.on(sdk.RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach((node) => node.remove()));
-      room.on(sdk.RoomEvent.Disconnected, () => { if (mountedRef.current) setConnected(false); });
+      room.on(sdk.RoomEvent.Disconnected, () => { if (mountedRef.current) { setConnected(false); setMediaNotice('Connessione interrotta. Puoi rientrare nel meeting: la stanza RiverLive resta disponibile durante il recupero.'); } });
       await room.connect(payload.serverUrl, payload.token);
       refreshParticipants(room);
 
@@ -208,6 +208,27 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
       await leave();
     } finally { setJoining(false); }
   }
+
+  useEffect(() => {
+    if (!connected || !persistedRoomRef.current) return undefined;
+    let stopped = false;
+    const sendHeartbeat = async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const accessToken = data?.session?.access_token;
+        if (!accessToken || !persistedRoomRef.current) return;
+        const response = await fetch('/api/river-live/rooms/' + persistedRoomRef.current + '/heartbeat', {
+          method: 'POST', headers: { Authorization: 'Bearer ' + accessToken }
+        });
+        if (!response.ok && !stopped && mountedRef.current) setMediaNotice('Stiamo verificando la presenza nella stanza. Se la connessione è instabile, prova a rientrare.');
+      } catch {
+        if (!stopped && mountedRef.current) setMediaNotice('Connessione instabile: il meeting tenterà di recuperare la presenza.');
+      }
+    };
+    void sendHeartbeat();
+    const timer = window.setInterval(() => { void sendHeartbeat(); }, 20000);
+    return () => { stopped = true; window.clearInterval(timer); };
+  }, [connected]);
 
   async function removeMeetingParticipant(participant) {
     if (!canModerate || !participant?.id || moderatingIdentity || !roomRef.current) return;
@@ -272,12 +293,12 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     setCameraOn(next);
   }
 
-  useEffect(() => () => { void leave(); }, []);
+  useEffect(() => () => { void leave({ notifyServer: false }); }, []);
 
   return <div className="fixed inset-0 z-[150] flex flex-col bg-[#041d28] p-3 text-white" role="dialog" aria-modal="true" aria-label="RiverMeet SpaceSignals">
     <header className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
       <div><div className="text-xs font-bold uppercase tracking-widest text-cyan-300">RiverMeet · SpaceSignals</div><h2 className="text-lg font-black">{title || 'Meeting di gruppo'}</h2></div>
-      <button type="button" onClick={async () => { await leave(); onClose?.(); }} className="rounded-full border border-white/20 px-3 py-2 text-sm">Chiudi</button>
+      <button type="button" onClick={async () => { await leave({ notifyServer: true }); onClose?.(); }} className="rounded-full border border-white/20 px-3 py-2 text-sm">Chiudi</button>
     </header>
     <div className="mt-3 flex items-center justify-between rounded-xl bg-white/10 px-3 py-2 text-xs"><strong>Partecipanti</strong><span>{participants.length} collegati</span></div>
     {participants.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{participants.map(p => <span key={p.id} className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-xs"><span>{p.name}</span>{canModerate && p.id !== roomRef.current?.localParticipant?.identity && <><button type="button" disabled={Boolean(moderatingIdentity) || Boolean(trackControlKey)} onClick={() => muteMeetingTrack(p, 'audio')} className="rounded-full bg-amber-700/80 px-2 py-1 font-bold disabled:opacity-40">{trackControlKey === p.id + ':audio' ? 'Attendo…' : 'Spegni mic'}</button><button type="button" disabled={Boolean(moderatingIdentity) || Boolean(trackControlKey)} onClick={() => muteMeetingTrack(p, 'video')} className="rounded-full bg-amber-700/80 px-2 py-1 font-bold disabled:opacity-40">{trackControlKey === p.id + ':video' ? 'Attendo…' : 'Spegni video'}</button><button type="button" disabled={Boolean(moderatingIdentity) || Boolean(trackControlKey)} onClick={() => removeMeetingParticipant(p)} className="rounded-full bg-red-700/80 px-2 py-1 font-bold disabled:opacity-40">{moderatingIdentity === p.id ? 'Rimozione…' : 'Rimuovi'}</button></>}</span>)}</div>}
@@ -291,7 +312,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
         {localTracksRef.current.some((track) => track.kind === 'audio') && <button type="button" onClick={toggleMic} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{micOn ? '🎙️ Microfono' : '🔇 Microfono spento'}</button>}
         {localTracksRef.current.some((track) => track.kind === 'video') && <button type="button" onClick={toggleCamera} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{cameraOn ? '📷 Videocamera' : '🚫 Video spento'}</button>}
         <button type="button" onClick={toggleScreenShare} className="rounded-full bg-cyan-700 px-4 py-3 text-sm font-bold">{screenSharing ? '🛑 Interrompi schermo' : '🖥️ Condividi schermo'}</button>
-        <button type="button" onClick={leave} className="rounded-full bg-red-600 px-5 py-3 text-sm font-black">☎ Esci dal meeting</button>
+        <button type="button" onClick={() => leave({ notifyServer: true })} className="rounded-full bg-red-600 px-5 py-3 text-sm font-black">☎ Esci dal meeting</button>
       </>}
     </footer>
   </div>;
