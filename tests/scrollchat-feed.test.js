@@ -14,6 +14,16 @@ test('ScrollChat requires a shared authenticated session before publishing', () 
   assert.ok(page.includes(".from('rs_scrollchat_posts').insert"));
 });
 
+test('ScrollChat restores and tracks the shared SpaceSignals auth session independently of feed availability', () => {
+  const authEffect = page.indexOf('supabase.auth.onAuthStateChange');
+  const feedEffect = page.indexOf("const { data, error } = await supabase");
+  assert.ok(authEffect >= 0);
+  assert.ok(page.includes('authEventReceived'));
+  assert.ok(page.includes('listener?.subscription?.unsubscribe()'));
+  assert.ok(authEffect < feedEffect);
+  assert.ok(page.includes("event === 'SIGNED_IN' || event === 'SIGNED_OUT'"));
+});
+
 test('ScrollChat validates media types and upload size', () => {
   assert.ok(page.includes('const ALLOWED_TYPES = new Set'));
   assert.ok(page.includes('MAX_IMAGE_BYTES = 15 * 1024 * 1024'));
