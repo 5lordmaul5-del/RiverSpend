@@ -1,4 +1,4 @@
-const RPC = Object.freeze({ create: 'riverlive_create_room', join: 'riverlive_join_room', leave: 'riverlive_leave_room', mute: 'riverlive_set_muted', get: 'riverlive_get_room' });
+const RPC = Object.freeze({ create: 'riverlive_create_room', join: 'riverlive_join_room', leave: 'riverlive_leave_room', mute: 'riverlive_set_muted', touch: 'riverlive_touch_participant', get: 'riverlive_get_room' });
 function normalizeRoom(data) {
   if (!data) return null;
   return { roomId: data.roomId, conversationId: data.conversationId, createdAt: data.createdAt, status: data.status, participants: Array.isArray(data.participants) ? data.participants.map((p) => ({ ...p })) : [] };
@@ -34,6 +34,11 @@ export function createSupabaseRoomStore({ admin, maxParticipants = 32 }) {
     async join(principal, roomId) {
       if (!principal?.authenticated || !principal.userId) return { ok: false, error: 'unauthenticated' };
       const result = await call(RPC.join, { p_room_id: roomId, p_user_id: principal.userId, p_max_participants: maxParticipants });
+      return result.ok ? { ok: true, room: normalizeRoom(result.data) } : result;
+    },
+    async touch(principal, roomId) {
+      if (!principal?.authenticated || !principal.userId) return { ok: false, error: 'unauthenticated' };
+      const result = await call(RPC.touch, { p_room_id: roomId, p_user_id: principal.userId });
       return result.ok ? { ok: true, room: normalizeRoom(result.data) } : result;
     },
     async leave(principal, roomId) {
