@@ -82,6 +82,43 @@ test('Community migration defines profiles, follows, likes and comments with own
   assert.ok(community.includes('char_length(body) between 1 and 500'));
 });
 
+test('ScrollChat database writes are owner-bound and cannot be reassigned by clients', () => {
+  const posts = read('supabase/migrations/20261204193000_scrollchat_media_feed.sql');
+  const stories = read('supabase/migrations/20261204200000_scrollchat_stories_24h.sql');
+  const community = read('supabase/migrations/20261205200000_scrollchat_community_layer.sql');
+
+  for (const migration of [posts, stories, community]) {
+    assert.ok(migration.includes('enable row level security'));
+  }
+  assert.ok(posts.includes('with check (auth.uid() = user_id)'));
+  assert.ok(posts.includes('using (auth.uid() = user_id)'));
+  assert.ok(posts.includes('split_part(media_path, \'/\', 1) = user_id::text'));
+  assert.ok(posts.includes('(storage.foldername(name))[1] = auth.uid()::text'));
+  assert.ok(!/create policy[^;]+for update[^;]+rs_scrollchat_posts/is.test(posts));
+  assert.ok(!/grant[^;]*update[^;]*rs_scrollchat_posts/is.test(posts));
+
+  assert.ok(stories.includes('with check (auth.uid() = user_id)'));
+  assert.ok(stories.includes('using (auth.uid() = user_id)'));
+  assert.ok(stories.includes("split_part(media_path, '/', 2) = 'stories'"));
+  assert.ok(stories.includes("(storage.foldername(name))[2] = 'stories'"));
+  assert.ok(stories.includes("bucket_id = 'scrollchat-stories'"));
+  assert.ok(stories.includes('s.expires_at > now()'));
+  assert.ok(!/create policy[^;]+for update[^;]+rs_scrollchat_stories/is.test(stories));
+  assert.ok(!/grant[^;]*update[^;]*rs_scrollchat_stories/is.test(stories));
+
+  for (const [table, owner] of [
+    ['profiles', 'user_id'],
+    ['follows', 'follower_id'],
+    ['likes', 'user_id'],
+    ['comments', 'user_id']
+  ]) {
+    assert.ok(community.includes('auth.uid() = ' + owner), table + ' writes must be owner-bound');
+  }
+  assert.ok(community.includes('auth.uid() = user_id);'));
+  assert.ok(community.includes('using (auth.uid() = user_id)'));
+  assert.ok(!/create policy[^;]+for update[^;]+rs_scrollchat_(follows|likes|comments)/is.test(community));
+});
+
 test('ScrollChat UI exposes profile editing, follow, likes and comments', () => {
   for (const feature of [
     'async function saveProfile()',
