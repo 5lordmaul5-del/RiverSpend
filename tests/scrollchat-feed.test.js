@@ -240,6 +240,16 @@ test('RS Spons draft can be cancelled and its settings reset', () => {
   assert.ok(cancel.includes("setSponsAudience('automatico')"));
 });
 
+test('RS Spons draft can return to editing while preserving its choices', () => {
+  assert.ok(page.includes('Modifica bozza'));
+  const edit = page.slice(page.indexOf('Modifica bozza') - 250, page.indexOf('Modifica bozza') + 50);
+  assert.ok(edit.includes('setSponsDraftReady(false)'));
+  assert.ok(!edit.includes('setSponsPostId'));
+  assert.ok(!edit.includes('setSponsBudget'));
+  assert.ok(!edit.includes('setSponsDays'));
+  assert.ok(!edit.includes('setSponsAudience'));
+});
+
 test('RS Spons campaign draft lets the creator choose an audience segment', () => {
   assert.ok(page.includes("const [sponsAudience, setSponsAudience] = useState('automatico')"));
   assert.ok(page.includes('Pubblico'));
