@@ -35,6 +35,10 @@ export default function ScrollChat() {
   const [sendingDirectMessage, setSendingDirectMessage] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [reportReason, setReportReason] = useState('contenuto inappropriato');
+  const [liveRooms, setLiveRooms] = useState([]);
+  const [liveTitle, setLiveTitle] = useState('');
+  const [liveDescription, setLiveDescription] = useState('');
+  const [savingLiveRoom, setSavingLiveRoom] = useState(false);
   const [preview, setPreview] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
   const [caption, setCaption] = useState('');
@@ -275,6 +279,40 @@ export default function ScrollChat() {
     } finally {
       setSavingProfile(false);
     }
+  }
+
+  async function loadLiveRooms() {
+    const { data, error } = await supabase.from('rs_scrollchat_live_rooms')
+      .select('id,host_id,title,description,status,created_at,closed_at')
+      .order('created_at', { ascending: false }).limit(30);
+    if (error) { setMessage('Sale Live non disponibili: serve la nuova migrazione ScrollChat.'); return; }
+    setLiveRooms(data || []);
+  }
+
+  async function prepareLiveRoom() {
+    if (!currentUser) { setMessage('Accedi con SpaceSignals per preparare una sala Live.'); return; }
+    const title = liveTitle.trim();
+    const description = liveDescription.trim();
+    if (title.length < 3 || title.length > 80 || description.length > 300) {
+      setMessage('Il titolo deve avere 3–80 caratteri e la descrizione massimo 300.'); return;
+    }
+    setSavingLiveRoom(true);
+    const { data, error } = await supabase.from('rs_scrollchat_live_rooms').insert({
+      host_id: currentUser.id, title, description, status: 'scheduled'
+    }).select('id,host_id,title,description,status,created_at,closed_at').single();
+    setSavingLiveRoom(false);
+    if (error) { setMessage('Non riesco a preparare la sala. Verifica che la migrazione Live sia stata applicata.'); return; }
+    setLiveRooms((prev) => [data, ...prev]);
+    setLiveTitle(''); setLiveDescription('');
+    setMessage('Sala preparata. La trasmissione video sarà attivata quando sarà collegato il motore Live.');
+  }
+
+  async function closeLiveRoom(room) {
+    if (!currentUser || room.host_id !== currentUser.id) return;
+    const { error } = await supabase.from('rs_scrollchat_live_rooms').update({ status: 'closed', closed_at: new Date().toISOString() }).eq('id', room.id).eq('host_id', currentUser.id);
+    if (error) { setMessage('Non riesco a chiudere la sala. Riprova.'); return; }
+    setLiveRooms((prev) => prev.map((item) => item.id === room.id ? { ...item, status: 'closed', closed_at: new Date().toISOString() } : item));
+    setMessage('Sala chiusa.');
   }
 
   async function loadNotifications() {
@@ -622,9 +660,10 @@ export default function ScrollChat() {
                 ['feed','⌂','Feed'],['cerca','⌕','Cerca'],['storie','◉','Storie'],['crea','＋','Crea post'],
                 ['messaggi','✉','Messaggi'],['live','●','Streaming Live'],['notifiche','♧','Notifiche'],['profilo','◎','Profilo'],
                 ['community','♧','Seguiti'],['spons','★','RS Spons'],['sicurezza','盾','Sicurezza'],['impostazioni','⚙','Impostazioni']
-              ].map(([key,icon,label]) => <button key={key} type="button" onClick={() => { setActiveSection(key); if(key==='storie') setTab('storie'); else if(key==='community') setTab('seguiti'); else if(key==='feed') setTab('per-te'); if(key==='crea') fileRef.current?.click(); if(key==='spons') setShowSponsPanel(true); }} className={`min-h-[76px] rounded-xl border px-2 py-3 text-center ${activeSection===key?'border-cyan-300/50 bg-cyan-400/10':'border-white/10 bg-black/10'}`}><span className="block text-xl text-cyan-200">{icon}</span><span className="mt-1 block text-[11px] font-bold text-white">{label}</span></button>)}
+              ].map(([key,icon,label]) => <button key={key} type="button" onClick={() => { setActiveSection(key); if(key==='storie') setTab('storie'); else if(key==='community') setTab('seguiti'); else if(key==='feed') setTab('per-te'); if(key==='crea') fileRef.current?.click(); if(key==='spons') setShowSponsPanel(true); if(key==='live') loadLiveRooms(); }} className={`min-h-[76px] rounded-xl border px-2 py-3 text-center ${activeSection===key?'border-cyan-300/50 bg-cyan-400/10':'border-white/10 bg-black/10'}`}><span className="block text-xl text-cyan-200">{icon}</span><span className="mt-1 block text-[11px] font-bold text-white">{label}</span></button>)}
             </div>
           </section>
+          {activeSection === 'live' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><div><h2 className="font-extrabold">🎥 RS Live</h2><p className="mt-1 text-xs text-slate-400">Prepara e gestisci le tue sale</p></div><button type="button" onClick={loadLiveRooms} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><div className="mt-4 rounded-xl border border-cyan-300/15 bg-black/20 p-3"><label className="text-xs font-bold text-cyan-100">Titolo della sala</label><input value={liveTitle} onChange={(event) => setLiveTitle(event.target.value.slice(0,80))} maxLength={80} placeholder="Es. Benvenuti nella mia diretta" className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 p-3 text-sm text-white"/><label className="mt-3 block text-xs font-bold text-cyan-100">Descrizione (facoltativa)</label><textarea value={liveDescription} onChange={(event) => setLiveDescription(event.target.value.slice(0,300))} maxLength={300} rows={2} placeholder="Di cosa parlerai?" className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 p-3 text-sm text-white"/><button type="button" disabled={savingLiveRoom || liveTitle.trim().length < 3} onClick={prepareLiveRoom} className="mt-3 w-full rounded-full bg-cyan-500 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-40">{savingLiveRoom ? 'Preparo…' : 'Prepara sala Live'}</button><p className="mt-2 text-[11px] leading-5 text-amber-200">Nota: questa fase crea la sala e la rende visibile. Audio/video in diretta e spettatori saranno attivati con il server di trasmissione.</p></div><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Sale recenti</h3>{liveRooms.length ? liveRooms.map((room) => <article key={room.id} className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="break-words text-sm font-bold">{room.title}</p>{room.description && <p className="mt-1 text-xs text-slate-300">{room.description}</p>}<p className="mt-2 text-[11px] text-slate-400">{formatDate(room.created_at)} · {room.status === 'scheduled' ? 'Sala preparata' : 'Sala chiusa'}</p></div><span className="shrink-0 rounded-full border border-white/15 px-2 py-1 text-[10px]">{room.status === 'scheduled' ? 'PREPARATA' : 'CHIUSA'}</span></div>{currentUser?.id === room.host_id && room.status === 'scheduled' && <button type="button" onClick={() => closeLiveRoom(room)} className="mt-3 rounded-full border border-rose-300/30 px-3 py-2 text-xs font-bold text-rose-200">Chiudi sala</button>}</article>) : <p className="text-sm text-slate-400">Ancora nessuna sala. Puoi preparare la prima.</p>}</div></section>}
           {activeSection === 'notifiche' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between"><h2 className="font-extrabold">Centro notifiche</h2><button type="button" onClick={loadNotifications} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><div className="mt-3 space-y-2">{notifications.length ? notifications.map((item) => <article key={item.id} className="rounded-xl bg-black/20 p-3"><p className="text-sm font-bold">{item.kind === 'like' ? '❤️ Nuovo Mi piace' : item.kind === 'follow' ? '👥 Nuovo follower' : item.kind === 'comment' ? '💬 Nuovo commento' : 'Attività ScrollChat'}</p><p className="mt-1 text-xs text-slate-400">{formatDate(item.created_at)}</p></article>) : <p className="text-sm text-slate-400">Nessuna notifica ancora. Premi Aggiorna per controllare.</p>}</div></section>}
           {activeSection === 'messaggi' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-extrabold">Messaggi privati</h2><button type="button" onClick={loadDirectMessages} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><p className="mt-1 text-xs text-slate-400">Invia un messaggio a un profilo ScrollChat tramite nome utente.</p><input value={messageRecipient} onChange={(event) => setMessageRecipient(event.target.value.slice(0,25))} placeholder="Nome utente destinatario" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><textarea value={messageText} onChange={(event) => setMessageText(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Scrivi il tuo messaggio…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><button type="button" disabled={sendingDirectMessage || !messageRecipient.trim() || !messageText.trim()} onClick={sendDirectMessage} className="mt-2 w-full rounded-full bg-violet-600 px-4 py-3 text-sm font-bold disabled:opacity-40">{sendingDirectMessage ? 'Invio…' : 'Invia messaggio'}</button><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Ultimi messaggi del tuo account</h3>{directMessages.length ? directMessages.map((item) => <article key={item.id} className="rounded-xl bg-black/20 p-3"><p className="text-xs text-cyan-200">{item.sender_id === currentUser?.id ? 'Inviato' : 'Ricevuto'} · {formatDate(item.created_at)}</p><p className="mt-1 whitespace-pre-wrap text-sm">{item.body}</p></article>) : <p className="text-xs text-slate-400">Nessun messaggio caricato. Premi Aggiorna per controllare la casella.</p>}</div></section>}
           {activeSection === 'cerca' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="font-bold">Cerca nella community</h2><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cerca persone, profili o didascalie…" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><p className="mt-2 text-xs text-slate-400">I risultati filtrano i contenuti già caricati nel feed.</p></section>}
