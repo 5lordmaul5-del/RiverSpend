@@ -391,3 +391,27 @@ test('ScrollChat Live room preparation is owner-scoped and clearly separate from
   assert.ok(migration.includes("status = 'closed'"));
   assert.ok(migration.includes('room metadata only'));
 });
+
+
+test('ScrollChat LiveKit issues authenticated host/viewer tokens and keeps secrets server-side', () => {
+  const tokenApi = read('pages/api/scrollchat/live-token.js');
+  const lifecycleApi = read('pages/api/scrollchat/live-state.js');
+  const studio = read('components/ScrollChatLiveStudio.js');
+  const page = read('pages/scrollchat.js');
+  assert.ok(tokenApi.includes('LIVEKIT_API_KEY'));
+  assert.ok(tokenApi.includes('LIVEKIT_API_SECRET'));
+  assert.ok(tokenApi.includes('createSignalsAdminClient'));
+  assert.ok(tokenApi.includes("canPublish: role === 'host'"));
+  assert.ok(tokenApi.includes("canSubscribe: true"));
+  assert.ok(tokenApi.includes("room.host_id !== user.id"));
+  assert.ok(tokenApi.includes("createHmac('sha256'"));
+  assert.ok(lifecycleApi.includes("room.host_id !== user.id"));
+  assert.ok(lifecycleApi.includes("status: 'live'"));
+  assert.ok(studio.includes('livekit-client.umd.min.js'));
+  assert.ok(studio.includes('/api/scrollchat/live-token'));
+  assert.ok(studio.includes('/api/scrollchat/live-state'));
+  assert.ok(studio.includes('createLocalTracks'));
+  assert.ok(studio.includes('TrackSubscribed'));
+  assert.ok(page.includes('<ScrollChatLiveStudio'));
+  assert.ok(page.includes("room.status === 'live'"));
+});
