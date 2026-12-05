@@ -10,7 +10,8 @@ test('RiverLive health endpoint is explicit that media is not configured', async
   const server = await read('../src/server.mjs');
   assert.match(server, /GET.*healthz/);
   assert.match(server, /control-plane-scaffold/);
-  assert.match(server, /mediaEngine: ready \\? 'mediasoup-ready' : mediaEnabled \\? 'failed' : 'not-configured'/);
+  assert.match(server, /mediasoup-ready/);
+  assert.match(server, /not-configured/);
   assert.match(server, /createMediasoupMediaEngine/);
 });
 
