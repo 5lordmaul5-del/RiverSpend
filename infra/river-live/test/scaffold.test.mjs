@@ -43,3 +43,23 @@ test('RiverMeet disposes a stale media connection before attempting a durable-ro
   assert.match(client, /if \(notifyServer && persistedRoomId\)/);
 });
 
+
+test('RiverMeet requests a fresh server-issued LiveKit token on every full join', async () => {
+  const client = await read('../../../components/SignalsGroupMeeting.js');
+  const joinStart = client.indexOf('async function join()');
+  const joinEnd = client.indexOf('useEffect(() => {\n    if (!connected', joinStart);
+  const join = client.slice(joinStart, joinEnd);
+  const tokenRequest = join.indexOf("fetch('/api/signals/group-meeting-token'");
+  const connectCall = join.indexOf('await room.connect(payload.serverUrl, payload.token)');
+  assert.ok(tokenRequest >= 0, 'full join must request a new token from the trusted backend');
+  assert.ok(connectCall > tokenRequest, 'the fresh token must be requested before connecting');
+  assert.match(join.slice(tokenRequest, connectCall), /Authorization: 'Bearer ' \+ accessToken/);
+  assert.match(join.slice(tokenRequest, connectCall), /JSON\.stringify\(\{ conversationId \}\)/);
+});
+
+test('LiveKit join tokens have a bounded one-hour initial-connect lifetime', async () => {
+  const endpoint = await read('../../../pages/api/signals/group-meeting-token.js');
+  assert.match(endpoint, /exp: now \+ 3600/);
+  assert.match(endpoint, /iss: apiKey, sub: user\.id/);
+  assert.match(endpoint, /roomJoin: true, room: roomName/);
+});
