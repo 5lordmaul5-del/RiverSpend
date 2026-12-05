@@ -487,3 +487,22 @@ test('SpaceSignals RiverMeet group calls use authenticated group membership and 
   assert.ok(signals.includes('RiverMeet · Videochiamata di gruppo'));
   assert.ok(signals.includes('<SignalsGroupMeeting'));
 });
+
+
+test('RiverMeet moderation is restricted to active group owners and admins', () => {
+  const tokenApi = read('pages/api/signals/group-meeting-token.js');
+  const moderationApi = read('pages/api/signals/group-meeting-moderation.js');
+  const studio = read('components/SignalsGroupMeeting.js');
+  assert.ok(tokenApi.includes("select('conversation_id,member_role')"));
+  assert.ok(tokenApi.includes("['owner', 'admin'].includes(membership.member_role)"));
+  assert.ok(moderationApi.includes("select('member_role')"));
+  assert.ok(moderationApi.includes(".is('left_at', null)"));
+  assert.ok(moderationApi.includes("!['owner', 'admin'].includes(membership.member_role)"));
+  assert.ok(moderationApi.includes('video: { roomAdmin: true, room: roomName }'));
+  assert.ok(moderationApi.includes('/twirp/livekit.RoomService/RemoveParticipant'));
+  assert.ok(moderationApi.includes("participantIdentity === user.id"));
+  assert.ok(studio.includes("payload.canModerate === true"));
+  assert.ok(studio.includes('/api/signals/group-meeting-moderation'));
+  assert.ok(studio.includes('removeMeetingParticipant(p)'));
+  assert.ok(studio.includes("moderationNotice"));
+});
