@@ -92,7 +92,7 @@ test('Expired story cleanup is bounded, server-only and removes storage before r
   assert.ok(cleanup.includes('.lte("expires_at", now)'));
   assert.ok(cleanup.includes('.limit(BATCH_SIZE)'));
   assert.ok(cleanup.includes('admin.storage.from(BUCKET).remove(paths)'));
-  assert.ok(cleanup.indexOf('remove(paths)') < cleanup.indexOf('.from("rs_scrollchat_stories")\\n    .delete'));
+  assert.ok(cleanup.indexOf('remove(paths)') < cleanup.indexOf('.from("rs_scrollchat_stories")\n    .delete'));
   assert.ok(cleanup.includes('if (storageError)'));
   assert.ok(cleanup.includes('retryable: true'));
   assert.ok(cleanup.includes('req.method !== "POST"'));
@@ -120,7 +120,7 @@ test('Storage deletion failure returns before any database row deletion', () => 
   const cleanup = read('supabase/functions/scrollchat-story-cleanup/index.ts');
   const storageFailure = cleanup.indexOf('if (storageError)');
   const storageFailureReturn = cleanup.indexOf('return Response.json({ error: "Could not delete expired story media", retryable: true }, { status: 502 });');
-  const databaseDelete = cleanup.indexOf('.from("rs_scrollchat_stories")\\n    .delete');
+  const databaseDelete = cleanup.indexOf('.from("rs_scrollchat_stories")\n    .delete');
   assert.ok(storageFailure >= 0);
   assert.ok(storageFailureReturn > storageFailure);
   assert.ok(databaseDelete > storageFailureReturn);
@@ -129,7 +129,7 @@ test('Storage deletion failure returns before any database row deletion', () => 
 test('Database deletion failure is reported as retryable after Storage cleanup', () => {
   const cleanup = read('supabase/functions/scrollchat-story-cleanup/index.ts');
   const storageRemoval = cleanup.indexOf('admin.storage.from(BUCKET).remove(paths)');
-  const databaseDelete = cleanup.indexOf('.from("rs_scrollchat_stories")\\n    .delete');
+  const databaseDelete = cleanup.indexOf('.from("rs_scrollchat_stories")\n    .delete');
   const databaseFailure = cleanup.indexOf('if (deleteError)');
   assert.ok(storageRemoval >= 0 && databaseDelete > storageRemoval);
   assert.ok(databaseFailure > databaseDelete);
