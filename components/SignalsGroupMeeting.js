@@ -243,6 +243,8 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
           scheduleRiverLiveReconnect();
         }
       });
+      const recoveredStates = client.getConnectionStates();
+      if (Object.values(recoveredStates).some((state) => state === 'failed' || state === 'disconnected')) scheduleRiverLiveReconnect();
       await riverLiveAttachRemoteRef.current?.();
       if (!riverLivePollRef.current) {
         riverLivePollRef.current = window.setInterval(() => {
@@ -390,6 +392,8 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
             setMediaNotice('Connessione RiverLive attiva.');
           } else if (event.state === 'failed' || event.state === 'disconnected') scheduleRiverLiveReconnect();
         });
+        const initialStates = client.getConnectionStates();
+        if (Object.values(initialStates).some((state) => state === 'failed' || state === 'disconnected')) scheduleRiverLiveReconnect();
         await attachRemote();
         riverLivePollRef.current = window.setInterval(() => {
           void attachRemote().catch((pollError) => {
