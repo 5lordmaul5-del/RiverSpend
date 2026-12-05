@@ -45,8 +45,11 @@ export function createPersistentSpaceSignalsRoomService({ admin, store }) {
       return store.setMuted(resolved.principal, roomId, targetUserId, muted);
     },
 
-    get(roomId) {
-      return store.get(roomId);
+    async get(user, roomId) {
+      const resolved = await resolveForRoom(user, roomId);
+      if (!resolved.ok) return resolved;
+      const room = await store.get(roomId);
+      return room ? { ok: true, room } : { ok: false, error: 'room_not_found' };
     }
   });
 }
