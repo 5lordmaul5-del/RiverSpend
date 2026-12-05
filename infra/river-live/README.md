@@ -4,7 +4,7 @@ RiverLive is the planned first-party media platform behind RiverMeet in SpaceSig
 
 ## Current milestone: control-plane scaffold
 
-This folder currently contains only a minimal HTTP health endpoint and a hardened local Docker Compose scaffold. It does **not** yet relay audio/video, create rooms, issue participant credentials, or replace LiveKit.
+This folder contains the RiverLive control service plus the first optional media-plane component: a mediasoup SFU worker and WebRTC router. Set `RIVERLIVE_MEDIA_ENABLED=true` to start the worker. This milestone initializes the SFU core but does **not** yet create WebRTC transports, authenticate signaling, publish/consume tracks, or relay client audio/video. It is not yet a replacement for LiveKit.
 
 Run locally:
 
@@ -13,7 +13,7 @@ docker compose up --build
 curl http://127.0.0.1:8787/healthz
 ```
 
-Expected response identifies `mode: control-plane-scaffold` and `mediaEngine: not-configured`. This is intentional: the service must not advertise media readiness before an SFU is installed and tested.
+With media disabled, the health response identifies `mode: control-plane-scaffold` and `mediaEngine: not-configured`. With `RIVERLIVE_MEDIA_ENABLED=true`, the service starts a mediasoup worker and router and reports `mediaEngine: mediasoup-ready`. A ready router is not a claim that clients can exchange media: ICE addressing, UDP exposure, signaling, transports, and publish/subscribe are still pending. Do not enable this on a public host until its UDP range and announced public IP are configured.
 
 ## Target architecture
 
