@@ -50,3 +50,9 @@ test('ScrollChat Stories are filtered by expiry and expire exactly after 24 hour
   assert.match(storyMigration, /using \(expires_at > now\(\)\)/);
   assert.match(storyMigration, /split_part\(media_path, '\/', 2\) = 'stories'/);
 });
+
+test('ScrollChat labels story publishing separately and does not present the global feed as followed content', () => {
+  assert.match(page, /tab === 'storie' \? 'Pubblica la Storia' : 'Pubblica nel feed'/);
+  assert.match(page, /tab === 'seguiti' \? <section/);
+  assert.match(page, /La rete dei profili che segui sarà attivata nel prossimo passaggio/);
+});
