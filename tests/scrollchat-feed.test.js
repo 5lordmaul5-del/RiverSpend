@@ -105,3 +105,16 @@ test('Expired story cleanup explicitly requires a verified JWT', () => {
   assert.ok(config.includes('[functions.scrollchat-story-cleanup]'));
   assert.ok(config.includes('verify_jwt = true'));
 });
+
+
+test('Scheduled Story cleanup calls the protected Supabase Edge Function', () => {
+  const workflow = read('.github/workflows/scrollchat-story-cleanup.yml');
+  assert.ok(workflow.includes('cron: "*/15 * * * *"'));
+  assert.ok(workflow.includes('workflow_dispatch:'));
+  assert.ok(workflow.includes('/functions/v1/scrollchat-story-cleanup'));
+  assert.ok(workflow.includes('secrets.SUPABASE_URL'));
+  assert.ok(workflow.includes('secrets.SUPABASE_SERVICE_ROLE_KEY'));
+  assert.ok(workflow.includes('Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY'));
+  assert.ok(workflow.includes('curl --fail-with-body'));
+  assert.ok(!workflow.includes('echo "$SUPABASE_SERVICE_ROLE_KEY"'));
+});
