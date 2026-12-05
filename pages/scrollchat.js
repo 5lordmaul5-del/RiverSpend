@@ -208,10 +208,10 @@ export default function ScrollChat() {
             <label className="mt-3 block text-sm font-semibold" htmlFor="scrollchat-caption">Didascalia</label>
             <textarea id="scrollchat-caption" value={caption} onChange={(event) => setCaption(event.target.value.slice(0,500))} maxLength={500} rows={3} placeholder="Scrivi qualcosa..." className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white placeholder:text-slate-400" />
             <p className="mt-1 text-right text-xs text-slate-400">{caption.length}/500 · Foto max 15 MB · Video max 100 MB</p>
-            <button disabled={publishing} onClick={tab === 'storie' ? publishStory : publishPost} className="mt-3 w-full rounded-full bg-violet-500 px-5 py-3 text-sm font-extrabold disabled:opacity-50">{publishing ? 'Pubblicazione…' : 'Pubblica nel feed'}</button>
+            <button disabled={publishing} onClick={tab === 'storie' ? publishStory : publishPost} className="mt-3 w-full rounded-full bg-violet-500 px-5 py-3 text-sm font-extrabold disabled:opacity-50">{publishing ? 'Pubblicazione…' : tab === 'storie' ? 'Pubblica la Storia' : 'Pubblica nel feed'}</button>
           </section>}
           {message && <p role="status" className="mt-4 rounded-xl border border-white/10 bg-white/10 p-3 text-sm text-cyan-100">{message}</p>}
-          {tab === 'storie' ? <section className="mt-5">
+          {tab === 'seguiti' ? <section className="mt-5 rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">👥</div><h2 className="mt-3 text-xl font-extrabold">I tuoi Seguiti</h2><p className="mt-2 text-sm leading-6 text-slate-300">La rete dei profili che segui sarà attivata nel prossimo passaggio. Per ora puoi esplorare il feed Per te e le Storie.</p></section> : tab === 'storie' ? <section className="mt-5">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-lg font-extrabold">Storie della community</h2>
               <span className="text-xs text-cyan-200">Scadono dopo 24 ore</span>
