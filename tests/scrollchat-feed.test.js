@@ -24,6 +24,24 @@ test('ScrollChat restores and tracks the shared SpaceSignals auth session indepe
   assert.ok(page.includes("event === 'SIGNED_IN' || event === 'SIGNED_OUT'"));
 });
 
+test('ScrollChat clears account-specific UI state when a different user signs in or out', () => {
+  assert.ok(page.includes('const authUserIdRef = useRef(null)'));
+  assert.ok(page.includes('const clearAccountScopedState = useCallback'));
+  assert.ok(page.includes('if (authUserIdRef.current !== nextUserId)'));
+  assert.ok(page.includes('authUserIdRef.current = nextUserId'));
+  for (const reset of [
+    'setProfile({ handle: \'\', display_name: \'\', bio: \'\' })',
+    'setFollowedIds([])',
+    'setLikedIds([])',
+    'setCommentDrafts({})',
+    'setShowSponsPanel(false)',
+    'setSelectedFile(null)',
+    'setCaption(\'\')'
+  ]) {
+    assert.ok(page.includes(reset), 'Missing account-state reset: ' + reset);
+  }
+});
+
 test('ScrollChat validates media types and upload size', () => {
   assert.ok(page.includes('const ALLOWED_TYPES = new Set'));
   assert.ok(page.includes('MAX_IMAGE_BYTES = 15 * 1024 * 1024'));
