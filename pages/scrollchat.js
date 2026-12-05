@@ -64,13 +64,18 @@ export default function ScrollChat() {
         const { data: likes } = await supabase.from('rs_scrollchat_likes').select('post_id').eq('user_id', user.id);
         setLikedIds((likes || []).map((row) => row.post_id));
       }
-      const userIds = [...new Set(rows.map((post) => post.user_id))];
-      if (userIds.length) {
-        const [{ data: profileRows }, { data: likeRows }, { data: commentRows }] = await Promise.all([
-          supabase.from('rs_scrollchat_profiles').select('user_id,handle,display_name,bio').in('user_id', userIds),
-          supabase.from('rs_scrollchat_likes').select('post_id').in('post_id', rows.map((post) => post.id)),
-          supabase.from('rs_scrollchat_comments').select('id,post_id,user_id,body,created_at').in('post_id', rows.map((post) => post.id)).order('created_at', { ascending: true })
+      const postUserIds = rows.map((post) => post.user_id);
+      const postIds = rows.map((post) => post.id);
+      if (postIds.length) {
+        const [{ data: likeRows }, { data: commentRows }] = await Promise.all([
+          supabase.from('rs_scrollchat_likes').select('post_id').in('post_id', postIds),
+          supabase.from('rs_scrollchat_comments').select('id,post_id,user_id,body,created_at').in('post_id', postIds).order('created_at', { ascending: true })
         ]);
+        const commentUserIds = (commentRows || []).map((comment) => comment.user_id);
+        const profileUserIds = [...new Set([...postUserIds, ...commentUserIds])];
+        const { data: profileRows } = profileUserIds.length
+          ? await supabase.from('rs_scrollchat_profiles').select('user_id,handle,display_name,bio').in('user_id', profileUserIds)
+          : { data: [] };
         const profileMap = {};
         (profileRows || []).forEach((item) => { profileMap[item.user_id] = item; });
         setProfiles(profileMap);
