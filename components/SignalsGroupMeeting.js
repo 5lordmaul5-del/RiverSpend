@@ -12,9 +12,12 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   const [participants, setParticipants] = useState([]);
   const [micOn, setMicOn] = useState(true);
   const [cameraOn, setCameraOn] = useState(true);
+  const [screenSharing, setScreenSharing] = useState(false);
+  const [screenNotice, setScreenNotice] = useState('');
   const roomRef = useRef(null);
   const mediaRef = useRef(null);
   const localTracksRef = useRef([]);
+  const screenTracksRef = useRef([]);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -58,7 +61,47 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     mediaRef.current.appendChild(element);
   }
 
+  async function stopScreenShare() {
+    const room = roomRef.current;
+    const tracks = screenTracksRef.current;
+    screenTracksRef.current = [];
+    for (const track of tracks) {
+      try { await room?.localParticipant?.unpublishTrack(track); } catch {}
+      try { track.stop(); track.detach().forEach((node) => node.remove()); } catch {}
+    }
+    setScreenSharing(false);
+  }
+
+  async function startScreenShare() {
+    if (!roomRef.current || screenSharing) return;
+    setScreenNotice('');
+    const sdk = window.LivekitClient;
+    if (!navigator.mediaDevices?.getDisplayMedia || !sdk?.createLocalScreenTracks) {
+      setScreenNotice('La condivisione schermo non è supportata da questo browser o dispositivo. Prova da un browser desktop aggiornato.');
+      return;
+    }
+    try {
+      const tracks = await sdk.createLocalScreenTracks({ audio: false });
+      if (!tracks.length) throw new Error('Nessuna sorgente schermo selezionata.');
+      screenTracksRef.current = tracks;
+      for (const track of tracks) {
+        await roomRef.current.localParticipant.publishTrack(track);
+        attachTrack(track, roomRef.current.localParticipant);
+        if (track.mediaStreamTrack) track.mediaStreamTrack.onended = () => { void stopScreenShare(); };
+      }
+      setScreenSharing(true);
+    } catch (e) {
+      await stopScreenShare();
+      setScreenNotice(e?.name === 'NotAllowedError' ? 'Condivisione annullata o autorizzazione negata.' : e?.message || 'Non riesco ad avviare la condivisione schermo.');
+    }
+  }
+
+  async function toggleScreenShare() {
+    if (screenSharing) await stopScreenShare();
+    else await startScreenShare();
+  }
   async function leave() {
+    await stopScreenShare();
     localTracksRef.current.forEach((track) => {
       try { track.stop(); track.detach().forEach((node) => node.remove()); } catch {}
     });
@@ -70,6 +113,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     setConnected(false);
     setMicOn(false);
     setCameraOn(false);
+    setScreenNotice('');
   }
 
   async function join() {
@@ -151,11 +195,13 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     {participants.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{participants.map(p => <span key={p.id} className="rounded-full border border-white/15 px-3 py-1 text-xs">{p.name}</span>)}</div>}
     <div ref={mediaRef} className="mt-3 grid flex-1 content-start grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2" />
     {mediaNotice && <p role="status" className="mt-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-100">{mediaNotice}</p>}
+    {screenNotice && <p role="status" className="mt-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-100">{screenNotice}</p>}
     {error && <p role="alert" className="mt-2 rounded-xl bg-red-950 p-3 text-sm text-red-100">{error}</p>}
     <footer className="mt-3 flex flex-wrap justify-center gap-2 border-t border-white/10 pt-3">
       {!connected ? <button type="button" disabled={!sdkReady || joining} onClick={join} className="rounded-full bg-cyan-400 px-5 py-3 font-black text-slate-950 disabled:opacity-40">{joining ? 'Collegamento…' : sdkReady ? 'Entra nel meeting' : 'Caricamento motore…'}</button> : <>
         {localTracksRef.current.some((track) => track.kind === 'audio') && <button type="button" onClick={toggleMic} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{micOn ? '🎙️ Microfono' : '🔇 Microfono spento'}</button>}
         {localTracksRef.current.some((track) => track.kind === 'video') && <button type="button" onClick={toggleCamera} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{cameraOn ? '📷 Videocamera' : '🚫 Video spento'}</button>}
+        <button type="button" onClick={toggleScreenShare} className="rounded-full bg-cyan-700 px-4 py-3 text-sm font-bold">{screenSharing ? '🛑 Interrompi schermo' : '🖥️ Condividi schermo'}</button>
         <button type="button" onClick={leave} className="rounded-full bg-red-600 px-5 py-3 text-sm font-black">☎ Esci dal meeting</button>
       </>}
     </footer>
