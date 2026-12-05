@@ -148,3 +148,10 @@ test('Story cleanup processes bounded batches and signals another cycle when ful
   assert.ok(cleanup.includes('deleted: 0, remainingMayExist: false'));
   assert.ok(schedule.includes('cron: "*/15 * * * *"'));
 });
+
+test('ScrollChat validates public profile handle and text lengths before saving', () => {
+  assert.ok(page.includes("/^[a-zA-Z0-9_]{3,24}$/.test(handle)"));
+  assert.ok(page.includes('displayName.length > 40'));
+  assert.ok(page.includes('profile.bio.trim().length > 160'));
+  assert.ok(page.includes('Il nome utente deve contenere da 3 a 24 caratteri'));
+});
