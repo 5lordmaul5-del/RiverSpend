@@ -83,6 +83,16 @@ export default function ScrollChatLiveStudio({ roomId, role = 'viewer', onClose 
   }
 
   async function disconnect() {
+    if (connected && role === 'host') {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const accessToken = data?.session?.access_token;
+        if (accessToken) await fetch('/api/scrollchat/live-state', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+          body: JSON.stringify({ roomId, action: 'end' })
+        });
+      } catch (stateError) { console.warn('ScrollChat Live end state:', stateError?.message || stateError); }
+    }
     try { localTracksRef.current.forEach((track) => { try { track.stop(); track.detach().forEach((element) => element.remove()); } catch {} }); } catch {}
     localTracksRef.current = [];
     try { await roomRef.current?.disconnect(); } catch {}
