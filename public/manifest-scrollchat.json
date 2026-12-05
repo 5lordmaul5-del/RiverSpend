@@ -1,0 +1,25 @@
+{
+  "name": "ScrollChat by RiverSpend",
+  "short_name": "ScrollChat",
+  "description": "Video brevi, storie e community RiverSpend.",
+  "id": "/scrollchat",
+  "start_url": "/scrollchat?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090d24",
+  "theme_color": "#090d24",
+  "lang": "it",
+  "categories": [
+    "social",
+    "entertainment"
+  ],
+  "icons": [
+    {
+      "src": "/icons/scrollchat.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
