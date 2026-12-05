@@ -38,6 +38,7 @@ function makeStore() {
     async get(id) { return rooms.get(id) || null; },
     async join(principal, id) { calls.push(['join', principal.userId]); return { ok: true, room: rooms.get(id) }; },
     async leave(principal, id) { calls.push(['leave', principal.userId]); return { ok: true, closed: false }; },
+    async touch(principal, id) { calls.push(['touch', principal.userId]); return { ok: true }; },
     async setMuted(principal, id, target, muted) { calls.push(['mute', principal.userId, target, muted]); return { ok: true }; }
   };
 }
@@ -60,6 +61,7 @@ test('resolves current membership before joining, leaving or muting', async () =
   await service.create(user('alice'), conversationId);
   assert.equal((await service.join(user('bob'), 'room-1')).ok, true);
   assert.equal((await service.leave(user('bob'), 'room-1')).ok, true);
+  assert.equal((await service.touch(user('bob'), 'room-1')).ok, true);
   assert.equal((await service.setMuted(user('alice'), 'room-1', 'bob', true)).ok, true);
   assert.equal((await service.join(user('mallory'), 'room-1')).error, 'not_active_group_member');
 });
