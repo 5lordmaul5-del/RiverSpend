@@ -376,3 +376,18 @@ test('ScrollChat moderation actions and notification inbox have owner-scoped dat
   assert.ok(migration.includes('rs_scrollchat_notify_like'));
   assert.ok(migration.includes('rs_scrollchat_notify_comment'));
 });
+
+
+test('ScrollChat Live room preparation is owner-scoped and clearly separate from active broadcasting', () => {
+  const page = read('pages/scrollchat.js');
+  const migration = read('supabase/migrations/20261206140000_scrollchat_live_rooms.sql');
+  assert.ok(page.includes('async function loadLiveRooms()'));
+  assert.ok(page.includes('async function prepareLiveRoom()'));
+  assert.ok(page.includes('async function closeLiveRoom(room)'));
+  assert.ok(page.includes("from('rs_scrollchat_live_rooms').insert"));
+  assert.ok(page.includes('La trasmissione video sarà attivata'));
+  assert.ok(migration.includes('auth.uid() = host_id'));
+  assert.ok(migration.includes("status = 'scheduled'"));
+  assert.ok(migration.includes("status = 'closed'"));
+  assert.ok(migration.includes('room metadata only'));
+});
