@@ -155,6 +155,34 @@ export default function ScrollChat() {
     setStories(signedStories.filter(Boolean));
   }, []);
 
+  useEffect(() => {
+    let alive = true;
+    // Keep ScrollChat aligned with the shared SpaceSignals session even when
+    // the feed API is unavailable. A newer auth event always wins over the
+    // initial getSession() response.
+    let authEventReceived = false;
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!alive) return;
+      authEventReceived = true;
+      setCurrentUser(session?.user || null);
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
+        Promise.resolve().then(() => { if (alive) loadFeed(); });
+      }
+    });
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!alive || authEventReceived) return;
+      if (error) setMessage('Ripristino sessione non riuscito: ' + error.message);
+      setCurrentUser(data?.session?.user || null);
+    }).catch((error) => {
+      if (!alive || authEventReceived) return;
+      setMessage('Non riesco a ripristinare la sessione: ' + (error?.message || 'errore sconosciuto'));
+    });
+    return () => {
+      alive = false;
+      listener?.subscription?.unsubscribe();
+    };
+  }, [loadFeed]);
+
   useEffect(() => { loadFeed(); }, [loadFeed]);
   useEffect(() => { if (tab === 'storie') loadStories(); }, [tab, loadStories]);
 
