@@ -78,3 +78,11 @@ test('review-only SQL contract enables RLS and limits RPC execution to service_r
   assert.match(sql, /revoke all on function public\.riverlive_create_room[\s\S]*from public, anon, authenticated/i);
   assert.match(sql, /grant execute on function public\.riverlive_create_room[\s\S]*to service_role/i);
 });
+
+test('review-only SQL contract prevents duplicate active rooms and preserves room ownership', async () => {
+  const sql = await readSqlFile(new URL('../sql/room-persistence-contract.sql', import.meta.url), 'utf8');
+  assert.match(sql, /create unique index if not exists riverlive_rooms_one_active_per_conversation_uidx[\\s\\S]*on public\\.riverlive_rooms \\(conversation_id\\)[\\s\\S]*where status = 'active'/i);
+  assert.match(sql, /on conflict \\(conversation_id\\) where status = 'active' do nothing/i);
+  assert.match(sql, /return public\\.riverlive_join_room\\(v_room\\.id, p_user_id, 32\\)/i);
+  assert.match(sql, /member_role = case when public\\.riverlive_room_participants\\.member_role = 'owner' then 'owner'/i);
+});
