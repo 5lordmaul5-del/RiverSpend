@@ -345,3 +345,16 @@ test('ScrollChat feed loading always releases its loading state after request fa
   assert.ok(loadFeed.includes('setLoading(false);'));
   assert.ok(loadFeed.includes('Connessione non disponibile: impossibile caricare il feed. Riprova.'));
 });
+
+
+test('ScrollChat private messaging UI uses authenticated owner-scoped database operations', () => {
+  const page = read('pages/scrollchat.js');
+  const migration = read('supabase/migrations/20261206120000_scrollchat_private_messages.sql');
+  assert.ok(page.includes('async function loadDirectMessages()'));
+  assert.ok(page.includes('async function sendDirectMessage()'));
+  assert.ok(page.includes("from('rs_scrollchat_messages')"));
+  assert.ok(page.includes("eq('handle', handle)"));
+  assert.ok(migration.includes('auth.uid() = sender_id or auth.uid() = recipient_id'));
+  assert.ok(migration.includes('auth.uid() = sender_id and sender_id <> recipient_id'));
+  assert.ok(migration.includes('char_length(body) between 1 and 2000'));
+});
