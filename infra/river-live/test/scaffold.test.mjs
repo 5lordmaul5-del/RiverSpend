@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { Readable } from 'node:stream';
+import { createRiverLiveRoomsHandler } from '../src/rooms-http-handler.mjs';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
@@ -62,4 +64,74 @@ test('LiveKit join tokens have a bounded one-hour initial-connect lifetime', asy
   assert.match(endpoint, /exp: now \+ 3600/);
   assert.match(endpoint, /iss: apiKey, sub: user\.id/);
   assert.match(endpoint, /roomJoin: true, room: roomName/);
+});
+
+
+function fakeResponse() {
+  return {
+    status: 0,
+    headers: {},
+    body: '',
+    writeHead(status, headers) { this.status = status; this.headers = headers; },
+    end(body) { this.body = body; }
+  };
+}
+function fakeRequest(method, url, body = '') {
+  const request = Readable.from(body ? [Buffer.from(body)] : []);
+  request.method = method;
+  request.url = url;
+  return request;
+}
+
+test('RiverLive HTTP handler rejects unauthenticated calls before room access', async () => {
+  let calls = 0;
+  const rooms = { findActive: async () => { calls++; return { ok: true, room: null }; } };
+  const handler = createRiverLiveRoomsHandler({ authenticate: async () => null, rooms });
+  const res = fakeResponse();
+  await handler(fakeRequest('GET', '/rooms?conversationId=10000000-0000-4000-8000-000000000001'), res);
+  assert.equal(res.status, 401);
+  assert.equal(JSON.parse(res.body).error, 'unauthenticated');
+  assert.equal(calls, 0);
+  assert.equal(res.headers['cache-control'], 'no-store');
+});
+
+test('RiverLive HTTP handler validates conversation UUID before persistence access', async () => {
+  let calls = 0;
+  const rooms = { findActive: async () => { calls++; return { ok: true }; } };
+  const handler = createRiverLiveRoomsHandler({ authenticate: async () => ({ id: 'user-1' }), rooms });
+  const res = fakeResponse();
+  await handler(fakeRequest('GET', '/rooms?conversationId=not-a-uuid'), res);
+  assert.equal(res.status, 400);
+  assert.equal(JSON.parse(res.body).error, 'invalid_conversation_id');
+  assert.equal(calls, 0);
+});
+
+test('RiverLive HTTP handler rejects malformed JSON and oversized bodies safely', async () => {
+  const handler = createRiverLiveRoomsHandler({
+    authenticate: async () => ({ id: 'user-1' }),
+    rooms: { create: async () => ({ ok: true }) },
+    maxBodyBytes: 1_024
+  });
+  const malformed = fakeResponse();
+  await handler(fakeRequest('POST', '/rooms', '{bad-json'), malformed);
+  assert.equal(malformed.status, 400);
+  assert.equal(JSON.parse(malformed.body).error, 'invalid_json');
+
+  const oversized = fakeResponse();
+  await handler(fakeRequest('POST', '/rooms', 'x'.repeat(1_100)), oversized);
+  assert.equal(oversized.status, 413);
+  assert.equal(JSON.parse(oversized.body).error, 'payload_too_large');
+});
+
+test('RiverLive HTTP handler rejects invalid mute payloads before moderation calls', async () => {
+  let calls = 0;
+  const handler = createRiverLiveRoomsHandler({
+    authenticate: async () => ({ id: 'user-1' }),
+    rooms: { setMuted: async () => { calls++; return { ok: true }; } }
+  });
+  const res = fakeResponse();
+  await handler(fakeRequest('POST', '/rooms/10000000-0000-4000-8000-000000000001/mute', JSON.stringify({ targetUserId: '', muted: 'yes' })), res);
+  assert.equal(res.status, 400);
+  assert.equal(JSON.parse(res.body).error, 'invalid_mute_request');
+  assert.equal(calls, 0);
 });
