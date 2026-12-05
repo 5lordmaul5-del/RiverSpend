@@ -104,7 +104,7 @@ export default function ScrollChat() {
     const signedStories = await Promise.all(storyRows.map(async (story) => {
       const { data: signed, error: signedError } = await supabase.storage
         .from('scrollchat-stories')
-        .createSignedUrl(story.media_path, 10 * 60);
+        .createSignedUrl(story.media_path, 60);
       if (signedError) {
         console.warn('ScrollChat story URL unavailable:', signedError.message);
         return null;
