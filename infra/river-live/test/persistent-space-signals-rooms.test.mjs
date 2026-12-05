@@ -35,7 +35,7 @@ function makeStore() {
       rooms.set('room-1', room);
       return { ok: true, room };
     },
-    async get(id) { return rooms.get(id) || null; },
+    async get(id) { return rooms.get(id) || null; },\n    async findActive(principal, groupId) { calls.push(['findActive', principal.userId, groupId]); return { ok: true, room: null }; },
     async join(principal, id) { calls.push(['join', principal.userId]); return { ok: true, room: rooms.get(id) }; },
     async leave(principal, id) { calls.push(['leave', principal.userId]); return { ok: true, closed: false }; },
     async touch(principal, id) { calls.push(['touch', principal.userId]); return { ok: true }; },
@@ -71,4 +71,14 @@ test('fails closed for missing rooms and unauthenticated callers', async () => {
   const service = createPersistentSpaceSignalsRoomService({ admin: makeAdmin(new Map()), store });
   assert.equal((await service.join(null, 'room-1')).error, 'unauthenticated');
   assert.equal((await service.join(user('alice'), 'missing')).error, 'room_not_found');
+});
+
+
+test('resolves group membership before stale-presence recovery lookup', async () => {
+  const store = makeStore();
+  const service = createPersistentSpaceSignalsRoomService({ admin: makeAdmin(new Map([['alice', 'owner']])), store });
+  assert.equal((await service.findActive(user('alice'), conversationId)).ok, true);
+  assert.deepEqual(store.calls[0], ['findActive', 'alice', conversationId]);
+  assert.equal((await service.findActive(user('mallory'), conversationId)).error, 'not_active_group_member');
+  assert.equal(store.calls.length, 1);
 });
