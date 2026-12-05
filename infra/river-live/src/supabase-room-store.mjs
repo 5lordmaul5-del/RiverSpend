@@ -4,7 +4,7 @@ function normalizeRoom(data) {
   return { roomId: data.roomId, conversationId: data.conversationId, createdAt: data.createdAt, status: data.status, participants: Array.isArray(data.participants) ? data.participants.map((p) => ({ ...p })) : [] };
 }
 export function createSupabaseRoomStore({ admin, maxParticipants = 32 }) {
-  if (!admin || typeof admin.rpc !== 'function' || typeof admin.from !== 'function') throw new TypeError('server_admin_client_required');
+  if (!admin || typeof admin.rpc !== 'function') throw new TypeError('server_admin_client_required');
   if (!Number.isInteger(maxParticipants) || maxParticipants < 2 || maxParticipants > 500) throw new TypeError('invalid_max_participants');
   async function call(name, args) {
     const { data, error } = await admin.rpc(name, args);
@@ -18,6 +18,7 @@ export function createSupabaseRoomStore({ admin, maxParticipants = 32 }) {
   }
   return Object.freeze({
     async findActive(conversationId) {
+      if (typeof admin.from !== 'function') return { ok: false, error: 'persistence_unavailable' };
       const { data: row, error } = await admin.from('riverlive_rooms').select('id,conversation_id,created_at,status').eq('conversation_id', conversationId).eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (error) return { ok: false, error: 'persistence_unavailable' };
       if (!row) return { ok: true, room: null };
