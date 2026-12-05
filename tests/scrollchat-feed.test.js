@@ -358,3 +358,21 @@ test('ScrollChat private messaging UI uses authenticated owner-scoped database o
   assert.ok(migration.includes('auth.uid() = sender_id and sender_id <> recipient_id'));
   assert.ok(migration.includes('char_length(body) between 1 and 2000'));
 });
+
+
+test('ScrollChat moderation actions and notification inbox have owner-scoped database policies', () => {
+  const page = read('pages/scrollchat.js');
+  const migration = read('supabase/migrations/20261206130000_scrollchat_notifications_safety.sql');
+  assert.ok(page.includes('async function loadNotifications()'));
+  assert.ok(page.includes('async function reportPost(post)'));
+  assert.ok(page.includes('async function blockProfile(userId)'));
+  assert.ok(page.includes("from('rs_scrollchat_notifications')"));
+  assert.ok(page.includes("from('rs_scrollchat_reports').insert"));
+  assert.ok(page.includes("from('rs_scrollchat_blocks').insert"));
+  assert.ok(migration.includes('auth.uid() = blocker_id'));
+  assert.ok(migration.includes('auth.uid() = reporter_id'));
+  assert.ok(migration.includes('auth.uid() = user_id'));
+  assert.ok(migration.includes('rs_scrollchat_notify_follow'));
+  assert.ok(migration.includes('rs_scrollchat_notify_like'));
+  assert.ok(migration.includes('rs_scrollchat_notify_comment'));
+});
