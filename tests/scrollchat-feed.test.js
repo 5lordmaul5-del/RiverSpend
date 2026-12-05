@@ -443,3 +443,16 @@ test('ScrollChat Live host requests microphone and camera independently and cont
   assert.ok(publish > noMediaGuard);
   assert.ok(studio.includes("role=\"status\" className=\"mt-2 rounded-lg bg-amber-500/10"));
 });
+
+
+test('ScrollChat Live room updates participant presence on join and leave', () => {
+  const studio = read('components/ScrollChatLiveStudio.js');
+  assert.ok(studio.includes('function refreshParticipants(room)'));
+  assert.ok(studio.includes('room.remoteParticipants?.forEach'));
+  assert.ok(studio.includes('sdk.RoomEvent.ParticipantConnected'));
+  assert.ok(studio.includes('sdk.RoomEvent.ParticipantDisconnected'));
+  assert.ok(studio.includes('refreshParticipants(room);'));
+  assert.ok(studio.includes('Partecipanti'));
+  assert.ok(studio.includes('aria-label="Elenco partecipanti"'));
+  assert.ok(studio.includes('setParticipants([])'));
+});
