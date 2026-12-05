@@ -69,6 +69,13 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
         canSendVideo: device.canProduce('video')
       });
     },
+    async publishLocalTrack(track) {
+      if (!device || !transports.length) throw new Error('riverlive_client_not_connected');
+      if (!track || !['audio', 'video'].includes(track.kind)) throw new TypeError('riverlive_media_track_required');
+      const sendTransport = transports.find((transport) => transport.appData?.direction === 'send') || transports[0];
+      if (!device.canProduce(track.kind)) throw new Error('riverlive_track_kind_not_supported');
+      return sendTransport.produce({ track });
+    },
     async listRemoteProducers() {
       const result = await signal('producers.list');
       return Array.isArray(result.producers) ? result.producers : [];
