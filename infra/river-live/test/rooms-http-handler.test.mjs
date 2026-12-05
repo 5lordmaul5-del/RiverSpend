@@ -21,6 +21,7 @@ function roomService() {
   const calls = [];
   return {
     calls,
+    async findActive(user, id) { calls.push(['findActive', user.id, id]); return { ok: true, room: null }; },
     async create(user, id) { calls.push(['create', user.id, id]); return { ok: true, room: { roomId, conversationId: id } }; },
     async get(user, id) { calls.push(['get', user.id, id]); return { ok: true, room: { roomId: id } }; },
     async join(user, id) { calls.push(['join', user.id, id]); return { ok: true }; },
@@ -69,4 +70,14 @@ test('validates input and maps authorization failures', async () => {
   assert.equal((await invoke(handler, { method: 'POST', url: '/rooms', body: '{}' })).status, 400);
   const denied = await invoke(handler, { method: 'POST', url: '/rooms', body: JSON.stringify({ conversationId }) });
   assert.equal(denied.status, 403);
+});
+
+test('finds an active group room only through an authenticated conversation lookup', async () => {
+  const rooms = roomService();
+  const handler = createRiverLiveRoomsHandler({ authenticate: async () => ({ id: 'trusted-user' }), rooms });
+  const res = await invoke(handler, { method: 'GET', url: '/rooms?conversationId=' + conversationId });
+  assert.equal(res.status, 200);
+  assert.deepEqual(rooms.calls[0], ['findActive', 'trusted-user', conversationId]);
+  const invalid = await invoke(handler, { method: 'GET', url: '/rooms?conversationId=bad' });
+  assert.equal(invalid.status, 400);
 });
