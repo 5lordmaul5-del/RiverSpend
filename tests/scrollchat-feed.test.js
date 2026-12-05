@@ -506,3 +506,25 @@ test('RiverMeet moderation is restricted to active group owners and admins', () 
   assert.ok(studio.includes('removeMeetingParticipant(p)'));
   assert.ok(studio.includes("moderationNotice"));
 });
+
+
+test('RiverMeet organizer can mute a member microphone or camera through authenticated LiveKit track control', () => {
+  const api = read('pages/api/signals/group-meeting-track-control.js');
+  const studio = read('components/SignalsGroupMeeting.js');
+  assert.ok(api.includes("['audio', 'video'].includes(mediaType)"));
+  assert.ok(api.includes(".eq('user_id', user.id).is('left_at', null)"));
+  assert.ok(api.includes("!['owner', 'admin'].includes(membership.member_role)"));
+  assert.ok(api.includes(".eq('user_id', participantIdentity).is('left_at', null)"));
+  assert.ok(api.includes('/twirp/livekit.RoomService/ListParticipants'));
+  assert.ok(api.includes('/twirp/livekit.RoomService/MutePublishedTrack'));
+  assert.ok(api.includes("['MICROPHONE']"));
+  assert.ok(api.includes("['CAMERA']"));
+  assert.ok(api.includes('track_sid: track.sid, muted: true'));
+  assert.ok(api.includes('video: { roomAdmin: true, room: roomName }'));
+  assert.ok(studio.includes('/api/signals/group-meeting-track-control'));
+  assert.ok(studio.includes("muteMeetingTrack(p, 'audio')"));
+  assert.ok(studio.includes("muteMeetingTrack(p, 'video')"));
+  assert.ok(studio.includes('Spegni mic'));
+  assert.ok(studio.includes('Spegni video'));
+  assert.ok(studio.includes('window.confirm('));
+});
