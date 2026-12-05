@@ -12,6 +12,11 @@ create table if not exists public.riverlive_rooms (
   updated_at timestamptz not null default now()
 );
 
+-- Enforce one active meeting per group even when two clients start simultaneously.
+create unique index if not exists riverlive_rooms_one_active_per_conversation_uidx
+  on public.riverlive_rooms (conversation_id)
+  where status = 'active';
+
 create index if not exists riverlive_rooms_conversation_active_idx
   on public.riverlive_rooms (conversation_id, created_at desc)
   where status = 'active';
@@ -65,22 +70,29 @@ begin
 
   if not found then raise exception 'not_active_group_member'; end if;
 
+  -- The partial unique index serializes concurrent creators for this group.
   insert into public.riverlive_rooms (conversation_id, created_by)
   values (p_conversation_id, p_user_id)
+  on conflict (conversation_id) where status = 'active' do nothing
   returning * into v_room;
+
+  if not found then
+    select * into v_room
+    from public.riverlive_rooms
+    where conversation_id = p_conversation_id and status = 'active'
+    order by created_at desc
+    limit 1
+    for update;
+    if not found then raise exception 'room_creation_conflict'; end if;
+    -- A concurrent caller joins the room that won the race instead of
+    -- creating a second active meeting.
+    return public.riverlive_join_room(v_room.id, p_user_id, 32);
+  end if;
 
   insert into public.riverlive_room_participants (room_id, user_id, member_role)
   values (v_room.id, p_user_id, 'owner');
 
-  return jsonb_build_object(
-    'roomId', v_room.id, 'conversationId', v_room.conversation_id,
-    'createdAt', v_room.created_at, 'status', v_room.status,
-    'participants', jsonb_build_array(jsonb_build_object(
-      'userId', p_user_id,
-      'role', 'owner',
-      'muted', false
-    ))
-  );
+  return public.riverlive_get_room(v_room.id);
 end;
 $$;
 
@@ -120,7 +132,7 @@ begin
   insert into public.riverlive_room_participants (room_id, user_id, member_role, muted, joined_at, left_at)
   values (p_room_id, p_user_id, case when v_role in ('owner','admin') then 'admin' else 'member' end, false, now(), null)
   on conflict (room_id, user_id) do update
-    set member_role = excluded.member_role, muted = false, joined_at = now(), left_at = null;
+    set member_role = case when public.riverlive_room_participants.member_role = 'owner' then 'owner' else excluded.member_role end, muted = false, joined_at = now(), left_at = null;
 
   return public.riverlive_get_room(p_room_id);
 end;
