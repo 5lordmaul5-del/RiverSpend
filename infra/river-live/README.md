@@ -65,3 +65,12 @@ supply the user returned by the existing server-side `getSignalsUser` helper;
 request-body identity and role fields are never trusted. Database errors fail
 closed. This adapter is not yet wired to a public RiverLive HTTP/WebSocket
 endpoint, and no endpoint is exposed by this milestone.
+
+
+## Authenticated room service integration
+
+`src/space-signals-rooms.mjs` composes the active-membership resolver with
+the room registry for create/join/leave/mute operations. Each operation checks
+the current authenticated user against the target room's SpaceSignals group.
+This is an application-service layer with unit tests; it is not yet exposed as
+an HTTP/WebSocket endpoint. The backing room registry is still process-local.
