@@ -98,3 +98,10 @@ test('Expired story cleanup is bounded, server-only and removes storage before r
   assert.ok(cleanup.includes('retryable: true'));
   assert.ok(cleanup.includes('req.method !== "POST"'));
 });
+
+
+test('Expired story cleanup explicitly requires a verified JWT', () => {
+  const config = read('supabase/config.toml');
+  assert.ok(config.includes('[functions.scrollchat-story-cleanup]'));
+  assert.ok(config.includes('verify_jwt = true'));
+});
