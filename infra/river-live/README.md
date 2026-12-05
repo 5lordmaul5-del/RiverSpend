@@ -74,3 +74,22 @@ the room registry for create/join/leave/mute operations. Each operation checks
 the current authenticated user against the target room's SpaceSignals group.
 This is an application-service layer with unit tests; it is not yet exposed as
 an HTTP/WebSocket endpoint. The backing room registry is still process-local.
+
+
+## Durable room persistence milestone (not yet activated)
+
+- `src/supabase-room-store.mjs` implements a server-only Supabase RPC adapter.
+- `src/persistent-space-signals-rooms.mjs` composes that store with the
+  active SpaceSignals membership resolver.
+- `sql/room-persistence-contract.sql` is a **review-only SQL contract**, not an
+  applied migration. It defines durable room/participant tables, RLS enabled
+  with no direct client grants, and SECURITY INVOKER RPCs restricted to
+  `service_role`. Join capacity is checked while locking the room row.
+- Unit tests use a mocked Supabase client; they do not prove the schema exists
+  or that a live database accepts the SQL.
+
+Activation is intentionally blocked until the project is available, the SQL is
+reviewed and tested locally, an official migration is generated using
+`supabase migration new riverlive_room_persistence`, and the migration is
+explicitly approved and applied. No live database, credentials, or production
+data were changed in this milestone.
