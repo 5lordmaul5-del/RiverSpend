@@ -1,0 +1,95 @@
+import { useEffect, useRef, useState } from 'react';
+import { supabase } from '../lib/supabase';
+
+const LIVEKIT_SDK_URL = 'https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js';
+
+export default function ScrollChatLiveStudio({ roomId, role = 'viewer', onClose }) {
+  const [sdkReady, setSdkReady] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('Pronto per collegarsi');
+  const mediaRef = useRef(null);
+  const roomRef = useRef(null);
+  const localTracksRef = useRef([]);
+
+  useEffect(() => {
+    if (window.LivekitClient) { setSdkReady(true); return; }
+    let script = document.querySelector('script[data-scrollchat-livekit]');
+    const created = !script;
+    if (!script) {
+      script = document.createElement('script');
+      script.src = LIVEKIT_SDK_URL;
+      script.async = true;
+      script.dataset.scrollchatLivekit = 'true';
+      document.head.appendChild(script);
+    }
+    const ready = () => setSdkReady(Boolean(window.LivekitClient));
+    const failed = () => setError('Libreria video non raggiungibile. Controlla la connessione.');
+    script.addEventListener('load', ready);
+    script.addEventListener('error', failed);
+    if (window.LivekitClient) ready();
+    return () => { script?.removeEventListener('load', ready); script?.removeEventListener('error', failed); if (created && !window.LivekitClient) script?.remove(); };
+  }, []);
+
+  function attachTrack(track) {
+    const element = track.attach();
+    element.autoplay = true;
+    element.playsInline = true;
+    element.className = 'w-full max-h-[55vh] rounded-xl bg-black object-contain';
+    if (mediaRef.current) mediaRef.current.appendChild(element);
+  }
+
+  async function connect() {
+    if (!sdkReady || connecting || connected) return;
+    setConnecting(true); setError(''); setStatus('Autenticazione e collegamento…');
+    try {
+      const { data } = await supabase.auth.getSession();
+      const accessToken = data?.session?.access_token;
+      if (!accessToken) throw new Error('Accedi prima a ScrollChat con SpaceSignals.');
+      const response = await fetch('/api/scrollchat/live-token', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ roomId, role })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Configurazione Live non disponibile.');
+      const sdk = window.LivekitClient;
+      if (!sdk?.Room) throw new Error('Libreria Live non caricata correttamente.');
+      const room = new sdk.Room({ adaptiveStream: true, dynacast: true });
+      roomRef.current = room;
+      room.on(sdk.RoomEvent.TrackSubscribed, (track) => attachTrack(track));
+      room.on(sdk.RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach((element) => element.remove()));
+      room.on(sdk.RoomEvent.Disconnected, () => { setConnected(false); setStatus('Connessione terminata'); });
+      await room.connect(payload.serverUrl, payload.token);
+      if (role === 'host') {
+        const tracks = await sdk.createLocalTracks({ audio: true, video: true });
+        localTracksRef.current = tracks;
+        for (const track of tracks) { await room.localParticipant.publishTrack(track); attachTrack(track); }
+      }
+      setConnected(true); setStatus(role === 'host' ? 'Sei collegato come conduttore' : 'Collegato alla diretta');
+    } catch (e) {
+      setError(e?.message || 'Connessione Live non riuscita.');
+      setStatus('Non collegato');
+      await disconnect();
+    } finally { setConnecting(false); }
+  }
+
+  async function disconnect() {
+    try { localTracksRef.current.forEach((track) => { try { track.stop(); track.detach().forEach((element) => element.remove()); } catch {} }); } catch {}
+    localTracksRef.current = [];
+    try { await roomRef.current?.disconnect(); } catch {}
+    roomRef.current = null;
+    if (mediaRef.current) mediaRef.current.replaceChildren();
+    setConnected(false); setConnecting(false);
+    setStatus('Connessione terminata');
+  }
+
+  useEffect(() => () => { void disconnect(); }, []);
+
+  return <section className="mt-3 rounded-2xl border border-cyan-300/20 bg-black/30 p-3">
+    <div className="flex items-center justify-between gap-2"><strong className="text-sm">{role === 'host' ? '🎥 Regia della diretta' : '▶ Guarda la diretta'}</strong><span className="text-[10px] text-cyan-100">{status}</span></div>
+    <div ref={mediaRef} className="mt-3 grid gap-2" />
+    {error && <p role="alert" className="mt-2 rounded-lg bg-rose-500/10 p-2 text-xs text-rose-200">{error}</p>}
+    <div className="mt-3 flex gap-2">{!connected ? <button type="button" disabled={!sdkReady || connecting} onClick={connect} className="flex-1 rounded-full bg-cyan-500 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-40">{connecting ? 'Collegamento…' : sdkReady ? (role === 'host' ? 'Avvia trasmissione' : 'Entra nella diretta') : 'Caricamento motore…'}</button> : <button type="button" onClick={disconnect} className="flex-1 rounded-full border border-rose-300/40 px-4 py-3 text-sm font-bold text-rose-200">Esci dalla diretta</button>}{onClose && <button type="button" onClick={onClose} className="rounded-full border border-white/15 px-4 py-3 text-sm">Chiudi</button>}</div>
+  </section>;
+}
