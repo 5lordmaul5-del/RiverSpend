@@ -70,14 +70,14 @@ begin
   returning * into v_room;
 
   insert into public.riverlive_room_participants (room_id, user_id, member_role)
-  values (v_room.id, p_user_id, case when v_role in ('owner', 'admin') then v_role else 'owner' end);
+  values (v_room.id, p_user_id, 'owner');
 
   return jsonb_build_object(
     'roomId', v_room.id, 'conversationId', v_room.conversation_id,
     'createdAt', v_room.created_at, 'status', v_room.status,
     'participants', jsonb_build_array(jsonb_build_object(
       'userId', p_user_id,
-      'role', case when v_role in ('owner', 'admin') then v_role else 'owner' end,
+      'role', 'owner',
       'muted', false
     ))
   );
@@ -118,7 +118,7 @@ begin
     and m.user_id = p_user_id and m.left_at is null;
 
   insert into public.riverlive_room_participants (room_id, user_id, member_role, muted, joined_at, left_at)
-  values (p_room_id, p_user_id, case when v_role in ('owner','admin') then v_role else 'member' end, false, now(), null)
+  values (p_room_id, p_user_id, case when v_role in ('owner','admin') then 'admin' else 'member' end, false, now(), null)
   on conflict (room_id, user_id) do update
     set member_role = excluded.member_role, muted = false, joined_at = now(), left_at = null;
 
