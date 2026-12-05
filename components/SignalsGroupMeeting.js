@@ -105,8 +105,24 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     if (screenSharing) await stopScreenShare();
     else await startScreenShare();
   }
-  async function leave({ notifyServer = false } = {}) {
+  async function disposeMediaConnection() {
     await stopScreenShare();
+    localTracksRef.current.forEach((track) => {
+      try { track.stop(); track.detach().forEach((node) => node.remove()); } catch {}
+    });
+    localTracksRef.current = [];
+    const room = roomRef.current;
+    roomRef.current = null;
+    try { await room?.disconnect(); } catch {}
+    if (mediaRef.current) mediaRef.current.replaceChildren();
+    setParticipants([]);
+    setConnected(false);
+    setMicOn(false);
+    setCameraOn(false);
+  }
+
+  async function leave({ notifyServer = false } = {}) {
+    await disposeMediaConnection();
     const persistedRoomId = persistedRoomRef.current;
     persistedRoomRef.current = null;
     if (notifyServer && persistedRoomId) {
@@ -118,19 +134,8 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
         });
       } catch (e) { console.warn('RiverLive room leave was not confirmed:', e?.message || e); }
     }
-    localTracksRef.current.forEach((track) => {
-      try { track.stop(); track.detach().forEach((node) => node.remove()); } catch {}
-    });
-    localTracksRef.current = [];
-    try { await roomRef.current?.disconnect(); } catch {}
-    roomRef.current = null;
-    if (mediaRef.current) mediaRef.current.replaceChildren();
-    setParticipants([]);
     setCanModerate(false);
     setModerationNotice('');
-    setConnected(false);
-    setMicOn(false);
-    setCameraOn(false);
     setScreenNotice('');
   }
 
@@ -138,6 +143,11 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     if (!sdkReady || joining || connected) return;
     setJoining(true); setError(''); setMediaNotice('');
     try {
+      // A manual re-entry after a media disconnect must dispose the old
+      // LiveKit connection without marking the durable RiverLive room as left.
+      if (roomRef.current || localTracksRef.current.length || screenTracksRef.current.length) {
+        await disposeMediaConnection();
+      }
       const { data } = await supabase.auth.getSession();
       const accessToken = data?.session?.access_token;
       if (!accessToken) throw new Error('Accedi a SpaceSignals prima di entrare.');
@@ -219,7 +229,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
       setConnected(true);
     } catch (e) {
       setError(e?.message || 'Non riesco ad avviare il meeting.');
-      await leave();
+      await leave({ notifyServer: true });
     } finally { setJoining(false); }
   }
 
