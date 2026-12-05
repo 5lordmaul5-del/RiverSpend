@@ -91,3 +91,17 @@ test('maps room authorization errors and rejects malformed or oversized JSON', a
   await handler(request('POST', '/rooms/' + roomId + '/media/transport.create', 'x'.repeat(1_100)), oversized);
   assert.equal(oversized.status, 413);
 });
+
+
+test('routes authenticated remote producer discovery', async () => {
+  let received;
+  const handler = createRiverLiveMediaHandler({
+    authenticate: async () => ({ id: 'trusted-user' }),
+    mediaSessions: { listProducers: async (...args) => { received = args; return { ok: true, producers: [] }; } }
+  });
+  const res = response();
+  await handler(request('POST', '/rooms/' + roomId + '/media/producers.list', '{}'), res);
+  assert.equal(res.status, 200);
+  assert.equal(received[0].id, 'trusted-user');
+  assert.equal(received[1], roomId);
+});
