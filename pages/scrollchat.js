@@ -162,7 +162,6 @@ export default function ScrollChat() {
 
   async function saveProfile() {
     if (!currentUser || savingProfile) return;
-    setSavingProfile(true);
     setMessage('');
     const handle = profile.handle.trim().replace(/^@/, '');
     const displayName = profile.display_name.trim();
@@ -174,6 +173,7 @@ export default function ScrollChat() {
       setMessage('Controlla il nome pubblico (1-40 caratteri) e la biografia (massimo 160 caratteri).');
       return;
     }
+    setSavingProfile(true);
     const payload = {
       user_id: currentUser.id,
       handle,
