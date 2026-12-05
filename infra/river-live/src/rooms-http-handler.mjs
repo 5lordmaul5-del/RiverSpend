@@ -12,7 +12,7 @@ function statusFor(error) {
   if (['not_active_group_member','forbidden'].includes(error)) return 403;
   if (['group_not_found','room_not_found','not_a_participant'].includes(error)) return 404;
   if (error === 'room_full') return 409;
-  if (['invalid_conversation_id','invalid_arguments','invalid_muted_value'].includes(error)) return 400;
+  if (['invalid_conversation_id','invalid_arguments','invalid_muted_value','invalid_grace_period'].includes(error)) return 400;
   return 503;
 }
 export function createRiverLiveRoomsHandler({ authenticate, rooms, maxBodyBytes = 16_384 }) {
