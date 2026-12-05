@@ -266,5 +266,6 @@ test('RS Spons campaign draft lets the creator choose an audience segment', () =
   assert.ok(page.includes('<option value="tecnologia">Tecnologia e innovazione</option>'));
   assert.ok(page.includes('<option value="gaming">Gaming e intrattenimento</option>'));
   assert.ok(page.includes("setSponsDraftReady(false)"));
-  assert.ok(page.includes('<strong>Pubblico:</strong> {sponsAudience === \'automatico\' ? \'consigliato da River AI\' : sponsAudience}'));
+  assert.ok(page.includes('<strong>Pubblico:</strong> {SPONS_AUDIENCE_LABELS[sponsAudience] || SPONS_AUDIENCE_LABELS.automatico}'));
+  for (const label of ['Consigliato da River AI', 'Moda e lifestyle', 'Tecnologia e innovazione', 'Gaming e intrattenimento', 'Sport e benessere', 'Arte e creatività', 'Cucina e food', 'Viaggi e tempo libero']) assert.ok(page.includes(label));;
 });
