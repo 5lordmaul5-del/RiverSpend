@@ -6,6 +6,8 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
   }
   const base = signalingUrl.replace(/\/$/, '');
   const transports = [];
+  const consumers = new Map();
+  let recvTransport;
   let device;
   let closed = false;
 
@@ -47,6 +49,7 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
           .catch(errback);
       });
     }
+    if (direction === 'recv') recvTransport = transport;
     return transport;
   }
 
@@ -66,9 +69,29 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
         canSendVideo: device.canProduce('video')
       });
     },
+    async listRemoteProducers() {
+      const result = await signal('producers.list');
+      return Array.isArray(result.producers) ? result.producers : [];
+    },
+    async consumeRemoteProducer(producerId) {
+      if (!device || !recvTransport) throw new Error('riverlive_client_not_connected');
+      if (consumers.has(producerId)) return consumers.get(producerId);
+      const result = await signal('track.consume', {
+        transportId: recvTransport.id,
+        producerId,
+        rtpCapabilities: device.rtpCapabilities
+      });
+      if (!result.consumer?.id) throw new Error('riverlive_consumer_response_invalid');
+      const consumer = await recvTransport.consume(result.consumer);
+      await signal('track.resume', { transportId: recvTransport.id, consumerId: consumer.id });
+      consumers.set(producerId, consumer);
+      return consumer;
+    },
     async close() {
       if (closed) return;
       closed = true;
+      for (const consumer of consumers.values()) { try { consumer.close(); } catch {} }
+      consumers.clear();
       for (const transport of transports) {
         try { transport.close(); } catch {}
       }
