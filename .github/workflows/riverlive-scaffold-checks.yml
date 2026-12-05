@@ -1,0 +1,31 @@
+name: RiverLive scaffold checks
+
+on:
+  pull_request:
+    paths:
+      - 'infra/river-live/**'
+      - 'components/SignalsGroupMeeting.js'
+      - '.github/workflows/riverlive-scaffold-checks.yml'
+  push:
+    branches:
+      - 'feat/riverlive-core-2026-12-05'
+    paths:
+      - 'infra/river-live/**'
+      - 'components/SignalsGroupMeeting.js'
+      - '.github/workflows/riverlive-scaffold-checks.yml'
+
+jobs:
+  riverlive-scaffold:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/river-live
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run RiverLive scaffold tests
+        run: npm test
+      - name: Validate Docker Compose
+        run: docker compose config --quiet

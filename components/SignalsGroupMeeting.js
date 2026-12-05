@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { createRiverLiveClient } from '../infra/river-live/src/browser-sdk.mjs';
 
 const SDK_URL = 'https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js';
 
 export default function SignalsGroupMeeting({ conversationId, title, onClose }) {
   const [sdkReady, setSdkReady] = useState(false);
+  const [riverLiveActive, setRiverLiveActive] = useState(false);
   const [joining, setJoining] = useState(false);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState('');
@@ -19,6 +21,12 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   const [screenSharing, setScreenSharing] = useState(false);
   const [screenNotice, setScreenNotice] = useState('');
   const roomRef = useRef(null);
+  const riverLiveRef = useRef(null);
+  const riverLiveStreamRef = useRef(null);
+  const riverLivePollRef = useRef(null);
+  const riverLiveConsumedRef = useRef(new Set());
+  const riverLiveRemoteElementsRef = useRef(new Map());
+  const persistedRoomRef = useRef(null);
   const mediaRef = useRef(null);
   const localTracksRef = useRef([]);
   const screenTracksRef = useRef([]);
@@ -26,6 +34,10 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
 
   useEffect(() => {
     mountedRef.current = true;
+    if (process.env.NEXT_PUBLIC_RIVERLIVE_MEDIA_ENABLED === 'true' && process.env.NEXT_PUBLIC_RIVERLIVE_SIGNALING_URL) {
+      setSdkReady(true);
+      return () => { mountedRef.current = false; };
+    }
     if (window.LivekitClient) { setSdkReady(true); return () => { mountedRef.current = false; }; }
     let script = document.querySelector('script[data-scrollchat-livekit]');
     const created = !script;
@@ -77,6 +89,10 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   }
 
   async function startScreenShare() {
+    if (riverLiveActive) {
+      setScreenNotice('La condivisione schermo RiverLive non è ancora abilitata. Il meeting audio-video resta disponibile.');
+      return;
+    }
     if (!roomRef.current || screenSharing) return;
     setScreenNotice('');
     const sdk = window.LivekitClient;
@@ -104,21 +120,56 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     if (screenSharing) await stopScreenShare();
     else await startScreenShare();
   }
-  async function leave() {
+  async function disposeMediaConnection() {
     await stopScreenShare();
+    if (riverLivePollRef.current) window.clearInterval(riverLivePollRef.current);
+    riverLivePollRef.current = null;
+    if (riverLiveStreamRef.current) {
+      riverLiveStreamRef.current.getTracks().forEach((track) => { try { track.stop(); } catch {} });
+      riverLiveStreamRef.current = null;
+    }
+    if (riverLiveRef.current) {
+      const client = riverLiveRef.current;
+      riverLiveRef.current = null;
+      try { await client.close(); } catch {}
+    }
+    for (const [producerId, entry] of riverLiveRemoteElementsRef.current) {
+      try { entry.element.pause(); entry.element.srcObject = null; entry.element.remove(); } catch {}
+      try { entry.consumer.track?.stop?.(); } catch {}
+      try { riverLiveRef.current?.closeRemoteProducer?.(producerId); } catch {}
+    }
+    riverLiveRemoteElementsRef.current.clear();
+    riverLiveConsumedRef.current.clear();
+    setRiverLiveActive(false);
     localTracksRef.current.forEach((track) => {
       try { track.stop(); track.detach().forEach((node) => node.remove()); } catch {}
     });
     localTracksRef.current = [];
-    try { await roomRef.current?.disconnect(); } catch {}
+    const room = roomRef.current;
     roomRef.current = null;
+    try { await room?.disconnect(); } catch {}
     if (mediaRef.current) mediaRef.current.replaceChildren();
     setParticipants([]);
-    setCanModerate(false);
-    setModerationNotice('');
     setConnected(false);
     setMicOn(false);
     setCameraOn(false);
+  }
+
+  async function leave({ notifyServer = false } = {}) {
+    await disposeMediaConnection();
+    const persistedRoomId = persistedRoomRef.current;
+    persistedRoomRef.current = null;
+    if (notifyServer && persistedRoomId) {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const accessToken = data?.session?.access_token;
+        if (accessToken) await fetch('/api/river-live/rooms/' + persistedRoomId + '/leave', {
+          method: 'POST', headers: { Authorization: 'Bearer ' + accessToken }
+        });
+      } catch (e) { console.warn('RiverLive room leave was not confirmed:', e?.message || e); }
+    }
+    setCanModerate(false);
+    setModerationNotice('');
     setScreenNotice('');
   }
 
@@ -126,9 +177,131 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     if (!sdkReady || joining || connected) return;
     setJoining(true); setError(''); setMediaNotice('');
     try {
+      // A manual re-entry after a media disconnect must dispose the old
+      // LiveKit connection without marking the durable RiverLive room as left.
+      if (roomRef.current || localTracksRef.current.length || screenTracksRef.current.length) {
+        await disposeMediaConnection();
+      }
       const { data } = await supabase.auth.getSession();
       const accessToken = data?.session?.access_token;
       if (!accessToken) throw new Error('Accedi a SpaceSignals prima di entrare.');
+      const authHeaders = { Authorization: 'Bearer ' + accessToken };
+      const lookupResponse = await fetch('/api/river-live/rooms?conversationId=' + encodeURIComponent(conversationId), { headers: authHeaders });
+      const lookupPayload = await lookupResponse.json().catch(() => ({}));
+      if (!lookupResponse.ok) throw new Error(lookupPayload.error || 'Non riesco a recuperare la stanza RiverLive.');
+      let durableRoom = lookupPayload.room;
+      if (!durableRoom) {
+        const createResponse = await fetch('/api/river-live/rooms', {
+          method: 'POST',
+          headers: { ...authHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ conversationId })
+        });
+        const createPayload = await createResponse.json().catch(() => ({}));
+        if (!createResponse.ok || !createPayload.room?.roomId) throw new Error(createPayload.error || 'Non riesco a creare la stanza RiverLive.');
+        durableRoom = createPayload.room;
+      } else {
+        const joinResponse = await fetch('/api/river-live/rooms/' + durableRoom.roomId + '/join', { method: 'POST', headers: authHeaders });
+        const joinPayload = await joinResponse.json().catch(() => ({}));
+        if (!joinResponse.ok) throw new Error(joinPayload.error || 'Non riesco a entrare nella stanza RiverLive.');
+        durableRoom = joinPayload.room || durableRoom;
+      }
+      persistedRoomRef.current = durableRoom.roomId;
+
+      // RiverLive is opt-in until its media network is configured and tested.
+      // LiveKit remains the automatic fallback when the flag or endpoint is absent.
+      const riverLiveEnabled = process.env.NEXT_PUBLIC_RIVERLIVE_MEDIA_ENABLED === 'true';
+      const riverLiveSignalingUrl = process.env.NEXT_PUBLIC_RIVERLIVE_SIGNALING_URL;
+      if (riverLiveEnabled && riverLiveSignalingUrl) {
+        const client = await createRiverLiveClient({
+          signalingUrl: riverLiveSignalingUrl,
+          accessToken,
+          roomId: durableRoom.roomId
+        });
+        riverLiveRef.current = client;
+        await client.connect();
+        const localTracks = [];
+        const mediaErrors = [];
+        try {
+          const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          localTracks.push(...audioStream.getAudioTracks());
+        } catch { mediaErrors.push('microfono non disponibile'); }
+        try {
+          const videoStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+          localTracks.push(...videoStream.getVideoTracks());
+        } catch { mediaErrors.push('videocamera non disponibile'); }
+        if (!localTracks.length) throw new Error('Non riesco ad accedere né al microfono né alla videocamera. Controlla i permessi del dispositivo.');
+        const stream = new MediaStream(localTracks);
+        riverLiveStreamRef.current = stream;
+        localTracksRef.current = stream.getTracks();
+        const localVideo = document.createElement('video');
+        localVideo.autoplay = true;
+        localVideo.muted = true;
+        localVideo.playsInline = true;
+        localVideo.className = 'w-full aspect-video rounded-xl bg-black object-contain';
+        localVideo.dataset.participant = 'local-riverlive';
+        localVideo.srcObject = stream;
+        mediaRef.current?.appendChild(localVideo);
+        void localVideo.play().catch(() => {});
+        for (const track of stream.getTracks()) await client.publishLocalTrack(track);
+
+        let pollingRemote = false;
+        const attachRemote = async () => {
+          if (!riverLiveRef.current || !mountedRef.current || pollingRemote) return;
+          pollingRemote = true;
+          try {
+          const producers = await client.listRemoteProducers();
+          const nextParticipants = new Map();
+          const activeProducerIds = new Set(producers.map((producer) => producer.producerId));
+          for (const [staleProducerId, staleEntry] of riverLiveRemoteElementsRef.current) {
+            if (activeProducerIds.has(staleProducerId)) continue;
+            try { staleEntry.element.pause(); staleEntry.element.srcObject = null; staleEntry.element.remove(); } catch {}
+            client.closeRemoteProducer(staleProducerId);
+            riverLiveRemoteElementsRef.current.delete(staleProducerId);
+            riverLiveConsumedRef.current.delete(staleProducerId);
+          }
+          for (const producer of producers) {
+            nextParticipants.set(producer.userId, { id: producer.userId, name: 'Partecipante ' + producer.userId.slice(0, 6) });
+            if (riverLiveConsumedRef.current.has(producer.producerId)) continue;
+            const consumer = await client.consumeRemoteProducer(producer.producerId);
+            riverLiveConsumedRef.current.add(producer.producerId);
+            const element = document.createElement(consumer.track.kind === 'audio' ? 'audio' : 'video');
+            element.autoplay = true;
+            if (element.tagName === 'VIDEO') element.playsInline = true;
+            element.className = 'w-full aspect-video rounded-xl bg-black object-contain';
+            element.dataset.participant = producer.userId;
+            element.srcObject = new MediaStream([consumer.track]);
+            mediaRef.current?.appendChild(element);
+            riverLiveRemoteElementsRef.current.set(producer.producerId, { element, consumer });
+            const removeRemoteTrack = () => {
+              try { element.pause(); element.srcObject = null; element.remove(); } catch {}
+              riverLiveRemoteElementsRef.current.delete(producer.producerId);
+              riverLiveConsumedRef.current.delete(producer.producerId);
+            };
+            consumer.on?.('producerclose', removeRemoteTrack);
+            consumer.on?.('transportclose', removeRemoteTrack);
+            consumer.on?.('trackended', removeRemoteTrack);
+            void element.play().catch(() => {
+              if (mountedRef.current) setMediaNotice('Tocca lo schermo o abilita l’audio per consentire la riproduzione del partecipante.');
+            });
+          }
+          setParticipants([{ id: 'local-riverlive', name: 'Tu' }, ...nextParticipants.values()]);
+          } finally { pollingRemote = false; }
+        };
+        await attachRemote();
+        riverLivePollRef.current = window.setInterval(() => {
+          void attachRemote().catch((pollError) => {
+            if (mountedRef.current) setMediaNotice(pollError?.message || 'Connessione RiverLive instabile.');
+          });
+        }, 2000);
+        setRiverLiveActive(true);
+        setMicOn(stream.getAudioTracks().some((track) => track.enabled));
+        setCameraOn(stream.getVideoTracks().some((track) => track.enabled));
+        setConnected(true);
+        setCanModerate(false);
+        setMediaNotice(mediaErrors.length ? 'RiverLive collegato con ' + stream.getTracks().map((track) => track.kind === 'audio' ? 'audio' : 'video').join(' e ') + '. ' + mediaErrors.join(' e ') + '.' : 'RiverLive collegato. La ricezione dei partecipanti viene aggiornata automaticamente.');
+        return;
+      }
+
       const response = await fetch('/api/signals/group-meeting-token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
@@ -145,7 +318,21 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
       room.on(sdk.RoomEvent.ParticipantDisconnected, () => refreshParticipants(room));
       room.on(sdk.RoomEvent.TrackSubscribed, (track, publication, participant) => attachTrack(track, participant));
       room.on(sdk.RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach((node) => node.remove()));
-      room.on(sdk.RoomEvent.Disconnected, () => { if (mountedRef.current) setConnected(false); });
+      room.on(sdk.RoomEvent.Reconnecting, () => {
+        if (mountedRef.current) setMediaNotice('Rete instabile: RiverMeet sta tentando di ripristinare audio e video senza chiudere la stanza.');
+      });
+      room.on(sdk.RoomEvent.Reconnected, () => {
+        if (!mountedRef.current) return;
+        refreshParticipants(room);
+        setConnected(true);
+        setMediaNotice('Connessione audio-video ripristinata. La stanza e la partecipazione sono state mantenute.');
+      });
+      room.on(sdk.RoomEvent.Disconnected, () => {
+        if (mountedRef.current) {
+          setConnected(false);
+          setMediaNotice('Connessione interrotta. La stanza RiverLive resta disponibile per il rientro: premi Rientra nel meeting.');
+        }
+      });
       await room.connect(payload.serverUrl, payload.token);
       refreshParticipants(room);
 
@@ -172,9 +359,30 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
       setConnected(true);
     } catch (e) {
       setError(e?.message || 'Non riesco ad avviare il meeting.');
-      await leave();
+      await leave({ notifyServer: true });
     } finally { setJoining(false); }
   }
+
+  useEffect(() => {
+    if (!connected || !persistedRoomRef.current) return undefined;
+    let stopped = false;
+    const sendHeartbeat = async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const accessToken = data?.session?.access_token;
+        if (!accessToken || !persistedRoomRef.current) return;
+        const response = await fetch('/api/river-live/rooms/' + persistedRoomRef.current + '/heartbeat', {
+          method: 'POST', headers: { Authorization: 'Bearer ' + accessToken }
+        });
+        if (!response.ok && !stopped && mountedRef.current) setMediaNotice('Stiamo verificando la presenza nella stanza. Se la connessione è instabile, prova a rientrare.');
+      } catch {
+        if (!stopped && mountedRef.current) setMediaNotice('Connessione instabile: il meeting tenterà di recuperare la presenza.');
+      }
+    };
+    void sendHeartbeat();
+    const timer = window.setInterval(() => { void sendHeartbeat(); }, 20000);
+    return () => { stopped = true; window.clearInterval(timer); };
+  }, [connected]);
 
   async function removeMeetingParticipant(participant) {
     if (!canModerate || !participant?.id || moderatingIdentity || !roomRef.current) return;
@@ -226,6 +434,11 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
 
   function toggleMic() {
     const next = !micOn;
+    if (riverLiveActive && riverLiveStreamRef.current) {
+      riverLiveStreamRef.current.getAudioTracks().forEach((track) => { track.enabled = next; });
+      setMicOn(next);
+      return;
+    }
     roomRef.current?.localParticipant?.audioTrackPublications?.forEach((publication) => {
       if (next) publication.track?.unmute?.(); else publication.track?.mute?.();
     });
@@ -233,18 +446,23 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   }
   function toggleCamera() {
     const next = !cameraOn;
+    if (riverLiveActive && riverLiveStreamRef.current) {
+      riverLiveStreamRef.current.getVideoTracks().forEach((track) => { track.enabled = next; });
+      setCameraOn(next);
+      return;
+    }
     roomRef.current?.localParticipant?.videoTrackPublications?.forEach((publication) => {
       if (next) publication.track?.unmute?.(); else publication.track?.mute?.();
     });
     setCameraOn(next);
   }
 
-  useEffect(() => () => { void leave(); }, []);
+  useEffect(() => () => { void leave({ notifyServer: false }); }, []);
 
   return <div className="fixed inset-0 z-[150] flex flex-col bg-[#041d28] p-3 text-white" role="dialog" aria-modal="true" aria-label="RiverMeet SpaceSignals">
     <header className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
       <div><div className="text-xs font-bold uppercase tracking-widest text-cyan-300">RiverMeet · SpaceSignals</div><h2 className="text-lg font-black">{title || 'Meeting di gruppo'}</h2></div>
-      <button type="button" onClick={async () => { await leave(); onClose?.(); }} className="rounded-full border border-white/20 px-3 py-2 text-sm">Chiudi</button>
+      <button type="button" onClick={async () => { await leave({ notifyServer: true }); onClose?.(); }} className="rounded-full border border-white/20 px-3 py-2 text-sm">Chiudi</button>
     </header>
     <div className="mt-3 flex items-center justify-between rounded-xl bg-white/10 px-3 py-2 text-xs"><strong>Partecipanti</strong><span>{participants.length} collegati</span></div>
     {participants.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{participants.map(p => <span key={p.id} className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-xs"><span>{p.name}</span>{canModerate && p.id !== roomRef.current?.localParticipant?.identity && <><button type="button" disabled={Boolean(moderatingIdentity) || Boolean(trackControlKey)} onClick={() => muteMeetingTrack(p, 'audio')} className="rounded-full bg-amber-700/80 px-2 py-1 font-bold disabled:opacity-40">{trackControlKey === p.id + ':audio' ? 'Attendo…' : 'Spegni mic'}</button><button type="button" disabled={Boolean(moderatingIdentity) || Boolean(trackControlKey)} onClick={() => muteMeetingTrack(p, 'video')} className="rounded-full bg-amber-700/80 px-2 py-1 font-bold disabled:opacity-40">{trackControlKey === p.id + ':video' ? 'Attendo…' : 'Spegni video'}</button><button type="button" disabled={Boolean(moderatingIdentity) || Boolean(trackControlKey)} onClick={() => removeMeetingParticipant(p)} className="rounded-full bg-red-700/80 px-2 py-1 font-bold disabled:opacity-40">{moderatingIdentity === p.id ? 'Rimozione…' : 'Rimuovi'}</button></>}</span>)}</div>}
@@ -254,11 +472,11 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     {screenNotice && <p role="status" className="mt-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-100">{screenNotice}</p>}
     {error && <p role="alert" className="mt-2 rounded-xl bg-red-950 p-3 text-sm text-red-100">{error}</p>}
     <footer className="mt-3 flex flex-wrap justify-center gap-2 border-t border-white/10 pt-3">
-      {!connected ? <button type="button" disabled={!sdkReady || joining} onClick={join} className="rounded-full bg-cyan-400 px-5 py-3 font-black text-slate-950 disabled:opacity-40">{joining ? 'Collegamento…' : sdkReady ? 'Entra nel meeting' : 'Caricamento motore…'}</button> : <>
+      {!connected ? <button type="button" disabled={!sdkReady || joining} onClick={join} className="rounded-full bg-cyan-400 px-5 py-3 font-black text-slate-950 disabled:opacity-40">{joining ? 'Collegamento…' : sdkReady ? (persistedRoomRef.current ? 'Rientra nel meeting' : 'Entra nel meeting') : 'Caricamento motore…'}</button> : <>
         {localTracksRef.current.some((track) => track.kind === 'audio') && <button type="button" onClick={toggleMic} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{micOn ? '🎙️ Microfono' : '🔇 Microfono spento'}</button>}
         {localTracksRef.current.some((track) => track.kind === 'video') && <button type="button" onClick={toggleCamera} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{cameraOn ? '📷 Videocamera' : '🚫 Video spento'}</button>}
-        <button type="button" onClick={toggleScreenShare} className="rounded-full bg-cyan-700 px-4 py-3 text-sm font-bold">{screenSharing ? '🛑 Interrompi schermo' : '🖥️ Condividi schermo'}</button>
-        <button type="button" onClick={leave} className="rounded-full bg-red-600 px-5 py-3 text-sm font-black">☎ Esci dal meeting</button>
+        <button type="button" onClick={toggleScreenShare} className="rounded-full bg-cyan-700 px-4 py-3 text-sm font-bold">{riverLiveActive ? '🖥️ Schermo non ancora disponibile' : screenSharing ? '🛑 Interrompi schermo' : '🖥️ Condividi schermo'}</button>
+        <button type="button" onClick={() => leave({ notifyServer: true })} className="rounded-full bg-red-600 px-5 py-3 text-sm font-black">☎ Esci dal meeting</button>
       </>}
     </footer>
   </div>;
