@@ -130,3 +130,49 @@ test('publishes local audio and video tracks through the send transport', async 
   await assert.rejects(client.publishLocalTrack({ kind: 'data' }), /media_track_required/);
   await client.close();
 });
+
+
+test('deduplicates concurrent remote subscriptions and closes consumers when producer disappears', async () => {
+  let consumeCalls = 0;
+  let closed = 0;
+  class FakeConsumer {
+    constructor(options) { this.id = options.id; this.track = { kind: options.kind }; this.handlers = {}; }
+    on(name, handler) { this.handlers[name] = handler; }
+    close() { closed += 1; }
+  }
+  class FakeTransport {
+    constructor(options) { this.id = options.id; }
+    on() {}
+    async consume(options) { consumeCalls += 1; await new Promise((resolve) => setTimeout(resolve, 5)); return new FakeConsumer(options); }
+    close() {}
+  }
+  class FakeDevice {
+    async load() { this.rtpCapabilities = { codecs: ['opus'] }; }
+    canProduce() { return true; }
+    createSendTransport(options) { return new FakeTransport(options); }
+    createRecvTransport(options) { return new FakeTransport(options); }
+  }
+  const client = createRiverLiveBrowserClient({
+    Device: FakeDevice, signalingUrl: 'https://media.example.test', accessToken: 'token',
+    roomId, fetchImpl: async (url) => ({
+      ok: true,
+      json: async () => url.endsWith('/router.capabilities')
+        ? { rtpCapabilities: { codecs: ['opus'] } }
+        : url.endsWith('/track.consume')
+          ? { consumer: { id: 'consumer-1', producerId: 'remote-1', kind: 'audio', rtpParameters: {} } }
+          : { transport: { id: 'transport-' + Math.random() } }
+    })
+  });
+  await client.connect();
+  const [first, second] = await Promise.all([
+    client.consumeRemoteProducer('remote-1'),
+    client.consumeRemoteProducer('remote-1')
+  ]);
+  assert.equal(first, second);
+  assert.equal(consumeCalls, 1);
+  assert.equal(client.getRemoteConsumers().length, 1);
+  assert.equal(client.closeRemoteProducer('remote-1'), true);
+  assert.equal(closed, 1);
+  assert.equal(client.getRemoteConsumers().length, 0);
+  await client.close();
+});
