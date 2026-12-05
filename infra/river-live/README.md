@@ -131,3 +131,13 @@ The heartbeat is not yet a full stale-participant garbage collector. Expiring
 abandoned presence, automatic media reconnect behavior, and multi-device
 recovery still require dedicated integration tests. SQL remains review-only, is kept outside the deployable Supabase migrations folder,
 and has not been applied to Supabase.
+
+
+### Presence recovery and stale-session expiry
+
+- Clients send authenticated presence heartbeats every 20 seconds.
+- Active-room lookup runs the service-role-only `riverlive_find_active_room` RPC after the caller's current group membership is verified.
+- The default stale grace period is 90 seconds (three missed heartbeats plus buffer); the RPC accepts only 60–600 seconds.
+- Stale participant rows are marked as left. The room is closed only when no active participants remain; an owner going offline does not close a room while another participant is still present.
+- If the owner returns while the room remains active, the existing owner role is preserved by the join RPC. If every participant has been stale beyond the grace period, the room is closed and a fresh meeting is created on the next start.
+- Cleanup is demand-driven on authenticated room lookup, not a background cron. This SQL remains review-only and must be copied into a reviewed local migration and tested before any live database application.
