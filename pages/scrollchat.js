@@ -56,6 +56,7 @@ export default function ScrollChat() {
 
   const loadFeed = useCallback(async () => {
     setLoading(true);
+    try {
     const { data, error } = await supabase
       .from('rs_scrollchat_posts')
       .select('id,user_id,media_path,media_type,caption,created_at')
@@ -109,7 +110,11 @@ export default function ScrollChat() {
         setComments({});
       }
     }
-    setLoading(false);
+    } catch (error) {
+      setMessage(error?.message || 'Connessione non disponibile: impossibile caricare il feed. Riprova.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   const loadStories = useCallback(async () => {
