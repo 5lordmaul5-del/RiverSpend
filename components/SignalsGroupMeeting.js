@@ -173,6 +173,83 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     setScreenNotice('');
   }
 
+  function scheduleRiverLiveReconnect() {
+    if (!mountedRef.current || !persistedRoomRef.current || !riverLiveStreamRef.current ||
+        riverLiveReconnectTimerRef.current || riverLiveReconnectInProgressRef.current) return;
+    if (riverLiveReconnectAttemptsRef.current >= 3) {
+      setConnected(false);
+      setMediaNotice('Connessione persa. La stanza è ancora disponibile: puoi rientrare manualmente.');
+      return;
+    }
+    const delay = Math.min(1000 * (2 ** riverLiveReconnectAttemptsRef.current), 4000);
+    riverLiveReconnectTimerRef.current = window.setTimeout(() => {
+      riverLiveReconnectTimerRef.current = null;
+      void recoverRiverLiveConnection();
+    }, delay);
+    setMediaNotice('Connessione instabile: nuovo tentativo automatico tra ' + Math.round(delay / 1000) + ' secondi…');
+  }
+
+  async function recoverRiverLiveConnection() {
+    if (riverLiveReconnectInProgressRef.current || !mountedRef.current) return;
+    const roomId = persistedRoomRef.current;
+    const accessToken = riverLiveAccessTokenRef.current;
+    const stream = riverLiveStreamRef.current;
+    const signalingUrl = process.env.NEXT_PUBLIC_RIVERLIVE_SIGNALING_URL;
+    if (!roomId || !accessToken || !stream || !signalingUrl) return;
+    riverLiveReconnectInProgressRef.current = true;
+    riverLiveReconnectAttemptsRef.current += 1;
+    const attempt = riverLiveReconnectAttemptsRef.current;
+    try {
+      riverLiveConnectionUnsubscribeRef.current?.();
+      riverLiveConnectionUnsubscribeRef.current = null;
+      const previous = riverLiveRef.current;
+      riverLiveRef.current = null;
+      if (previous) { try { await previous.close(); } catch {} }
+      for (const [producerId, entry] of riverLiveRemoteElementsRef.current) {
+        try { entry.element.pause(); entry.element.srcObject = null; entry.element.remove(); } catch {}
+        riverLiveRemoteElementsRef.current.delete(producerId);
+      }
+      riverLiveConsumedRef.current.clear();
+      if (!mountedRef.current || persistedRoomRef.current !== roomId) return;
+      const client = await createRiverLiveClient({ signalingUrl, accessToken, roomId });
+      riverLiveRef.current = client;
+      await client.connect();
+      for (const track of stream.getTracks()) {
+        if (track.readyState === 'live') await client.publishLocalTrack(track);
+      }
+      riverLiveConnectionUnsubscribeRef.current = client.onConnectionStateChange((event) => {
+        if (!mountedRef.current || riverLiveRef.current !== client) return;
+        const states = client.getConnectionStates();
+        if (states.send === 'connected' && states.recv === 'connected') {
+          riverLiveReconnectAttemptsRef.current = 0;
+          if (riverLiveReconnectTimerRef.current) window.clearTimeout(riverLiveReconnectTimerRef.current);
+          riverLiveReconnectTimerRef.current = null;
+          setConnected(true);
+          setMediaNotice('Connessione RiverLive ripristinata. Sei ancora nella stessa stanza.');
+        } else if (event.state === 'failed' || event.state === 'disconnected') {
+          scheduleRiverLiveReconnect();
+        }
+      });
+      await riverLiveAttachRemoteRef.current?.();
+      if (!riverLivePollRef.current) {
+        riverLivePollRef.current = window.setInterval(() => {
+          void riverLiveAttachRemoteRef.current?.().catch((pollError) => {
+            if (mountedRef.current) setMediaNotice(pollError?.message || 'Connessione RiverLive instabile.');
+          });
+        }, 2000);
+      }
+      setConnected(true);
+      setMediaNotice('Audio e video ricollegati. Partecipazione alla stanza mantenuta.');
+    } catch (reconnectError) {
+      if (mountedRef.current) {
+        setMediaNotice('Tentativo ' + attempt + ' non riuscito: ' + (reconnectError?.message || 'rete non disponibile') + '.');
+        scheduleRiverLiveReconnect();
+      }
+    } finally {
+      riverLiveReconnectInProgressRef.current = false;
+    }
+  }
+
   async function join() {
     if (!sdkReady || joining || connected) return;
     setJoining(true); setError(''); setMediaNotice('');
@@ -246,23 +323,24 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
 
         let pollingRemote = false;
         const attachRemote = async () => {
-          if (!riverLiveRef.current || !mountedRef.current || pollingRemote) return;
+          const activeClient = riverLiveRef.current;
+          if (!activeClient || !mountedRef.current || pollingRemote) return;
           pollingRemote = true;
           try {
-          const producers = await client.listRemoteProducers();
+          const producers = await activeClient.listRemoteProducers();
           const nextParticipants = new Map();
           const activeProducerIds = new Set(producers.map((producer) => producer.producerId));
           for (const [staleProducerId, staleEntry] of riverLiveRemoteElementsRef.current) {
             if (activeProducerIds.has(staleProducerId)) continue;
             try { staleEntry.element.pause(); staleEntry.element.srcObject = null; staleEntry.element.remove(); } catch {}
-            client.closeRemoteProducer(staleProducerId);
+            activeClient.closeRemoteProducer(staleProducerId);
             riverLiveRemoteElementsRef.current.delete(staleProducerId);
             riverLiveConsumedRef.current.delete(staleProducerId);
           }
           for (const producer of producers) {
             nextParticipants.set(producer.userId, { id: producer.userId, name: 'Partecipante ' + producer.userId.slice(0, 6) });
             if (riverLiveConsumedRef.current.has(producer.producerId)) continue;
-            const consumer = await client.consumeRemoteProducer(producer.producerId);
+            const consumer = await activeClient.consumeRemoteProducer(producer.producerId);
             riverLiveConsumedRef.current.add(producer.producerId);
             const element = document.createElement(consumer.track.kind === 'audio' ? 'audio' : 'video');
             element.autoplay = true;
@@ -287,6 +365,17 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
           setParticipants([{ id: 'local-riverlive', name: 'Tu' }, ...nextParticipants.values()]);
           } finally { pollingRemote = false; }
         };
+        riverLiveAttachRemoteRef.current = attachRemote;
+        riverLiveConnectionUnsubscribeRef.current = client.onConnectionStateChange((event) => {
+          if (!mountedRef.current || riverLiveRef.current !== client) return;
+          const states = client.getConnectionStates();
+          if (states.send === 'connected' && states.recv === 'connected') {
+            riverLiveReconnectAttemptsRef.current = 0;
+            if (riverLiveReconnectTimerRef.current) window.clearTimeout(riverLiveReconnectTimerRef.current);
+            riverLiveReconnectTimerRef.current = null;
+            setMediaNotice('Connessione RiverLive attiva.');
+          } else if (event.state === 'failed' || event.state === 'disconnected') scheduleRiverLiveReconnect();
+        });
         await attachRemote();
         riverLivePollRef.current = window.setInterval(() => {
           void attachRemote().catch((pollError) => {
