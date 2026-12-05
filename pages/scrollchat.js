@@ -34,6 +34,7 @@ export default function ScrollChat() {
   const [comments, setComments] = useState({});
   const [commentDrafts, setCommentDrafts] = useState({});
   const [savingProfile, setSavingProfile] = useState(false);
+  const [deletingStoryId, setDeletingStoryId] = useState(null);
   const fileRef = useRef(null);
 
   const loadFeed = useCallback(async () => {
@@ -220,6 +221,29 @@ export default function ScrollChat() {
     setCommentDrafts((prev) => ({ ...prev, [postId]: '' }));
   }
 
+  async function deleteStory(story) {
+    if (!currentUser || story.user_id !== currentUser.id || deletingStoryId) return;
+    setDeletingStoryId(story.id);
+    setMessage('');
+    try {
+      const { error: storageError } = await supabase.storage
+        .from('scrollchat-stories').remove([story.media_path]);
+      if (storageError) throw storageError;
+      const { error: rowError } = await supabase.from('rs_scrollchat_stories')
+        .delete().eq('id', story.id).eq('user_id', currentUser.id);
+      if (rowError) {
+        setMessage('File eliminato, ma non è stato possibile aggiornare la Storia. Riprova.');
+        return;
+      }
+      setStories((previous) => previous.filter((item) => item.id !== story.id));
+      setMessage('Storia eliminata.');
+    } catch (error) {
+      setMessage(error?.message || 'Non è stato possibile eliminare la Storia.');
+    } finally {
+      setDeletingStoryId(null);
+    }
+  }
+
   async function publishStory() {
     if (!selectedFile || publishing) return;
     setPublishing(true);
@@ -387,6 +411,12 @@ export default function ScrollChat() {
                 <div className="p-3">
                   <p className="text-sm">{story.caption || 'Storia ScrollChat'}</p>
                   <p className="mt-1 text-[11px] text-slate-400">Scade {formatDate(story.expires_at)}</p>
+                  {currentUser?.id === story.user_id && <button
+                    type="button"
+                    onClick={() => deleteStory(story)}
+                    disabled={deletingStoryId === story.id}
+                    className="mt-3 rounded-full border border-rose-300/30 px-3 py-2 text-xs font-bold text-rose-200 disabled:opacity-50"
+                  >{deletingStoryId === story.id ? 'Elimino…' : 'Elimina la tua Storia'}</button>}
                 </div>
               </article>)}
             </div> : <div className="rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center">
