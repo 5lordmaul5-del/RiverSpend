@@ -93,3 +93,21 @@ reviewed and tested locally, an official migration is generated using
 `supabase migration new riverlive_room_persistence`, and the migration is
 explicitly approved and applied. No live database, credentials, or production
 data were changed in this milestone.
+
+
+## RiverMeet durable-room wiring and concurrency guard
+
+The current SpaceSignals RiverMeet client now looks up an active RiverLive room
+for its group, creates one when none exists, joins an existing room, and records
+a leave when the user exits. LiveKit remains the audio/video transport; this
+change does not claim that RiverLive carries media.
+
+The review-only SQL contract now adds a partial unique index so a group can have
+at most one active RiverLive room. The create RPC uses that uniqueness rule to
+resolve simultaneous creators to the same room, and the join RPC preserves the
+original owner role. Static contract tests cover these rules.
+
+This is still not activated against Supabase: both SQL copies are review-only,
+not an approved/applied migration. The tests use mocks/static assertions; a real
+PostgreSQL concurrency test, authenticated two-user end-to-end test, and CI run
+on the latest commit are still required. No live database or deployment changed.
