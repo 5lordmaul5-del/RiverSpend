@@ -16,3 +16,7 @@ infra/river-ai/*.dump.enc
 infra/river-ai/*.dump.enc.sha256
 infra/river-ai/*.dump.enc.hmac
 infra/river-ai/*.tmp
+
+# Encrypted RiverSSAI backup keys and recovered runtime configuration
+infra/river-ai/backup-keys/
+infra/river-ai/.env.recovered

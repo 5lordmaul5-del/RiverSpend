@@ -7,18 +7,26 @@ on:
       - "server/river-ai-standalone.mjs"
       - "server/river-ai-worker.mjs"
       - "lib/riverSSAI/**"
+      - "lib/riverFactory/**"
       - "pages/api/river-ai/chat.js"
       - "scripts/river-ai/**"
+      - "scripts/river-worker-e2e.mjs"
+      - "scripts/river-compose-smoke.sh"
       - ".github/workflows/river-ai-validation.yml"
   push:
     branches:
       - feat/river-fortress-integration-core
       - fix/riverworld-header-fortress-2026-11-16
       - feat/riverssai-autonomous-workers
+      - feat/rivercommander-software-factory-core-2026-12-01
     paths:
       - "infra/river-ai/**"
       - "server/river-ai-standalone.mjs"
+      - "server/river-ai-worker.mjs"
       - "lib/riverSSAI/**"
+      - "lib/riverFactory/**"
+      - "scripts/river-worker-e2e.mjs"
+      - "scripts/river-compose-smoke.sh"
       - "pages/api/river-ai/chat.js"
       - "scripts/river-ai/**"
       - ".github/workflows/river-ai-validation.yml"
@@ -29,6 +37,26 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: rivercore
+          POSTGRES_USER: rivercore
+          POSTGRES_PASSWORD: rivercore-ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rivercore -d rivercore"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: rivercore
+      PGUSER: rivercore
+      PGPASSWORD: rivercore-ci-password
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,7 +70,24 @@ jobs:
           node --check server/river-ai-worker.mjs
           node --check lib/riverSSAI/agentsRegistry.mjs
           node --check lib/riverSSAI/router.mjs
+          node --check lib/riverFactory/adapters/riverSsaiHttpAdapter.mjs
+          node --check lib/riverFactory/workerService.mjs
+          node --check scripts/river-worker-e2e.mjs
           node --check pages/api/river-ai/chat.js
+          bash -n infra/river-ai/start.sh
+          bash -n infra/river-ai/status.sh
+          bash -n infra/river-ai/validate-compose.sh
+          bash -n infra/river-ai/backup-keygen.sh
+          bash -n infra/river-ai/backup.sh
+          bash -n infra/river-ai/restore.sh
+          bash -n infra/river-ai/backup-schedule.sh
+          bash -n scripts/river-compose-smoke.sh
+      - name: Install isolated runtime dependency
+        run: npm install --no-save --no-package-lock pg@8.16.3
+      - name: Execute RiverCommander and RiverSSAI workers end to end
+        env:
+          RIVER_E2E_ADMIN_TOKEN: ci-integration-token-at-least-32-characters
+        run: node scripts/river-worker-e2e.mjs
       - name: Validate Docker Compose configuration
         run: |
           cat > infra/river-ai/.env <<'EOF'
@@ -51,5 +96,64 @@ jobs:
           RIVER_AI_LOCAL_MODEL=qwen2.5:7b
           EOF
           docker compose -f infra/river-ai/docker-compose.yml config --quiet
+          bash infra/river-ai/validate-compose.sh
       - name: Build standalone runtime image
         run: docker build -f infra/river-ai/Dockerfile -t riverssai-independent-core:ci .
+
+  real-model-e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: rivercore
+          POSTGRES_USER: rivercore
+          POSTGRES_PASSWORD: rivercore-ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rivercore -d rivercore"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      ollama:
+        image: ollama/ollama:latest
+        ports:
+          - 11434:11434
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: rivercore
+      PGUSER: rivercore
+      PGPASSWORD: rivercore-ci-password
+      RIVER_E2E_REAL_MODEL: "1"
+      RIVER_AI_LOCAL_URL: http://127.0.0.1:11434/v1/chat/completions
+      RIVER_AI_LOCAL_MODEL: qwen2.5:0.5b
+      RIVER_AI_WORKER_MAX_TOKENS: "256"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install isolated runtime dependency
+        run: npm install --no-save --no-package-lock pg@8.16.3
+      - name: Wait for Ollama and download real model
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          docker exec "${{ job.services.ollama.id }}" ollama pull qwen2.5:0.5b
+      - name: Execute both workers using real local model inference
+        run: node scripts/river-worker-e2e.mjs
+
+  compose-runtime-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Docker engine
+        run: docker info
+      - name: Boot the complete persistent runtime and test a real job
+        run: bash scripts/river-compose-smoke.sh

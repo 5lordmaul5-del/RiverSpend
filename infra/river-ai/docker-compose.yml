@@ -21,7 +21,36 @@ services:
       - ollama_models:/root/.ollama
     # Private access from RiverSSAI plus outbound access to download model weights.
     # No host port is published for Ollama.
-    networks: [river-private, ollama-egress]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks:
+      river-private: {}
+      ollama-egress:
+        gw_priority: 1
+  ollama-model-init:
+    image: ollama/ollama:latest
+    entrypoint: ["ollama"]
+    command: ["pull", "${RIVER_AI_LOCAL_MODEL:-qwen2.5:7b}"]
+    environment:
+      OLLAMA_HOST: http://127.0.0.1:11434
+    network_mode: "service:ollama"
+    restart: "no"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    volumes:
+      - ollama_models:/root/.ollama
+  rivercommander-volume-init:
+    image: busybox:1.36
+    user: "0:0"
+    command: ["sh", "-c", "chown -R 1000:1000 /var/lib/rivercommander && chmod 700 /var/lib/rivercommander"]
+    restart: "no"
+    volumes:
+      - rivercommander_data:/var/lib/rivercommander
   river-ai-worker:
     build:
       context: ../..
@@ -44,11 +73,14 @@ services:
       RIVER_AI_WORKER_CONCURRENCY: ${RIVER_AI_WORKER_CONCURRENCY:-1}
       RIVER_AI_WORKER_POLL_MS: ${RIVER_AI_WORKER_POLL_MS:-2500}
       RIVER_AI_WORKER_LEASE_SECONDS: ${RIVER_AI_WORKER_LEASE_SECONDS:-180}
+      RIVER_AI_WORKER_MAX_TOKENS: ${RIVER_AI_WORKER_MAX_TOKENS:-1200}
     depends_on:
       riverdb:
         condition: service_healthy
       river-ai:
-        condition: service_started
+        condition: service_healthy
+      ollama-model-init:
+        condition: service_completed_successfully
     networks: [river-private]
   river-ai:
     build:
@@ -78,18 +110,47 @@ services:
     depends_on:
       riverdb:
         condition: service_healthy
+      ollama-model-init:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:8787:8787"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 20s
     networks: [river-private]
+  rivercommander-worker:
+    build:
+      context: ../..
+      dockerfile: infra/river-ai/Dockerfile
+    command: ["node", "lib/riverFactory/workerService.mjs"]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment:
+      NODE_ENV: production
+      RIVER_WORKER_LEDGER: /var/lib/rivercommander/ledger.jsonl
+      RIVER_WORKER_ADAPTER: /app/lib/riverFactory/adapters/riverSsaiHttpAdapter.mjs
+      RIVER_WORKER_IDLE_MS: ${RIVER_WORKER_IDLE_MS:-1000}
+      RIVER_WORKER_LOCK_TIMEOUT_MS: ${RIVER_WORKER_LOCK_TIMEOUT_MS:-300000}
+      RIVER_SSAI_BASE_URL: http://river-ai:8787
+      RIVER_SSAI_ADMIN_TOKEN: ${RIVER_AI_ADMIN_TOKEN:?Set RIVER_AI_ADMIN_TOKEN in .env}
+    volumes:
+      - rivercommander_data:/var/lib/rivercommander
+    depends_on:
+      river-ai:
+        condition: service_healthy
+      rivercommander-volume-init:
+        condition: service_completed_successfully
+    networks: [river-private]
 volumes:
   riverdb_data:
   ollama_models:
+  rivercommander_data:
 networks:
   river-private:
     internal: true
