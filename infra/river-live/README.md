@@ -159,3 +159,31 @@ and has not been applied to Supabase.
 
 
 Presence cleanup and heartbeat renewal both lock the parent room row before changing participant presence. This gives lookup cleanup, heartbeat, join and leave a consistent room-first lock order, preventing a concurrent valid heartbeat from being expired by the same cleanup pass.
+
+
+## Dedicated authenticated media runtime (not publicly activated)
+
+The standalone Node runtime now composes the Supabase service-role room store,
+active SpaceSignals group-membership resolver, authenticated bearer-token
+verification, per-participant media sessions and the HTTP signaling handler.
+When `RIVERLIVE_MEDIA_ENABLED=true`, startup fails closed unless all of the
+following are configured server-side:
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`)
+- `RIVERLIVE_LISTEN_IP` (bind/listen interface address)
+- `RIVERLIVE_ANNOUNCED_ADDRESS` (publicly reachable media address)
+
+The RTC UDP range is controlled by `RIVERLIVE_RTC_MIN_PORT` and
+`RIVERLIVE_RTC_MAX_PORT`. The media HTTP routes are
+`POST /rooms/:roomId/media/:action`. Health reports
+`authenticated-media-runtime` only after the SFU and authenticated application
+boundary have both initialized.
+
+This is a runtime wiring milestone, not proof of network media. It has not
+been deployed or exposed publicly. The host still needs firewall/UDP mapping,
+a public announced address, TURN/STUN configuration, TLS/reverse proxy and
+real two-device browser tests. Do not set the enable flag on a public host
+until those prerequisites and secrets are provisioned in that host's secret
+manager. The Supabase room SQL contract remains review-only and unapplied.
