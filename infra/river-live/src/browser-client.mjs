@@ -8,6 +8,8 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
   const transports = [];
   const consumers = new Map();
   const pendingConsumers = new Map();
+  const connectionListeners = new Set();
+  const connectionStates = new Map();
   let recvTransport;
   let sendTransport;
   let device;
@@ -29,6 +31,14 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
     return result;
   }
 
+  function emitConnectionState(transport, direction, state) {
+    connectionStates.set(direction, state);
+    const event = Object.freeze({ direction, transportId: transport.id, state });
+    for (const listener of connectionListeners) {
+      try { listener(event); } catch (error) { queueMicrotask(() => { throw error; }); }
+    }
+  }
+
   async function createTransport(direction) {
     const created = await signal('transport.create', { direction });
     if (!created.transport?.id) throw new Error('riverlive_transport_response_invalid');
@@ -36,6 +46,8 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
       ? device.createSendTransport(created.transport)
       : device.createRecvTransport(created.transport);
     transports.push(transport);
+    connectionStates.set(direction, transport.connectionState || 'new');
+    transport.on('connectionstatechange', (state) => emitConnectionState(transport, direction, state));
     transport.on('connect', ({ dtlsParameters }, callback, errback) => {
       signal('transport.connect', { transportId: transport.id, dtlsParameters })
         .then(() => callback())
@@ -71,6 +83,14 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
         canSendAudio: device.canProduce('audio'),
         canSendVideo: device.canProduce('video')
       });
+    },
+    onConnectionStateChange(listener) {
+      if (typeof listener !== 'function') throw new TypeError('riverlive_connection_listener_required');
+      connectionListeners.add(listener);
+      return () => connectionListeners.delete(listener);
+    },
+    getConnectionStates() {
+      return Object.freeze({ ...Object.fromEntries(connectionStates) });
     },
     async publishLocalTrack(track) {
       if (!device || !transports.length) throw new Error('riverlive_client_not_connected');
@@ -132,6 +152,7 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
     async close() {
       if (closed) return;
       closed = true;
+      connectionListeners.clear();
       for (const consumer of consumers.values()) { try { consumer.close(); } catch {} }
       consumers.clear();
       for (const transport of transports) {
