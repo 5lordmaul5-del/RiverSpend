@@ -27,6 +27,7 @@ create table if not exists public.riverlive_room_participants (
   member_role text not null check (member_role in ('owner', 'admin', 'member')),
   muted boolean not null default false,
   joined_at timestamptz not null default now(),
+  last_seen_at timestamptz not null default now(),
   left_at timestamptz,
   primary key (room_id, user_id)
 );
@@ -132,7 +133,7 @@ begin
   insert into public.riverlive_room_participants (room_id, user_id, member_role, muted, joined_at, left_at)
   values (p_room_id, p_user_id, case when v_role in ('owner','admin') then 'admin' else 'member' end, false, now(), null)
   on conflict (room_id, user_id) do update
-    set member_role = case when public.riverlive_room_participants.member_role = 'owner' then 'owner' else excluded.member_role end, muted = false, joined_at = now(), left_at = null;
+    set member_role = case when public.riverlive_room_participants.member_role = 'owner' then 'owner' else excluded.member_role end, muted = false, joined_at = now(), last_seen_at = now(), left_at = null;
 
   return public.riverlive_get_room(p_room_id);
 end;
@@ -166,6 +167,30 @@ begin
   return jsonb_build_object('closed', false, 'room', public.riverlive_get_room(p_room_id));
 end;
 $$;
+
+create or replace function public.riverlive_touch_participant(p_room_id uuid, p_user_id uuid)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $
+declare
+  v_updated integer;
+begin
+  update public.riverlive_room_participants p
+  set last_seen_at = now()
+  where p.room_id = p_room_id
+    and p.user_id = p_user_id
+    and p.left_at is null
+    and exists (
+      select 1 from public.riverlive_rooms r
+      where r.id = p_room_id and r.status = 'active'
+    );
+  get diagnostics v_updated = row_count;
+  if v_updated = 0 then raise exception 'not_a_participant'; end if;
+  return public.riverlive_get_room(p_room_id);
+end;
+$;
 
 create or replace function public.riverlive_set_muted(p_room_id uuid, p_actor_id uuid, p_target_id uuid, p_muted boolean)
 returns jsonb
@@ -218,9 +243,11 @@ revoke all on function public.riverlive_create_room(uuid, uuid) from public, ano
 revoke all on function public.riverlive_join_room(uuid, uuid, integer) from public, anon, authenticated;
 revoke all on function public.riverlive_leave_room(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.riverlive_set_muted(uuid, uuid, uuid, boolean) from public, anon, authenticated;
+revoke all on function public.riverlive_touch_participant(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.riverlive_get_room(uuid) from public, anon, authenticated;
 grant execute on function public.riverlive_create_room(uuid, uuid) to service_role;
 grant execute on function public.riverlive_join_room(uuid, uuid, integer) to service_role;
 grant execute on function public.riverlive_leave_room(uuid, uuid) to service_role;
 grant execute on function public.riverlive_set_muted(uuid, uuid, uuid, boolean) to service_role;
+grant execute on function public.riverlive_touch_participant(uuid, uuid) to service_role;
 grant execute on function public.riverlive_get_room(uuid) to service_role;
