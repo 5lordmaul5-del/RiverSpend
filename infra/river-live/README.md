@@ -4,7 +4,7 @@ RiverLive is the planned first-party media platform behind RiverMeet in SpaceSig
 
 ## Current milestone: control-plane scaffold
 
-This folder contains the RiverLive control service plus the first optional media-plane component: a mediasoup SFU worker and WebRTC router. Set `RIVERLIVE_MEDIA_ENABLED=true` to start the worker. This milestone initializes the SFU core but does **not** yet create WebRTC transports, authenticate signaling, publish/consume tracks, or relay client audio/video. It is not yet a replacement for LiveKit.
+This folder contains the RiverLive control service plus the first optional media-plane component: a mediasoup SFU worker and WebRTC router. Set `RIVERLIVE_MEDIA_ENABLED=true` to start the worker. This milestone initializes the SFU core and now includes an internal WebRTC transport/track lifecycle API (`createWebRtcTransport`, DTLS connect, audio/video produce and consume, and deterministic resource cleanup). It is **not yet** a client-callable media service: authenticated signaling, room-to-media session binding, browser integration, public ICE/TURN configuration and real-device media tests remain outstanding. It is not yet a replacement for LiveKit.
 
 Run locally:
 
@@ -13,7 +13,7 @@ docker compose up --build
 curl http://127.0.0.1:8787/healthz
 ```
 
-With media disabled, the health response identifies `mode: control-plane-scaffold` and `mediaEngine: not-configured`. With `RIVERLIVE_MEDIA_ENABLED=true`, the service starts a mediasoup worker and router and reports `mediaEngine: mediasoup-ready`. A ready router is not a claim that clients can exchange media: ICE addressing, UDP exposure, signaling, transports, and publish/subscribe are still pending. Do not enable this on a public host until its UDP range and announced public IP are configured.
+With media disabled, the health response identifies `mode: control-plane-scaffold` and `mediaEngine: not-configured`. With `RIVERLIVE_MEDIA_ENABLED=true`, the service starts a mediasoup worker and router and reports `mediaEngine: mediasoup-ready`. A ready router or tested transport API is not a claim that clients can exchange media: the API is not yet exposed through authenticated signaling, and ICE addressing, UDP exposure, TURN, room/participant binding, browser publish/subscribe and real-device tests remain pending. Do not enable this on a public host until its UDP range and announced public IP are configured.
 
 ## Target architecture
 
@@ -34,14 +34,19 @@ With media disabled, the health response identifies `mode: control-plane-scaffol
 7. Do not route production traffic to RiverLive until two-user and multi-user device tests pass.
 8. No production secrets, database migrations, DNS changes or deployments are part of this scaffold.
 
+## Media-engine transport lifecycle milestone
+
+`src/media-engine.mjs` now creates WebRTC transports with explicitly supplied listen IPs and UDP/TCP preferences, connects DTLS, publishes audio/video producers, consumes compatible remote producers, and closes media resources with the engine. The API rejects invalid listen IPs, unknown transports and incompatible consume requests. Unit tests use fake mediasoup objects: they verify lifecycle contracts and cleanup, but do not prove packet flow or browser interoperability.
+
+The caller must supply a server-controlled `listenIps` configuration, including `announcedAddress` when behind NAT. Never accept listen IPs or public addresses from a browser. Do not enable the media worker on a public host until the UDP range, public address and firewall are configured.
+
 ## Next implementation increments
 
-1. Define and test the room/token API contract.
-2. Add authenticated signaling and room lifecycle persistence.
-3. Add the SFU media worker and ICE/TURN configuration.
-4. Add participant publish/subscribe and moderator controls.
-5. Run browser/mobile interoperability, abuse, load and failure-recovery tests.
-6. Migrate RiverMeet behind a feature flag; retain LiveKit fallback until acceptance.
+1. Bind authenticated SpaceSignals principals and persisted room membership to per-room/per-participant media sessions.
+2. Expose a signaling endpoint that verifies every request before calling the media-engine API.
+3. Configure RiverTurn credentials and production ICE addressing without exposing shared secrets.
+4. Integrate the browser client in RiverMeet behind a feature flag, retaining LiveKit fallback.
+5. Run two-user and multi-user browser/mobile media tests, reconnect, NAT traversal, moderation and load/failure tests.
 
 
 ## Room lifecycle milestone (process-local prototype)
