@@ -52,7 +52,7 @@ test('Stories are hidden after their database-enforced 24-hour expiry', () => {
   assert.ok(storyMigration.includes("'scrollchat-stories', 'scrollchat-stories', false"));
   assert.ok(storyMigration.includes("s.expires_at > now()"));
   assert.ok(page.includes("supabase.storage.from('scrollchat-stories')"));
-  assert.ok(page.includes('createSignedUrl(story.media_path, 10 * 60)'));
+  assert.ok(page.includes('createSignedUrl(story.media_path, 60)'));
 });
 
 test('Followed feed and story publishing have distinct UI states', () => {
