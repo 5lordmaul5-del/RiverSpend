@@ -25,6 +25,11 @@ export function createPersistentSpaceSignalsRoomService({ admin, store }) {
       if (!resolved.ok) return resolved;
       return store.join(resolved.principal, roomId);
     },
+    async touch(user, roomId) {
+      const resolved = await resolveForRoom(user, roomId);
+      if (!resolved.ok) return resolved;
+      return store.touch(resolved.principal, roomId);
+    },
     async leave(user, roomId) {
       const resolved = await resolveForRoom(user, roomId);
       if (!resolved.ok) return resolved;
