@@ -243,7 +243,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     } catch (reconnectError) {
       if (mountedRef.current) {
         setMediaNotice('Tentativo ' + attempt + ' non riuscito: ' + (reconnectError?.message || 'rete non disponibile') + '.');
-        scheduleRiverLiveReconnect();
+        window.setTimeout(() => scheduleRiverLiveReconnect(), 0);
       }
     } finally {
       riverLiveReconnectInProgressRef.current = false;
