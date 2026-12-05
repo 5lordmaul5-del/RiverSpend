@@ -9,6 +9,7 @@ export default function ScrollChatLiveStudio({ roomId, role = 'viewer', onClose 
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('Pronto per collegarsi');
+  const [mediaNotice, setMediaNotice] = useState('');
   const mediaRef = useRef(null);
   const roomRef = useRef(null);
   const localTracksRef = useRef([]);
@@ -44,7 +45,7 @@ export default function ScrollChatLiveStudio({ roomId, role = 'viewer', onClose 
 
   async function connect() {
     if (!sdkReady || connecting || connected) return;
-    setConnecting(true); setError(''); setStatus('Autenticazione e collegamento…');
+    setConnecting(true); setError(''); setMediaNotice(''); setStatus('Autenticazione e collegamento…');
     try {
       const { data } = await supabase.auth.getSession();
       const accessToken = data?.session?.access_token;
@@ -64,9 +65,31 @@ export default function ScrollChatLiveStudio({ roomId, role = 'viewer', onClose 
       room.on(sdk.RoomEvent.Disconnected, () => { setConnected(false); setStatus('Connessione terminata'); });
       await room.connect(payload.serverUrl, payload.token);
       if (role === 'host') {
-        const tracks = await sdk.createLocalTracks({ audio: true, video: true });
-        localTracksRef.current = tracks;
-        for (const track of tracks) { await room.localParticipant.publishTrack(track); attachTrack(track); }
+        const availableTracks = [];
+        const mediaErrors = [];
+        // Request audio and video independently: one denied permission must not
+        // prevent the other device from being used.
+        try {
+          const audioTrack = await sdk.createLocalAudioTrack();
+          availableTracks.push(audioTrack);
+        } catch (audioError) {
+          mediaErrors.push('microfono non disponibile');
+        }
+        try {
+          const videoTrack = await sdk.createLocalVideoTrack();
+          availableTracks.push(videoTrack);
+        } catch (videoError) {
+          mediaErrors.push('videocamera non disponibile');
+        }
+        if (!availableTracks.length) {
+          throw new Error('Non riesco ad accedere né al microfono né alla videocamera. Controlla i permessi del dispositivo.');
+        }
+        localTracksRef.current = availableTracks;
+        for (const track of availableTracks) {
+          await room.localParticipant.publishTrack(track);
+          attachTrack(track);
+        }
+        setMediaNotice(mediaErrors.length ? 'Diretta avviata solo con ' + (availableTracks[0].kind === 'audio' ? 'audio' : 'video') + ': ' + mediaErrors.join(' e ') + '.' : '');
       }
       if (role === 'host') {
         const lifecycleResponse = await fetch('/api/scrollchat/live-state', {
@@ -80,6 +103,7 @@ export default function ScrollChatLiveStudio({ roomId, role = 'viewer', onClose 
       setConnected(true); setStatus(role === 'host' ? 'Diretta attiva · sei in regia' : 'Collegato alla diretta');
     } catch (e) {
       setError(e?.message || 'Connessione Live non riuscita.');
+      setMediaNotice('');
       setStatus('Non collegato');
       await disconnect();
     } finally { setConnecting(false); }
@@ -119,6 +143,7 @@ export default function ScrollChatLiveStudio({ roomId, role = 'viewer', onClose 
   return <section className="mt-3 rounded-2xl border border-cyan-300/20 bg-black/30 p-3">
     <div className="flex items-center justify-between gap-2"><strong className="text-sm">{role === 'host' ? '🎥 Regia della diretta' : '▶ Guarda la diretta'}</strong><span className="text-[10px] text-cyan-100">{status}</span></div>
     <div ref={mediaRef} className="mt-3 grid gap-2" />
+    {mediaNotice && <p role="status" className="mt-2 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-100">{mediaNotice}</p>}
     {error && <p role="alert" className="mt-2 rounded-lg bg-rose-500/10 p-2 text-xs text-rose-200">{error}</p>}
     <div className="mt-3 flex gap-2">{!connected ? <button type="button" disabled={!sdkReady || connecting} onClick={connect} className="flex-1 rounded-full bg-cyan-500 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-40">{connecting ? 'Collegamento…' : sdkReady ? (role === 'host' ? 'Avvia trasmissione' : 'Entra nella diretta') : 'Caricamento motore…'}</button> : <button type="button" onClick={disconnect} className="flex-1 rounded-full border border-rose-300/40 px-4 py-3 text-sm font-bold text-rose-200">Esci dalla diretta</button>}{onClose && <button type="button" onClick={onClose} className="rounded-full border border-white/15 px-4 py-3 text-sm">Chiudi</button>}</div>
   </section>;
