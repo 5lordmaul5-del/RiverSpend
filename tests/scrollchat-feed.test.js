@@ -269,3 +269,14 @@ test('RS Spons campaign draft lets the creator choose an audience segment', () =
   assert.ok(page.includes('<strong>Pubblico:</strong> {SPONS_AUDIENCE_LABELS[sponsAudience] || SPONS_AUDIENCE_LABELS.automatico}'));
   for (const label of ['Consigliato da River AI', 'Moda e lifestyle', 'Tecnologia e innovazione', 'Gaming e intrattenimento', 'Sport e benessere', 'Arte e creatività', 'Cucina e food', 'Viaggi e tempo libero']) assert.ok(page.includes(label));;
 });
+
+test('ScrollChat feed loading always releases its loading state after request failures', () => {
+  const start = page.indexOf('const loadFeed = useCallback(async () => {');
+  const end = page.indexOf('const loadStories = useCallback', start);
+  const loadFeed = page.slice(start, end);
+  assert.ok(loadFeed.includes('try {'));
+  assert.ok(loadFeed.includes('catch (error)'));
+  assert.ok(loadFeed.includes('finally {'));
+  assert.ok(loadFeed.includes('setLoading(false);'));
+  assert.ok(loadFeed.includes('Connessione non disponibile: impossibile caricare il feed. Riprova.'));
+});
