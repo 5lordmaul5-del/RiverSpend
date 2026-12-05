@@ -24,3 +24,22 @@ test('RiverLive documentation forbids production cutover before media tests', as
   assert.match(docs, /two-user and multi-user device tests pass/);
   assert.match(docs, /LiveKit fallback/);
 });
+
+test('RiverMeet disposes a stale media connection before attempting a durable-room rejoin', async () => {
+  const client = await read('../../../components/SignalsGroupMeeting.js');
+  const disposeStart = client.indexOf('async function disposeMediaConnection()');
+  const leaveStart = client.indexOf('async function leave(', disposeStart);
+  const joinStart = client.indexOf('async function join()', leaveStart);
+  const lookupStart = client.indexOf("const lookupResponse = await fetch('/api/river-live/rooms?conversationId='", joinStart);
+  const disconnectStart = client.indexOf('await room?.disconnect()', disposeStart);
+  assert.ok(disposeStart >= 0, 'media disposal helper must exist');
+  assert.ok(leaveStart > disposeStart, 'leave must use the dedicated disposal helper');
+  assert.ok(joinStart > leaveStart, 'join handler must remain separate from leave');
+  assert.ok(disconnectStart > disposeStart && disconnectStart < leaveStart, 'old media room must be disconnected during disposal');
+  assert.ok(client.indexOf('await disposeMediaConnection();', joinStart) < lookupStart, 'stale media connection must be disposed before room lookup');
+  assert.match(client.slice(joinStart, lookupStart), /roomRef\.current \|\| localTracksRef\.current\.length/);
+  assert.match(client, /await leave\(\{ notifyServer: true \}\);/);
+  assert.match(client, /const persistedRoomId = persistedRoomRef\.current;/);
+  assert.match(client, /if \(notifyServer && persistedRoomId\)/);
+});
+
