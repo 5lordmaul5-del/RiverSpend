@@ -138,3 +138,13 @@ test('Database deletion failure is reported as retryable after Storage cleanup',
   assert.ok(cleanup.includes('.in("id", ids)'));
   assert.ok(cleanup.includes('.lte("expires_at", now)'));
 });
+
+test('Story cleanup processes bounded batches and signals another cycle when full', () => {
+  const cleanup = read('supabase/functions/scrollchat-story-cleanup/index.ts');
+  const schedule = read('.github/workflows/scrollchat-story-cleanup.yml');
+  assert.ok(cleanup.includes('const BATCH_SIZE = 100'));
+  assert.ok(cleanup.includes('.limit(BATCH_SIZE)'));
+  assert.ok(cleanup.includes('remainingMayExist: expired.length === BATCH_SIZE'));
+  assert.ok(cleanup.includes('deleted: 0, remainingMayExist: false'));
+  assert.ok(schedule.includes('cron: "*/15 * * * *"'));
+});
