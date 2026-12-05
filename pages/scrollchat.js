@@ -36,6 +36,10 @@ export default function ScrollChat() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [deletingStoryId, setDeletingStoryId] = useState(null);
   const [showSponsPanel, setShowSponsPanel] = useState(false);
+  const [sponsPostId, setSponsPostId] = useState('');
+  const [sponsBudget, setSponsBudget] = useState('5');
+  const [sponsDays, setSponsDays] = useState('3');
+  const [sponsDraftReady, setSponsDraftReady] = useState(false);
   const fileRef = useRef(null);
 
   const loadFeed = useCallback(async () => {
@@ -392,8 +396,30 @@ export default function ScrollChat() {
             </button>
             {showSponsPanel && <div className="mt-3 rounded-xl border border-amber-300/20 bg-black/20 p-4">
               <h3 className="font-bold text-amber-100">La tua promozione, con RS Spons</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-300">In futuro potrai scegliere un contenuto, definire il budget e il pubblico. River AI potrà aiutare a distribuire la campagna in base agli interessi e a misurarne i risultati.</p>
-              <p className="mt-3 rounded-lg bg-white/5 p-3 text-xs text-slate-300">RS Spons è in preparazione. Pagamenti, campagne e distribuzione pubblicitaria non sono ancora attivi. Nessun addebito viene effettuato da questa schermata.</p>
+              <p className="mt-2 text-sm leading-6 text-slate-300">Prepara la tua prima bozza di promozione: scegli un tuo contenuto, il budget e la durata.</p>
+              <div className="mt-3 space-y-3">
+                <label className="block text-xs font-semibold text-slate-300">Contenuto da promuovere
+                  <select value={sponsPostId} onChange={(event) => { setSponsPostId(event.target.value); setSponsDraftReady(false); }} className="mt-1 w-full rounded-xl border border-white/15 bg-slate-900 p-3 text-sm text-white">
+                    <option value="">Seleziona un tuo post</option>
+                    {posts.filter((post) => post.user_id === currentUser.id).map((post) => <option key={post.id} value={post.id}>{post.caption?.trim() || (post.media_type === 'video' ? 'Video senza didascalia' : 'Foto senza didascalia')}</option>)}
+                  </select>
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block text-xs font-semibold text-slate-300">Budget
+                    <select value={sponsBudget} onChange={(event) => { setSponsBudget(event.target.value); setSponsDraftReady(false); }} className="mt-1 w-full rounded-xl border border-white/15 bg-slate-900 p-3 text-sm text-white">
+                      <option value="5">5 €</option><option value="15">15 €</option><option value="30">30 €</option>
+                    </select>
+                  </label>
+                  <label className="block text-xs font-semibold text-slate-300">Durata
+                    <select value={sponsDays} onChange={(event) => { setSponsDays(event.target.value); setSponsDraftReady(false); }} className="mt-1 w-full rounded-xl border border-white/15 bg-slate-900 p-3 text-sm text-white">
+                      <option value="1">1 giorno</option><option value="3">3 giorni</option><option value="7">7 giorni</option>
+                    </select>
+                  </label>
+                </div>
+                <button type="button" disabled={!sponsPostId} onClick={() => setSponsDraftReady(true)} className="w-full rounded-full bg-amber-400 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-40">Prepara bozza RS Spons</button>
+                {sponsDraftReady && <p role="status" className="rounded-xl border border-amber-300/20 bg-amber-400/10 p-3 text-sm text-amber-100">Bozza pronta: {Number(sponsBudget).toFixed(2).replace('.', ',')} € per {sponsDays} {sponsDays === '1' ? 'giorno' : 'giorni'}. Non è stato effettuato alcun pagamento e la campagna non è stata pubblicata.</p>}
+              </div>
+              <p className="mt-3 rounded-lg bg-white/5 p-3 text-xs text-slate-300">Anteprima non vincolante. Pagamenti, campagne e distribuzione pubblicitaria non sono ancora attivi. Nessun addebito viene effettuato.</p>
             </div>}
           </section>}
           <nav aria-label="Sezioni ScrollChat" className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/5 p-1">
