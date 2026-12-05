@@ -5,6 +5,16 @@ import { supabase } from '../lib/supabase';
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+const SPONS_AUDIENCE_LABELS = {
+  automatico: 'Consigliato da River AI',
+  moda: 'Moda e lifestyle',
+  tecnologia: 'Tecnologia e innovazione',
+  gaming: 'Gaming e intrattenimento',
+  sport: 'Sport e benessere',
+  arte: 'Arte e creatività',
+  food: 'Cucina e food',
+  viaggi: 'Viaggi e tempo libero'
+};
 const ALLOWED_TYPES = new Set([
   'image/jpeg', 'image/png', 'image/webp', 'image/gif',
   'video/mp4', 'video/webm', 'video/quicktime'
@@ -439,7 +449,7 @@ export default function ScrollChat() {
                   <p><strong>Contenuto:</strong> {selectedSponsPost.media_type === 'video' ? 'Video' : 'Foto'} · {selectedSponsPost.caption?.trim() || 'Senza didascalia'}</p>
                   <p><strong>Budget:</strong> {Number(sponsBudget).toFixed(2).replace('.', ',')} €</p>
                   <p><strong>Durata:</strong> {sponsDays} {sponsDays === '1' ? 'giorno' : 'giorni'}</p>
-                  <p><strong>Pubblico:</strong> {sponsAudience === 'automatico' ? 'consigliato da River AI' : sponsAudience}</p>
+                  <p><strong>Pubblico:</strong> {SPONS_AUDIENCE_LABELS[sponsAudience] || SPONS_AUDIENCE_LABELS.automatico}</p>
                   <p className="text-xs text-amber-200">Bozza non inviata: nessun pagamento effettuato e nessuna campagna pubblicata.</p>
                   <div className="grid grid-cols-2 gap-2">
                     <button type="button" onClick={() => setSponsDraftReady(false)} className="rounded-full border border-amber-200/30 px-3 py-2 text-xs font-bold text-amber-100">Modifica bozza</button>
