@@ -1,0 +1,44 @@
+# RiverLive — RiverSpend real-time media platform
+
+RiverLive is the planned first-party media platform behind RiverMeet in SpaceSignals.
+
+## Current milestone: control-plane scaffold
+
+This folder currently contains only a minimal HTTP health endpoint and a hardened local Docker Compose scaffold. It does **not** yet relay audio/video, create rooms, issue participant credentials, or replace LiveKit.
+
+Run locally:
+
+```sh
+docker compose up --build
+curl http://127.0.0.1:8787/healthz
+```
+
+Expected response identifies `mode: control-plane-scaffold` and `mediaEngine: not-configured`. This is intentional: the service must not advertise media readiness before an SFU is installed and tested.
+
+## Target architecture
+
+- **RiverMeet**: existing SpaceSignals user interface.
+- **RiverLive Control**: authenticated room lifecycle, participant authorization, moderation and short-lived join grants.
+- **RiverLive Media**: an SFU media plane, initially evaluated with mediasoup, deployed independently from the Next.js app.
+- **RiverTurn**: TURN/STUN connectivity for restrictive NATs and mobile networks.
+- **RiverLive Observability**: health, capacity, packet loss, latency and incident metrics without logging media content.
+
+## Security and rollout rules
+
+1. Never expose signing keys or TURN shared secrets to browsers.
+2. Authenticate every room action and verify active group membership server-side.
+3. Keep room and participant identities scoped to the RiverSpend account and conversation.
+4. Enforce owner/admin moderation on the server, not only in the UI.
+5. Apply rate limits, room capacity limits and short-lived credentials.
+6. Keep the existing LiveKit integration available as a fallback during migration.
+7. Do not route production traffic to RiverLive until two-user and multi-user device tests pass.
+8. No production secrets, database migrations, DNS changes or deployments are part of this scaffold.
+
+## Next implementation increments
+
+1. Define and test the room/token API contract.
+2. Add authenticated signaling and room lifecycle persistence.
+3. Add the SFU media worker and ICE/TURN configuration.
+4. Add participant publish/subscribe and moderator controls.
+5. Run browser/mobile interoperability, abuse, load and failure-recovery tests.
+6. Migrate RiverMeet behind a feature flag; retain LiveKit fallback until acceptance.
