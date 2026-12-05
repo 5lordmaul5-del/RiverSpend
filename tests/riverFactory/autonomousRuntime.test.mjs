@@ -402,14 +402,14 @@ test("terminal block from an older revision does not block a resumed revision af
 
     const corrected = { id: original.id, title: "corrected revision" };
     run = await startAutonomousRuntime({
-      ledgerPath: p, maxRetries: 0,
+      ledgerPath: p, maxRetries: 1,
       execute: async () => ({ testsPassed: false, acceptancePassed: false, failure: "temporary new failure", retryable: true })
     });
     assert.equal((await run(corrected)).status, "blocked");
 
     let calls = 0;
     run = await startAutonomousRuntime({
-      ledgerPath: p, maxRetries: 0,
+      ledgerPath: p, maxRetries: 1,
       execute: async () => { calls++; return { testsPassed: true, acceptancePassed: true }; }
     });
     const result = await run(corrected);
