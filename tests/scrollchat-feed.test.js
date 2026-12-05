@@ -176,3 +176,11 @@ test('ScrollChat lets only the story owner delete their Story media and record',
   assert.ok(page.includes("currentUser?.id === story.user_id && <button"));
   assert.ok(page.includes('Elimina la tua Storia'));
 });
+
+test('ScrollChat profile validation does not leave the save button stuck loading', () => {
+  const start = page.indexOf('async function saveProfile()');
+  const end = page.indexOf('async function toggleFollow', start);
+  const saveProfile = page.slice(start, end);
+  assert.ok(saveProfile.indexOf("setMessage('');") < saveProfile.indexOf("if (!/^[a-zA-Z0-9_]{3,24}$/.test(handle))"));
+  assert.ok(saveProfile.indexOf('setSavingProfile(true);') > saveProfile.indexOf('if (!displayName || displayName.length > 40'));
+});
