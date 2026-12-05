@@ -33,6 +33,10 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
 
   useEffect(() => {
     mountedRef.current = true;
+    if (process.env.NEXT_PUBLIC_RIVERLIVE_MEDIA_ENABLED === 'true' && process.env.NEXT_PUBLIC_RIVERLIVE_SIGNALING_URL) {
+      setSdkReady(true);
+      return () => { mountedRef.current = false; };
+    }
     if (window.LivekitClient) { setSdkReady(true); return () => { mountedRef.current = false; }; }
     let script = document.querySelector('script[data-scrollchat-livekit]');
     const created = !script;
@@ -210,6 +214,15 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
         await client.connect();
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
         riverLiveStreamRef.current = stream;
+        const localVideo = document.createElement('video');
+        localVideo.autoplay = true;
+        localVideo.muted = true;
+        localVideo.playsInline = true;
+        localVideo.className = 'w-full aspect-video rounded-xl bg-black object-contain';
+        localVideo.dataset.participant = 'local-riverlive';
+        localVideo.srcObject = stream;
+        mediaRef.current?.appendChild(localVideo);
+        void localVideo.play().catch(() => {});
         for (const track of stream.getTracks()) await client.publishLocalTrack(track);
 
         const attachRemote = async () => {
