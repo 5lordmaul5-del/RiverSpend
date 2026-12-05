@@ -156,7 +156,7 @@ export default function ScrollChat() {
     setStories(signedStories.filter(Boolean));
   }, []);
 
-  function clearAccountScopedState() {
+  const clearAccountScopedState = useCallback(() => {
     setProfile({ handle: '', display_name: '', bio: '' });
     setFollowedIds([]);
     setLikedIds([]);
@@ -168,7 +168,7 @@ export default function ScrollChat() {
     setSelectedFile(null);
     setCaption('');
     if (fileRef.current) fileRef.current.value = '';
-  }
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -204,7 +204,7 @@ export default function ScrollChat() {
       alive = false;
       listener?.subscription?.unsubscribe();
     };
-  }, [loadFeed]);
+  }, [loadFeed, clearAccountScopedState]);
 
   useEffect(() => { loadFeed(); }, [loadFeed]);
   useEffect(() => { if (tab === 'storie') loadStories(); }, [tab, loadStories]);
