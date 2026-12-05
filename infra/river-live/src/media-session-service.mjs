@@ -96,6 +96,7 @@ export function createMediaSessionService({ rooms, mediaEngine, listenIps }) {
         producerId, rtpCapabilities, paused: true,
         appData: { roomId, userId: user.id }
       });
+      session.consumers.set(consumer.id, consumer);
       return {
         ok: true,
         consumer: {
@@ -126,7 +127,8 @@ export function createMediaSessionService({ rooms, mediaEngine, listenIps }) {
       const key = sessionKey(roomId, user.id);
       const session = sessions.get(key);
       if (!session) return { ok: true, closed: false };
-      for (const producerId of session.producers) producers.delete(producerId);\n      for (const consumer of session.consumers.values()) consumer.close();
+      for (const producerId of session.producers) producers.delete(producerId);
+      for (const consumer of session.consumers.values()) consumer.close();
       for (const transport of [...session.send.values(), ...session.recv.values()]) {
         mediaEngine.closeTransport(transport);
       }
