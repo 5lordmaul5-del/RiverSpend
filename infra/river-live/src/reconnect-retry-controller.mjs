@@ -33,14 +33,16 @@ export function createRiverLiveRetryController({
       attempts += 1;
       running = true;
       onAttemptStart(attempts);
+      let shouldRetry = false;
       try {
-        await runAttempt(attempts);
+        shouldRetry = (await runAttempt(attempts)) === false;
       } catch {
-        // The component reports the specific error. The controller owns only
-        // the bounded retry cadence and schedules the next attempt.
+        // The component reports the specific error. Rejections count as a
+        // failed attempt and consume the same bounded retry budget.
+        shouldRetry = true;
       } finally {
         running = false;
-        if (scheduledGeneration === generation && isActive()) schedule();
+        if (shouldRetry && scheduledGeneration === generation && isActive()) schedule();
       }
     }, delay);
     return true;
