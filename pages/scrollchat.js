@@ -106,6 +106,19 @@ export default function ScrollChat() {
       return;
     }
     const storyRows = data || [];
+    const storyUserIds = [...new Set(storyRows.map((story) => story.user_id))];
+    if (storyUserIds.length) {
+      const { data: storyProfiles, error: profileError } = await supabase
+        .from('rs_scrollchat_profiles')
+        .select('user_id,handle,display_name,bio')
+        .in('user_id', storyUserIds);
+      if (!profileError && storyProfiles) {
+        setProfiles((previous) => ({
+          ...previous,
+          ...Object.fromEntries(storyProfiles.map((item) => [item.user_id, item]))
+        }));
+      }
+    }
     const signedStories = await Promise.all(storyRows.map(async (story) => {
       const { data: signed, error: signedError } = await supabase.storage
         .from('scrollchat-stories')
@@ -364,6 +377,10 @@ export default function ScrollChat() {
             </div>
             {stories.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {stories.map((story) => <article key={story.id} className="overflow-hidden rounded-2xl border border-violet-300/20 bg-white/5">
+                <div className="border-b border-white/10 px-3 py-2">
+                  <div className="truncate text-sm font-bold">{profiles[story.user_id]?.display_name || 'Membro ScrollChat'}</div>
+                  <div className="truncate text-xs text-slate-400">{profiles[story.user_id]?.handle ? '@' + profiles[story.user_id].handle : 'profilo non configurato'}</div>
+                </div>
                 {story.media_type === 'video'
                   ? <video src={story.mediaUrl} controls playsInline className="aspect-[3/4] w-full bg-black object-cover" />
                   : <img src={story.mediaUrl} alt={story.caption || 'Storia ScrollChat'} loading="lazy" className="aspect-[3/4] w-full bg-black object-cover" />}
