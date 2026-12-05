@@ -7,6 +7,7 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
   const base = signalingUrl.replace(/\/$/, '');
   const transports = [];
   const consumers = new Map();
+  const pendingConsumers = new Map();
   let recvTransport;
   let sendTransport;
   let device;
@@ -84,7 +85,10 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
     },
     async consumeRemoteProducer(producerId) {
       if (!device || !recvTransport) throw new Error('riverlive_client_not_connected');
+      if (typeof producerId !== 'string' || !producerId) throw new TypeError('riverlive_producer_id_required');
       if (consumers.has(producerId)) return consumers.get(producerId);
+      if (pendingConsumers.has(producerId)) return pendingConsumers.get(producerId);
+      const pending = (async () => {
       const result = await signal('track.consume', {
         transportId: recvTransport.id,
         producerId,
@@ -92,9 +96,38 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
       });
       if (!result.consumer?.id) throw new Error('riverlive_consumer_response_invalid');
       const consumer = await recvTransport.consume(result.consumer);
-      await signal('track.resume', { transportId: recvTransport.id, consumerId: consumer.id });
+      try {
+        await signal('track.resume', { transportId: recvTransport.id, consumerId: consumer.id });
+      } catch (error) {
+        try { consumer.close(); } catch {}
+        throw error;
+      }
+      if (closed) {
+        try { consumer.close(); } catch {}
+        throw new Error('riverlive_client_closed');
+      }
       consumers.set(producerId, consumer);
+      const cleanup = () => {
+        if (consumers.get(producerId) === consumer) consumers.delete(producerId);
+      };
+      consumer.on?.('transportclose', cleanup);
+      consumer.on?.('producerclose', cleanup);
+      consumer.on?.('trackended', cleanup);
       return consumer;
+      })();
+      pendingConsumers.set(producerId, pending);
+      try { return await pending; }
+      finally { if (pendingConsumers.get(producerId) === pending) pendingConsumers.delete(producerId); }
+    },
+    closeRemoteProducer(producerId) {
+      const consumer = consumers.get(producerId);
+      if (!consumer) return false;
+      consumers.delete(producerId);
+      try { consumer.close(); } catch {}
+      return true;
+    },
+    getRemoteConsumers() {
+      return [...consumers.entries()].map(([producerId, consumer]) => ({ producerId, consumer }));
     },
     async close() {
       if (closed) return;
