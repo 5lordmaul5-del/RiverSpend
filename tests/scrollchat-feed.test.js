@@ -230,6 +230,16 @@ test('RS Spons draft summary identifies the selected owned post and every campai
   assert.ok(page.includes('Bozza non inviata: nessun pagamento effettuato e nessuna campagna pubblicata.'));
 });
 
+test('RS Spons draft can be cancelled and its settings reset', () => {
+  assert.ok(page.includes('Annulla bozza'));
+  const cancel = page.slice(page.indexOf('Annulla bozza') - 450, page.indexOf('Annulla bozza') + 50);
+  assert.ok(cancel.includes('setSponsDraftReady(false)'));
+  assert.ok(cancel.includes("setSponsPostId('')"));
+  assert.ok(cancel.includes("setSponsBudget('5')"));
+  assert.ok(cancel.includes("setSponsDays('3')"));
+  assert.ok(cancel.includes("setSponsAudience('automatico')"));
+});
+
 test('RS Spons campaign draft lets the creator choose an audience segment', () => {
   assert.ok(page.includes("const [sponsAudience, setSponsAudience] = useState('automatico')"));
   assert.ok(page.includes('Pubblico'));
