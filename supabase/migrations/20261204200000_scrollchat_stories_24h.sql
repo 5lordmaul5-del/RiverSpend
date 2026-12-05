@@ -48,15 +48,36 @@ create index if not exists rs_scrollchat_stories_expiry_idx
 create index if not exists rs_scrollchat_stories_user_idx
   on public.rs_scrollchat_stories (user_id, created_at desc);
 
+-- Stories use a separate PRIVATE bucket. Feed posts remain in the public
+-- scrollchat-media bucket; a public bucket would expose expired story URLs.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'scrollchat-stories', 'scrollchat-stories', false, 104857600,
+  array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime']
+)
+on conflict (id) do update set
+  public = false,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
 drop policy if exists "ScrollChat story media is readable" on storage.objects;
-create policy "ScrollChat story media is readable"
-  on storage.objects for select to anon, authenticated
-  using (bucket_id = 'scrollchat-media');
+drop policy if exists "ScrollChat users upload story media to own folder" on storage.objects;
+drop policy if exists "ScrollChat users delete own story media" on storage.objects;
+drop policy if exists "ScrollChat stories are readable by authenticated users" on storage.objects;
+create policy "ScrollChat stories are readable by authenticated users"
+  on storage.objects for select to authenticated
+  using (
+    bucket_id = 'scrollchat-stories'
+    and exists (
+      select 1 from public.rs_scrollchat_stories s
+      where s.media_path = name and s.expires_at > now()
+    )
+  );
 drop policy if exists "ScrollChat users upload story media to own folder" on storage.objects;
 create policy "ScrollChat users upload story media to own folder"
   on storage.objects for insert to authenticated
   with check (
-    bucket_id = 'scrollchat-media'
+    bucket_id = 'scrollchat-stories'
     and (storage.foldername(name))[1] = auth.uid()::text
     and (storage.foldername(name))[2] = 'stories'
   );
@@ -64,7 +85,7 @@ drop policy if exists "ScrollChat users delete own story media" on storage.objec
 create policy "ScrollChat users delete own story media"
   on storage.objects for delete to authenticated
   using (
-    bucket_id = 'scrollchat-media'
+    bucket_id = 'scrollchat-stories'
     and (storage.foldername(name))[1] = auth.uid()::text
     and (storage.foldername(name))[2] = 'stories'
   );
