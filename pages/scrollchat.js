@@ -29,6 +29,10 @@ export default function ScrollChat() {
   const [tab, setTab] = useState('per-te');
   const [activeSection, setActiveSection] = useState('feed');
   const [searchQuery, setSearchQuery] = useState('');
+  const [messageRecipient, setMessageRecipient] = useState('');
+  const [messageText, setMessageText] = useState('');
+  const [directMessages, setDirectMessages] = useState([]);
+  const [sendingDirectMessage, setSendingDirectMessage] = useState(false);
   const [preview, setPreview] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
   const [caption, setCaption] = useState('');
@@ -269,6 +273,40 @@ export default function ScrollChat() {
     } finally {
       setSavingProfile(false);
     }
+  }
+
+  async function loadDirectMessages() {
+    if (!currentUser) { setMessage('Accedi con SpaceSignals per usare i messaggi.'); return; }
+    const { data, error } = await supabase.from('rs_scrollchat_messages')
+      .select('id,sender_id,recipient_id,body,created_at')
+      .or('sender_id.eq.' + currentUser.id + ',recipient_id.eq.' + currentUser.id)
+      .order('created_at', { ascending: true }).limit(100);
+    if (error) { setMessage('Messaggi non disponibili: applica prima l’aggiornamento database ScrollChat.'); return; }
+    setDirectMessages(data || []);
+  }
+
+  async function sendDirectMessage() {
+    if (!currentUser || sendingDirectMessage) { if (!currentUser) setMessage('Accedi con SpaceSignals per inviare messaggi.'); return; }
+    const handle = messageRecipient.trim().replace(/^@/, '');
+    const body = messageText.trim();
+    if (!/^[a-zA-Z0-9_]{3,24}$/.test(handle) || !body || body.length > 2000) {
+      setMessage('Inserisci un nome utente valido e un messaggio da 1 a 2000 caratteri.'); return;
+    }
+    setSendingDirectMessage(true);
+    try {
+      const { data: target, error: targetError } = await supabase.from('rs_scrollchat_profiles')
+        .select('user_id,handle').eq('handle', handle).maybeSingle();
+      if (targetError || !target) { setMessage('Non trovo questo profilo. Controlla il nome utente.'); return; }
+      if (target.user_id === currentUser.id) { setMessage('Non puoi inviare un messaggio a te stesso.'); return; }
+      const { error } = await supabase.from('rs_scrollchat_messages').insert({
+        sender_id: currentUser.id, recipient_id: target.user_id, body
+      });
+      if (error) { setMessage('Invio non riuscito. Verifica che la migrazione Messaggi sia stata applicata.'); return; }
+      setMessageText('');
+      setMessage('Messaggio inviato a @' + target.handle + '.');
+      await loadDirectMessages();
+    } catch (error) { setMessage(error?.message || 'Invio del messaggio non riuscito.'); }
+    finally { setSendingDirectMessage(false); }
   }
 
   async function sharePost(post) {
@@ -557,8 +595,9 @@ export default function ScrollChat() {
               ].map(([key,icon,label]) => <button key={key} type="button" onClick={() => { setActiveSection(key); if(key==='storie') setTab('storie'); else if(key==='community') setTab('seguiti'); else if(key==='feed') setTab('per-te'); if(key==='crea') fileRef.current?.click(); if(key==='spons') setShowSponsPanel(true); }} className={`min-h-[76px] rounded-xl border px-2 py-3 text-center ${activeSection===key?'border-cyan-300/50 bg-cyan-400/10':'border-white/10 bg-black/10'}`}><span className="block text-xl text-cyan-200">{icon}</span><span className="mt-1 block text-[11px] font-bold text-white">{label}</span></button>)}
             </div>
           </section>
+          {activeSection === 'messaggi' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-extrabold">Messaggi privati</h2><button type="button" onClick={loadDirectMessages} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><p className="mt-1 text-xs text-slate-400">Invia un messaggio a un profilo ScrollChat tramite nome utente.</p><input value={messageRecipient} onChange={(event) => setMessageRecipient(event.target.value.slice(0,25))} placeholder="Nome utente destinatario" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><textarea value={messageText} onChange={(event) => setMessageText(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Scrivi il tuo messaggio…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><button type="button" disabled={sendingDirectMessage || !messageRecipient.trim() || !messageText.trim()} onClick={sendDirectMessage} className="mt-2 w-full rounded-full bg-violet-600 px-4 py-3 text-sm font-bold disabled:opacity-40">{sendingDirectMessage ? 'Invio…' : 'Invia messaggio'}</button><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Ultimi messaggi del tuo account</h3>{directMessages.length ? directMessages.map((item) => <article key={item.id} className="rounded-xl bg-black/20 p-3"><p className="text-xs text-cyan-200">{item.sender_id === currentUser?.id ? 'Inviato' : 'Ricevuto'} · {formatDate(item.created_at)}</p><p className="mt-1 whitespace-pre-wrap text-sm">{item.body}</p></article>) : <p className="text-xs text-slate-400">Nessun messaggio caricato. Premi Aggiorna per controllare la casella.</p>}</div></section>}
           {activeSection === 'cerca' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="font-bold">Cerca nella community</h2><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cerca persone, profili o didascalie…" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><p className="mt-2 text-xs text-slate-400">I risultati filtrano i contenuti già caricati nel feed.</p></section>}
-          {['messaggi','live','notifiche','sicurezza','impostazioni'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-amber-300/20 bg-amber-400/[.06] p-4"><h2 className="font-extrabold text-amber-100">{{messaggi:'Messaggi privati',live:'Streaming Live',notifiche:'Centro notifiche',sicurezza:'Privacy e sicurezza',impostazioni:'Impostazioni account'}[activeSection]}</h2><p className="mt-2 text-sm leading-6 text-slate-200">{{messaggi:'La sezione è prevista per chat private, gruppi, invio di foto e gestione delle conversazioni. Il servizio messaggi deve ancora essere collegato al database.',live:'Qui troverai avvio diretta, elenco Live, spettatori, chat e moderazione. Per trasmettere davvero serve collegare un servizio streaming: non è ancora attivo.',notifiche:'Qui compariranno nuovi follower, Mi piace, commenti, menzioni e inviti alle dirette. Il centro notifiche deve ancora essere collegato.',sicurezza:'Qui saranno disponibili blocco utenti, segnalazioni, privacy del profilo e controllo dei contenuti. Le relative funzioni server devono ancora essere attivate.',impostazioni:'Qui saranno disponibili preferenze, sessioni, account e gestione della privacy. Le impostazioni avanzate sono ancora da collegare.'}[activeSection]}</p><span className="mt-3 inline-flex rounded-full border border-amber-200/20 px-3 py-1 text-[11px] font-bold text-amber-100">Sezione inserita · collegamento tecnico in lavorazione</span></section>}
+          {['live','notifiche','sicurezza','impostazioni'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-amber-300/20 bg-amber-400/[.06] p-4"><h2 className="font-extrabold text-amber-100">{{messaggi:'Messaggi privati',live:'Streaming Live',notifiche:'Centro notifiche',sicurezza:'Privacy e sicurezza',impostazioni:'Impostazioni account'}[activeSection]}</h2><p className="mt-2 text-sm leading-6 text-slate-200">{{messaggi:'La sezione è prevista per chat private, gruppi, invio di foto e gestione delle conversazioni. Il servizio messaggi deve ancora essere collegato al database.',live:'Qui troverai avvio diretta, elenco Live, spettatori, chat e moderazione. Per trasmettere davvero serve collegare un servizio streaming: non è ancora attivo.',notifiche:'Qui compariranno nuovi follower, Mi piace, commenti, menzioni e inviti alle dirette. Il centro notifiche deve ancora essere collegato.',sicurezza:'Qui saranno disponibili blocco utenti, segnalazioni, privacy del profilo e controllo dei contenuti. Le relative funzioni server devono ancora essere attivate.',impostazioni:'Qui saranno disponibili preferenze, sessioni, account e gestione della privacy. Le impostazioni avanzate sono ancora da collegare.'}[activeSection]}</p><span className="mt-3 inline-flex rounded-full border border-amber-200/20 px-3 py-1 text-[11px] font-bold text-amber-100">Sezione inserita · collegamento tecnico in lavorazione</span></section>}
           <nav aria-label="Sezioni ScrollChat" className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/5 p-1">
             {[['per-te','✨ Per te'],['seguiti','👥 Seguiti'],['storie','⭕ Storie']].map(([key,label]) =>
               <button key={key} onClick={() => setTab(key)} className={`rounded-xl px-2 py-3 text-sm font-bold ${tab===key?'bg-violet-600 text-white':'text-slate-300'}`}>{label}</button>
