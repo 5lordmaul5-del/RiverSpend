@@ -27,6 +27,8 @@ function formatDate(value) {
 
 export default function ScrollChat() {
   const [tab, setTab] = useState('per-te');
+  const [activeSection, setActiveSection] = useState('feed');
+  const [searchQuery, setSearchQuery] = useState('');
   const [preview, setPreview] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
   const [caption, setCaption] = useState('');
@@ -269,6 +271,32 @@ export default function ScrollChat() {
     }
   }
 
+  async function sharePost(post) {
+    const shareUrl = typeof window !== 'undefined' ? window.location.origin + '/scrollchat' : '';
+    const shareText = post.caption?.trim() || 'Guarda questo contenuto su ScrollChat by RiverSpend';
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({ title: 'ScrollChat by RiverSpend', text: shareText, url: shareUrl });
+      } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl + '\\n' + shareText);
+        setMessage('Link di ScrollChat copiato: puoi condividerlo.');
+      } else {
+        setMessage('La condivisione non è supportata da questo browser.');
+      }
+    } catch (error) {
+      if (error?.name !== 'AbortError') setMessage('Condivisione non riuscita: riprova.');
+    }
+  }
+
+  const visiblePosts = posts.filter((post) => {
+    const owner = profiles[post.user_id];
+    const query = searchQuery.trim().toLocaleLowerCase('it');
+    const matchesSearch = !query || [post.caption, owner?.display_name, owner?.handle]
+      .some((value) => String(value || '').toLocaleLowerCase('it').includes(query));
+    const matchesTab = tab !== 'seguiti' || followedIds.includes(post.user_id);
+    return matchesSearch && matchesTab;
+  });
+
   async function toggleFollow(userId) {
     if (!currentUser) { setMessage('Accedi con SpaceSignals per seguire un profilo.'); return; }
     if (userId === currentUser.id) return;
@@ -417,7 +445,10 @@ export default function ScrollChat() {
       {post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline className="max-h-[70vh] w-full bg-black" /> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />}
       {post.caption && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
       <div className="border-t border-white/10 px-4 py-3">
-        <button onClick={() => toggleLike(post.id)} className="text-sm font-bold text-pink-200">{likedIds.includes(post.id) ? '♥ Ti piace' : '♡ Mi piace'} · {likeCounts[post.id] || 0}</button>
+        <div className="flex flex-wrap items-center gap-4">
+          <button onClick={() => toggleLike(post.id)} className="text-sm font-bold text-pink-200">{likedIds.includes(post.id) ? '♥ Ti piace' : '♡ Mi piace'} · {likeCounts[post.id] || 0}</button>
+          <button type="button" onClick={() => sharePost(post)} className="text-sm font-semibold text-cyan-200">➤ Condividi</button>
+        </div>
         <div className="mt-3 space-y-2">{(comments[post.id] || []).map((comment) => <p key={comment.id} className="text-xs text-slate-300"><span className="font-bold">{profiles[comment.user_id]?.display_name || 'Membro'}:</span> {comment.body}</p>)}</div>
         <div className="mt-3 flex gap-2"><input aria-label="Scrivi un commento" value={commentDrafts[post.id] || ''} onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value.slice(0,500) }))} maxLength={500} placeholder="Aggiungi un commento…" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/20 p-2 text-xs text-white" /><button onClick={() => addComment(post.id)} className="rounded-xl bg-violet-600 px-3 text-xs font-bold">Invia</button></div>
       </div>
@@ -516,6 +547,18 @@ export default function ScrollChat() {
               <p className="mt-3 rounded-lg bg-white/5 p-3 text-xs text-slate-300">Anteprima non vincolante. Pagamenti, campagne e distribuzione pubblicitaria non sono ancora attivi. Nessun addebito viene effettuato.</p>
             </div>}
           </section>}
+          <section aria-label="Tutte le funzioni ScrollChat" className="mt-5 rounded-2xl border border-white/10 bg-white/[.04] p-3">
+            <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-extrabold">Tutte le funzioni</h2><span className="text-[10px] uppercase tracking-wider text-cyan-200">Menu ScrollChat</span></div>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {[
+                ['feed','⌂','Feed'],['cerca','⌕','Cerca'],['storie','◉','Storie'],['crea','＋','Crea post'],
+                ['messaggi','✉','Messaggi'],['live','●','Streaming Live'],['notifiche','♧','Notifiche'],['profilo','◎','Profilo'],
+                ['community','♧','Seguiti'],['spons','★','RS Spons'],['sicurezza','盾','Sicurezza'],['impostazioni','⚙','Impostazioni']
+              ].map(([key,icon,label]) => <button key={key} type="button" onClick={() => { setActiveSection(key); if(key==='storie') setTab('storie'); else if(key==='community') setTab('seguiti'); else if(key==='feed') setTab('per-te'); if(key==='crea') fileRef.current?.click(); if(key==='spons') setShowSponsPanel(true); }} className={`min-h-[76px] rounded-xl border px-2 py-3 text-center ${activeSection===key?'border-cyan-300/50 bg-cyan-400/10':'border-white/10 bg-black/10'}`}><span className="block text-xl text-cyan-200">{icon}</span><span className="mt-1 block text-[11px] font-bold text-white">{label}</span></button>)}
+            </div>
+          </section>
+          {activeSection === 'cerca' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="font-bold">Cerca nella community</h2><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cerca persone, profili o didascalie…" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><p className="mt-2 text-xs text-slate-400">I risultati filtrano i contenuti già caricati nel feed.</p></section>}
+          {['messaggi','live','notifiche','sicurezza','impostazioni'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-amber-300/20 bg-amber-400/[.06] p-4"><h2 className="font-extrabold text-amber-100">{{messaggi:'Messaggi privati',live:'Streaming Live',notifiche:'Centro notifiche',sicurezza:'Privacy e sicurezza',impostazioni:'Impostazioni account'}[activeSection]}</h2><p className="mt-2 text-sm leading-6 text-slate-200">{{messaggi:'La sezione è prevista per chat private, gruppi, invio di foto e gestione delle conversazioni. Il servizio messaggi deve ancora essere collegato al database.',live:'Qui troverai avvio diretta, elenco Live, spettatori, chat e moderazione. Per trasmettere davvero serve collegare un servizio streaming: non è ancora attivo.',notifiche:'Qui compariranno nuovi follower, Mi piace, commenti, menzioni e inviti alle dirette. Il centro notifiche deve ancora essere collegato.',sicurezza:'Qui saranno disponibili blocco utenti, segnalazioni, privacy del profilo e controllo dei contenuti. Le relative funzioni server devono ancora essere attivate.',impostazioni:'Qui saranno disponibili preferenze, sessioni, account e gestione della privacy. Le impostazioni avanzate sono ancora da collegare.'}[activeSection]}</p><span className="mt-3 inline-flex rounded-full border border-amber-200/20 px-3 py-1 text-[11px] font-bold text-amber-100">Sezione inserita · collegamento tecnico in lavorazione</span></section>}
           <nav aria-label="Sezioni ScrollChat" className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/5 p-1">
             {[['per-te','✨ Per te'],['seguiti','👥 Seguiti'],['storie','⭕ Storie']].map(([key,label]) =>
               <button key={key} onClick={() => setTab(key)} className={`rounded-xl px-2 py-3 text-sm font-bold ${tab===key?'bg-violet-600 text-white':'text-slate-300'}`}>{label}</button>
@@ -531,8 +574,8 @@ export default function ScrollChat() {
           </section>}
           {message && <p role="status" className="mt-4 rounded-xl border border-white/10 bg-white/10 p-3 text-sm text-cyan-100">{message}</p>}
           {tab === 'seguiti' ? <section className="mt-5 space-y-4">
-            {posts.filter((post) => followedIds.includes(post.user_id)).map((post) => renderPostCard(post))}
-            {!posts.some((post) => followedIds.includes(post.user_id)) && <div className="rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">👥</div><h2 className="mt-3 text-xl font-extrabold">Il tuo feed Seguiti</h2><p className="mt-2 text-sm text-slate-300">Segui i profili dalla sezione Per te per vedere qui i loro contenuti.</p></div>}
+            {visiblePosts.map((post) => renderPostCard(post))}
+            {visiblePosts.length === 0 && <div className="rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">👥</div><h2 className="mt-3 text-xl font-extrabold">Il tuo feed Seguiti</h2><p className="mt-2 text-sm text-slate-300">Segui i profili dalla sezione Per te per vedere qui i loro contenuti.</p></div>}
           </section> : tab === 'storie' ? <section className="mt-5">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-lg font-extrabold">Storie della community</h2>
@@ -565,7 +608,7 @@ export default function ScrollChat() {
             </div>}
           </section> : <section className="mt-5 space-y-4">
             {loading ? <p className="py-8 text-center text-sm text-slate-400">Caricamento feed…</p> :
-              posts.length ? posts.map(renderPostCard) : <div className="rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">🎬</div><h2 className="mt-3 text-xl font-extrabold">Il feed ti aspetta</h2><p className="mt-2 text-sm leading-6 text-slate-300">Pubblica il primo video o la prima foto per iniziare la community.</p></div>}
+              visiblePosts.length ? visiblePosts.map(renderPostCard) : <div className="rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">🎬</div><h2 className="mt-3 text-xl font-extrabold">Il feed ti aspetta</h2><p className="mt-2 text-sm leading-6 text-slate-300">Pubblica il primo video o la prima foto per iniziare la community.</p></div>}
           </section>}
           <footer className="mt-6 text-center text-xs text-slate-500">ScrollChat by RiverSpend · Collegato a SpaceSignals</footer>
         </section>
