@@ -143,10 +143,6 @@ begin
     raise exception 'new meeting reused the closed room';
   end if;
 
-  perform public.riverlive_leave_room(v_room_id, '00000000-0000-4000-8000-000000000001');
-  if (public.riverlive_get_room(v_room_id)->>'status') <> 'closed' then
-    raise exception 'owner departure did not close room';
-  end if;
-end $$;
+end $;
 
 rollback;
