@@ -456,3 +456,21 @@ test('ScrollChat Live room updates participant presence on join and leave', () =
   assert.ok(studio.includes('aria-label="Elenco partecipanti"'));
   assert.ok(studio.includes('setParticipants([])'));
 });
+
+
+test('SpaceSignals RiverMeet group calls use authenticated group membership and LiveKit', () => {
+  const api = read('pages/api/signals/group-meeting-token.js');
+  const studio = read('components/SignalsGroupMeeting.js');
+  const signals = read('pages/riverspace-signals.js');
+  assert.ok(api.includes("eq('conversation_type', 'group')"));
+  assert.ok(api.includes(".eq('user_id', user.id).is('left_at', null)"));
+  assert.ok(api.includes("canPublish: true, canSubscribe: true"));
+  assert.ok(api.includes("signals-group-"));
+  assert.ok(studio.includes('/api/signals/group-meeting-token'));
+  assert.ok(studio.includes('createLocalTracks'));
+  assert.ok(studio.includes('ParticipantConnected'));
+  assert.ok(studio.includes('ParticipantDisconnected'));
+  assert.ok(signals.includes("import SignalsGroupMeeting from '../components/SignalsGroupMeeting'"));
+  assert.ok(signals.includes('RiverMeet · Videochiamata di gruppo'));
+  assert.ok(signals.includes('<SignalsGroupMeeting'));
+});
