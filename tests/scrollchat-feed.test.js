@@ -56,3 +56,23 @@ test('ScrollChat labels story publishing separately and does not present the glo
   assert.match(page, /tab === 'seguiti' \? <section/);
   assert.match(page, /La rete dei profili che segui sarà attivata nel prossimo passaggio/);
 });
+
+test('ScrollChat community migration protects profile, follow, like and comment writes', () => {
+  const community = read('supabase/migrations/20261205200000_scrollchat_community_layer.sql');
+  assert.match(community, /create table if not exists public\.rs_scrollchat_profiles/);
+  assert.match(community, /create table if not exists public\.rs_scrollchat_follows/);
+  assert.match(community, /create table if not exists public\.rs_scrollchat_likes/);
+  assert.match(community, /create table if not exists public\.rs_scrollchat_comments/);
+  assert.match(community, /auth\.uid\(\) = follower_id/);
+  assert.match(community, /auth\.uid\(\) = user_id/);
+  assert.match(community, /char_length\(body\) between 1 and 500/);
+});
+
+test('ScrollChat UI supports profile editing, following, likes, comments and followed feed', () => {
+  assert.match(page, /async function saveProfile\(\)/);
+  assert.match(page, /async function toggleFollow\(userId\)/);
+  assert.match(page, /async function toggleLike\(postId\)/);
+  assert.match(page, /async function addComment\(postId\)/);
+  assert.match(page, /posts\.filter\(\(post\) => followedIds\.includes\(post\.user_id\)\)/);
+  assert.match(page, /renderPostCard/);
+});
