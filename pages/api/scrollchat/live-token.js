@@ -34,6 +34,10 @@ export default async function handler(req, res) {
       video: { roomJoin: true, room: 'scrollchat-' + room.id, canPublish: role === 'host', canSubscribe: true, canPublishData: role === 'host' }
     };
     const token = makeLiveKitToken(apiKey, apiSecret, claims);
+    if (role === 'host') {
+      const { error: lifecycleError } = await admin.from('rs_scrollchat_live_rooms').update({ status: 'live' }).eq('id', room.id).eq('host_id', user.id);
+      if (lifecycleError) return res.status(503).json({ error: 'Non riesco ad attivare lo stato della diretta.' });
+    }
     return res.status(200).json({ token, serverUrl: livekitUrl, roomName: 'scrollchat-' + room.id, role, title: room.title });
   } catch (error) {
     console.error('ScrollChat Live token:', error?.message || error);
