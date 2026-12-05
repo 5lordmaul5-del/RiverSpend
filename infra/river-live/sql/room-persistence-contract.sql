@@ -239,13 +239,70 @@ as $$
   from public.riverlive_rooms r where r.id = p_room_id;
 $$;
 
-revoke all on function public.riverlive_create_room(uuid, uuid) from public, anon, authenticated;
+-- Presence lease cleanup is performed transactionally when an authenticated
+-- group member looks up the active room. Three missed 20s heartbeats plus buffer.
+create or replace function public.riverlive_find_active_room(
+  p_conversation_id uuid,
+  p_user_id uuid,
+  p_grace_seconds integer default 90
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $
+declare
+  v_room public.riverlive_rooms;
+begin
+  if p_conversation_id is null or p_user_id is null then
+    raise exception 'invalid_arguments';
+  end if;
+  if p_grace_seconds < 60 or p_grace_seconds > 600 then
+    raise exception 'invalid_grace_period';
+  end if;
+  if not exists (
+    select 1 from public.rs_chat_conversation_members m
+    join public.rs_chat_conversations c on c.id = m.conversation_id
+    where m.conversation_id = p_conversation_id
+      and m.user_id = p_user_id and m.left_at is null
+      and c.conversation_type = 'group'
+  ) then raise exception 'not_active_group_member'; end if;
+
+  select * into v_room
+  from public.riverlive_rooms
+  where conversation_id = p_conversation_id and status = 'active'
+  order by created_at desc
+  limit 1
+  for update;
+  if not found then return null; end if;
+
+  update public.riverlive_room_participants
+  set left_at = now()
+  where room_id = v_room.id
+    and left_at is null
+    and last_seen_at < now() - make_interval(secs => p_grace_seconds);
+
+  if not exists (
+    select 1 from public.riverlive_room_participants
+    where room_id = v_room.id and left_at is null
+  ) then
+    update public.riverlive_rooms
+    set status = 'closed', updated_at = now()
+    where id = v_room.id and status = 'active';
+    return null;
+  end if;
+
+  return public.riverlive_get_room(v_room.id);
+end;
+$;
+
+revoke all on function public.riverlive_find_active_room(uuid, uuid, integer) from public, anon, authenticated;\nrevoke all on function public.riverlive_create_room(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.riverlive_join_room(uuid, uuid, integer) from public, anon, authenticated;
 revoke all on function public.riverlive_leave_room(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.riverlive_set_muted(uuid, uuid, uuid, boolean) from public, anon, authenticated;
 revoke all on function public.riverlive_touch_participant(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.riverlive_get_room(uuid) from public, anon, authenticated;
-grant execute on function public.riverlive_create_room(uuid, uuid) to service_role;
+grant execute on function public.riverlive_find_active_room(uuid, uuid, integer) to service_role;\ngrant execute on function public.riverlive_create_room(uuid, uuid) to service_role;
 grant execute on function public.riverlive_join_room(uuid, uuid, integer) to service_role;
 grant execute on function public.riverlive_leave_room(uuid, uuid) to service_role;
 grant execute on function public.riverlive_set_muted(uuid, uuid, uuid, boolean) to service_role;
