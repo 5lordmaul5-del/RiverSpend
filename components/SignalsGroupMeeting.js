@@ -19,6 +19,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   const [screenSharing, setScreenSharing] = useState(false);
   const [screenNotice, setScreenNotice] = useState('');
   const roomRef = useRef(null);
+  const persistedRoomRef = useRef(null);
   const mediaRef = useRef(null);
   const localTracksRef = useRef([]);
   const screenTracksRef = useRef([]);
@@ -106,6 +107,17 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   }
   async function leave() {
     await stopScreenShare();
+    const persistedRoomId = persistedRoomRef.current;
+    persistedRoomRef.current = null;
+    if (persistedRoomId) {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const accessToken = data?.session?.access_token;
+        if (accessToken) await fetch('/api/river-live/rooms/' + persistedRoomId + '/leave', {
+          method: 'POST', headers: { Authorization: 'Bearer ' + accessToken }
+        });
+      } catch (e) { console.warn('RiverLive room leave was not confirmed:', e?.message || e); }
+    }
     localTracksRef.current.forEach((track) => {
       try { track.stop(); track.detach().forEach((node) => node.remove()); } catch {}
     });
@@ -129,6 +141,27 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
       const { data } = await supabase.auth.getSession();
       const accessToken = data?.session?.access_token;
       if (!accessToken) throw new Error('Accedi a SpaceSignals prima di entrare.');
+      const authHeaders = { Authorization: 'Bearer ' + accessToken };
+      const lookupResponse = await fetch('/api/river-live/rooms?conversationId=' + encodeURIComponent(conversationId), { headers: authHeaders });
+      const lookupPayload = await lookupResponse.json().catch(() => ({}));
+      if (!lookupResponse.ok) throw new Error(lookupPayload.error || 'Non riesco a recuperare la stanza RiverLive.');
+      let durableRoom = lookupPayload.room;
+      if (!durableRoom) {
+        const createResponse = await fetch('/api/river-live/rooms', {
+          method: 'POST',
+          headers: { ...authHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ conversationId })
+        });
+        const createPayload = await createResponse.json().catch(() => ({}));
+        if (!createResponse.ok || !createPayload.room?.roomId) throw new Error(createPayload.error || 'Non riesco a creare la stanza RiverLive.');
+        durableRoom = createPayload.room;
+      } else {
+        const joinResponse = await fetch('/api/river-live/rooms/' + durableRoom.roomId + '/join', { method: 'POST', headers: authHeaders });
+        const joinPayload = await joinResponse.json().catch(() => ({}));
+        if (!joinResponse.ok) throw new Error(joinPayload.error || 'Non riesco a entrare nella stanza RiverLive.');
+        durableRoom = joinPayload.room || durableRoom;
+      }
+      persistedRoomRef.current = durableRoom.roomId;
       const response = await fetch('/api/signals/group-meeting-token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
