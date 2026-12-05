@@ -129,5 +129,5 @@ still record a leave (and the owner intentionally closes the room).
 
 The heartbeat is not yet a full stale-participant garbage collector. Expiring
 abandoned presence, automatic media reconnect behavior, and multi-device
-recovery still require dedicated integration tests. SQL remains review-only and
-has not been applied to Supabase.
+recovery still require dedicated integration tests. SQL remains review-only, is kept outside the deployable Supabase migrations folder,
+and has not been applied to Supabase.
