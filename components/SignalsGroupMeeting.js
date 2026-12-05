@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { createRiverLiveClient } from '../infra/river-live/src/browser-sdk.mjs';
+import { hasFailedMediaTransport, areMediaTransportsConnected } from '../infra/river-live/src/connection-state.mjs';
 
 const SDK_URL = 'https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js';
 
@@ -242,7 +243,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
       riverLiveConnectionUnsubscribeRef.current = client.onConnectionStateChange((event) => {
         if (!mountedRef.current || riverLiveRef.current !== client) return;
         const states = client.getConnectionStates();
-        if (states.send === 'connected' && states.recv === 'connected') {
+        if (areMediaTransportsConnected(states)) {
           riverLiveReconnectAttemptsRef.current = 0;
           if (riverLiveReconnectTimerRef.current) window.clearTimeout(riverLiveReconnectTimerRef.current);
           riverLiveReconnectTimerRef.current = null;
@@ -253,7 +254,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
         }
       });
       const recoveredStates = client.getConnectionStates();
-      if (Object.values(recoveredStates).some((state) => state === 'failed' || state === 'disconnected')) scheduleRiverLiveReconnect();
+      if (hasFailedMediaTransport(recoveredStates)) setMediaNotice('Trasporto media non stabile: preparo un nuovo tentativo…');
       await riverLiveAttachRemoteRef.current?.();
       if (!riverLivePollRef.current) {
         riverLivePollRef.current = window.setInterval(() => {
@@ -263,7 +264,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
         }, 2000);
       }
       const finalStates = client.getConnectionStates();
-      if (finalStates.send === 'connected' && finalStates.recv === 'connected') {
+      if (areMediaTransportsConnected(finalStates)) {
         riverLiveReconnectAttemptsRef.current = 0;
         setConnected(true);
         setMediaNotice('Audio e video ricollegati. Partecipazione alla stanza mantenuta.');
@@ -277,6 +278,15 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
       }
     } finally {
       riverLiveReconnectInProgressRef.current = false;
+      // A transport may already be failed before its listener is attached.
+      // Events received while recovery is running cannot schedule a retry,
+      // so re-check after releasing the in-progress guard.
+      const activeClient = riverLiveRef.current;
+      const activeStates = activeClient?.getConnectionStates?.();
+      if (mountedRef.current && persistedRoomRef.current === roomId &&
+          riverLiveStreamRef.current && hasFailedMediaTransport(activeStates)) {
+        scheduleRiverLiveReconnect();
+      }
     }
   }
 
