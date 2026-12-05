@@ -16,7 +16,7 @@ test('ScrollChat requires a shared authenticated session before publishing', () 
 
 test('ScrollChat restores and tracks the shared SpaceSignals auth session independently of feed availability', () => {
   const authEffect = page.indexOf('supabase.auth.onAuthStateChange');
-  const feedEffect = page.indexOf("const { data, error } = await supabase");
+  const feedEffect = page.indexOf('useEffect(() => { loadFeed(); }, [loadFeed]);');
   assert.ok(authEffect >= 0);
   assert.ok(page.includes('authEventReceived'));
   assert.ok(page.includes('listener?.subscription?.unsubscribe()'));
