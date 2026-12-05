@@ -28,7 +28,7 @@ export default async function handler(req, res) {
       .select('id,conversation_type,group_name').eq('id', conversationId).eq('conversation_type', 'group').maybeSingle();
     if (conversationError || !conversation) return res.status(404).json({ error: 'Gruppo non trovato.' });
     const { data: membership, error: membershipError } = await admin.from('rs_chat_conversation_members')
-      .select('conversation_id').eq('conversation_id', conversationId).eq('user_id', user.id).is('left_at', null).maybeSingle();
+      .select('conversation_id,member_role').eq('conversation_id', conversationId).eq('user_id', user.id).is('left_at', null).maybeSingle();
     if (membershipError || !membership) return res.status(403).json({ error: 'Solo i membri attivi del gruppo possono entrare nel meeting.' });
     const now = Math.floor(Date.now() / 1000);
     const roomName = 'signals-group-' + conversationId;
@@ -40,7 +40,8 @@ export default async function handler(req, res) {
     };
     return res.status(200).json({
       token: makeToken(apiKey, apiSecret, claims), serverUrl, roomName,
-      title: conversation.group_name || 'Meeting SpaceSignals'
+      title: conversation.group_name || 'Meeting SpaceSignals',
+      canModerate: ['owner', 'admin'].includes(membership.member_role)
     });
   } catch (error) {
     console.error('SpaceSignals group meeting token:', error?.message || error);
