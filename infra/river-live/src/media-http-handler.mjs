@@ -57,7 +57,8 @@ export function createRiverLiveMediaHandler({ authenticate, mediaSessions, maxBo
       const body = await readJson(req, maxBodyBytes);
       if (Object.keys(body).some((key) => !FIELDS[action].has(key))) return send(res, 400, { error: 'unknown_field' });
       let result;
-      if (action === 'router.capabilities') result = await mediaSessions.getRtpCapabilities(user, roomId);\n      else if (action === 'transport.create') result = await mediaSessions.createTransport(user, roomId, body);
+      if (action === 'router.capabilities') result = await mediaSessions.getRtpCapabilities(user, roomId);
+      else if (action === 'transport.create') result = await mediaSessions.createTransport(user, roomId, body);
       else if (action === 'transport.connect') result = await mediaSessions.connectTransport(user, roomId, body);
       else if (action === 'track.produce') result = await mediaSessions.produce(user, roomId, body);
       else if (action === 'track.consume') result = await mediaSessions.consume(user, roomId, body);
