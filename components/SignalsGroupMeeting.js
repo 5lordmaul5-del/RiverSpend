@@ -195,12 +195,12 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
         if (!mountedRef.current) return;
         refreshParticipants(room);
         setConnected(true);
-        setMediaNotice('Connessione audio-video ripristinata.');
+        setMediaNotice('Connessione audio-video ripristinata. La stanza e la partecipazione sono state mantenute.');
       });
       room.on(sdk.RoomEvent.Disconnected, () => {
         if (mountedRef.current) {
           setConnected(false);
-          setMediaNotice('Connessione interrotta. La stanza RiverLive resta disponibile per il rientro; premi di nuovo Entra nel meeting.');
+          setMediaNotice('Connessione interrotta. La stanza RiverLive resta disponibile per il rientro: premi Rientra nel meeting.');
         }
       });
       await room.connect(payload.serverUrl, payload.token);
@@ -332,7 +332,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     {screenNotice && <p role="status" className="mt-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-100">{screenNotice}</p>}
     {error && <p role="alert" className="mt-2 rounded-xl bg-red-950 p-3 text-sm text-red-100">{error}</p>}
     <footer className="mt-3 flex flex-wrap justify-center gap-2 border-t border-white/10 pt-3">
-      {!connected ? <button type="button" disabled={!sdkReady || joining} onClick={join} className="rounded-full bg-cyan-400 px-5 py-3 font-black text-slate-950 disabled:opacity-40">{joining ? 'Collegamento…' : sdkReady ? 'Entra nel meeting' : 'Caricamento motore…'}</button> : <>
+      {!connected ? <button type="button" disabled={!sdkReady || joining} onClick={join} className="rounded-full bg-cyan-400 px-5 py-3 font-black text-slate-950 disabled:opacity-40">{joining ? 'Collegamento…' : sdkReady ? (persistedRoomRef.current ? 'Rientra nel meeting' : 'Entra nel meeting') : 'Caricamento motore…'}</button> : <>
         {localTracksRef.current.some((track) => track.kind === 'audio') && <button type="button" onClick={toggleMic} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{micOn ? '🎙️ Microfono' : '🔇 Microfono spento'}</button>}
         {localTracksRef.current.some((track) => track.kind === 'video') && <button type="button" onClick={toggleCamera} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{cameraOn ? '📷 Videocamera' : '🚫 Video spento'}</button>}
         <button type="button" onClick={toggleScreenShare} className="rounded-full bg-cyan-700 px-4 py-3 text-sm font-bold">{screenSharing ? '🛑 Interrompi schermo' : '🖥️ Condividi schermo'}</button>
