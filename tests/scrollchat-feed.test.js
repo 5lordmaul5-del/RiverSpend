@@ -217,3 +217,14 @@ test('RS Spons campaign draft uses only the signed-in user posts and records bud
   assert.ok(page.includes('Non è stato effettuato alcun pagamento e la campagna non è stata pubblicata.'));
   assert.ok(page.includes('value="5">5 €</option><option value="15">15 €</option><option value="30">30 €</option>'));
 });
+
+test('RS Spons campaign draft lets the creator choose an audience segment', () => {
+  assert.ok(page.includes("const [sponsAudience, setSponsAudience] = useState('automatico')"));
+  assert.ok(page.includes('Pubblico'));
+  assert.ok(page.includes('Consigliato da River AI (automatico)'));
+  assert.ok(page.includes('<option value="moda">Moda e lifestyle</option>'));
+  assert.ok(page.includes('<option value="tecnologia">Tecnologia e innovazione</option>'));
+  assert.ok(page.includes('<option value="gaming">Gaming e intrattenimento</option>'));
+  assert.ok(page.includes("setSponsDraftReady(false)"));
+  assert.ok(page.includes('pubblico {sponsAudience === \'automatico\' ? \'consigliato da River AI\' : sponsAudience}'));
+});
