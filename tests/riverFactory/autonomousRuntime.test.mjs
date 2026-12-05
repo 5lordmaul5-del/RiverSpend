@@ -412,12 +412,13 @@ test("terminal block from an older revision does not block a resumed revision af
       ledgerPath: p, maxRetries: 1,
       execute: async () => { calls++; return { testsPassed: true, acceptancePassed: true }; }
     });
-    const result = await run(corrected);
+    const laterRevision = { id: original.id, title: "corrected revision after restart" };
+    const result = await run(laterRevision);
     assert.equal(result.status, "completed");
     assert.equal(calls, 1);
     const ledger = await createPersistentLedger(p);
     assert.equal(ledger.get(original.id).filter(event => event.type === "terminal_block").length, 1);
-    assert.equal(ledger.get(original.id).filter(event => event.type === "task_resumed").length, 1);
+    assert.equal(ledger.get(original.id).filter(event => event.type === "task_resumed").length, 2);
   } finally { await rm(d, { recursive: true, force: true }); }
 });
 
