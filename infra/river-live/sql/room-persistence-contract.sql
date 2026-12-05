@@ -173,24 +173,29 @@ returns jsonb
 language plpgsql
 security invoker
 set search_path = public, pg_temp
-as $$
+as $riverlive_touch$
 declare
+  v_room public.riverlive_rooms;
   v_updated integer;
 begin
+  -- Serialize heartbeat renewal with stale cleanup, join and leave by locking
+  -- the room row first. This prevents a just-arrived heartbeat being expired.
+  select * into v_room
+  from public.riverlive_rooms
+  where id = p_room_id and status = 'active'
+  for update;
+  if not found then raise exception 'room_not_found'; end if;
+
   update public.riverlive_room_participants p
   set last_seen_at = now()
   where p.room_id = p_room_id
     and p.user_id = p_user_id
-    and p.left_at is null
-    and exists (
-      select 1 from public.riverlive_rooms r
-      where r.id = p_room_id and r.status = 'active'
-    );
+    and p.left_at is null;
   get diagnostics v_updated = row_count;
   if v_updated = 0 then raise exception 'not_a_participant'; end if;
   return public.riverlive_get_room(p_room_id);
 end;
-$$;
+$riverlive_touch$;
 
 create or replace function public.riverlive_set_muted(p_room_id uuid, p_actor_id uuid, p_target_id uuid, p_muted boolean)
 returns jsonb
