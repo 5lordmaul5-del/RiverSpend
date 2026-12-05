@@ -178,7 +178,21 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
       room.on(sdk.RoomEvent.ParticipantDisconnected, () => refreshParticipants(room));
       room.on(sdk.RoomEvent.TrackSubscribed, (track, publication, participant) => attachTrack(track, participant));
       room.on(sdk.RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach((node) => node.remove()));
-      room.on(sdk.RoomEvent.Disconnected, () => { if (mountedRef.current) { setConnected(false); setMediaNotice('Connessione interrotta. Puoi rientrare nel meeting: la stanza RiverLive resta disponibile durante il recupero.'); } });
+      room.on(sdk.RoomEvent.Reconnecting, () => {
+        if (mountedRef.current) setMediaNotice('Rete instabile: RiverMeet sta tentando di ripristinare audio e video senza chiudere la stanza.');
+      });
+      room.on(sdk.RoomEvent.Reconnected, () => {
+        if (!mountedRef.current) return;
+        refreshParticipants(room);
+        setConnected(true);
+        setMediaNotice('Connessione audio-video ripristinata.');
+      });
+      room.on(sdk.RoomEvent.Disconnected, () => {
+        if (mountedRef.current) {
+          setConnected(false);
+          setMediaNotice('Connessione interrotta. La stanza RiverLive resta disponibile per il rientro; premi di nuovo Entra nel meeting.');
+        }
+      });
       await room.connect(payload.serverUrl, payload.token);
       refreshParticipants(room);
 
