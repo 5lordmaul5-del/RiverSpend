@@ -212,7 +212,18 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
         });
         riverLiveRef.current = client;
         await client.connect();
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+        const localTracks = [];
+        const mediaErrors = [];
+        try {
+          const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          localTracks.push(...audioStream.getAudioTracks());
+        } catch { mediaErrors.push('microfono non disponibile'); }
+        try {
+          const videoStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+          localTracks.push(...videoStream.getVideoTracks());
+        } catch { mediaErrors.push('videocamera non disponibile'); }
+        if (!localTracks.length) throw new Error('Non riesco ad accedere né al microfono né alla videocamera. Controlla i permessi del dispositivo.');
+        const stream = new MediaStream(localTracks);
         riverLiveStreamRef.current = stream;
         const localVideo = document.createElement('video');
         localVideo.autoplay = true;
@@ -225,8 +236,11 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
         void localVideo.play().catch(() => {});
         for (const track of stream.getTracks()) await client.publishLocalTrack(track);
 
+        let pollingRemote = false;
         const attachRemote = async () => {
-          if (!riverLiveRef.current || !mountedRef.current) return;
+          if (!riverLiveRef.current || !mountedRef.current || pollingRemote) return;
+          pollingRemote = true;
+          try {
           const producers = await client.listRemoteProducers();
           const nextParticipants = new Map();
           for (const producer of producers) {
@@ -234,9 +248,9 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
             if (riverLiveConsumedRef.current.has(producer.producerId)) continue;
             const consumer = await client.consumeRemoteProducer(producer.producerId);
             riverLiveConsumedRef.current.add(producer.producerId);
-            const element = document.createElement('video');
+            const element = document.createElement(consumer.track.kind === 'audio' ? 'audio' : 'video');
             element.autoplay = true;
-            element.playsInline = true;
+            if (element.tagName === 'VIDEO') element.playsInline = true;
             element.className = 'w-full aspect-video rounded-xl bg-black object-contain';
             element.dataset.participant = producer.userId;
             element.srcObject = new MediaStream([consumer.track]);
@@ -244,6 +258,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
             void element.play().catch(() => {});
           }
           setParticipants([{ id: 'local-riverlive', name: 'Tu' }, ...nextParticipants.values()]);
+          } finally { pollingRemote = false; }
         };
         await attachRemote();
         riverLivePollRef.current = window.setInterval(() => {
@@ -256,7 +271,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
         setCameraOn(stream.getVideoTracks().some((track) => track.enabled));
         setConnected(true);
         setCanModerate(false);
-        setMediaNotice('RiverLive collegato. La ricezione dei partecipanti viene aggiornata automaticamente.');
+        setMediaNotice(mediaErrors.length ? 'RiverLive collegato con ' + stream.getTracks().map((track) => track.kind === 'audio' ? 'audio' : 'video').join(' e ') + '. ' + mediaErrors.join(' e ') + '.' : 'RiverLive collegato. La ricezione dei partecipanti viene aggiornata automaticamente.');
         return;
       }
 
