@@ -129,3 +129,13 @@ test('review-only SQL contract expires stale participants and closes only empty 
   assert.match(sql, /if not exists \\([\\s\\S]*from public\\.riverlive_room_participants[\\s\\S]*left_at is null[\\s\\S]*\\) then[\\s\\S]*set status = 'closed'/i);
   assert.match(sql, /grant execute on function public\\.riverlive_find_active_room\\(uuid, uuid, integer\\) to service_role/i);
 });
+
+
+test('serializes heartbeat renewal against stale-room cleanup with a room-row lock', async () => {
+  const sql = await readSqlFile(new URL('../sql/room-persistence-contract.sql', import.meta.url), 'utf8');
+  const start = sql.indexOf('create or replace function public.riverlive_touch_participant');
+  const end = sql.indexOf('create or replace function public.riverlive_set_muted', start);
+  const touch = sql.slice(start, end);
+  assert.match(touch, /from public\\.riverlive_rooms[\\s\\S]*where id = p_room_id and status = 'active'[\\s\\S]*for update/i);
+  assert.ok(touch.indexOf('for update') < touch.indexOf('update public.riverlive_room_participants'));
+});
