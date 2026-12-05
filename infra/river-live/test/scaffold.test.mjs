@@ -83,6 +83,21 @@ function fakeRequest(method, url, body = '') {
   return request;
 }
 
+test('RiverMeet preserves durable room presence through media reconnect and offers an explicit re-entry path', async () => {
+  const client = await read('../../../components/SignalsGroupMeeting.js');
+  const reconnectStart = client.indexOf('room.on(sdk.RoomEvent.Reconnecting');
+  const reconnectedStart = client.indexOf('room.on(sdk.RoomEvent.Reconnected', reconnectStart);
+  const disconnectedStart = client.indexOf('room.on(sdk.RoomEvent.Disconnected', reconnectedStart);
+  const joinStart = client.indexOf('async function join()');
+  assert.ok(reconnectStart >= 0 && reconnectedStart > reconnectStart && disconnectedStart > reconnectedStart);
+  assert.match(client.slice(reconnectStart, reconnectedStart), /sta tentando di ripristinare audio e video/);
+  assert.match(client.slice(reconnectedStart, disconnectedStart), /refreshParticipants\(room\)/);
+  assert.match(client.slice(disconnectedStart, client.indexOf('await room.connect', disconnectedStart)), /Rientra nel meeting/);
+  assert.match(client, /persistedRoomRef\.current \? 'Rientra nel meeting'/);
+  assert.ok(client.indexOf('await disposeMediaConnection();', joinStart) < client.indexOf("fetch('/api/river-live/rooms?conversationId='", joinStart));
+  assert.match(client, /const timer = window\.setInterval\(\(\) => \{ void sendHeartbeat\(\); \}, 20000\)/);
+});
+
 test('RiverLive HTTP handler rejects unauthenticated calls before room access', async () => {
   let calls = 0;
   const rooms = { findActive: async () => { calls++; return { ok: true, room: null }; } };
