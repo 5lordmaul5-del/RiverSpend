@@ -1,0 +1,106 @@
+name: RiverLive database migration integration
+
+on:
+  pull_request:
+    paths:
+      - "infra/river-live/sql/**"
+      - "infra/river-live/test/sql/**"
+      - ".github/workflows/riverlive-database-migration.yml"
+  workflow_dispatch:
+
+jobs:
+  postgres-migration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: riverspend_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d riverspend_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGPASSWORD: postgres
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: riverspend_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Generate migration with Supabase CLI
+        run: |
+          mkdir -p supabase/migrations
+          supabase migration new riverlive_room_persistence
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_riverlive_room_persistence.sql' -print -quit)"
+          test -n "$migration_file"
+          cat infra/river-live/sql/room-persistence-contract.sql > "$migration_file"
+          echo "RIVERLIVE_MIGRATION=$migration_file" >> "$GITHUB_ENV"
+      - name: Prepare isolated Supabase-compatible schema
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon nologin;
+          create role authenticated nologin;
+          create role service_role nologin bypassrls;
+          create schema auth;
+          create table auth.users (id uuid primary key);
+          create table public.rs_chat_conversations (
+            id uuid primary key,
+            conversation_type text not null
+          );
+          create table public.rs_chat_conversation_members (
+            conversation_id uuid not null references public.rs_chat_conversations(id),
+            user_id uuid not null references auth.users(id),
+            member_role text not null,
+            joined_at timestamptz not null default now(),
+            left_at timestamptz
+          );
+          grant usage on schema public, auth to service_role;
+          grant select on public.rs_chat_conversations, public.rs_chat_conversation_members to service_role;
+          grant select, insert, update, delete on all tables in schema public to service_role;
+          insert into auth.users(id) values
+            ('00000000-0000-4000-8000-000000000001'),
+            ('00000000-0000-4000-8000-000000000002'),
+            ('00000000-0000-4000-8000-000000000003'),
+            ('00000000-0000-4000-8000-000000000004');
+          insert into public.rs_chat_conversations(id, conversation_type)
+          values ('10000000-0000-4000-8000-000000000001','group');
+          insert into public.rs_chat_conversation_members(conversation_id,user_id,member_role)
+          values
+            ('10000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','member'),
+            ('10000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002','admin'),
+            ('10000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000003','member');
+          SQL
+      - name: Apply generated migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f "$RIVERLIVE_MIGRATION"
+      - name: Exercise room lifecycle and authorization against PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f infra/river-live/test/sql/room-persistence.integration.sql
+      - name: Confirm client roles cannot execute privileged RPCs
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          begin
+            if has_function_privilege('anon', 'public.riverlive_create_room(uuid,uuid)', 'execute') then
+              raise exception 'anon unexpectedly has execute';
+            end if;
+            if has_function_privilege('authenticated', 'public.riverlive_create_room(uuid,uuid)', 'execute') then
+              raise exception 'authenticated unexpectedly has execute';
+            end if;
+            if not has_function_privilege('service_role', 'public.riverlive_create_room(uuid,uuid)', 'execute') then
+              raise exception 'service_role is missing execute';
+            end if;
+            if not (select relrowsecurity from pg_class where oid='public.riverlive_rooms'::regclass) then
+              raise exception 'RLS is not enabled on rooms';
+            end if;
+            if not (select relrowsecurity from pg_class where oid='public.riverlive_room_participants'::regclass) then
+              raise exception 'RLS is not enabled on participants';
+            end if;
+          end $$;
+          SQL
