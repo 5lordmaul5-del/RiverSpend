@@ -8,6 +8,7 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
   const transports = [];
   const consumers = new Map();
   let recvTransport;
+  let sendTransport;
   let device;
   let closed = false;
 
@@ -50,6 +51,7 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
       });
     }
     if (direction === 'recv') recvTransport = transport;
+    if (direction === 'send') sendTransport = transport;
     return transport;
   }
 
@@ -60,8 +62,8 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
       if (!rtpCapabilities) throw new Error('riverlive_router_capabilities_missing');
       device = new Device();
       await device.load({ routerRtpCapabilities: rtpCapabilities });
-      const sendTransport = await createTransport('send');
-      const recvTransport = await createTransport('recv');
+      await createTransport('send');
+      await createTransport('recv');
       return Object.freeze({
         sendTransport,
         recvTransport,
@@ -72,7 +74,7 @@ export function createRiverLiveBrowserClient({ Device, signalingUrl, accessToken
     async publishLocalTrack(track) {
       if (!device || !transports.length) throw new Error('riverlive_client_not_connected');
       if (!track || !['audio', 'video'].includes(track.kind)) throw new TypeError('riverlive_media_track_required');
-      const sendTransport = transports.find((transport) => transport.appData?.direction === 'send') || transports[0];
+      if (!sendTransport) throw new Error('riverlive_send_transport_missing');
       if (!device.canProduce(track.kind)) throw new Error('riverlive_track_kind_not_supported');
       return sendTransport.produce({ track });
     },
