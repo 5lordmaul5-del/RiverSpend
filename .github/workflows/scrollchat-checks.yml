@@ -1,0 +1,35 @@
+name: ScrollChat focused checks
+
+on:
+  pull_request:
+    paths:
+      - 'pages/scrollchat.js'
+      - 'tests/scrollchat-feed.test.js'
+      - 'supabase/migrations/*scrollchat*.sql'
+      - 'package.json'
+      - '.github/workflows/scrollchat-checks.yml'
+  push:
+    branches:
+      - 'feat/scrollchat-riverspend-integration-2026-12-04'
+    paths:
+      - 'pages/scrollchat.js'
+      - 'tests/scrollchat-feed.test.js'
+      - 'supabase/migrations/*scrollchat*.sql'
+      - 'package.json'
+      - '.github/workflows/scrollchat-checks.yml'
+
+jobs:
+  scrollchat-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run ScrollChat tests
+        run: npm run test:scrollchat
