@@ -94,8 +94,8 @@ test('ScrollChat database writes are owner-bound and cannot be reassigned by cli
   assert.ok(posts.includes('using (auth.uid() = user_id)'));
   assert.ok(posts.includes('split_part(media_path, \'/\', 1) = user_id::text'));
   assert.ok(posts.includes('(storage.foldername(name))[1] = auth.uid()::text'));
-  assert.ok(!/create policy[^;]+for update[^;]+rs_scrollchat_posts/is.test(posts));
-  assert.ok(!/grant[^;]*update[^;]*rs_scrollchat_posts/is.test(posts));
+  assert.ok(!/create policy[^;]*on public\\.rs_scrollchat_posts[^;]*for update/is.test(posts));
+  assert.ok(!/grant\\s+[^;]*\\bupdate\\b[^;]*on\\s+(?:table\\s+)?public\\.rs_scrollchat_posts/is.test(posts));
 
   assert.ok(stories.includes('with check (auth.uid() = user_id)'));
   assert.ok(stories.includes('using (auth.uid() = user_id)'));
@@ -103,8 +103,8 @@ test('ScrollChat database writes are owner-bound and cannot be reassigned by cli
   assert.ok(stories.includes("(storage.foldername(name))[2] = 'stories'"));
   assert.ok(stories.includes("bucket_id = 'scrollchat-stories'"));
   assert.ok(stories.includes('s.expires_at > now()'));
-  assert.ok(!/create policy[^;]+for update[^;]+rs_scrollchat_stories/is.test(stories));
-  assert.ok(!/grant[^;]*update[^;]*rs_scrollchat_stories/is.test(stories));
+  assert.ok(!/create policy[^;]*on public\\.rs_scrollchat_stories[^;]*for update/is.test(stories));
+  assert.ok(!/grant\\s+[^;]*\\bupdate\\b[^;]*on\\s+(?:table\\s+)?public\\.rs_scrollchat_stories/is.test(stories));
 
   for (const [table, owner] of [
     ['profiles', 'user_id'],
@@ -116,7 +116,7 @@ test('ScrollChat database writes are owner-bound and cannot be reassigned by cli
   }
   assert.ok(community.includes('auth.uid() = user_id);'));
   assert.ok(community.includes('using (auth.uid() = user_id)'));
-  assert.ok(!/create policy[^;]+for update[^;]+rs_scrollchat_(follows|likes|comments)/is.test(community));
+  assert.ok(!/create policy[^;]*on public\\.rs_scrollchat_(follows|likes|comments)[^;]*for update/is.test(community));
 });
 
 test('ScrollChat UI exposes profile editing, follow, likes and comments', () => {
