@@ -438,6 +438,7 @@ export default function ScrollChat() {
                   <p><strong>Durata:</strong> {sponsDays} {sponsDays === '1' ? 'giorno' : 'giorni'}</p>
                   <p><strong>Pubblico:</strong> {sponsAudience === 'automatico' ? 'consigliato da River AI' : sponsAudience}</p>
                   <p className="text-xs text-amber-200">Bozza non inviata: nessun pagamento effettuato e nessuna campagna pubblicata.</p>
+                  <button type="button" onClick={() => { setSponsDraftReady(false); setSponsPostId(''); setSponsBudget('5'); setSponsDays('3'); setSponsAudience('automatico'); }} className="w-full rounded-full border border-amber-200/30 px-4 py-2 text-xs font-bold text-amber-100">Annulla bozza</button>
                 </div>}
               </div>
               <p className="mt-3 rounded-lg bg-white/5 p-3 text-xs text-slate-300">Anteprima non vincolante. Pagamenti, campagne e distribuzione pubblicitaria non sono ancora attivi. Nessun addebito viene effettuato.</p>
