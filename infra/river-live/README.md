@@ -111,3 +111,23 @@ This is still not activated against Supabase: both SQL copies are review-only,
 not an approved/applied migration. The tests use mocks/static assertions; a real
 PostgreSQL concurrency test, authenticated two-user end-to-end test, and CI run
 on the latest commit are still required. No live database or deployment changed.
+
+
+## RiverMeet reconnect heartbeat
+
+RiverMeet now sends an authenticated participant heartbeat every 20 seconds while
+connected. The server verifies the current SpaceSignals group membership and
+updates `last_seen_at` through a service-role-only RPC. A failed heartbeat shows
+a connection warning without immediately discarding the meeting. When LiveKit
+disconnects, the UI offers the normal re-entry flow, which looks up and rejoins
+the existing active RiverLive room.
+
+Unmounting the meeting UI no longer sends an intentional room-leave command;
+this avoids closing an owner-led room merely because the page was refreshed or
+the component was removed. The explicit “Esci dal meeting” and “Chiudi” actions
+still record a leave (and the owner intentionally closes the room).
+
+The heartbeat is not yet a full stale-participant garbage collector. Expiring
+abandoned presence, automatic media reconnect behavior, and multi-device
+recovery still require dedicated integration tests. SQL remains review-only and
+has not been applied to Supabase.
