@@ -468,6 +468,12 @@ test('SpaceSignals RiverMeet group calls use authenticated group membership and 
   assert.ok(api.includes("signals-group-"));
   assert.ok(studio.includes('/api/signals/group-meeting-token'));
   assert.ok(studio.includes('createLocalTracks'));
+  assert.ok(studio.includes('createLocalScreenTracks({ audio: false })'));
+  assert.ok(studio.includes('getDisplayMedia'));
+  assert.ok(studio.includes('unpublishTrack(track)'));
+  assert.ok(studio.includes('Condividi schermo'));
+  assert.ok(studio.includes('Interrompi schermo'));
+  assert.ok(studio.includes('mediaStreamTrack.onended'));
   assert.ok(studio.includes('createLocalAudioTrack()'));
   assert.ok(studio.includes("createLocalVideoTrack({ facingMode: 'user' })"));
   assert.ok(studio.includes('if (!tracks.length)'));
