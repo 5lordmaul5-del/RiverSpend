@@ -195,3 +195,15 @@ test('ScrollChat profile save always releases loading state after request failur
   assert.ok(saveProfile.includes('setSavingProfile(false);'));
   assert.ok(saveProfile.includes('Connessione non disponibile: profilo non salvato. Riprova.'));
 });
+
+test('ScrollChat exposes the RS Spons influencer entry only in the signed-in profile area', () => {
+  assert.ok(page.includes("const [showSponsPanel, setShowSponsPanel] = useState(false)"));
+  assert.ok(page.includes('Diventa Influencer · RS Spons'));
+  assert.ok(page.includes('aria-expanded={showSponsPanel}'));
+  assert.ok(page.includes('La tua promozione, con RS Spons'));
+  assert.ok(page.includes('Nessun addebito viene effettuato da questa schermata.'));
+  const profileStart = page.indexOf('Il tuo profilo ScrollChat');
+  const profileEnd = page.indexOf('aria-label="Sezioni ScrollChat"', profileStart);
+  assert.ok(profileStart >= 0 && profileEnd > profileStart);
+  assert.ok(page.slice(profileStart, profileEnd).includes('Diventa Influencer · RS Spons'));
+});
