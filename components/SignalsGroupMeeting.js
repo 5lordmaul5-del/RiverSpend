@@ -13,6 +13,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   const [canModerate, setCanModerate] = useState(false);
   const [moderatingIdentity, setModeratingIdentity] = useState('');
   const [moderationNotice, setModerationNotice] = useState('');
+  const [trackControlKey, setTrackControlKey] = useState('');
   const [micOn, setMicOn] = useState(true);
   const [cameraOn, setCameraOn] = useState(true);
   const [screenSharing, setScreenSharing] = useState(false);
@@ -198,6 +199,31 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     } finally { setModeratingIdentity(''); }
   }
 
+  async function muteMeetingTrack(participant, mediaType) {
+    if (!canModerate || !participant?.id || trackControlKey || !roomRef.current) return;
+    if (!window.confirm('Vuoi disattivare ' + (mediaType === 'audio' ? 'il microfono' : 'la videocamera') + ' di ' + (participant.name || 'questo partecipante') + '?')) return;
+    const key = participant.id + ':' + mediaType;
+    setTrackControlKey(key);
+    setModerationNotice('');
+    try {
+      const { data } = await supabase.auth.getSession();
+      const accessToken = data?.session?.access_token;
+      if (!accessToken) throw new Error('Sessione non valida. Accedi di nuovo.');
+      const response = await fetch('/api/signals/group-meeting-track-control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ conversationId, participantIdentity: participant.id, mediaType })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Comando non riuscito.');
+      setModerationNotice(payload.alreadyMuted
+        ? (mediaType === 'audio' ? 'Il microfono' : 'La videocamera') + ' era già disattivato.'
+        : (mediaType === 'audio' ? 'Microfono' : 'Videocamera') + ' disattivato per ' + (participant.name || 'il partecipante') + '.');
+    } catch (e) {
+      setModerationNotice(e?.message || 'Non riesco a disattivare il dispositivo.');
+    } finally { setTrackControlKey(''); }
+  }
+
   function toggleMic() {
     const next = !micOn;
     roomRef.current?.localParticipant?.audioTrackPublications?.forEach((publication) => {
@@ -221,7 +247,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
       <button type="button" onClick={async () => { await leave(); onClose?.(); }} className="rounded-full border border-white/20 px-3 py-2 text-sm">Chiudi</button>
     </header>
     <div className="mt-3 flex items-center justify-between rounded-xl bg-white/10 px-3 py-2 text-xs"><strong>Partecipanti</strong><span>{participants.length} collegati</span></div>
-    {participants.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{participants.map(p => <span key={p.id} className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1 text-xs"><span>{p.name}</span>{canModerate && p.id !== roomRef.current?.localParticipant?.identity && <button type="button" disabled={Boolean(moderatingIdentity)} onClick={() => removeMeetingParticipant(p)} className="rounded-full bg-red-700/80 px-2 py-1 font-bold disabled:opacity-40">{moderatingIdentity === p.id ? 'Rimozione…' : 'Rimuovi'}</button>}</span>)}</div>}
+    {participants.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{participants.map(p => <span key={p.id} className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-xs"><span>{p.name}</span>{canModerate && p.id !== roomRef.current?.localParticipant?.identity && <><button type="button" disabled={Boolean(moderatingIdentity) || Boolean(trackControlKey)} onClick={() => muteMeetingTrack(p, 'audio')} className="rounded-full bg-amber-700/80 px-2 py-1 font-bold disabled:opacity-40">{trackControlKey === p.id + ':audio' ? 'Attendo…' : 'Spegni mic'}</button><button type="button" disabled={Boolean(moderatingIdentity) || Boolean(trackControlKey)} onClick={() => muteMeetingTrack(p, 'video')} className="rounded-full bg-amber-700/80 px-2 py-1 font-bold disabled:opacity-40">{trackControlKey === p.id + ':video' ? 'Attendo…' : 'Spegni video'}</button><button type="button" disabled={Boolean(moderatingIdentity) || Boolean(trackControlKey)} onClick={() => removeMeetingParticipant(p)} className="rounded-full bg-red-700/80 px-2 py-1 font-bold disabled:opacity-40">{moderatingIdentity === p.id ? 'Rimozione…' : 'Rimuovi'}</button></>}</span>)}</div>}
     {moderationNotice && <p role="status" className="mt-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-100">{moderationNotice}</p>}
     <div ref={mediaRef} className="mt-3 grid flex-1 content-start grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2" />
     {mediaNotice && <p role="status" className="mt-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-100">{mediaNotice}</p>}
