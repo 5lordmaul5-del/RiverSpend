@@ -469,7 +469,7 @@ test('SpaceSignals RiverMeet group calls use authenticated group membership and 
   assert.ok(studio.includes('/api/signals/group-meeting-token'));
   assert.ok(studio.includes('createLocalTracks'));
   assert.ok(studio.includes('createLocalAudioTrack()'));
-  assert.ok(studio.includes('createLocalVideoTrack({ facingMode: 'user' })'));
+  assert.ok(studio.includes("createLocalVideoTrack({ facingMode: 'user' })"));
   assert.ok(studio.includes('if (!tracks.length)'));
   assert.ok(studio.includes('Meeting avviato con '));
   assert.ok(studio.includes("role=\"status\""));
