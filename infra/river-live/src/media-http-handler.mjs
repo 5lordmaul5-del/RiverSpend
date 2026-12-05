@@ -1,12 +1,13 @@
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const ACTIONS = new Set(['transport.create', 'transport.connect', 'track.produce', 'track.consume', 'track.resume', 'participant.close']);
+const ACTIONS = new Set(['transport.create', 'transport.connect', 'track.produce', 'track.consume', 'track.resume', 'participant.close', 'router.capabilities']);
 const FIELDS = {
   'transport.create': new Set(['direction']),
   'transport.connect': new Set(['transportId', 'dtlsParameters']),
   'track.produce': new Set(['transportId', 'kind', 'rtpParameters']),
   'track.consume': new Set(['transportId', 'producerId', 'rtpCapabilities']),
   'track.resume': new Set(['transportId', 'consumerId']),
-  'participant.close': new Set([])
+  'participant.close': new Set([]),
+  'router.capabilities': new Set([])
 };
 
 function send(res, status, payload) {
@@ -56,7 +57,7 @@ export function createRiverLiveMediaHandler({ authenticate, mediaSessions, maxBo
       const body = await readJson(req, maxBodyBytes);
       if (Object.keys(body).some((key) => !FIELDS[action].has(key))) return send(res, 400, { error: 'unknown_field' });
       let result;
-      if (action === 'transport.create') result = await mediaSessions.createTransport(user, roomId, body);
+      if (action === 'router.capabilities') result = await mediaSessions.getRtpCapabilities(user, roomId);\n      else if (action === 'transport.create') result = await mediaSessions.createTransport(user, roomId, body);
       else if (action === 'transport.connect') result = await mediaSessions.connectTransport(user, roomId, body);
       else if (action === 'track.produce') result = await mediaSessions.produce(user, roomId, body);
       else if (action === 'track.consume') result = await mediaSessions.consume(user, roomId, body);
