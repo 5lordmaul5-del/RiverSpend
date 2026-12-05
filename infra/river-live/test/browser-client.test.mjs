@@ -97,3 +97,36 @@ test('discovers and consumes a remote producer, then resumes its consumer', asyn
   assert.equal(consumer.id, 'consumer-1');
   assert.deepEqual(calls.filter(([action]) => action !== 'consume-local').map(([action]) => action), ['router.capabilities', 'transport.create', 'transport.create', 'producers.list', 'track.consume', 'track.resume']);
 });
+
+
+test('publishes local audio and video tracks through the send transport', async () => {
+  const produced = [];
+  class FakeTransport {
+    constructor(options) { this.id = options.id; this.handlers = {}; }
+    on(name, handler) { this.handlers[name] = handler; }
+    async produce(options) { produced.push(options.track); return { id: 'local-' + options.track.kind }; }
+    close() {}
+  }
+  class FakeDevice {
+    async load() { this.rtpCapabilities = { codecs: ['opus', 'VP8'] }; }
+    canProduce(kind) { return ['audio', 'video'].includes(kind); }
+    createSendTransport(options) { return new FakeTransport(options); }
+    createRecvTransport(options) { return new FakeTransport(options); }
+  }
+  const client = createRiverLiveBrowserClient({
+    Device: FakeDevice, signalingUrl: 'https://media.example.test', accessToken: 'token',
+    roomId, fetchImpl: async (url, options) => ({
+      ok: true,
+      json: async () => url.endsWith('/router.capabilities')
+        ? { rtpCapabilities: { codecs: ['opus', 'VP8'] } }
+        : { transport: { id: 't-' + JSON.parse(options.body).direction } }
+    })
+  });
+  await client.connect();
+  const audio = { kind: 'audio' }, video = { kind: 'video' };
+  assert.equal((await client.publishLocalTrack(audio)).id, 'local-audio');
+  assert.equal((await client.publishLocalTrack(video)).id, 'local-video');
+  assert.deepEqual(produced, [audio, video]);
+  await assert.rejects(client.publishLocalTrack({ kind: 'data' }), /media_track_required/);
+  await client.close();
+});
