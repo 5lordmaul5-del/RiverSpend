@@ -33,9 +33,6 @@ jobs:
       PGDATABASE: riverspend_test
     steps:
       - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
       - name: Select review-only SQL contract (never production migration)
         run: |
           sql_file="infra/river-live/sql/room-persistence-contract.sql"
