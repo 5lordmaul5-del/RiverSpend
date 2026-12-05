@@ -25,6 +25,15 @@ export default function ScrollChat() {
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
   const [message, setMessage] = useState('');
+  const [currentUser, setCurrentUser] = useState(null);
+  const [profile, setProfile] = useState({ handle: '', display_name: '', bio: '' });
+  const [profiles, setProfiles] = useState({});
+  const [followedIds, setFollowedIds] = useState([]);
+  const [likedIds, setLikedIds] = useState([]);
+  const [likeCounts, setLikeCounts] = useState({});
+  const [comments, setComments] = useState({});
+  const [commentDrafts, setCommentDrafts] = useState({});
+  const [savingProfile, setSavingProfile] = useState(false);
   const fileRef = useRef(null);
 
   const loadFeed = useCallback(async () => {
@@ -44,6 +53,38 @@ export default function ScrollChat() {
         mediaUrl: supabase.storage.from('scrollchat-media').getPublicUrl(post.media_path).data.publicUrl
       }));
       setPosts(rows);
+      const { data: sessionData } = await supabase.auth.getSession();
+      const user = sessionData?.session?.user || null;
+      setCurrentUser(user);
+      if (user) {
+        const { data: ownProfile } = await supabase.from('rs_scrollchat_profiles').select('handle,display_name,bio').eq('user_id', user.id).maybeSingle();
+        if (ownProfile) setProfile(ownProfile);
+        const { data: follows } = await supabase.from('rs_scrollchat_follows').select('following_id').eq('follower_id', user.id);
+        setFollowedIds((follows || []).map((row) => row.following_id));
+        const { data: likes } = await supabase.from('rs_scrollchat_likes').select('post_id').eq('user_id', user.id);
+        setLikedIds((likes || []).map((row) => row.post_id));
+      }
+      const userIds = [...new Set(rows.map((post) => post.user_id))];
+      if (userIds.length) {
+        const [{ data: profileRows }, { data: likeRows }, { data: commentRows }] = await Promise.all([
+          supabase.from('rs_scrollchat_profiles').select('user_id,handle,display_name,bio').in('user_id', userIds),
+          supabase.from('rs_scrollchat_likes').select('post_id').in('post_id', rows.map((post) => post.id)),
+          supabase.from('rs_scrollchat_comments').select('id,post_id,user_id,body,created_at').in('post_id', rows.map((post) => post.id)).order('created_at', { ascending: true })
+        ]);
+        const profileMap = {};
+        (profileRows || []).forEach((item) => { profileMap[item.user_id] = item; });
+        setProfiles(profileMap);
+        const counts = {};
+        (likeRows || []).forEach((item) => { counts[item.post_id] = (counts[item.post_id] || 0) + 1; });
+        setLikeCounts(counts);
+        const commentMap = {};
+        (commentRows || []).forEach((item) => { (commentMap[item.post_id] ||= []).push(item); });
+        setComments(commentMap);
+      } else {
+        setProfiles({});
+        setLikeCounts({});
+        setComments({});
+      }
     }
     setLoading(false);
   }, []);
@@ -90,6 +131,57 @@ export default function ScrollChat() {
     setPreview(URL.createObjectURL(file));
     setSelectedFile(file);
     setMessage('');
+  }
+
+  async function saveProfile() {
+    if (!currentUser || savingProfile) return;
+    setSavingProfile(true);
+    setMessage('');
+    const payload = {
+      user_id: currentUser.id,
+      handle: profile.handle.trim().replace(/^@/, ''),
+      display_name: profile.display_name.trim(),
+      bio: profile.bio.trim(),
+      updated_at: new Date().toISOString()
+    };
+    const { error } = await supabase.from('rs_scrollchat_profiles').upsert(payload, { onConflict: 'user_id' });
+    setSavingProfile(false);
+    setMessage(error ? (error.message || 'Salvataggio profilo non riuscito.') : 'Profilo ScrollChat salvato.');
+    if (!error) setProfiles((prev) => ({ ...prev, [currentUser.id]: payload }));
+  }
+
+  async function toggleFollow(userId) {
+    if (!currentUser) { setMessage('Accedi con SpaceSignals per seguire un profilo.'); return; }
+    if (userId === currentUser.id) return;
+    const isFollowing = followedIds.includes(userId);
+    const result = isFollowing
+      ? await supabase.from('rs_scrollchat_follows').delete().eq('follower_id', currentUser.id).eq('following_id', userId)
+      : await supabase.from('rs_scrollchat_follows').insert({ follower_id: currentUser.id, following_id: userId });
+    if (result.error) { setMessage(result.error.message || 'Non riesco ad aggiornare i Seguiti.'); return; }
+    setFollowedIds((prev) => isFollowing ? prev.filter((id) => id !== userId) : [...prev, userId]);
+  }
+
+  async function toggleLike(postId) {
+    if (!currentUser) { setMessage('Accedi con SpaceSignals per mettere Mi piace.'); return; }
+    const liked = likedIds.includes(postId);
+    const result = liked
+      ? await supabase.from('rs_scrollchat_likes').delete().eq('post_id', postId).eq('user_id', currentUser.id)
+      : await supabase.from('rs_scrollchat_likes').insert({ post_id: postId, user_id: currentUser.id });
+    if (result.error) { setMessage(result.error.message || 'Non riesco a registrare la reazione.'); return; }
+    setLikedIds((prev) => liked ? prev.filter((id) => id !== postId) : [...prev, postId]);
+    setLikeCounts((prev) => ({ ...prev, [postId]: Math.max(0, (prev[postId] || 0) + (liked ? -1 : 1)) }));
+  }
+
+  async function addComment(postId) {
+    if (!currentUser) { setMessage('Accedi con SpaceSignals per commentare.'); return; }
+    const body = (commentDrafts[postId] || '').trim();
+    if (!body) return;
+    const { data, error } = await supabase.from('rs_scrollchat_comments')
+      .insert({ post_id: postId, user_id: currentUser.id, body })
+      .select('id,post_id,user_id,body,created_at').single();
+    if (error) { setMessage(error.message || 'Commento non pubblicato.'); return; }
+    setComments((prev) => ({ ...prev, [postId]: [...(prev[postId] || []), data] }));
+    setCommentDrafts((prev) => ({ ...prev, [postId]: '' }));
   }
 
   async function publishStory() {
@@ -197,6 +289,15 @@ export default function ScrollChat() {
             <button onClick={() => fileRef.current?.click()} className="mt-5 rounded-full bg-white px-5 py-3 text-sm font-extrabold text-violet-950">＋ Crea un contenuto</button>
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={chooseMedia} />
           </div>
+          {currentUser && <section className="mt-5 rounded-2xl border border-white/10 bg-white/[.04] p-4">
+            <h2 className="text-sm font-extrabold">Il tuo profilo ScrollChat</h2>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <input aria-label="Nome pubblico" value={profile.display_name} onChange={(e) => setProfile((p) => ({ ...p, display_name: e.target.value.slice(0,40) }))} placeholder="Nome pubblico" maxLength={40} className="rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" />
+              <input aria-label="Nome utente" value={profile.handle} onChange={(e) => setProfile((p) => ({ ...p, handle: e.target.value.replace(/[^a-zA-Z0-9_]/g,'').slice(0,24) }))} placeholder="nome_utente (3-24)" maxLength={24} className="rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" />
+            </div>
+            <textarea aria-label="Biografia" value={profile.bio} onChange={(e) => setProfile((p) => ({ ...p, bio: e.target.value.slice(0,160) }))} maxLength={160} rows={2} placeholder="Una breve descrizione..." className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" />
+            <div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs text-slate-400">La tua scheda è pubblica</span><button onClick={saveProfile} disabled={savingProfile || !profile.handle.trim() || !profile.display_name.trim()} className="rounded-full bg-violet-600 px-4 py-2 text-xs font-bold disabled:opacity-50">{savingProfile ? 'Salvo…' : 'Salva profilo'}</button></div>
+          </section>}
           <nav aria-label="Sezioni ScrollChat" className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/5 p-1">
             {[['per-te','✨ Per te'],['seguiti','👥 Seguiti'],['storie','⭕ Storie']].map(([key,label]) =>
               <button key={key} onClick={() => setTab(key)} className={`rounded-xl px-2 py-3 text-sm font-bold ${tab===key?'bg-violet-600 text-white':'text-slate-300'}`}>{label}</button>
@@ -211,7 +312,10 @@ export default function ScrollChat() {
             <button disabled={publishing} onClick={tab === 'storie' ? publishStory : publishPost} className="mt-3 w-full rounded-full bg-violet-500 px-5 py-3 text-sm font-extrabold disabled:opacity-50">{publishing ? 'Pubblicazione…' : tab === 'storie' ? 'Pubblica la Storia' : 'Pubblica nel feed'}</button>
           </section>}
           {message && <p role="status" className="mt-4 rounded-xl border border-white/10 bg-white/10 p-3 text-sm text-cyan-100">{message}</p>}
-          {tab === 'seguiti' ? <section className="mt-5 rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">👥</div><h2 className="mt-3 text-xl font-extrabold">I tuoi Seguiti</h2><p className="mt-2 text-sm leading-6 text-slate-300">La rete dei profili che segui sarà attivata nel prossimo passaggio. Per ora puoi esplorare il feed Per te e le Storie.</p></section> : tab === 'storie' ? <section className="mt-5">
+          {tab === 'seguiti' ? <section className="mt-5 space-y-4">
+            {posts.filter((post) => followedIds.includes(post.user_id)).map((post) => renderPostCard(post))}
+            {!posts.some((post) => followedIds.includes(post.user_id)) && <div className="rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">👥</div><h2 className="mt-3 text-xl font-extrabold">Il tuo feed Seguiti</h2><p className="mt-2 text-sm text-slate-300">Segui i profili dalla sezione Per te per vedere qui i loro contenuti.</p></div>}
+          </section> : tab === 'storie' ? <section className="mt-5">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-lg font-extrabold">Storie della community</h2>
               <span className="text-xs text-cyan-200">Scadono dopo 24 ore</span>
@@ -233,11 +337,24 @@ export default function ScrollChat() {
             </div>}
           </section> : <section className="mt-5 space-y-4">
             {loading ? <p className="py-8 text-center text-sm text-slate-400">Caricamento feed…</p> :
-              posts.length ? posts.map((post) => <article key={post.id} className="overflow-hidden rounded-3xl border border-white/10 bg-white/[.04]">
-                <div className="flex items-center justify-between px-4 py-3 text-xs text-slate-400"><span>Community ScrollChat</span><time>{formatDate(post.created_at)}</time></div>
-                {post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline className="max-h-[70vh] w-full bg-black" /> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />}
-                {post.caption && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
-              </article>) : <div className="rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">🎬</div><h2 className="mt-3 text-xl font-extrabold">Il feed ti aspetta</h2><p className="mt-2 text-sm leading-6 text-slate-300">Pubblica il primo video o la prima foto per iniziare la community.</p></div>}
+              posts.length ? posts.map((post) => {
+                const owner = profiles[post.user_id];
+                const ownerName = owner?.display_name || 'Membro ScrollChat';
+                const ownerHandle = owner?.handle ? '@' + owner.handle : 'profilo non configurato';
+                return <article key={post.id} className="overflow-hidden rounded-3xl border border-white/10 bg-white/[.04]">
+                  <div className="flex items-center justify-between gap-3 px-4 py-3">
+                    <div className="min-w-0"><div className="truncate text-sm font-bold">{ownerName}</div><div className="text-xs text-slate-400">{ownerHandle}</div><time className="text-[11px] text-slate-500">{formatDate(post.created_at)}</time></div>
+                    {currentUser && currentUser.id !== post.user_id && <button onClick={() => toggleFollow(post.user_id)} className="shrink-0 rounded-full border border-violet-300/30 px-3 py-2 text-xs font-bold text-violet-200">{followedIds.includes(post.user_id) ? 'Seguito ✓' : '＋ Segui'}</button>}
+                  </div>
+                  {post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline className="max-h-[70vh] w-full bg-black" /> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />}
+                  {post.caption && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
+                  <div className="border-t border-white/10 px-4 py-3">
+                    <button onClick={() => toggleLike(post.id)} className="text-sm font-bold text-pink-200">{likedIds.includes(post.id) ? '♥ Ti piace' : '♡ Mi piace'} · {likeCounts[post.id] || 0}</button>
+                    <div className="mt-3 space-y-2">{(comments[post.id] || []).map((comment) => <p key={comment.id} className="text-xs text-slate-300"><span className="font-bold">{profiles[comment.user_id]?.display_name || 'Membro'}:</span> {comment.body}</p>)}</div>
+                    <div className="mt-3 flex gap-2"><input aria-label="Scrivi un commento" value={commentDrafts[post.id] || ''} onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value.slice(0,500) }))} maxLength={500} placeholder="Aggiungi un commento…" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/20 p-2 text-xs text-white" /><button onClick={() => addComment(post.id)} className="rounded-xl bg-violet-600 px-3 text-xs font-bold">Invia</button></div>
+                  </div>
+                </article>;
+              }) : <div className="rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">🎬</div><h2 className="mt-3 text-xl font-extrabold">Il feed ti aspetta</h2><p className="mt-2 text-sm leading-6 text-slate-300">Pubblica il primo video o la prima foto per iniziare la community.</p></div>}
           </section>}
           <footer className="mt-6 text-center text-xs text-slate-500">ScrollChat by RiverSpend · Collegato a SpaceSignals</footer>
         </section>
