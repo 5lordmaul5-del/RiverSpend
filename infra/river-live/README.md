@@ -42,3 +42,15 @@ Expected response identifies `mode: control-plane-scaffold` and `mediaEngine: no
 4. Add participant publish/subscribe and moderator controls.
 5. Run browser/mobile interoperability, abuse, load and failure-recovery tests.
 6. Migrate RiverMeet behind a feature flag; retain LiveKit fallback until acceptance.
+
+
+## Room lifecycle milestone (process-local prototype)
+
+The room registry now models create/join/leave and owner/admin mute authorization.
+It accepts a trusted principal object from a future authentication adapter; it does
+not authenticate users itself and must never receive identity fields copied from
+an untrusted client request. The registry is in-memory, so rooms disappear when
+the process restarts and are not shared across instances. It is a tested domain
+prototype, not a production room service. Next: connect the principal to the
+existing RiverSpend identity and active group-membership checks, add durable
+storage and multi-instance coordination, then wire authenticated signaling.
