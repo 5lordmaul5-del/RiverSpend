@@ -85,7 +85,6 @@ test('ScrollChat UI exposes profile editing, follow, likes and comments', () => 
   assert.ok(page.includes('followedIds.includes(post.user_id)'));
 });
 
-
 test('Expired story cleanup is bounded, server-only and removes storage before rows', () => {
   const cleanup = read('supabase/functions/scrollchat-story-cleanup/index.ts');
   assert.ok(cleanup.includes('const BATCH_SIZE = 100'));
@@ -93,19 +92,17 @@ test('Expired story cleanup is bounded, server-only and removes storage before r
   assert.ok(cleanup.includes('.lte("expires_at", now)'));
   assert.ok(cleanup.includes('.limit(BATCH_SIZE)'));
   assert.ok(cleanup.includes('admin.storage.from(BUCKET).remove(paths)'));
-  assert.ok(cleanup.indexOf('remove(paths)') < cleanup.indexOf('.from("rs_scrollchat_stories")\n    .delete'));
+  assert.ok(cleanup.indexOf('remove(paths)') < cleanup.indexOf('.from("rs_scrollchat_stories")\\n    .delete'));
   assert.ok(cleanup.includes('if (storageError)'));
   assert.ok(cleanup.includes('retryable: true'));
   assert.ok(cleanup.includes('req.method !== "POST"'));
 });
-
 
 test('Expired story cleanup explicitly requires a verified JWT', () => {
   const config = read('supabase/config.toml');
   assert.ok(config.includes('[functions.scrollchat-story-cleanup]'));
   assert.ok(config.includes('verify_jwt = true'));
 });
-
 
 test('Scheduled Story cleanup calls the protected Supabase Edge Function', () => {
   const workflow = read('.github/workflows/scrollchat-story-cleanup.yml');
@@ -117,4 +114,27 @@ test('Scheduled Story cleanup calls the protected Supabase Edge Function', () =>
   assert.ok(workflow.includes('Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY'));
   assert.ok(workflow.includes('curl --fail-with-body'));
   assert.ok(!workflow.includes('echo "$SUPABASE_SERVICE_ROLE_KEY"'));
+});
+
+test('Storage deletion failure returns before any database row deletion', () => {
+  const cleanup = read('supabase/functions/scrollchat-story-cleanup/index.ts');
+  const storageFailure = cleanup.indexOf('if (storageError)');
+  const storageFailureReturn = cleanup.indexOf('return Response.json({ error: "Could not delete expired story media", retryable: true }, { status: 502 });');
+  const databaseDelete = cleanup.indexOf('.from("rs_scrollchat_stories")\\n    .delete');
+  assert.ok(storageFailure >= 0);
+  assert.ok(storageFailureReturn > storageFailure);
+  assert.ok(databaseDelete > storageFailureReturn);
+});
+
+test('Database deletion failure is reported as retryable after Storage cleanup', () => {
+  const cleanup = read('supabase/functions/scrollchat-story-cleanup/index.ts');
+  const storageRemoval = cleanup.indexOf('admin.storage.from(BUCKET).remove(paths)');
+  const databaseDelete = cleanup.indexOf('.from("rs_scrollchat_stories")\\n    .delete');
+  const databaseFailure = cleanup.indexOf('if (deleteError)');
+  assert.ok(storageRemoval >= 0 && databaseDelete > storageRemoval);
+  assert.ok(databaseFailure > databaseDelete);
+  assert.ok(cleanup.includes('Media removed but story records need retry'));
+  assert.ok(cleanup.includes('retryable: true'));
+  assert.ok(cleanup.includes('.in("id", ids)'));
+  assert.ok(cleanup.includes('.lte("expires_at", now)'));
 });
