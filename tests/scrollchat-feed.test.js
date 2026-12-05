@@ -250,6 +250,14 @@ test('RS Spons draft can return to editing while preserving its choices', () => 
   assert.ok(!edit.includes('setSponsAudience'));
 });
 
+test('RS Spons draft displays a preview of the selected photo or video', () => {
+  assert.ok(page.includes('selectedSponsPost.media_type === \'video\''));
+  assert.ok(page.includes('src={selectedSponsPost.mediaUrl}'));
+  assert.ok(page.includes('aria-label="Anteprima del video da promuovere"'));
+  assert.ok(page.includes('alt="Anteprima della foto da promuovere"'));
+  assert.ok(page.includes('preload="metadata"'));
+});
+
 test('RS Spons campaign draft lets the creator choose an audience segment', () => {
   assert.ok(page.includes("const [sponsAudience, setSponsAudience] = useState('automatico')"));
   assert.ok(page.includes('Pubblico'));
