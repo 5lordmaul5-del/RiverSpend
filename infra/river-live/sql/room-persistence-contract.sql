@@ -173,7 +173,7 @@ returns jsonb
 language plpgsql
 security invoker
 set search_path = public, pg_temp
-as $
+as $$
 declare
   v_updated integer;
 begin
@@ -190,7 +190,7 @@ begin
   if v_updated = 0 then raise exception 'not_a_participant'; end if;
   return public.riverlive_get_room(p_room_id);
 end;
-$;
+$$;
 
 create or replace function public.riverlive_set_muted(p_room_id uuid, p_actor_id uuid, p_target_id uuid, p_muted boolean)
 returns jsonb
