@@ -66,3 +66,15 @@ test('maps leave and moderation to dedicated RPC operations', async () => {
   assert.equal((await store2.setMuted(owner, 'room-1', 'user-2', true)).ok, true);
   assert.equal(admin2.calls[0].name, 'riverlive_set_muted');
 });
+
+import { readFile as readSqlFile } from 'node:fs/promises';
+
+test('review-only SQL contract enables RLS and limits RPC execution to service_role', async () => {
+  const sql = await readSqlFile(new URL('../sql/room-persistence-contract.sql', import.meta.url), 'utf8');
+  assert.match(sql, /alter table public\.riverlive_rooms enable row level security/i);
+  assert.match(sql, /alter table public\.riverlive_room_participants enable row level security/i);
+  assert.match(sql, /security invoker/);
+  assert.doesNotMatch(sql, /security definer/i);
+  assert.match(sql, /revoke all on function public\.riverlive_create_room[\s\S]*from public, anon, authenticated/i);
+  assert.match(sql, /grant execute on function public\.riverlive_create_room[\s\S]*to service_role/i);
+});
