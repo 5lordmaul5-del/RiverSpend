@@ -101,3 +101,31 @@ test('review-only SQL contract defines heartbeat storage and restricts heartbeat
   assert.match(sql, /create or replace function public\.riverlive_touch_participant/i);
   assert.match(sql, /grant execute on function public\.riverlive_touch_participant\(uuid, uuid\) to service_role/i);
 });
+
+
+test('finds active rooms through authenticated stale-presence recovery RPC', async () => {
+  const admin = mockAdmin({ data: { roomId: 'room-1', conversationId: 'group-1', status: 'active', participants: [{ userId: 'user-2', role: 'member', muted: false }] } });
+  const store = createSupabaseRoomStore({ admin });
+  const result = await store.findActive(owner, 'group-1');
+  assert.equal(result.ok, true);
+  assert.equal(result.room.roomId, 'room-1');
+  assert.equal(admin.calls[0].name, 'riverlive_find_active_room');
+  assert.equal(admin.calls[0].args.p_user_id, 'user-1');
+  assert.equal(admin.calls[0].args.p_grace_seconds, 90);
+});
+
+test('bounds presence grace period and rejects unauthenticated room lookups', async () => {
+  const admin = mockAdmin();
+  const store = createSupabaseRoomStore({ admin });
+  assert.equal((await store.findActive(null, 'group-1')).error, 'unauthenticated');
+  assert.equal((await store.findActive(owner, 'group-1', { graceSeconds: 30 })).error, 'invalid_grace_period');
+  assert.equal(admin.calls.length, 0);
+});
+
+test('review-only SQL contract expires stale participants and closes only empty rooms', async () => {
+  const sql = await readSqlFile(new URL('../sql/room-persistence-contract.sql', import.meta.url), 'utf8');
+  assert.match(sql, /create or replace function public\\.riverlive_find_active_room/i);
+  assert.match(sql, /last_seen_at < now\\(\\) - make_interval\\(secs => p_grace_seconds\\)/i);
+  assert.match(sql, /if not exists \\([\\s\\S]*from public\\.riverlive_room_participants[\\s\\S]*left_at is null[\\s\\S]*\\) then[\\s\\S]*set status = 'closed'/i);
+  assert.match(sql, /grant execute on function public\\.riverlive_find_active_room\\(uuid, uuid, integer\\) to service_role/i);
+});
