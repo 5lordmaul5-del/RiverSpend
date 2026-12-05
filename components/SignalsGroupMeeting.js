@@ -26,6 +26,12 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   const riverLivePollRef = useRef(null);
   const riverLiveConsumedRef = useRef(new Set());
   const riverLiveRemoteElementsRef = useRef(new Map());
+  const riverLiveAttachRemoteRef = useRef(null);
+  const riverLiveReconnectTimerRef = useRef(null);
+  const riverLiveReconnectAttemptsRef = useRef(0);
+  const riverLiveReconnectInProgressRef = useRef(false);
+  const riverLiveConnectionUnsubscribeRef = useRef(null);
+  const riverLiveAccessTokenRef = useRef(null);
   const persistedRoomRef = useRef(null);
   const mediaRef = useRef(null);
   const localTracksRef = useRef([]);
@@ -122,6 +128,14 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   }
   async function disposeMediaConnection() {
     await stopScreenShare();
+    if (riverLiveReconnectTimerRef.current) window.clearTimeout(riverLiveReconnectTimerRef.current);
+    riverLiveReconnectTimerRef.current = null;
+    riverLiveReconnectAttemptsRef.current = 0;
+    riverLiveReconnectInProgressRef.current = false;
+    riverLiveConnectionUnsubscribeRef.current?.();
+    riverLiveConnectionUnsubscribeRef.current = null;
+    riverLiveAttachRemoteRef.current = null;
+    riverLiveAccessTokenRef.current = null;
     if (riverLivePollRef.current) window.clearInterval(riverLivePollRef.current);
     riverLivePollRef.current = null;
     if (riverLiveStreamRef.current) {
@@ -282,6 +296,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
         durableRoom = joinPayload.room || durableRoom;
       }
       persistedRoomRef.current = durableRoom.roomId;
+      riverLiveAccessTokenRef.current = accessToken;
 
       // RiverLive is opt-in until its media network is configured and tested.
       // LiveKit remains the automatic fallback when the flag or endpoint is absent.
