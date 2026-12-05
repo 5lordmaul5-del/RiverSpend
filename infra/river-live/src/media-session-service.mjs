@@ -90,6 +90,17 @@ export function createMediaSessionService({ rooms, mediaEngine, listenIps }) {
       return { ok: true, producerId: producer.id, kind: producer.kind };
     },
 
+    async listProducers(user, roomId) {
+      const access = await authorize(user, roomId);
+      if (!access.ok) return access;
+      return {
+        ok: true,
+        producers: [...producers.entries()]
+          .filter(([, source]) => source.roomId === roomId && source.userId !== user.id && !source.producer.closed)
+          .map(([producerId, source]) => ({ producerId, kind: source.producer.kind, userId: source.userId }))
+      };
+    },
+
     async consume(user, roomId, { transportId, producerId, rtpCapabilities } = {}) {
       const access = await authorize(user, roomId);
       if (!access.ok) return access;
