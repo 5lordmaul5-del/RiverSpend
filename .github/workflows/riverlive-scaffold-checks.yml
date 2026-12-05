@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'infra/river-live/**'
+      - 'components/SignalsGroupMeeting.js'
       - '.github/workflows/riverlive-scaffold-checks.yml'
   push:
     branches:
