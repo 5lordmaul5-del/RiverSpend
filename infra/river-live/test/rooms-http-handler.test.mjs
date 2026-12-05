@@ -26,6 +26,7 @@ function roomService() {
     async get(user, id) { calls.push(['get', user.id, id]); return { ok: true, room: { roomId: id } }; },
     async join(user, id) { calls.push(['join', user.id, id]); return { ok: true }; },
     async leave(user, id) { calls.push(['leave', user.id, id]); return { ok: true }; },
+    async touch(user, id) { calls.push(['heartbeat', user.id, id]); return { ok: true }; },
     async setMuted(user, id, target, muted) { calls.push(['mute', user.id, id, target, muted]); return { ok: true }; }
   };
 }
@@ -55,11 +56,12 @@ test('routes get, join, leave and moderator mute', async () => {
   assert.equal((await invoke(handler, { url: '/rooms/' + roomId })).status, 200);
   assert.equal((await invoke(handler, { method: 'POST', url: '/rooms/' + roomId + '/join' })).status, 200);
   assert.equal((await invoke(handler, { method: 'POST', url: '/rooms/' + roomId + '/leave' })).status, 200);
+  assert.equal((await invoke(handler, { method: 'POST', url: '/rooms/' + roomId + '/heartbeat' })).status, 200);
   assert.equal((await invoke(handler, {
     method: 'POST', url: '/rooms/' + roomId + '/mute',
     body: JSON.stringify({ targetUserId: 'bob', muted: true })
   })).status, 200);
-  assert.deepEqual(rooms.calls.map((call) => call[0]), ['get', 'join', 'leave', 'mute']);
+  assert.deepEqual(rooms.calls.map((call) => call[0]), ['get', 'join', 'leave', 'heartbeat', 'mute']);
 });
 
 test('validates input and maps authorization failures', async () => {
