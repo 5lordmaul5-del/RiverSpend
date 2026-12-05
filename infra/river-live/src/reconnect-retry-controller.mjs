@@ -17,11 +17,12 @@ export function createRiverLiveRetryController({
   let timer = null;
   let running = false;
   let generation = 0;
+  let exhaustionNotified = false;
 
   const schedule = () => {
     if (!isActive() || timer !== null || running) return false;
     if (attempts >= 3) {
-      onExhausted();
+      if (!exhaustionNotified) { exhaustionNotified = true; onExhausted(); }
       return false;
     }
     const delay = Math.min(1000 * (2 ** attempts), 4000);
@@ -55,6 +56,7 @@ export function createRiverLiveRetryController({
       if (timer !== null) clearTimer(timer);
       timer = null;
       attempts = 0;
+      exhaustionNotified = false;
       running = false;
     },
     cancel() {
