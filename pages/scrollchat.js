@@ -433,6 +433,9 @@ export default function ScrollChat() {
                 <button type="button" disabled={!selectedSponsPost} onClick={() => setSponsDraftReady(true)} className="w-full rounded-full bg-amber-400 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-40">Prepara bozza RS Spons</button>
                 {sponsDraftReady && selectedSponsPost && <div role="status" className="space-y-2 rounded-xl border border-amber-300/20 bg-amber-400/10 p-3 text-sm text-amber-100">
                   <div className="font-extrabold">Riepilogo della bozza</div>
+                  {selectedSponsPost.media_type === 'video'
+                    ? <video src={selectedSponsPost.mediaUrl} controls playsInline preload="metadata" aria-label="Anteprima del video da promuovere" className="max-h-56 w-full rounded-xl bg-black object-contain" />
+                    : <img src={selectedSponsPost.mediaUrl} alt="Anteprima della foto da promuovere" loading="lazy" className="max-h-56 w-full rounded-xl bg-black object-contain" />}
                   <p><strong>Contenuto:</strong> {selectedSponsPost.media_type === 'video' ? 'Video' : 'Foto'} · {selectedSponsPost.caption?.trim() || 'Senza didascalia'}</p>
                   <p><strong>Budget:</strong> {Number(sponsBudget).toFixed(2).replace('.', ',')} €</p>
                   <p><strong>Durata:</strong> {sponsDays} {sponsDays === '1' ? 'giorno' : 'giorni'}</p>
