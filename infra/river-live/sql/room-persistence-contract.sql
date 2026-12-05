@@ -250,7 +250,7 @@ returns jsonb
 language plpgsql
 security invoker
 set search_path = public, pg_temp
-as $
+as $riverlive_presence$
 declare
   v_room public.riverlive_rooms;
 begin
@@ -294,15 +294,17 @@ begin
 
   return public.riverlive_get_room(v_room.id);
 end;
-$;
+$riverlive_presence$;
 
-revoke all on function public.riverlive_find_active_room(uuid, uuid, integer) from public, anon, authenticated;\nrevoke all on function public.riverlive_create_room(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.riverlive_find_active_room(uuid, uuid, integer) from public, anon, authenticated;
+revoke all on function public.riverlive_create_room(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.riverlive_join_room(uuid, uuid, integer) from public, anon, authenticated;
 revoke all on function public.riverlive_leave_room(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.riverlive_set_muted(uuid, uuid, uuid, boolean) from public, anon, authenticated;
 revoke all on function public.riverlive_touch_participant(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.riverlive_get_room(uuid) from public, anon, authenticated;
-grant execute on function public.riverlive_find_active_room(uuid, uuid, integer) to service_role;\ngrant execute on function public.riverlive_create_room(uuid, uuid) to service_role;
+grant execute on function public.riverlive_find_active_room(uuid, uuid, integer) to service_role;
+grant execute on function public.riverlive_create_room(uuid, uuid) to service_role;
 grant execute on function public.riverlive_join_room(uuid, uuid, integer) to service_role;
 grant execute on function public.riverlive_leave_room(uuid, uuid) to service_role;
 grant execute on function public.riverlive_set_muted(uuid, uuid, uuid, boolean) to service_role;
