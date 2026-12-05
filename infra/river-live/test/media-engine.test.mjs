@@ -71,7 +71,7 @@ function fakeMediaPlane() {
   const transports = [];
   fake.worker.createRouter = async () => ({
     rtpCapabilities: { codecs: ['opus', 'VP8'] },
-    canConsume: ({ producerId, rtpCapabilities }) => Boolean(producerId && rtpCapabilities?.codecs),
+    canConsume: ({ producerId, rtpCapabilities }) => Boolean(producerId && producerId !== 'missing' && rtpCapabilities?.codecs),
     async createWebRtcTransport(options) {
       const transport = fakeMediaTransport(`transport-${transports.length + 1}`);
       transport.options = options;
