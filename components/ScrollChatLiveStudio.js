@@ -66,7 +66,15 @@ export default function ScrollChatLiveStudio({ roomId, role = 'viewer', onClose 
         localTracksRef.current = tracks;
         for (const track of tracks) { await room.localParticipant.publishTrack(track); attachTrack(track); }
       }
-      setConnected(true); setStatus(role === 'host' ? 'Sei collegato come conduttore' : 'Collegato alla diretta');
+      if (role === 'host') {
+        const lifecycleResponse = await fetch('/api/scrollchat/live-state', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+          body: JSON.stringify({ roomId, action: 'start' })
+        });
+        const lifecyclePayload = await lifecycleResponse.json().catch(() => ({}));
+        if (!lifecycleResponse.ok) throw new Error(lifecyclePayload.error || 'Non riesco ad attivare la diretta.');
+      }
+      setConnected(true); setStatus(role === 'host' ? 'Diretta attiva · sei in regia' : 'Collegato alla diretta');
     } catch (e) {
       setError(e?.message || 'Connessione Live non riuscita.');
       setStatus('Non collegato');
