@@ -38,6 +38,7 @@ export function createRiverLiveRoomsHandler({ authenticate, rooms, maxBodyBytes 
       else if (parts.length === 3 && UUID_PATTERN.test(parts[1]) && req.method === 'POST') {
         const roomId = parts[1];
         if (parts[2] === 'join') result = await rooms.join(user, roomId);
+        else if (parts[2] === 'heartbeat') result = await rooms.touch(user, roomId);
         else if (parts[2] === 'leave') result = await rooms.leave(user, roomId);
         else if (parts[2] === 'mute') {
           const body = await readJson(req, maxBodyBytes);
