@@ -184,3 +184,14 @@ test('ScrollChat profile validation does not leave the save button stuck loading
   assert.ok(saveProfile.indexOf("setMessage('');") < saveProfile.indexOf("if (!/^[a-zA-Z0-9_]{3,24}$/.test(handle))"));
   assert.ok(saveProfile.indexOf('setSavingProfile(true);') > saveProfile.indexOf('if (!displayName || displayName.length > 40'));
 });
+
+test('ScrollChat profile save always releases loading state after request failures', () => {
+  const start = page.indexOf('async function saveProfile()');
+  const end = page.indexOf('async function toggleFollow', start);
+  const saveProfile = page.slice(start, end);
+  assert.ok(saveProfile.includes('try {'));
+  assert.ok(saveProfile.includes('catch (error)'));
+  assert.ok(saveProfile.includes('finally {'));
+  assert.ok(saveProfile.includes('setSavingProfile(false);'));
+  assert.ok(saveProfile.includes('Connessione non disponibile: profilo non salvato. Riprova.'));
+});
