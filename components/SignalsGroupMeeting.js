@@ -177,8 +177,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     if (!mountedRef.current || !persistedRoomRef.current || !riverLiveStreamRef.current ||
         riverLiveReconnectTimerRef.current || riverLiveReconnectInProgressRef.current) return;
     if (riverLiveReconnectAttemptsRef.current >= 3) {
-      setConnected(false);
-      setMediaNotice('Connessione persa. La stanza è ancora disponibile: puoi rientrare manualmente.');
+      setMediaNotice('Connessione media non ripristinata dopo 3 tentativi. Resti nella stanza: puoi riprovare senza uscire.');
       return;
     }
     const delay = Math.min(1000 * (2 ** riverLiveReconnectAttemptsRef.current), 4000);
@@ -562,6 +561,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     {error && <p role="alert" className="mt-2 rounded-xl bg-red-950 p-3 text-sm text-red-100">{error}</p>}
     <footer className="mt-3 flex flex-wrap justify-center gap-2 border-t border-white/10 pt-3">
       {!connected ? <button type="button" disabled={!sdkReady || joining} onClick={join} className="rounded-full bg-cyan-400 px-5 py-3 font-black text-slate-950 disabled:opacity-40">{joining ? 'Collegamento…' : sdkReady ? (persistedRoomRef.current ? 'Rientra nel meeting' : 'Entra nel meeting') : 'Caricamento motore…'}</button> : <>
+        {riverLiveActive && riverLiveReconnectAttemptsRef.current >= 3 && <button type="button" onClick={() => { riverLiveReconnectAttemptsRef.current = 0; scheduleRiverLiveReconnect(); }} className="rounded-full bg-amber-500 px-4 py-3 text-sm font-bold text-slate-950">↻ Riprova connessione</button>}
         {localTracksRef.current.some((track) => track.kind === 'audio') && <button type="button" onClick={toggleMic} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{micOn ? '🎙️ Microfono' : '🔇 Microfono spento'}</button>}
         {localTracksRef.current.some((track) => track.kind === 'video') && <button type="button" onClick={toggleCamera} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{cameraOn ? '📷 Videocamera' : '🚫 Video spento'}</button>}
         <button type="button" onClick={toggleScreenShare} className="rounded-full bg-cyan-700 px-4 py-3 text-sm font-bold">{riverLiveActive ? '🖥️ Schermo non ancora disponibile' : screenSharing ? '🛑 Interrompi schermo' : '🖥️ Condividi schermo'}</button>
