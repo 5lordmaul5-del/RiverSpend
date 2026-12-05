@@ -8,6 +8,7 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
   const [joining, setJoining] = useState(false);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState('');
+  const [mediaNotice, setMediaNotice] = useState('');
   const [participants, setParticipants] = useState([]);
   const [micOn, setMicOn] = useState(true);
   const [cameraOn, setCameraOn] = useState(true);
@@ -67,11 +68,13 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     if (mediaRef.current) mediaRef.current.replaceChildren();
     setParticipants([]);
     setConnected(false);
+    setMicOn(false);
+    setCameraOn(false);
   }
 
   async function join() {
     if (!sdkReady || joining || connected) return;
-    setJoining(true); setError('');
+    setJoining(true); setError(''); setMediaNotice('');
     try {
       const { data } = await supabase.auth.getSession();
       const accessToken = data?.session?.access_token;
@@ -94,12 +97,27 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
       room.on(sdk.RoomEvent.Disconnected, () => { if (mountedRef.current) setConnected(false); });
       await room.connect(payload.serverUrl, payload.token);
       refreshParticipants(room);
-      const tracks = await sdk.createLocalTracks({ audio: true, video: { facingMode: 'user' } });
+
+      // Audio e video sono richiesti separatamente: il rifiuto di un permesso
+      // non impedisce di partecipare usando l'altro dispositivo.
+      const tracks = [];
+      const mediaErrors = [];
+      try { tracks.push(await sdk.createLocalAudioTrack()); }
+      catch { mediaErrors.push('microfono non disponibile'); }
+      try { tracks.push(await sdk.createLocalVideoTrack({ facingMode: 'user' })); }
+      catch { mediaErrors.push('videocamera non disponibile'); }
+      if (!tracks.length) {
+        throw new Error('Non riesco ad accedere né al microfono né alla videocamera. Controlla i permessi del dispositivo.');
+      }
+
       localTracksRef.current = tracks;
       for (const track of tracks) {
         await room.localParticipant.publishTrack(track);
         attachTrack(track, room.localParticipant);
       }
+      setMicOn(tracks.some((track) => track.kind === 'audio'));
+      setCameraOn(tracks.some((track) => track.kind === 'video'));
+      setMediaNotice(mediaErrors.length ? 'Meeting avviato con ' + tracks.map((track) => track.kind === 'audio' ? 'audio' : 'video').join(' e ') + '. ' + mediaErrors.join(' e ') + '.' : '');
       setConnected(true);
     } catch (e) {
       setError(e?.message || 'Non riesco ad avviare il meeting.');
@@ -109,8 +127,9 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
 
   function toggleMic() {
     const next = !micOn;
-    roomRef.current?.localParticipant?.audioTrackPublications?.forEach((publication) => publication.track?.mute?.());
-    if (next) roomRef.current?.localParticipant?.audioTrackPublications?.forEach((publication) => publication.track?.unmute?.());
+    roomRef.current?.localParticipant?.audioTrackPublications?.forEach((publication) => {
+      if (next) publication.track?.unmute?.(); else publication.track?.mute?.();
+    });
     setMicOn(next);
   }
   function toggleCamera() {
@@ -131,11 +150,12 @@ export default function SignalsGroupMeeting({ conversationId, title, onClose }) 
     <div className="mt-3 flex items-center justify-between rounded-xl bg-white/10 px-3 py-2 text-xs"><strong>Partecipanti</strong><span>{participants.length} collegati</span></div>
     {participants.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{participants.map(p => <span key={p.id} className="rounded-full border border-white/15 px-3 py-1 text-xs">{p.name}</span>)}</div>}
     <div ref={mediaRef} className="mt-3 grid flex-1 content-start grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2" />
+    {mediaNotice && <p role="status" className="mt-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-100">{mediaNotice}</p>}
     {error && <p role="alert" className="mt-2 rounded-xl bg-red-950 p-3 text-sm text-red-100">{error}</p>}
     <footer className="mt-3 flex flex-wrap justify-center gap-2 border-t border-white/10 pt-3">
       {!connected ? <button type="button" disabled={!sdkReady || joining} onClick={join} className="rounded-full bg-cyan-400 px-5 py-3 font-black text-slate-950 disabled:opacity-40">{joining ? 'Collegamento…' : sdkReady ? 'Entra nel meeting' : 'Caricamento motore…'}</button> : <>
-        <button type="button" onClick={toggleMic} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{micOn ? '🎙️ Microfono' : '🔇 Microfono spento'}</button>
-        <button type="button" onClick={toggleCamera} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{cameraOn ? '📷 Videocamera' : '🚫 Video spento'}</button>
+        {localTracksRef.current.some((track) => track.kind === 'audio') && <button type="button" onClick={toggleMic} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{micOn ? '🎙️ Microfono' : '🔇 Microfono spento'}</button>}
+        {localTracksRef.current.some((track) => track.kind === 'video') && <button type="button" onClick={toggleCamera} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{cameraOn ? '📷 Videocamera' : '🚫 Video spento'}</button>}
         <button type="button" onClick={leave} className="rounded-full bg-red-600 px-5 py-3 text-sm font-black">☎ Esci dal meeting</button>
       </>}
     </footer>
