@@ -12,8 +12,6 @@ export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState('');
-  const [emailOtp, setEmailOtp] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
   const [profiles, setProfiles] = useState([]);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [myAppearance, setMyAppearance] = useState({ avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
@@ -1212,28 +1210,19 @@ export default function SpaceSignals() {
     if (!cleanEmail) { setError('Inserisci la tua email.'); return; }
     setBusy(true); setError(''); setNotice('');
     try {
-      if (!otpSent) {
-        const { error: authError } = await supabase.auth.signInWithOtp({
-          email: cleanEmail,
-          options: { shouldCreateUser: true }
-        });
-        if (authError) throw authError;
-        setOtpSent(true);
-        setNotice('Codice di attivazione inviato via email. Inseriscilo qui sotto per entrare in Signals.');
-      } else {
-        const token = emailOtp.replace(/\s/g, '');
-        if (!/^(?:\d{6}|\d{8})$/.test(token)) throw new Error('Inserisci il codice numerico di 6 oppure 8 cifre ricevuto via email.');
-        const { data, error: verifyError } = await supabase.auth.verifyOtp({
-          email: cleanEmail,
-          token,
-          type: 'email'
-        });
-        if (verifyError) throw verifyError;
-        if (!data?.session || !data?.user) throw new Error('Il codice non ha attivato una sessione valida. Richiedi un nuovo codice.');
-        setNotice('Account attivato. Benvenuto in SpaceSignals.');
-      }
+      const redirectUrl = new URL('/riverspace-signals', window.location.origin);
+      redirectUrl.searchParams.set('auth_return', '1');
+      const { error: authError } = await supabase.auth.signInWithOtp({
+        email: cleanEmail,
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: redirectUrl.toString()
+        }
+      });
+      if (authError) throw authError;
+      setNotice('Ti abbiamo inviato un link di accesso. Apri l’email e tocca “Entra in SpaceSignals”: accederai automaticamente, senza copiare codici.');
     } catch (authError) {
-      setError(String(authError?.message || 'Attivazione non riuscita.'));
+      setError(String(authError?.message || 'Invio del link non riuscito.'));
     } finally {
       setBusy(false);
     }
@@ -1732,12 +1721,10 @@ export default function SpaceSignals() {
         <p className="mt-2 text-center text-sm text-slate-600">Accedi con la tua email per inviare e ricevere messaggi privati.</p>
         <form onSubmit={sendLogin} className="mt-6 space-y-3">
           <label className="block text-sm font-semibold">La tua email</label>
-          <input type="email" required value={email} onChange={e => setEmail(e.target.value)} disabled={otpSent} placeholder="nome@email.com" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600 disabled:bg-slate-50" />
-          {otpSent && <><label className="block text-sm font-semibold">Codice di attivazione</label><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}|[0-9]{8}" maxLength={8} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\D/g,'').slice(0,8))} placeholder="12345678" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-center text-2xl tracking-[0.4em] outline-none focus:border-teal-600" /></>}
-          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Attendi…' : otpSent ? 'Attiva e accedi' : 'Invia codice di attivazione'}</button>
-          {otpSent && <button type="button" disabled={busy} onClick={() => { setOtpSent(false); setEmailOtp(''); setNotice('Puoi correggere l’indirizzo email e richiedere un nuovo codice.'); }} className="w-full py-2 text-sm text-teal-800 underline">Cambia email</button>}
+          <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="nome@email.com" autoComplete="email" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600" />
+          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Invio in corso…' : 'Invia link di accesso'}</button>
         </form>
-        <p className="mt-4 text-center text-xs text-slate-500">Il codice viene inviato all’indirizzo email. Dopo l’attivazione, la sessione resta salvata sul dispositivo.</p>
+        <p className="mt-4 text-center text-xs text-slate-500">Inserisci l’email una sola volta. Apri il messaggio ricevuto e tocca il pulsante per entrare: non devi copiare codici. La sessione resta salvata sul dispositivo.</p>
       </section> : <section className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 overflow-hidden bg-white shadow-xl md:grid-cols-[320px_1fr] md:rounded-3xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden md:block' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
