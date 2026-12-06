@@ -287,3 +287,13 @@ body { background: #f7f3e9; color: #17343a; }
 @keyframes signals-beam-reverse { 0% { transform: translateY(-50%) scaleX(.04); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-50%) scaleX(1); opacity: 0; } }
 @keyframes signals-holo-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .signals-holo-avatar, .signals-energy-beam.is-forward, .signals-energy-beam.is-reverse { animation: none !important; } }
+
+/* SpaceSignals mobile stability: disable decorative motion and transitions that can look like screen flicker. */
+.signals-app,
+.signals-app *,
+.signals-app *::before,
+.signals-app *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
