@@ -6,12 +6,12 @@ export default async function handler(req, res) {
   }
   return res.status(200).json({
     ok: true,
-    configured: true,
-    unlocked: true,
+    configured: false,
+    unlocked: false,
     priceCents: 0,
     currency: 'EUR',
     paymentsAvailable: false,
     testMode: true,
-    message: 'Tutte le funzioni sono abilitate per il collaudo. I pagamenti sono disattivati.'
+    message: 'Accesso e funzioni di collaudo sono verificati dal controllo tester autenticato. I pagamenti sono disattivati.'
   });
 }
