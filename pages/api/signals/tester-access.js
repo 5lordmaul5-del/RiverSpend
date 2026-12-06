@@ -5,7 +5,7 @@ function normalizeEmail(value) {
 }
 
 function normalizePhone(value) {
-  return String(value || '').trim().replace(/[\\s()-]/g, '');
+  return String(value || '').trim().replace(/[\s()-]/g, '');
 }
 
 function configuredAllowlist(name, normalize) {
