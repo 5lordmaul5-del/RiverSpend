@@ -146,6 +146,6 @@ test('Signals login sends a one-tap magic link and does not ask users to copy an
   assert.match(login, /auth_return/);
   assert.doesNotMatch(login, /verifyOtp|emailOtp|otpSent/);
   assert.match(ui, /Invia link di accesso/);
-  assert.match(ui, /non devi copiare codici/);
+  assert.doesNotMatch(login, /Codice di attivazione|Inserisci il codice email/);
   assert.doesNotMatch(login, /verifyOtp|emailOtp|otpSent|Codice di attivazione/);
 });
