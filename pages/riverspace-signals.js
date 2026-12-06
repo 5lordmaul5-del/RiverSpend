@@ -90,6 +90,7 @@ export default function SpaceSignals() {
   const recorderRef = useRef(null);
   const messagesEndRef = useRef(null);
   const mediaUrlsRef = useRef({});
+  const messageLoadSequenceRef = useRef(0);
   const [incomingCall, setIncomingCall] = useState(null);
   const [callInfo, setCallInfo] = useState(null);
   const [callStatus, setCallStatus] = useState('');
@@ -844,11 +845,13 @@ export default function SpaceSignals() {
   }, [conversations]);
 
   const loadMessages = useCallback(async (conversationId) => {
-    if (!conversationId) return setMessages([]);
+    const requestId = ++messageLoadSequenceRef.current;
+    if (!conversationId) { setMessages([]); setMediaUrls({}); return; }
     const { data, error: e } = await supabase.from('rs_chat_messages')
       .select('id,conversation_id,sender_id,body,created_at,read_at,message_type,attachment_path,attachment_name,attachment_mime,attachment_size,metadata')
       .eq('conversation_id', conversationId)
-      .order('created_at', { ascending: true })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .limit(300);
     if (e) throw e;
     // Mark incoming messages as read as soon as the active conversation is loaded.
@@ -862,7 +865,7 @@ export default function SpaceSignals() {
       }
     }
     const media = {};
-    const decoded = await Promise.all((data || []).map(async message => {
+    const decoded = await Promise.all([...(data || [])].reverse().map(async message => {
       const row = { ...message, displayBody: message.body };
       if (isEnigmaCiphertext(message.body)) {
         if (conversations.find(c => c.id === conversationId)?.conversation_type === 'group') {
@@ -894,13 +897,17 @@ export default function SpaceSignals() {
       }
       return row;
     }));
+    if (requestId !== messageLoadSequenceRef.current) {
+      Object.values(media).forEach(url => { if (typeof url === 'string' && url.startsWith('blob:')) URL.revokeObjectURL(url); });
+      return;
+    }
     const nextMediaValues = Object.values(media);
     Object.values(mediaUrlsRef.current).forEach(url => {
       if (typeof url === 'string' && url.startsWith('blob:') && !nextMediaValues.includes(url)) URL.revokeObjectURL(url);
     });
     mediaUrlsRef.current = media;
     setMessages(decoded); setMediaUrls(media);
-  }, [user, otherId, refreshUnreadCounts]);
+  }, [user, otherId, conversations, refreshUnreadCounts]);
 
   useEffect(() => {
     function beforeInstall(event) {
