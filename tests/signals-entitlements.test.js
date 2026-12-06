@@ -71,7 +71,7 @@ test('Signals account activation uses a one-tap email magic link', () => {
   assert.ok(!ui.includes('emailOtp'));
   assert.ok(!ui.includes('otpSent'));
   assert.ok(ui.includes('Invia link di accesso'));
-  assert.ok(ui.includes('non devi copiare codici'));
+  assert.doesNotMatch(ui, /Codice di attivazione|Inserisci il codice email/);
   const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', '_app.js'), 'utf8');
   const manifest = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'manifest-signals.json'), 'utf8');
   assert.match(app, /manifest-signals\.json\?v=20261205/);
