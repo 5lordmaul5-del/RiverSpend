@@ -107,3 +107,19 @@ test('active conversation is rehydrated after realtime subscription reconnects',
   assert.match(realtime, /loadMessages\(active\)/);
   assert.match(realtime, /status === 'CHANNEL_ERROR' \|\| status === 'TIMED_OUT'/);
 });
+
+
+test('message retry reuses a stable ID only for the same composer payload', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const start = ui.indexOf('async function sendMessage(e)');
+  const end = ui.indexOf('async function removeFailedAttachmentMessage(message)', start);
+  const send = ui.slice(start, end);
+  assert.match(ui, /pendingMessageIdRef = useRef\(null\)/);
+  assert.match(ui, /pendingMessageFingerprintRef = useRef\(null\)/);
+  assert.match(send, /JSON\.stringify\(\[body, file\?\.name \|\| null, file\?\.size \|\| null, file\?\.lastModified \|\| null, file\?\.type \|\| null\]\)/);
+  assert.match(send, /pendingMessageIdRef\.current = createCallId\(\)/);
+  assert.match(send, /pendingMessageIdRef\.current = null/);
+  assert.match(send, /maybeSingle\(\)/);
+  assert.match(send, /Esito del salvataggio non verificabile/);
+  assert.match(send, /existingMessage\.attachment_path !== uploadedPath/);
+});
