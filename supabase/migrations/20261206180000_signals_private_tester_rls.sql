@@ -110,6 +110,46 @@ as $function$
   );
 $function$;
 
+create or replace function public.signals_is_active_tester_member(p_conversation_id uuid, p_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, auth, pg_temp
+as $function$
+  select coalesce(
+    auth.uid() is not null
+    and public.signals_is_tester()
+    and p_user_id is not null
+    and exists (
+      select 1
+      from public.rs_chat_conversations c
+      join public.rs_chat_conversation_members caller_member
+        on caller_member.conversation_id = c.id
+       and caller_member.user_id = auth.uid()
+       and caller_member.left_at is null
+      join public.rs_chat_conversation_members target_member
+        on target_member.conversation_id = c.id
+       and target_member.user_id = p_user_id
+       and target_member.left_at is null
+      join auth.users u on u.id = p_user_id
+      join public.rs_signals_testers t
+        on t.enabled = true
+       and (
+         (t.email is not null and lower(btrim(t.email)) = lower(btrim(u.email)))
+         or
+         (t.phone is not null and regexp_replace(t.phone, '[[:space:]()-]', '', 'g')
+           = regexp_replace(coalesce(u.phone, ''), '[[:space:]()-]', '', 'g'))
+       )
+      where c.id = p_conversation_id
+        and c.conversation_type = 'direct'
+    ),
+    false
+  );
+$function$;
+revoke all on function public.signals_is_active_tester_member(uuid, uuid) from public, anon;
+grant execute on function public.signals_is_active_tester_member(uuid, uuid) to authenticated;
+
 create or replace function public.signals_is_active_member_text(p_conversation_id_text text, p_user_id uuid)
 returns boolean
 language sql
@@ -293,7 +333,7 @@ create policy signals_call_signals_send
     and expires_at <= now() + interval '10 minutes'
     and public.signals_is_tester()
     and public.signals_is_active_member(conversation_id, auth.uid())
-    and public.signals_is_active_member(conversation_id, recipient_id)
+    and public.signals_is_active_tester_member(conversation_id, recipient_id)
     and exists (
       select 1 from public.rs_chat_conversations c
       where c.id = conversation_id and c.conversation_type = 'direct'
