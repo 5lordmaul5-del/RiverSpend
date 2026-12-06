@@ -277,13 +277,13 @@ export default function SpaceSignals() {
     setUpgradeOpen(true);
   }
 
-  function requireLifetimeUnlock(feature) {
-    if (lifetimeUnlocked) return true;
-    openLifetimeUpgrade(feature);
-    return false;
+  // Collaudo privato: tutte le funzioni Signals sono temporaneamente abilitate.
+  function requireLifetimeUnlock() {
+    return true;
   }
 
   async function beginLifetimePurchase() {
+    return; // Pagamenti disattivati durante il collaudo privato.
     if (upgradeBusy) return;
     if (!paymentsAvailable) { setUpgradeMessage(paymentMessage || 'Pagamento non ancora attivato.'); return; }
     setUpgradeBusy(true); setUpgradeMessage('');
@@ -1005,37 +1005,13 @@ export default function SpaceSignals() {
       setPaymentsAvailable(false); setPaymentMessage('');
       return;
     }
-    let alive = true;
-    setEntitlementReady(false); setEntitlementLoading(true);
-    (async () => {
-      try {
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError) throw sessionError;
-        const token = sessionData?.session?.access_token;
-        if (!token) throw new Error('Sessione non disponibile per verificare la licenza.');
-        const response = await fetch('/api/signals/entitlement', {
-          headers: { Authorization: 'Bearer ' + token }
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result?.error || 'Verifica licenza Signals non riuscita.');
-        if (!alive) return;
-        setLifetimeUnlocked(result.unlocked === true);
-        setPaymentsAvailable(result.paymentsAvailable === true);
-        setPaymentMessage(result.paymentMessage || '');
-        setEntitlementReady(true);
-      } catch (e) {
-        if (alive) {
-          setLifetimeUnlocked(false);
-          setPaymentsAvailable(false);
-          setPaymentMessage(e?.message || 'Verifica licenza non disponibile.');
-          setEntitlementReady(true);
-          setUpgradeMessage(e?.message || 'Verifica licenza non disponibile.');
-        }
-      } finally {
-        if (alive) setEntitlementLoading(false);
-      }
-    })();
-    return () => { alive = false; };
+    // Modalità collaudo: ogni account autorizzato ha temporaneamente tutte le funzioni.
+    setLifetimeUnlocked(true);
+    setEntitlementReady(true);
+    setEntitlementLoading(false);
+    setPaymentsAvailable(false);
+    setPaymentMessage('Pagamenti disattivati durante il collaudo.');
+    return undefined;
   }, [user]);
 
   useEffect(() => {
@@ -2005,7 +1981,7 @@ export default function SpaceSignals() {
           <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : 'Crea gruppo'}</button></footer>
         </section>
       </div>}
-      {upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
+      {false && upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
         <section className="w-full max-w-md rounded-3xl border border-amber-300 bg-white p-6 shadow-2xl">
           <div className="text-4xl">🌊</div>
           <h2 id="signals-upgrade-title" className="mt-2 text-2xl font-black text-[#073b4c]">Signals Premium · per sempre</h2>
