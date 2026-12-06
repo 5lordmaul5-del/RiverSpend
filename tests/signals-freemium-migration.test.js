@@ -135,3 +135,18 @@ test('a confirmed message is never orphaned by a later chat refresh failure', ()
   assert.match(send, /Messaggio inviato e salvato\. Aggiornamento della chat in corso/);
   assert.match(send, /if \(messagePersisted\) \{[\s\S]*Messaggio inviato e salvato/);
 });
+
+
+test('Signals login sends a one-tap magic link and does not ask users to copy an OTP', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const start = ui.indexOf('async function sendLogin(e)');
+  const end = ui.indexOf('async function startChat(person)', start);
+  const login = ui.slice(start, end);
+  assert.match(login, /signInWithOtp/);
+  assert.match(login, /emailRedirectTo: redirectUrl\.toString\(\)/);
+  assert.match(login, /auth_return/);
+  assert.doesNotMatch(login, /verifyOtp|emailOtp|otpSent/);
+  assert.match(ui, /Invia link di accesso/);
+  assert.match(ui, /non devi copiare codici/);
+  assert.doesNotMatch(ui, /Codice di attivazione/);
+});
