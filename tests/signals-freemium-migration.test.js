@@ -83,3 +83,27 @@ test('direct chat creation guards duplicate taps and opens server-confirmed chat
   assert.ok(fn.indexOf('setActive(conversationId)') < fn.indexOf('await loadConversations(user.id)'));
   assert.match(fn, /Chat creata e aperta; elenco chat da aggiornare/);
 });
+
+
+test('message history loads the newest window in chronological order and ignores stale refreshes', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const start = ui.indexOf('const loadMessages = useCallback');
+  const end = ui.indexOf('\n  useEffect(() => {\n    function beforeInstall', start);
+  const loader = ui.slice(start, end);
+  assert.match(loader, /order\('created_at', \{ ascending: false \}\)/);
+  assert.match(loader, /order\('id', \{ ascending: false \}\)/);
+  assert.match(loader, /\.limit\(300\)/);
+  assert.match(loader, /\[\.\.\.\(data \|\| \[\]\)\]\.reverse\(\)/);
+  assert.match(loader, /messageLoadSequenceRef/);
+  assert.match(loader, /requestId !== messageLoadSequenceRef\.current/);
+});
+
+test('active conversation is rehydrated after realtime subscription reconnects', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const start = ui.indexOf("const channel = supabase.channel('signals-messages-' + active)");
+  const end = ui.indexOf("supabase.removeChannel(consentChannel)", start);
+  const realtime = ui.slice(start, end);
+  assert.match(realtime, /status === 'SUBSCRIBED'/);
+  assert.match(realtime, /loadMessages\(active\)/);
+  assert.match(realtime, /status === 'CHANNEL_ERROR' \|\| status === 'TIMED_OUT'/);
+});
