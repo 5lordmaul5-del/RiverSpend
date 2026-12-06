@@ -63,17 +63,20 @@ test('la chat base e le chiamate audio/video restano gratuite', () => {
 
 test('Signals account activation uses a one-tap email magic link', () => {
   const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
-  assert.match(ui, /supabase\\.auth\\.signInWithOtp\\([\\s\\S]*shouldCreateUser: true/);
-  assert.match(ui, /emailRedirectTo: redirectUrl\\.toString\\(\\)/);
-  assert.match(ui, /auth_return/);
-  assert.doesNotMatch(ui, /supabase\\.auth\\.verifyOtp|emailOtp|otpSent/);
-  assert.match(ui, /Invia link di accesso/);
-  assert.match(ui, /non devi copiare codici/);
+  assert.ok(ui.includes('supabase.auth.signInWithOtp('));
+  assert.ok(ui.includes('shouldCreateUser: true'));
+  assert.ok(ui.includes('emailRedirectTo: redirectUrl.toString()'));
+  assert.ok(ui.includes('auth_return'));
+  assert.ok(!ui.includes('supabase.auth.verifyOtp'));
+  assert.ok(!ui.includes('emailOtp'));
+  assert.ok(!ui.includes('otpSent'));
+  assert.ok(ui.includes('Invia link di accesso'));
+  assert.ok(ui.includes('non devi copiare codici'));
   const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', '_app.js'), 'utf8');
   const manifest = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'manifest-signals.json'), 'utf8');
-  assert.match(app, /manifest-signals\\.json\\?v=20261205/);
-  assert.match(manifest, /riverspace-signals\\?app_version=20261205/);
-  assert.match(manifest, /space-signals-app\\.svg\\?v=20261205/);
+  assert.match(app, /manifest-signals\.json\?v=20261205/);
+  assert.match(manifest, /riverspace-signals\?app_version=20261205/);
+  assert.match(manifest, /space-signals-app\.svg\?v=20261205/);
 });
 
 
