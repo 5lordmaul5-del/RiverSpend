@@ -1423,6 +1423,7 @@ export default function SpaceSignals() {
     let messageMetadata = file ? { upload_status: 'uploading' } : {};
     let storedName = file?.name || null, storedMime = file?.type || null, storedSize = file?.size || null;
     let uploadedPath = null;
+    let messagePersisted = false;
     const safeName = file ? file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) : null;
     const attachmentPath = file ? conversationId + '/' + user.id + '/' + crypto.randomUUID() + '-' + safeName : null;
     try {
@@ -1466,26 +1467,36 @@ export default function SpaceSignals() {
           .select('id,conversation_id,sender_id,attachment_path').eq('id', messageId).maybeSingle();
         if (confirmError) throw new Error('Esito del salvataggio non verificabile: ' + confirmError.message);
         if (!existingMessage || existingMessage.sender_id !== user.id || existingMessage.conversation_id !== conversationId) throw insertError;
+        messagePersisted = true;
         if (uploadedPath && existingMessage.attachment_path !== uploadedPath) {
           const { error: duplicateUploadCleanupError } = await supabase.storage.from('signals-private-media').remove([uploadedPath]);
           if (duplicateUploadCleanupError) console.warn('Signals duplicate retry upload cleanup:', duplicateUploadCleanupError.message);
           uploadedPath = null;
         }
       }
+      messagePersisted = true;
       pendingMessageIdRef.current = null;
       pendingMessageFingerprintRef.current = null;
       void dispatchSignalsPush('message', messageId);
       setBeamSignal({ id: messageId, senderId: user.id });
       setDraft(''); setAttachment(null);
-      await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
+      try {
+        await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
+      } catch (refreshError) {
+        setNotice('Messaggio inviato e salvato. Aggiornamento della chat in corso: ' + (refreshError?.message || 'connessione temporaneamente non disponibile.'));
+      }
     } catch (sendError) {
-      // If the database outcome is ambiguous, keep the uploaded object: deleting
-      // it could break a message that was committed despite a lost response.
-      if (uploadedPath && !String(sendError?.message || '').startsWith('Esito del salvataggio non verificabile:')) {
+      // Never delete an attachment after the message row has been persisted.
+      // An ambiguous database outcome also keeps the object for safe recovery.
+      if (!messagePersisted && uploadedPath && !String(sendError?.message || '').startsWith('Esito del salvataggio non verificabile:')) {
         const { error: cleanupError } = await supabase.storage.from('signals-private-media').remove([uploadedPath]);
         if (cleanupError) console.warn('Signals orphan media cleanup:', cleanupError.message);
       }
-      setError('Invio non riuscito. Testo e allegato restano nel composer: ' + (sendError?.message || 'errore'));
+      if (messagePersisted) {
+        setNotice('Messaggio inviato e salvato. La chat verrà riallineata appena la connessione sarà disponibile.');
+      } else {
+        setError('Invio non riuscito. Testo e allegato restano nel composer: ' + (sendError?.message || 'errore'));
+      }
     } finally { setBusy(false); setUploading(false); }
   }
 
