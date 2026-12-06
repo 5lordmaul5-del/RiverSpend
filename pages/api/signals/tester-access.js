@@ -8,24 +8,33 @@ function normalizePhone(value) {
   return String(value || '').trim().replace(/[\s()-]/g, '');
 }
 
-function configuredAllowlist(name, normalize) {
-  return String(process.env[name] || '')
-    .split(',')
-    .map(normalize)
-    .filter(Boolean);
-}
-
-function isAllowedIdentity(identity) {
-  const emails = configuredAllowlist('SIGNALS_TESTER_EMAILS', normalizeEmail);
-  const phones = configuredAllowlist('SIGNALS_TESTER_PHONES', normalizePhone);
-  if (!emails.length && !phones.length) return false;
-
+async function isAllowedTester(admin, identity) {
   const email = normalizeEmail(identity?.email);
   const phone = normalizePhone(identity?.phone);
-  return Boolean(
-    (email && emails.includes(email)) ||
-    (phone && phones.includes(phone))
-  );
+
+  if (email) {
+    const { data, error } = await admin
+      .from('rs_signals_testers')
+      .select('id')
+      .eq('enabled', true)
+      .eq('email', email)
+      .maybeSingle();
+    if (error) throw error;
+    if (data?.id) return true;
+  }
+
+  if (phone) {
+    const { data, error } = await admin
+      .from('rs_signals_testers')
+      .select('id')
+      .eq('enabled', true)
+      .eq('phone', phone)
+      .maybeSingle();
+    if (error) throw error;
+    if (data?.id) return true;
+  }
+
+  return false;
 }
 
 export default async function handler(req, res) {
@@ -41,7 +50,7 @@ export default async function handler(req, res) {
     const admin = createSignalsAdminClient();
     const { user, error } = await getSignalsUser(admin, req);
     if (error || !user) return res.status(401).json({ ok: false, allowed: false, error: 'Sessione non valida.' });
-    if (!isAllowedIdentity(user)) {
+    if (!await isAllowedTester(admin, user)) {
       return res.status(403).json({ ok: true, allowed: false, error: 'Questo account non è autorizzato al collaudo SpaceSignals.' });
     }
     return res.status(200).json({ ok: true, allowed: true });
