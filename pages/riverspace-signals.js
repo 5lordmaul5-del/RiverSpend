@@ -1189,11 +1189,11 @@ export default function SpaceSignals() {
     setBusy(true); setError(''); setNotice('');
     try {
       if (loginMethod === 'sms') {
-        const cleanPhone = phone.trim().replace(/[\\s()-]/g, '');
-        if (!/^\\+[1-9]\\d{7,14}$/.test(cleanPhone)) throw new Error('Inserisci il numero in formato internazionale, ad esempio +393331234567.');
+        const cleanPhone = phone.trim().replace(/[\s()-]/g, '');
+        if (!/^\+[1-9]\d{7,14}$/.test(cleanPhone)) throw new Error('Inserisci il numero in formato internazionale, ad esempio +393331234567.');
         const { error: authError } = await supabase.auth.signInWithOtp({
           phone: cleanPhone,
-          options: { shouldCreateUser: true, channel: 'sms' }
+          options: { shouldCreateUser: false, channel: 'sms' }
         });
         if (authError) throw authError;
         setPhone(cleanPhone);
@@ -1206,7 +1206,7 @@ export default function SpaceSignals() {
         redirectUrl.searchParams.set('auth_return', '1');
         const { error: authError } = await supabase.auth.signInWithOtp({
           email: cleanEmail,
-          options: { shouldCreateUser: true, emailRedirectTo: redirectUrl.toString() }
+          options: { shouldCreateUser: false, emailRedirectTo: redirectUrl.toString() }
         });
         if (authError) throw authError;
         setNotice('Ti abbiamo inviato un link di accesso. Apri l’email e tocca “Entra in SpaceSignals”: accederai automaticamente.');
@@ -1222,7 +1222,7 @@ export default function SpaceSignals() {
     e.preventDefault();
     if (busy) return;
     const token = smsCode.trim();
-    if (!/^\\d{4,8}$/.test(token)) { setError('Inserisci il codice ricevuto via SMS.'); return; }
+    if (!/^\d{4,8}$/.test(token)) { setError('Inserisci il codice ricevuto via SMS.'); return; }
     setBusy(true); setError(''); setNotice('');
     try {
       const { error: verifyError } = await supabase.auth.verifyOtp({ phone, token, type: 'sms' });
@@ -1741,7 +1741,7 @@ export default function SpaceSignals() {
           <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Invio in corso…' : loginMethod === 'email' ? 'Invia link di accesso' : 'Invia codice SMS'}</button>
         </form> : <form onSubmit={verifySmsLogin} className="mt-4 space-y-3">
           <label className="block text-sm font-semibold">Codice ricevuto via SMS</label>
-          <input inputMode="numeric" autoComplete="one-time-code" value={smsCode} onChange={e => setSmsCode(e.target.value.replace(/\\D/g, '').slice(0, 8))} placeholder="Codice SMS" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600" />
+          <input inputMode="numeric" autoComplete="one-time-code" value={smsCode} onChange={e => setSmsCode(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="Codice SMS" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600" />
           <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Verifica…' : 'Conferma e entra'}</button>
           <button type="button" onClick={() => { setSmsCodeSent(false); setSmsCode(''); }} className="w-full py-2 text-sm text-slate-500">Cambia numero</button>
         </form>}
