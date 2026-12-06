@@ -92,6 +92,7 @@ export default function SpaceSignals() {
   const mediaUrlsRef = useRef({});
   const messageLoadSequenceRef = useRef(0);
   const pendingMessageIdRef = useRef(null);
+  const pendingMessageFingerprintRef = useRef(null);
   const [incomingCall, setIncomingCall] = useState(null);
   const [callInfo, setCallInfo] = useState(null);
   const [callStatus, setCallStatus] = useState('');
@@ -1444,7 +1445,12 @@ export default function SpaceSignals() {
         if (uploadError) throw uploadError;
         uploadedPath = attachmentPath;
       }
-      const messageId = pendingMessageIdRef.current || (pendingMessageIdRef.current = createCallId());
+      const sendFingerprint = JSON.stringify([body, file?.name || null, file?.size || null, file?.lastModified || null, file?.type || null]);
+      if (pendingMessageFingerprintRef.current !== sendFingerprint) {
+        pendingMessageIdRef.current = createCallId();
+        pendingMessageFingerprintRef.current = sendFingerprint;
+      }
+      const messageId = pendingMessageIdRef.current;
       const messagePayload = {
         id: messageId,
         conversation_id: conversationId, sender_id: user.id, body: storedBody,
@@ -1457,11 +1463,17 @@ export default function SpaceSignals() {
         // A timeout can hide a successful database commit. Confirm by the stable
         // client message ID before retrying or deleting the uploaded object.
         const { data: existingMessage, error: confirmError } = await supabase.from('rs_chat_messages')
-          .select('id,conversation_id,sender_id').eq('id', messageId).maybeSingle();
+          .select('id,conversation_id,sender_id,attachment_path').eq('id', messageId).maybeSingle();
         if (confirmError) throw new Error('Esito del salvataggio non verificabile: ' + confirmError.message);
         if (!existingMessage || existingMessage.sender_id !== user.id || existingMessage.conversation_id !== conversationId) throw insertError;
+        if (uploadedPath && existingMessage.attachment_path !== uploadedPath) {
+          const { error: duplicateUploadCleanupError } = await supabase.storage.from('signals-private-media').remove([uploadedPath]);
+          if (duplicateUploadCleanupError) console.warn('Signals duplicate retry upload cleanup:', duplicateUploadCleanupError.message);
+          uploadedPath = null;
+        }
       }
       pendingMessageIdRef.current = null;
+      pendingMessageFingerprintRef.current = null;
       void dispatchSignalsPush('message', messageId);
       setBeamSignal({ id: messageId, senderId: user.id });
       setDraft(''); setAttachment(null);
