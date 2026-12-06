@@ -362,6 +362,39 @@ create policy "Signals users delete own avatar"
     and public.signals_is_tester()
   );
 
+create or replace function public.signals_group_leave(p_conversation_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $function$
+declare
+  v_uid uuid := auth.uid();
+  v_role text;
+begin
+  if v_uid is null or not public.signals_is_tester() then
+    raise exception 'SpaceSignals tester access required';
+  end if;
+  if not exists (
+    select 1 from public.rs_chat_conversations
+    where id = p_conversation_id and conversation_type = 'group'
+  ) then raise exception 'not a group'; end if;
+
+  select member_role into v_role
+  from public.rs_chat_conversation_members
+  where conversation_id = p_conversation_id and user_id = v_uid and left_at is null;
+  if v_role is null then raise exception 'not an active member'; end if;
+  if v_role = 'owner' then raise exception 'owner must transfer ownership before leaving'; end if;
+
+  update public.rs_chat_conversation_members
+  set left_at = now()
+  where conversation_id = p_conversation_id and user_id = v_uid and left_at is null;
+  return found;
+end;
+$function$;
+revoke all on function public.signals_group_leave(uuid) from public, anon;
+grant execute on function public.signals_group_leave(uuid) to authenticated;
+
 -- SECURITY DEFINER provisioning and call-signaling paths must enforce the same tester gate.
 create or replace function public.signals_create_direct(p_peer_id uuid)
 returns uuid
