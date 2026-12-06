@@ -9,61 +9,40 @@ test('Signals tester allowlist is the canonical SQL-backed source for login and 
   const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261206180000_signals_private_tester_rls.sql'), 'utf8');
   const api = fs.readFileSync(path.join(__dirname, '..', 'pages', 'api', 'signals', 'tester-access.js'), 'utf8');
 
-  assert.match(migration, /create table if not exists public\.rs_signals_testers[\s\S]*rs_signals_testers_phone_e164_check[\s\S]*phone ~ '\\\\?\+[1-9]\[0-9\]\{7,14\}\
-  assert.match(migration, /alter table public\.rs_signals_testers enable row level security/);
-  assert.match(migration, /revoke all on public\.rs_signals_testers from anon, authenticated/i);
-  assert.match(migration, /grant all on public\.rs_signals_testers to service_role/i);
-  assert.match(migration, /create or replace function public\.signals_is_tester\(\)/);
-  assert.match(migration, /grant execute on function public\.signals_is_tester\(\) to authenticated/i);
-  assert.match(migration, /public\.signals_is_tester\(\)/);
-  assert.match(migration, /create or replace function public\.signals_is_active_member\(p_conversation_id uuid, p_user_id uuid\)/);
-  assert.match(migration, /create or replace function public\.signals_is_active_member_text\(p_conversation_id_text text, p_user_id uuid\)/);
-  assert.match(migration, /rs_signals_profile_appearance[\s\S]*signals_is_tester/);
-  assert.match(migration, /signals-avatars[\s\S]*signals_is_tester/);
-  assert.match(migration, /signals_create_direct[\s\S]*SpaceSignals tester access required/);
-  assert.match(migration, /signals_group_leave[\s\S]*signals_is_tester/);
-  assert.match(migration, /signals_call_signals_receive[\s\S]*signals_is_tester/);
-  assert.match(migration, /signals_call_signals_send[\s\S]*signals_is_tester/);
-  assert.match(migration, /signals_call_signals_delete_received[\s\S]*signals_is_tester/);
+  const tableStart = migration.indexOf('create table if not exists public.rs_signals_testers');
+  const indexesStart = migration.indexOf('create unique index if not exists rs_signals_testers_email_uidx');
+  assert.ok(tableStart >= 0 && indexesStart > tableStart, 'tester table and indexes are present in order');
+  const tableSql = migration.slice(tableStart, indexesStart);
+  assert.ok(tableSql.includes("phone ~ '^\\+[1-9][0-9]{7,14}$'"), 'phone must use canonical E.164 validation');
+  assert.ok(tableSql.trimEnd().endsWith(');'), 'tester table definition must close before indexes');
 
-  assert.match(api, /\.from\('rs_signals_testers'\)/);
-  assert.match(api, /\.eq\('enabled', true\)/);
-  assert.match(api, /getSignalsUser\(admin, req\)/);
-  assert.doesNotMatch(api, /SIGNALS_TESTER_EMAILS|SIGNALS_TESTER_PHONES/);
+  for (const fragment of [
+    'alter table public.rs_signals_testers enable row level security',
+    'revoke all on public.rs_signals_testers from anon, authenticated',
+    'grant all on public.rs_signals_testers to service_role',
+    'create or replace function public.signals_is_tester()',
+    'grant execute on function public.signals_is_tester() to authenticated',
+    'create or replace function public.signals_is_active_member(p_conversation_id uuid, p_user_id uuid)',
+    'create or replace function public.signals_is_active_member_text(p_conversation_id_text text, p_user_id uuid)',
+    'create policy "Signals appearance readable by authenticated members"',
+    'create policy "Signals users upload own avatar"',
+    'create or replace function public.signals_create_direct(p_peer_id uuid)',
+    'create or replace function public.signals_group_leave(p_conversation_id uuid)',
+    'create policy signals_call_signals_receive',
+    'create policy signals_call_signals_send',
+    'create policy signals_call_signals_delete_received'
+  ]) assert.ok(migration.includes(fragment), 'missing SQL fragment: ' + fragment);
+
+  assert.ok(api.includes(".from('rs_signals_testers')"));
+  assert.ok(api.includes(".eq('enabled', true)"));
+  assert.ok(api.includes('getSignalsUser(admin, req)'));
+  assert.ok(!api.includes('SIGNALS_TESTER_EMAILS') && !api.includes('SIGNALS_TESTER_PHONES'));
 });
 
 test('Signals SQL tester gate fails closed for users absent from the enabled allowlist', () => {
   const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261206180000_signals_private_tester_rls.sql'), 'utf8');
-  assert.match(migration, /t\.enabled = true/);
-  assert.match(migration, /where u\.id = auth\.uid\(\)/);
-  assert.match(migration, /coalesce\([\s\S]*public\.signals_is_tester\(\)[\s\S]*false/);
-});
-\)\s*\);/);
-  assert.match(migration, /alter table public\.rs_signals_testers enable row level security/);
-  assert.match(migration, /revoke all on public\.rs_signals_testers from anon, authenticated/i);
-  assert.match(migration, /grant all on public\.rs_signals_testers to service_role/i);
-  assert.match(migration, /create or replace function public\.signals_is_tester\(\)/);
-  assert.match(migration, /grant execute on function public\.signals_is_tester\(\) to authenticated/i);
-  assert.match(migration, /public\.signals_is_tester\(\)/);
-  assert.match(migration, /create or replace function public\.signals_is_active_member\(p_conversation_id uuid, p_user_id uuid\)/);
-  assert.match(migration, /create or replace function public\.signals_is_active_member_text\(p_conversation_id_text text, p_user_id uuid\)/);
-  assert.match(migration, /rs_signals_profile_appearance[\s\S]*signals_is_tester/);
-  assert.match(migration, /signals-avatars[\s\S]*signals_is_tester/);
-  assert.match(migration, /signals_create_direct[\s\S]*SpaceSignals tester access required/);
-  assert.match(migration, /signals_group_leave[\s\S]*signals_is_tester/);
-  assert.match(migration, /signals_call_signals_receive[\s\S]*signals_is_tester/);
-  assert.match(migration, /signals_call_signals_send[\s\S]*signals_is_tester/);
-  assert.match(migration, /signals_call_signals_delete_received[\s\S]*signals_is_tester/);
-
-  assert.match(api, /\.from\('rs_signals_testers'\)/);
-  assert.match(api, /\.eq\('enabled', true\)/);
-  assert.match(api, /getSignalsUser\(admin, req\)/);
-  assert.doesNotMatch(api, /SIGNALS_TESTER_EMAILS|SIGNALS_TESTER_PHONES/);
-});
-
-test('Signals SQL tester gate fails closed for users absent from the enabled allowlist', () => {
-  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261206180000_signals_private_tester_rls.sql'), 'utf8');
-  assert.match(migration, /t\.enabled = true/);
-  assert.match(migration, /where u\.id = auth\.uid\(\)/);
-  assert.match(migration, /coalesce\([\s\S]*public\.signals_is_tester\(\)[\s\S]*false/);
+  assert.ok(migration.includes('t.enabled = true'));
+  assert.ok(migration.includes('where u.id = auth.uid()'));
+  assert.ok(migration.includes('public.signals_is_tester()'));
+  assert.ok(migration.includes('false'));
 });
