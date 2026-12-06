@@ -977,17 +977,55 @@ export default function SpaceSignals() {
     // Restore the saved device session. Do not let a late getSession response
     // overwrite a newer SIGNED_IN / TOKEN_REFRESHED event from Supabase.
     let authEventReceived = false;
+    async function applyAuthorizedSession(session) {
+      if (!alive) return;
+      if (!session?.access_token || !session?.user) {
+        setUser(null);
+        setAuthReady(true);
+        return;
+      }
+      try {
+        const response = await fetch('/api/signals/tester-access', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+          body: JSON.stringify({})
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.allowed) {
+          await supabase.auth.signOut({ scope: 'local' });
+          if (alive) {
+            setUser(null);
+            setError(result.error || 'Account non autorizzato al collaudo SpaceSignals.');
+            setAuthReady(true);
+          }
+          return;
+        }
+        if (alive) {
+          setUser(session.user);
+          setAuthReady(true);
+        }
+      } catch (accessError) {
+        if (alive) {
+          setUser(null);
+          setError('Verifica dell’account non disponibile: ' + (accessError?.message || 'riprova più tardi.'));
+          setAuthReady(true);
+        }
+      }
+    }
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!alive) return;
       authEventReceived = true;
-      setUser(session?.user || null);
-      setAuthReady(true);
+      void applyAuthorizedSession(session);
     });
     supabase.auth.getSession().then(({ data, error: sessionError }) => {
       if (!alive || authEventReceived) return;
-      if (sessionError) setError('Ripristino sessione non riuscito: ' + sessionError.message);
-      setUser(data?.session?.user || null);
-      setAuthReady(true);
+      if (sessionError) {
+        setError('Ripristino sessione non riuscito: ' + sessionError.message);
+        setUser(null);
+        setAuthReady(true);
+        return;
+      }
+      void applyAuthorizedSession(data?.session || null);
     }).catch(error => {
       if (!alive || authEventReceived) return;
       setError('Non riesco a ripristinare la sessione: ' + (error?.message || 'errore sconosciuto'));
@@ -1191,6 +1229,13 @@ export default function SpaceSignals() {
       if (loginMethod === 'sms') {
         const cleanPhone = phone.trim().replace(/[\s()-]/g, '');
         if (!/^\+[1-9]\d{7,14}$/.test(cleanPhone)) throw new Error('Inserisci il numero in formato internazionale, ad esempio +393331234567.');
+        const accessResponse = await fetch('/api/signals/tester-access', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: cleanPhone })
+        });
+        const accessResult = await accessResponse.json().catch(() => ({}));
+        if (!accessResponse.ok || !accessResult.allowed) throw new Error(accessResult.error || 'Account non autorizzato al collaudo.');
         const { error: authError } = await supabase.auth.signInWithOtp({
           phone: cleanPhone,
           options: { shouldCreateUser: false, channel: 'sms' }
@@ -1204,6 +1249,13 @@ export default function SpaceSignals() {
         if (!cleanEmail) throw new Error('Inserisci la tua email.');
         const redirectUrl = new URL('/riverspace-signals', window.location.origin);
         redirectUrl.searchParams.set('auth_return', '1');
+        const accessResponse = await fetch('/api/signals/tester-access', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: cleanEmail })
+        });
+        const accessResult = await accessResponse.json().catch(() => ({}));
+        if (!accessResponse.ok || !accessResult.allowed) throw new Error(accessResult.error || 'Account non autorizzato al collaudo.');
         const { error: authError } = await supabase.auth.signInWithOtp({
           email: cleanEmail,
           options: { shouldCreateUser: false, emailRedirectTo: redirectUrl.toString() }
