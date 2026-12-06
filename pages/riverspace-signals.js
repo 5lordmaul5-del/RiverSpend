@@ -12,6 +12,10 @@ export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState('');
+  const [loginMethod, setLoginMethod] = useState('email');
+  const [phone, setPhone] = useState('');
+  const [smsCode, setSmsCode] = useState('');
+  const [smsCodeSent, setSmsCodeSent] = useState(false);
   const [profiles, setProfiles] = useState([]);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [myAppearance, setMyAppearance] = useState({ avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
@@ -1182,23 +1186,50 @@ export default function SpaceSignals() {
   async function sendLogin(e) {
     e.preventDefault();
     if (busy) return;
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail) { setError('Inserisci la tua email.'); return; }
     setBusy(true); setError(''); setNotice('');
     try {
-      const redirectUrl = new URL('/riverspace-signals', window.location.origin);
-      redirectUrl.searchParams.set('auth_return', '1');
-      const { error: authError } = await supabase.auth.signInWithOtp({
-        email: cleanEmail,
-        options: {
-          shouldCreateUser: true,
-          emailRedirectTo: redirectUrl.toString()
-        }
-      });
-      if (authError) throw authError;
-      setNotice('Ti abbiamo inviato un link di accesso. Apri l’email e tocca “Entra in SpaceSignals”: accederai automaticamente, senza copiare codici.');
+      if (loginMethod === 'sms') {
+        const cleanPhone = phone.trim().replace(/[\\s()-]/g, '');
+        if (!/^\\+[1-9]\\d{7,14}$/.test(cleanPhone)) throw new Error('Inserisci il numero in formato internazionale, ad esempio +393331234567.');
+        const { error: authError } = await supabase.auth.signInWithOtp({
+          phone: cleanPhone,
+          options: { shouldCreateUser: true, channel: 'sms' }
+        });
+        if (authError) throw authError;
+        setPhone(cleanPhone);
+        setSmsCodeSent(true);
+        setNotice('Ti abbiamo inviato un codice SMS. Inseriscilo qui sotto per entrare.');
+      } else {
+        const cleanEmail = email.trim().toLowerCase();
+        if (!cleanEmail) throw new Error('Inserisci la tua email.');
+        const redirectUrl = new URL('/riverspace-signals', window.location.origin);
+        redirectUrl.searchParams.set('auth_return', '1');
+        const { error: authError } = await supabase.auth.signInWithOtp({
+          email: cleanEmail,
+          options: { shouldCreateUser: true, emailRedirectTo: redirectUrl.toString() }
+        });
+        if (authError) throw authError;
+        setNotice('Ti abbiamo inviato un link di accesso. Apri l’email e tocca “Entra in SpaceSignals”: accederai automaticamente.');
+      }
     } catch (authError) {
-      setError(String(authError?.message || 'Invio del link non riuscito.'));
+      setError(String(authError?.message || 'Invio del codice non riuscito.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifySmsLogin(e) {
+    e.preventDefault();
+    if (busy) return;
+    const token = smsCode.trim();
+    if (!/^\\d{4,8}$/.test(token)) { setError('Inserisci il codice ricevuto via SMS.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const { error: verifyError } = await supabase.auth.verifyOtp({ phone, token, type: 'sms' });
+      if (verifyError) throw verifyError;
+      setNotice('Accesso confermato. La sessione resta salvata su questo dispositivo.');
+    } catch (verifyError) {
+      setError(String(verifyError?.message || 'Codice SMS non valido o scaduto.'));
     } finally {
       setBusy(false);
     }
@@ -1694,13 +1725,27 @@ export default function SpaceSignals() {
       {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Ripristino della sessione…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 shadow-lg">
         <div className="mb-5 text-center text-5xl">💬</div>
         <h1 className="text-center text-2xl font-bold text-[#073b4c]">Entra in Signals</h1>
-        <p className="mt-2 text-center text-sm text-slate-600">Accedi con la tua email per inviare e ricevere messaggi privati.</p>
-        <form onSubmit={sendLogin} className="mt-6 space-y-3">
-          <label className="block text-sm font-semibold">La tua email</label>
-          <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="nome@email.com" autoComplete="email" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600" />
-          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Invio in corso…' : 'Invia link di accesso'}</button>
-        </form>
-        <p className="mt-4 text-center text-xs text-slate-500">Inserisci l’email una sola volta. Apri il messaggio ricevuto e tocca il pulsante per entrare: non devi copiare codici. La sessione resta salvata sul dispositivo.</p>
+        <p className="mt-2 text-center text-sm text-slate-600">Scegli come entrare. Dopo il primo accesso Signals ricorda la sessione su questo dispositivo.</p>
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => { setLoginMethod('email'); setSmsCodeSent(false); setError(''); }} className={loginMethod === 'email' ? 'rounded-xl bg-[#087e8b] px-3 py-2 text-sm font-bold text-white' : 'rounded-xl border px-3 py-2 text-sm font-semibold'}>✉️ Email</button>
+          <button type="button" onClick={() => { setLoginMethod('sms'); setError(''); }} className={loginMethod === 'sms' ? 'rounded-xl bg-[#087e8b] px-3 py-2 text-sm font-bold text-white' : 'rounded-xl border px-3 py-2 text-sm font-semibold'}>📱 SMS</button>
+        </div>
+        {!smsCodeSent ? <form onSubmit={sendLogin} className="mt-4 space-y-3">
+          {loginMethod === 'email' ? <>
+            <label className="block text-sm font-semibold">La tua email</label>
+            <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="nome@email.com" autoComplete="email" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600" />
+          </> : <>
+            <label className="block text-sm font-semibold">Numero di telefono</label>
+            <input type="tel" required value={phone} onChange={e => setPhone(e.target.value)} placeholder="+39 333 1234567" autoComplete="tel" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600" />
+          </>}
+          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Invio in corso…' : loginMethod === 'email' ? 'Invia link di accesso' : 'Invia codice SMS'}</button>
+        </form> : <form onSubmit={verifySmsLogin} className="mt-4 space-y-3">
+          <label className="block text-sm font-semibold">Codice ricevuto via SMS</label>
+          <input inputMode="numeric" autoComplete="one-time-code" value={smsCode} onChange={e => setSmsCode(e.target.value.replace(/\\D/g, '').slice(0, 8))} placeholder="Codice SMS" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600" />
+          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Verifica…' : 'Conferma e entra'}</button>
+          <button type="button" onClick={() => { setSmsCodeSent(false); setSmsCode(''); }} className="w-full py-2 text-sm text-slate-500">Cambia numero</button>
+        </form>}
+        <p className="mt-4 text-center text-xs text-slate-500">La sessione resta memorizzata e viene ripristinata quando riapri l’app. Non dovrai inserire nuovamente email o numero finché la sessione è valida o non esci volontariamente.</p>
       </section> : <section className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 overflow-hidden bg-white shadow-xl md:grid-cols-[320px_1fr] md:rounded-3xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden md:block' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
