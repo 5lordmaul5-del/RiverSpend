@@ -139,7 +139,7 @@ test('a confirmed message is never orphaned by a later chat refresh failure', ()
 test('Signals login sends a one-tap magic link and does not ask users to copy an OTP', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
   const start = ui.indexOf('async function sendLogin(e)');
-  const end = ui.indexOf('async function startChat(person)', start);
+  const end = ui.indexOf('async function verifySmsLogin(e)', start);
   const login = ui.slice(start, end);
   assert.match(login, /signInWithOtp/);
   assert.match(login, /emailRedirectTo: redirectUrl\.toString\(\)/);
