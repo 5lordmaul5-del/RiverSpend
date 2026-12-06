@@ -123,3 +123,15 @@ test('message retry reuses a stable ID only for the same composer payload', () =
   assert.match(send, /Esito del salvataggio non verificabile/);
   assert.match(send, /existingMessage\.attachment_path !== uploadedPath/);
 });
+
+test('a confirmed message is never orphaned by a later chat refresh failure', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const start = ui.indexOf('async function sendMessage(e)');
+  const end = ui.indexOf('async function removeFailedAttachmentMessage(message)', start);
+  const send = ui.slice(start, end);
+  assert.match(send, /let messagePersisted = false/);
+  assert.match(send, /messagePersisted = true/);
+  assert.match(send, /if \(!messagePersisted && uploadedPath/);
+  assert.match(send, /Messaggio inviato e salvato\. Aggiornamento della chat in corso/);
+  assert.match(send, /if \(messagePersisted\) \{[\s\S]*Messaggio inviato e salvato/);
+});
