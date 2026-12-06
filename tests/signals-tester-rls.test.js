@@ -20,6 +20,11 @@ test('Signals tester allowlist is the canonical SQL-backed source for login and 
   assert.match(migration, /public\.signals_is_active_member_text\(p_conversation_id_text, p_user_id\)/);
   assert.match(migration, /rs_signals_profile_appearance[\s\S]*signals_is_tester/);
   assert.match(migration, /signals-avatars[\s\S]*signals_is_tester/);
+  assert.match(migration, /signals_create_direct[\\s\\S]*SpaceSignals tester access required/);
+  assert.match(migration, /signals_group_leave[\\s\\S]*signals_is_tester/);
+  assert.match(migration, /signals_call_signals_receive[\\s\\S]*signals_is_tester/);
+  assert.match(migration, /signals_call_signals_send[\\s\\S]*signals_is_tester/);
+  assert.match(migration, /signals_call_signals_delete_received[\\s\\S]*signals_is_tester/);
 
   assert.match(api, /\.from\('rs_signals_testers'\)/);
   assert.match(api, /\.eq\('enabled', true\)/);
