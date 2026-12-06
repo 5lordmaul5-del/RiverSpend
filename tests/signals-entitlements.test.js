@@ -67,7 +67,7 @@ test('Signals account activation uses a one-tap email magic link', () => {
   assert.ok(ui.includes('shouldCreateUser: false'));
   assert.ok(ui.includes('emailRedirectTo: redirectUrl.toString()'));
   assert.ok(ui.includes('auth_return'));
-  assert.ok(!ui.includes('supabase.auth.verifyOtp'));
+  assert.ok(ui.includes("supabase.auth.verifyOtp({ phone, token, type: 'sms' })"));
   assert.ok(!ui.includes('emailOtp'));
   assert.ok(!ui.includes('otpSent'));
   assert.ok(ui.includes('Invia link di accesso'));
