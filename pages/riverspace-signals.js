@@ -91,6 +91,7 @@ export default function SpaceSignals() {
   const messagesEndRef = useRef(null);
   const mediaUrlsRef = useRef({});
   const messageLoadSequenceRef = useRef(0);
+  const pendingMessageIdRef = useRef(null);
   const [incomingCall, setIncomingCall] = useState(null);
   const [callInfo, setCallInfo] = useState(null);
   const [callStatus, setCallStatus] = useState('');
@@ -1443,21 +1444,32 @@ export default function SpaceSignals() {
         if (uploadError) throw uploadError;
         uploadedPath = attachmentPath;
       }
-      const messageId = createCallId();
-      const { error: insertError } = await supabase.from('rs_chat_messages').insert({
+      const messageId = pendingMessageIdRef.current || (pendingMessageIdRef.current = createCallId());
+      const messagePayload = {
         id: messageId,
         conversation_id: conversationId, sender_id: user.id, body: storedBody,
         message_type: messageType, attachment_path: uploadedPath,
         attachment_name: storedName, attachment_mime: storedMime,
         attachment_size: storedSize, metadata: file ? { ...messageMetadata, upload_status: 'sent' } : messageMetadata
-      });
-      if (insertError) throw insertError;
+      };
+      const { error: insertError } = await supabase.from('rs_chat_messages').insert(messagePayload);
+      if (insertError) {
+        // A timeout can hide a successful database commit. Confirm by the stable
+        // client message ID before retrying or deleting the uploaded object.
+        const { data: existingMessage, error: confirmError } = await supabase.from('rs_chat_messages')
+          .select('id,conversation_id,sender_id').eq('id', messageId).maybeSingle();
+        if (confirmError) throw new Error('Esito del salvataggio non verificabile: ' + confirmError.message);
+        if (!existingMessage || existingMessage.sender_id !== user.id || existingMessage.conversation_id !== conversationId) throw insertError;
+      }
+      pendingMessageIdRef.current = null;
       void dispatchSignalsPush('message', messageId);
       setBeamSignal({ id: messageId, senderId: user.id });
       setDraft(''); setAttachment(null);
       await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
     } catch (sendError) {
-      if (uploadedPath) {
+      // If the database outcome is ambiguous, keep the uploaded object: deleting
+      // it could break a message that was committed despite a lost response.
+      if (uploadedPath && !String(sendError?.message || '').startsWith('Esito del salvataggio non verificabile:')) {
         const { error: cleanupError } = await supabase.storage.from('signals-private-media').remove([uploadedPath]);
         if (cleanupError) console.warn('Signals orphan media cleanup:', cleanupError.message);
       }
