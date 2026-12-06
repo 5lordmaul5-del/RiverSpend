@@ -1,0 +1,49 @@
+name: RiverDB foundation checks
+
+on:
+  pull_request:
+    paths:
+      - "infra/riverdb/**"
+      - ".github/workflows/riverdb-foundation.yml"
+
+jobs:
+  riverdb-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: riverdb
+          POSTGRES_USER: riverdb
+          POSTGRES_PASSWORD: riverdb-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U riverdb -d riverdb"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply RiverDB foundation migration
+        env:
+          PGPASSWORD: riverdb-ci-only
+        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/001_foundation.sql
+      - name: Verify migration is idempotent
+        env:
+          PGPASSWORD: riverdb-ci-only
+        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/001_foundation.sql
+      - name: Assert schemas and registry
+        env:
+          PGPASSWORD: riverdb-ci-only
+        run: |
+          psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'riverdb') THEN RAISE EXCEPTION 'riverdb schema missing'; END IF;
+            IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'signals') THEN RAISE EXCEPTION 'signals schema missing'; END IF;
+            IF (SELECT count(*) FROM riverdb.service_registry) <> 4 THEN RAISE EXCEPTION 'unexpected service registry count'; END IF;
+            IF (SELECT count(*) FROM riverdb.schema_migrations WHERE version = '001') <> 1 THEN RAISE EXCEPTION 'migration ledger not idempotent'; END IF;
+          END \$\$;"
+      - name: Validate isolated Docker Compose configuration
+        env:
+          RIVERDB_PASSWORD: riverdb-compose-ci-only
+        run: docker compose -f infra/riverdb/docker-compose.yml config --quiet
