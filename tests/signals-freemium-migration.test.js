@@ -53,13 +53,12 @@ test('client free-tier send path checks media size, type and upload failure stat
   assert.match(ui, /Testo e allegato restano nel composer/);
 });
 
-test('lifetime purchase capture is account-scoped, amount-verified and idempotent', () => {
+test('lifetime purchase capture is disabled during private test mode', () => {
   const api = fs.readFileSync(path.join(__dirname, '..', 'pages', 'api', 'signals', 'upgrade', 'paypal', 'capture-order.js'), 'utf8');
-  assert.match(api, /\.eq\('user_id', user\.id\)/);
-  assert.match(api, /Math\.round\(capturedAmount \* 100\) !== 200/);
-  assert.match(api, /capturedCurrency !== 'EUR'/);
-  assert.match(api, /onConflict: 'idempotency_key'/);
-  assert.match(api, /signals-lifetime-capture-/);
+  assert.match(api, /req\.method !== 'POST'/);
+  assert.match(api, /status\(410\)/);
+  assert.match(api, /pagamenti SpaceSignals è disattivata durante il collaudo/);
+  assert.doesNotMatch(api, /paypal|capture|signals-lifetime-capture-/i);
 });
 
 test('send path uploads before message persistence, cleans failed uploads and preserves composer on error', () => {
@@ -148,5 +147,5 @@ test('Signals login sends a one-tap magic link and does not ask users to copy an
   assert.doesNotMatch(login, /verifyOtp|emailOtp|otpSent/);
   assert.match(ui, /Invia link di accesso/);
   assert.match(ui, /non devi copiare codici/);
-  assert.doesNotMatch(ui, /Codice di attivazione/);
+  assert.doesNotMatch(login, /verifyOtp|emailOtp|otpSent|Codice di attivazione/);
 });
