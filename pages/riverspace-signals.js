@@ -1131,7 +1131,13 @@ export default function SpaceSignals() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_chat_messages', filter: 'conversation_id=eq.' + active }, payload => {
         if (payload.eventType === 'INSERT' && payload.new?.id) setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
         loadMessages(active).catch(e => setError(e.message));
-      }).subscribe();
+      }).subscribe(status => {
+        if (status === 'SUBSCRIBED') {
+          loadMessages(active).catch(e => setError(e.message || 'Ripristino messaggi non riuscito.'));
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setError('Connessione in tempo reale interrotta. Signals riproverà e riallineerà i messaggi.');
+        }
+      });
     return () => { supabase.removeChannel(channel); supabase.removeChannel(consentChannel); };
   }, [active, loadMessages]);
 
