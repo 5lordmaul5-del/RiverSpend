@@ -38,24 +38,11 @@ export default async function handler(req, res) {
   }
 
   try {
-    const hasBearer = String(req.headers.authorization || '').startsWith('Bearer ');
-    if (hasBearer) {
-      const admin = createSignalsAdminClient();
-      const { user, error } = await getSignalsUser(admin, req);
-      if (error || !user) return res.status(401).json({ ok: false, allowed: false, error: 'Sessione non valida.' });
-      if (!isAllowedIdentity(user)) {
-        return res.status(403).json({ ok: true, allowed: false, error: 'Questo account non è autorizzato al collaudo SpaceSignals.' });
-      }
-      return res.status(200).json({ ok: true, allowed: true });
-    }
-
-    const email = normalizeEmail(req.body?.email);
-    const phone = normalizePhone(req.body?.phone);
-    const candidate = email ? { email } : phone ? { phone } : null;
-    if (!candidate) return res.status(400).json({ ok: false, allowed: false, error: 'Inserisci email o numero di telefono.' });
-
-    if (!isAllowedIdentity(candidate)) {
-      return res.status(403).json({ ok: true, allowed: false, error: 'Questo account non è nella lista degli invitati a SpaceSignals.' });
+    const admin = createSignalsAdminClient();
+    const { user, error } = await getSignalsUser(admin, req);
+    if (error || !user) return res.status(401).json({ ok: false, allowed: false, error: 'Sessione non valida.' });
+    if (!isAllowedIdentity(user)) {
+      return res.status(403).json({ ok: true, allowed: false, error: 'Questo account non è autorizzato al collaudo SpaceSignals.' });
     }
     return res.status(200).json({ ok: true, allowed: true });
   } catch (error) {
