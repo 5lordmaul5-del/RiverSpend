@@ -1229,13 +1229,6 @@ export default function SpaceSignals() {
       if (loginMethod === 'sms') {
         const cleanPhone = phone.trim().replace(/[\s()-]/g, '');
         if (!/^\+[1-9]\d{7,14}$/.test(cleanPhone)) throw new Error('Inserisci il numero in formato internazionale, ad esempio +393331234567.');
-        const accessResponse = await fetch('/api/signals/tester-access', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone: cleanPhone })
-        });
-        const accessResult = await accessResponse.json().catch(() => ({}));
-        if (!accessResponse.ok || !accessResult.allowed) throw new Error(accessResult.error || 'Account non autorizzato al collaudo.');
         const { error: authError } = await supabase.auth.signInWithOtp({
           phone: cleanPhone,
           options: { shouldCreateUser: false, channel: 'sms' }
@@ -1249,13 +1242,6 @@ export default function SpaceSignals() {
         if (!cleanEmail) throw new Error('Inserisci la tua email.');
         const redirectUrl = new URL('/riverspace-signals', window.location.origin);
         redirectUrl.searchParams.set('auth_return', '1');
-        const accessResponse = await fetch('/api/signals/tester-access', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: cleanEmail })
-        });
-        const accessResult = await accessResponse.json().catch(() => ({}));
-        if (!accessResponse.ok || !accessResult.allowed) throw new Error(accessResult.error || 'Account non autorizzato al collaudo.');
         const { error: authError } = await supabase.auth.signInWithOtp({
           email: cleanEmail,
           options: { shouldCreateUser: false, emailRedirectTo: redirectUrl.toString() }
