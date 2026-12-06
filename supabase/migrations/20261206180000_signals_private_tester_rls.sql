@@ -15,6 +15,8 @@ create table if not exists public.rs_signals_testers (
     check (email is null or email = lower(btrim(email))),
   constraint rs_signals_testers_phone_e164_check
     check (phone is null or phone ~ '^\+[1-9][0-9]{7,14}$')
+ );
+
 create unique index if not exists rs_signals_testers_email_uidx
   on public.rs_signals_testers (lower(btrim(email)))
   where email is not null;
