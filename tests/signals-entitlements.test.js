@@ -61,14 +61,17 @@ test('la chat base e le chiamate audio/video restano gratuite', () => {
 });
 
 
-test('Signals account activation accepts six- or eight-digit email OTP', () => {
+test('Signals account activation uses a one-tap email magic link', () => {
   const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
-  assert.match(ui, /supabase\.auth\.signInWithOtp\([\s\S]*shouldCreateUser: true/);
-  assert.match(ui, /supabase\.auth\.verifyOtp\([\s\S]*type: 'email'/);
-  assert.match(ui, /setOtpSent\(true\)/);
-  assert.match(ui, /pattern="\[0-9\]\{6\}\|\[0-9\]\{8\}" maxLength=\{8\}/);
-  assert.match(ui, /slice\(0,8\)/);
-  assert.match(ui, /\^\(\?:\\d\{6\}\|\\d\{8\}\)\$/);
+  assert.ok(ui.includes('supabase.auth.signInWithOtp('));
+  assert.ok(ui.includes('shouldCreateUser: true'));
+  assert.ok(ui.includes('emailRedirectTo: redirectUrl.toString()'));
+  assert.ok(ui.includes('auth_return'));
+  assert.ok(!ui.includes('supabase.auth.verifyOtp'));
+  assert.ok(!ui.includes('emailOtp'));
+  assert.ok(!ui.includes('otpSent'));
+  assert.ok(ui.includes('Invia link di accesso'));
+  assert.ok(ui.includes('non devi copiare codici'));
   const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', '_app.js'), 'utf8');
   const manifest = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'manifest-signals.json'), 'utf8');
   assert.match(app, /manifest-signals\.json\?v=20261205/);

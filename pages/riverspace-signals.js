@@ -12,8 +12,10 @@ export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState('');
-  const [emailOtp, setEmailOtp] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
+  const [loginMethod, setLoginMethod] = useState('email');
+  const [phone, setPhone] = useState('');
+  const [smsCode, setSmsCode] = useState('');
+  const [smsCodeSent, setSmsCodeSent] = useState(false);
   const [profiles, setProfiles] = useState([]);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [myAppearance, setMyAppearance] = useState({ avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
@@ -279,13 +281,13 @@ export default function SpaceSignals() {
     setUpgradeOpen(true);
   }
 
-  function requireLifetimeUnlock(feature) {
-    if (lifetimeUnlocked) return true;
-    openLifetimeUpgrade(feature);
-    return false;
+  // Collaudo privato: tutte le funzioni Signals sono temporaneamente abilitate.
+  function requireLifetimeUnlock() {
+    return true;
   }
 
   async function beginLifetimePurchase() {
+    return; // Pagamenti disattivati durante il collaudo privato.
     if (upgradeBusy) return;
     if (!paymentsAvailable) { setUpgradeMessage(paymentMessage || 'Pagamento non ancora attivato.'); return; }
     setUpgradeBusy(true); setUpgradeMessage('');
@@ -1007,37 +1009,13 @@ export default function SpaceSignals() {
       setPaymentsAvailable(false); setPaymentMessage('');
       return;
     }
-    let alive = true;
-    setEntitlementReady(false); setEntitlementLoading(true);
-    (async () => {
-      try {
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError) throw sessionError;
-        const token = sessionData?.session?.access_token;
-        if (!token) throw new Error('Sessione non disponibile per verificare la licenza.');
-        const response = await fetch('/api/signals/entitlement', {
-          headers: { Authorization: 'Bearer ' + token }
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result?.error || 'Verifica licenza Signals non riuscita.');
-        if (!alive) return;
-        setLifetimeUnlocked(result.unlocked === true);
-        setPaymentsAvailable(result.paymentsAvailable === true);
-        setPaymentMessage(result.paymentMessage || '');
-        setEntitlementReady(true);
-      } catch (e) {
-        if (alive) {
-          setLifetimeUnlocked(false);
-          setPaymentsAvailable(false);
-          setPaymentMessage(e?.message || 'Verifica licenza non disponibile.');
-          setEntitlementReady(true);
-          setUpgradeMessage(e?.message || 'Verifica licenza non disponibile.');
-        }
-      } finally {
-        if (alive) setEntitlementLoading(false);
-      }
-    })();
-    return () => { alive = false; };
+    // Modalità collaudo: ogni account autorizzato ha temporaneamente tutte le funzioni.
+    setLifetimeUnlocked(true);
+    setEntitlementReady(true);
+    setEntitlementLoading(false);
+    setPaymentsAvailable(false);
+    setPaymentMessage('Pagamenti disattivati durante il collaudo.');
+    return undefined;
   }, [user]);
 
   useEffect(() => {
@@ -1208,32 +1186,50 @@ export default function SpaceSignals() {
   async function sendLogin(e) {
     e.preventDefault();
     if (busy) return;
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail) { setError('Inserisci la tua email.'); return; }
     setBusy(true); setError(''); setNotice('');
     try {
-      if (!otpSent) {
+      if (loginMethod === 'sms') {
+        const cleanPhone = phone.trim().replace(/[\\s()-]/g, '');
+        if (!/^\\+[1-9]\\d{7,14}$/.test(cleanPhone)) throw new Error('Inserisci il numero in formato internazionale, ad esempio +393331234567.');
         const { error: authError } = await supabase.auth.signInWithOtp({
-          email: cleanEmail,
-          options: { shouldCreateUser: true }
+          phone: cleanPhone,
+          options: { shouldCreateUser: true, channel: 'sms' }
         });
         if (authError) throw authError;
-        setOtpSent(true);
-        setNotice('Codice di attivazione inviato via email. Inseriscilo qui sotto per entrare in Signals.');
+        setPhone(cleanPhone);
+        setSmsCodeSent(true);
+        setNotice('Ti abbiamo inviato un codice SMS. Inseriscilo qui sotto per entrare.');
       } else {
-        const token = emailOtp.replace(/\s/g, '');
-        if (!/^(?:\d{6}|\d{8})$/.test(token)) throw new Error('Inserisci il codice numerico di 6 oppure 8 cifre ricevuto via email.');
-        const { data, error: verifyError } = await supabase.auth.verifyOtp({
+        const cleanEmail = email.trim().toLowerCase();
+        if (!cleanEmail) throw new Error('Inserisci la tua email.');
+        const redirectUrl = new URL('/riverspace-signals', window.location.origin);
+        redirectUrl.searchParams.set('auth_return', '1');
+        const { error: authError } = await supabase.auth.signInWithOtp({
           email: cleanEmail,
-          token,
-          type: 'email'
+          options: { shouldCreateUser: true, emailRedirectTo: redirectUrl.toString() }
         });
-        if (verifyError) throw verifyError;
-        if (!data?.session || !data?.user) throw new Error('Il codice non ha attivato una sessione valida. Richiedi un nuovo codice.');
-        setNotice('Account attivato. Benvenuto in SpaceSignals.');
+        if (authError) throw authError;
+        setNotice('Ti abbiamo inviato un link di accesso. Apri l’email e tocca “Entra in SpaceSignals”: accederai automaticamente.');
       }
     } catch (authError) {
-      setError(String(authError?.message || 'Attivazione non riuscita.'));
+      setError(String(authError?.message || 'Invio del codice non riuscito.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifySmsLogin(e) {
+    e.preventDefault();
+    if (busy) return;
+    const token = smsCode.trim();
+    if (!/^\\d{4,8}$/.test(token)) { setError('Inserisci il codice ricevuto via SMS.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const { error: verifyError } = await supabase.auth.verifyOtp({ phone, token, type: 'sms' });
+      if (verifyError) throw verifyError;
+      setNotice('Accesso confermato. La sessione resta salvata su questo dispositivo.');
+    } catch (verifyError) {
+      setError(String(verifyError?.message || 'Codice SMS non valido o scaduto.'));
     } finally {
       setBusy(false);
     }
@@ -1729,15 +1725,27 @@ export default function SpaceSignals() {
       {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Ripristino della sessione…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 shadow-lg">
         <div className="mb-5 text-center text-5xl">💬</div>
         <h1 className="text-center text-2xl font-bold text-[#073b4c]">Entra in Signals</h1>
-        <p className="mt-2 text-center text-sm text-slate-600">Accedi con la tua email per inviare e ricevere messaggi privati.</p>
-        <form onSubmit={sendLogin} className="mt-6 space-y-3">
-          <label className="block text-sm font-semibold">La tua email</label>
-          <input type="email" required value={email} onChange={e => setEmail(e.target.value)} disabled={otpSent} placeholder="nome@email.com" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600 disabled:bg-slate-50" />
-          {otpSent && <><label className="block text-sm font-semibold">Codice di attivazione</label><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}|[0-9]{8}" maxLength={8} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\D/g,'').slice(0,8))} placeholder="12345678" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-center text-2xl tracking-[0.4em] outline-none focus:border-teal-600" /></>}
-          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Attendi…' : otpSent ? 'Attiva e accedi' : 'Invia codice di attivazione'}</button>
-          {otpSent && <button type="button" disabled={busy} onClick={() => { setOtpSent(false); setEmailOtp(''); setNotice('Puoi correggere l’indirizzo email e richiedere un nuovo codice.'); }} className="w-full py-2 text-sm text-teal-800 underline">Cambia email</button>}
-        </form>
-        <p className="mt-4 text-center text-xs text-slate-500">Il codice viene inviato all’indirizzo email. Dopo l’attivazione, la sessione resta salvata sul dispositivo.</p>
+        <p className="mt-2 text-center text-sm text-slate-600">Scegli come entrare. Dopo il primo accesso Signals ricorda la sessione su questo dispositivo.</p>
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => { setLoginMethod('email'); setSmsCodeSent(false); setError(''); }} className={loginMethod === 'email' ? 'rounded-xl bg-[#087e8b] px-3 py-2 text-sm font-bold text-white' : 'rounded-xl border px-3 py-2 text-sm font-semibold'}>✉️ Email</button>
+          <button type="button" onClick={() => { setLoginMethod('sms'); setError(''); }} className={loginMethod === 'sms' ? 'rounded-xl bg-[#087e8b] px-3 py-2 text-sm font-bold text-white' : 'rounded-xl border px-3 py-2 text-sm font-semibold'}>📱 SMS</button>
+        </div>
+        {!smsCodeSent ? <form onSubmit={sendLogin} className="mt-4 space-y-3">
+          {loginMethod === 'email' ? <>
+            <label className="block text-sm font-semibold">La tua email</label>
+            <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="nome@email.com" autoComplete="email" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600" />
+          </> : <>
+            <label className="block text-sm font-semibold">Numero di telefono</label>
+            <input type="tel" required value={phone} onChange={e => setPhone(e.target.value)} placeholder="+39 333 1234567" autoComplete="tel" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600" />
+          </>}
+          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Invio in corso…' : loginMethod === 'email' ? 'Invia link di accesso' : 'Invia codice SMS'}</button>
+        </form> : <form onSubmit={verifySmsLogin} className="mt-4 space-y-3">
+          <label className="block text-sm font-semibold">Codice ricevuto via SMS</label>
+          <input inputMode="numeric" autoComplete="one-time-code" value={smsCode} onChange={e => setSmsCode(e.target.value.replace(/\\D/g, '').slice(0, 8))} placeholder="Codice SMS" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600" />
+          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Verifica…' : 'Conferma e entra'}</button>
+          <button type="button" onClick={() => { setSmsCodeSent(false); setSmsCode(''); }} className="w-full py-2 text-sm text-slate-500">Cambia numero</button>
+        </form>}
+        <p className="mt-4 text-center text-xs text-slate-500">La sessione resta memorizzata e viene ripristinata quando riapri l’app. Non dovrai inserire nuovamente email o numero finché la sessione è valida o non esci volontariamente.</p>
       </section> : <section className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 overflow-hidden bg-white shadow-xl md:grid-cols-[320px_1fr] md:rounded-3xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden md:block' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
@@ -2018,7 +2026,7 @@ export default function SpaceSignals() {
           <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : 'Crea gruppo'}</button></footer>
         </section>
       </div>}
-      {upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
+      {false && upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
         <section className="w-full max-w-md rounded-3xl border border-amber-300 bg-white p-6 shadow-2xl">
           <div className="text-4xl">🌊</div>
           <h2 id="signals-upgrade-title" className="mt-2 text-2xl font-black text-[#073b4c]">Signals Premium · per sempre</h2>
