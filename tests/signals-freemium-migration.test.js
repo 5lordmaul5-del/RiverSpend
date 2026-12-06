@@ -53,13 +53,12 @@ test('client free-tier send path checks media size, type and upload failure stat
   assert.match(ui, /Testo e allegato restano nel composer/);
 });
 
-test('lifetime purchase capture is account-scoped, amount-verified and idempotent', () => {
+test('lifetime purchase capture is disabled during private test mode', () => {
   const api = fs.readFileSync(path.join(__dirname, '..', 'pages', 'api', 'signals', 'upgrade', 'paypal', 'capture-order.js'), 'utf8');
-  assert.match(api, /\.eq\('user_id', user\.id\)/);
-  assert.match(api, /Math\.round\(capturedAmount \* 100\) !== 200/);
-  assert.match(api, /capturedCurrency !== 'EUR'/);
-  assert.match(api, /onConflict: 'idempotency_key'/);
-  assert.match(api, /signals-lifetime-capture-/);
+  assert.match(api, /req\.method !== 'POST'/);
+  assert.match(api, /status\(410\)/);
+  assert.match(api, /pagamenti SpaceSignals è disattivata durante il collaudo/);
+  assert.doesNotMatch(api, /paypal|capture|signals-lifetime-capture-/i);
 });
 
 test('send path uploads before message persistence, cleans failed uploads and preserves composer on error', () => {
@@ -134,4 +133,19 @@ test('a confirmed message is never orphaned by a later chat refresh failure', ()
   assert.match(send, /if \(!messagePersisted && uploadedPath/);
   assert.match(send, /Messaggio inviato e salvato\. Aggiornamento della chat in corso/);
   assert.match(send, /if \(messagePersisted\) \{[\s\S]*Messaggio inviato e salvato/);
+});
+
+
+test('Signals login sends a one-tap magic link and does not ask users to copy an OTP', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const start = ui.indexOf('async function sendLogin(e)');
+  const end = ui.indexOf('async function verifySmsLogin(e)', start);
+  const login = ui.slice(start, end);
+  assert.match(login, /signInWithOtp/);
+  assert.match(login, /emailRedirectTo: redirectUrl\.toString\(\)/);
+  assert.match(login, /auth_return/);
+  assert.doesNotMatch(login, /verifyOtp|emailOtp|otpSent/);
+  assert.match(ui, /Invia link di accesso/);
+  assert.doesNotMatch(login, /Codice di attivazione|Inserisci il codice email/);
+  assert.doesNotMatch(login, /verifyOtp|emailOtp|otpSent|Codice di attivazione/);
 });

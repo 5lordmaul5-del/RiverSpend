@@ -14,8 +14,8 @@ test('la licenza Signals è un acquisto unico da due euro in euro', () => {
     code: 'SIGNALS_LIFETIME',
     priceCents: 200,
     currency: 'EUR',
-    priceLabel: '2 €',
-    title: 'RiverSpaceSignals · Sblocco a vita'
+    priceLabel: 'Non in vendita durante il collaudo',
+    title: 'RiverSpaceSignals · modalità collaudo'
   });
 });
 
@@ -38,13 +38,13 @@ test('il piano gratuito non può usare ENIGMA o richieste di denaro come testo o
   }), false);
 });
 
-test('le funzioni premium sono riconosciute e restano bloccate senza licenza', () => {
+test('le funzioni Plus sono abilitate nel collaudo per gli account ammessi', () => {
   for (const feature of [
     'group_chats','anonymous_chats','morse_tools','gifts','money_transfers','games','statuses','voice_messages','documents','stickers','location_sharing',
     'money_requests','enigma','river_ai','field_tools','area51'
   ]) {
     assert.equal(isSignalsPremiumFeature(feature), true);
-    assert.equal(canUseSignalsFeature(feature, false), false);
+    assert.equal(canUseSignalsFeature(feature, false), true);
     assert.equal(canUseSignalsFeature(feature, true), true);
   }
 });
@@ -61,14 +61,17 @@ test('la chat base e le chiamate audio/video restano gratuite', () => {
 });
 
 
-test('Signals account activation accepts six- or eight-digit email OTP', () => {
+test('Signals account activation uses a one-tap email magic link', () => {
   const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
-  assert.match(ui, /supabase\.auth\.signInWithOtp\([\s\S]*shouldCreateUser: true/);
-  assert.match(ui, /supabase\.auth\.verifyOtp\([\s\S]*type: 'email'/);
-  assert.match(ui, /setOtpSent\(true\)/);
-  assert.match(ui, /pattern="\[0-9\]\{6\}\|\[0-9\]\{8\}" maxLength=\{8\}/);
-  assert.match(ui, /slice\(0,8\)/);
-  assert.match(ui, /\^\(\?:\\d\{6\}\|\\d\{8\}\)\$/);
+  assert.ok(ui.includes('supabase.auth.signInWithOtp('));
+  assert.ok(ui.includes('shouldCreateUser: false'));
+  assert.ok(ui.includes('emailRedirectTo: redirectUrl.toString()'));
+  assert.ok(ui.includes('auth_return'));
+  assert.ok(ui.includes("supabase.auth.verifyOtp({ phone, token, type: 'sms' })"));
+  assert.ok(!ui.includes('emailOtp'));
+  assert.ok(!ui.includes('otpSent'));
+  assert.ok(ui.includes('Invia link di accesso'));
+  assert.doesNotMatch(ui, /Codice di attivazione|Inserisci il codice email/);
   const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', '_app.js'), 'utf8');
   const manifest = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'manifest-signals.json'), 'utf8');
   assert.match(app, /manifest-signals\.json\?v=20261205/);
