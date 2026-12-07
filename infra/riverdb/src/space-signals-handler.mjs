@@ -223,8 +223,13 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
       if (action === 'messages' && req.method === 'GET') {
         const conversationId = typeof req.query?.conversationId === 'string' ? req.query.conversationId : '';
         const before = typeof req.query?.before === 'string' ? req.query.before : null;
+        const since = typeof req.query?.since === 'string' ? req.query.since : null;
         const limit = parseLimit(req.query?.limit);
         if (!conversationId || !limit) return reply(res, 400, { error: 'Conversazione o limite non valido.' });
+        if (since !== null) {
+          const synced = await store.syncMessages(principal, conversationId, { since, limit: Math.min(limit, 500) });
+          return reply(res, 200, synced);
+        }
         const messages = await store.listMessages(principal, conversationId, { limit, before });
         return reply(res, 200, { messages });
       }
