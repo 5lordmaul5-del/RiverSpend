@@ -118,3 +118,37 @@ test('message pagination cursor is constrained to the requested conversation', a
   assert.match(query.sql, /cursor_msg\.id = \$3/);
   assert.deepEqual(query.values, [CONVERSATION, USER, MESSAGE, 50]);
 });
+
+
+test('conversation list exposes only mapped Supabase participant subjects for direct chats', async () => {
+  const pool = mockPool(async (sql) => sql.includes('FROM signals.conversations c')
+    ? { rows: [{ id: CONVERSATION, participant_one: USER, participant_two: '55555555-5555-4555-8555-555555555555' }] }
+    : { rows: [] });
+  const store = createRiverDbSignalsStore({ pool });
+  const result = await store.listConversations(principal);
+  assert.equal(result[0].participant_one, USER);
+  assert.match(pool.calls[0].sql, /low_identity\.subject AS participant_one/);
+  assert.match(pool.calls[0].sql, /high_identity\.subject AS participant_two/);
+  assert.match(pool.calls[0].sql, /other_user_id/);
+});
+
+test('conversation members and messages expose external subjects without replacing internal authorization ids', async () => {
+  const pool = mockPool(async (sql) => {
+    if (sql.includes('FROM signals.conversation_members cm')) {
+      return { rows: [{ user_id: USER, external_subject: USER, member_role: 'owner' }] };
+    }
+    if (sql.includes('FROM signals.messages msg')) {
+      return { rows: [{ id: MESSAGE, sender_id: USER, sender_external_subject: USER, body: 'hello' }] };
+    }
+    return { rows: [] };
+  });
+  const store = createRiverDbSignalsStore({ pool });
+  const members = await store.listConversationMembers(principal, CONVERSATION);
+  const messages = await store.listMessages(principal, CONVERSATION);
+  assert.equal(members[0].user_id, USER);
+  assert.equal(members[0].external_subject, USER);
+  assert.equal(messages[0].sender_id, USER);
+  assert.equal(messages[0].sender_external_subject, USER);
+  assert.match(pool.calls[0].sql, /external_identity\.subject AS external_subject/);
+  assert.match(pool.calls[1].sql, /sender_identity\.subject AS sender_external_subject/);
+});
