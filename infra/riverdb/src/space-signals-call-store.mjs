@@ -49,6 +49,31 @@ export function createRiverDbSignalsCallStore({ pool }) {
       return result.rows[0];
     },
 
+    async getCallInviteForSender(principal, signalId) {
+      requirePrincipal(principal);
+      requireUuid(signalId, 'invalid_signal_id');
+      const result = await pool.query(
+        `SELECT s.id, s.call_id, s.payload->>'kind' AS call_kind,
+                recipient.subject AS recipient_subject
+           FROM signals.call_signals s
+           JOIN identity.external_identities sender
+             ON sender.user_id = s.sender_id AND sender.provider = 'supabase'
+           JOIN identity.external_identities recipient
+             ON recipient.user_id = s.recipient_id AND recipient.provider = 'supabase'
+          WHERE s.id = $1 AND s.event_type = 'invite'
+            AND s.expires_at > now() AND sender.subject = $2
+            AND EXISTS (SELECT 1 FROM signals.conversation_members m
+                         WHERE m.conversation_id = s.conversation_id
+                           AND m.user_id = s.sender_id AND m.left_at IS NULL)
+            AND EXISTS (SELECT 1 FROM signals.conversation_members m
+                         WHERE m.conversation_id = s.conversation_id
+                           AND m.user_id = s.recipient_id AND m.left_at IS NULL)
+          LIMIT 1`,
+        [signalId, principal.subject]
+      );
+      return result.rows[0] || null;
+    },
+
     async listCallSignals(principal, { limit = 50 } = {}) {
       requirePrincipal(principal);
       if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw Object.assign(new TypeError('invalid_limit'), { code: 'invalid_limit' });
