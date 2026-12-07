@@ -13,7 +13,6 @@ services:
       - "127.0.0.1:${RIVERDB_PORT:-55432}:5432"
     volumes:
       - riverdb_data:/var/lib/postgresql/data
-      - ./migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${RIVERDB_USER:-riverdb} -d ${RIVERDB_DATABASE:-riverdb}"]
       interval: 5s
