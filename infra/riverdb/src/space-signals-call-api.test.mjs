@@ -46,7 +46,7 @@ test('call signaling endpoint lists pending envelopes for authenticated recipien
   await handler({ method: 'GET', query: { action: 'call-signals', limit: '25' } }, res);
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.signals[0].id, signalId);
-  assert.deepEqual(calls[0], ['list', { authenticated: true, userId: user }, { limit: 25 }]);
+  assert.deepEqual(calls[0], ['list', { authenticated: true, userId: user, subject: 'verified-supabase-subject' }, { limit: 25 }]);
 });
 
 test('call signaling endpoint acknowledges only through the authenticated store principal', async () => {
@@ -54,7 +54,7 @@ test('call signaling endpoint acknowledges only through the authenticated store 
   const res = response();
   await handler({ method: 'DELETE', query: { action: 'call-signals' }, body: { signalId } }, res);
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(calls[0], ['delete', { authenticated: true, userId: user }, signalId]);
+  assert.deepEqual(calls[0], ['delete', { authenticated: true, userId: user, subject: 'verified-supabase-subject' }, signalId]);
 });
 
 test('call signaling endpoint rejects an invalid polling limit', async () => {
