@@ -1,0 +1,127 @@
+name: RiverDB foundation checks
+
+on:
+  pull_request:
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - "infra/riverdb/**"
+      - "lib/riverdb/**"
+      - "pages/api/riverdb/**"
+      - "pages/riverspace-signals.js"
+      - ".github/workflows/riverdb-foundation.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  riverdb-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: riverdb
+          POSTGRES_USER: riverdb
+          POSTGRES_PASSWORD: riverdb-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U riverdb -d riverdb"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Node.js dependencies for adapter and API tests
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Test browser-to-server Signals API client contract
+        run: node --test infra/riverdb/src/signals-client.test.mjs
+      - name: Test RiverDB-to-SpaceSignals browser view model adapter
+        run: node --test infra/riverdb/src/signals-view-model.test.mjs
+      - name: Apply all RiverDB migrations with checksum tracking
+        env:
+          RIVERDB_DATABASE_URL: postgresql://riverdb:riverdb-ci-only@localhost:5432/riverdb
+        run: npm run riverdb:migrate
+      - name: Verify checksum-aware migration rerun is idempotent
+        env:
+          RIVERDB_DATABASE_URL: postgresql://riverdb:riverdb-ci-only@localhost:5432/riverdb
+        run: npm run riverdb:migrate
+      - name: Assert schemas, registry and least privilege
+        env:
+          PGPASSWORD: riverdb-ci-only
+        run: |
+          psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'riverdb') THEN RAISE EXCEPTION 'riverdb schema missing'; END IF;
+            IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'signals') THEN RAISE EXCEPTION 'signals schema missing'; END IF;
+            IF (SELECT count(*) FROM riverdb.service_registry) <> 4 THEN RAISE EXCEPTION 'unexpected service registry count'; END IF;
+            IF (SELECT count(*) FROM riverdb.schema_migrations WHERE version IN ('001','002','003','004','005','006','007')) <> 7 THEN RAISE EXCEPTION 'migration ledger mismatch'; END IF;
+            IF (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'riverdb_app') IS DISTINCT FROM false THEN RAISE EXCEPTION 'app role must not login directly'; END IF;
+            IF has_schema_privilege('public', 'public', 'CREATE') THEN RAISE EXCEPTION 'PUBLIC must not create objects in public schema'; END IF;
+            IF has_table_privilege('riverdb_app', 'riverdb.service_registry', 'SELECT') THEN RAISE EXCEPTION 'app role must not receive blanket table access'; END IF;
+            IF NOT has_table_privilege('riverdb_app', 'signals.messages', 'INSERT') THEN RAISE EXCEPTION 'app role message insert grant missing'; END IF;
+            IF NOT has_table_privilege('riverdb_app', 'signals.conversations', 'INSERT') THEN RAISE EXCEPTION 'app role conversation insert grant missing'; END IF;
+            IF NOT has_table_privilege('riverdb_app', 'signals.conversation_members', 'UPDATE') THEN RAISE EXCEPTION 'app role membership update grant missing'; END IF;
+            IF NOT has_table_privilege('riverdb_app', 'signals.messages', 'UPDATE') THEN RAISE EXCEPTION 'app role message update grant missing'; END IF;
+            IF has_table_privilege('riverdb_app', 'signals.messages', 'DELETE') THEN RAISE EXCEPTION 'app role must not delete messages'; END IF;
+            IF to_regclass('signals.messages') IS NULL OR to_regclass('signals.conversation_members') IS NULL THEN RAISE EXCEPTION 'SpaceSignals core tables missing'; END IF;
+          END \$\$;"
+      - name: Exercise isolated SpaceSignals relational flow
+        env:
+          PGPASSWORD: riverdb-ci-only
+        run: |
+          psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -c "BEGIN; DO \$\$ DECLARE
+            v_owner uuid := gen_random_uuid(); v_peer uuid := gen_random_uuid(); v_conversation uuid; v_message uuid;
+          BEGIN
+            INSERT INTO identity.users(id) VALUES (v_owner), (v_peer);
+            INSERT INTO identity.external_identities(user_id, provider, subject) VALUES (v_owner, 'test', 'owner-001'), (v_peer, 'test', 'peer-001');
+            INSERT INTO signals.conversations(conversation_type, created_by) VALUES ('direct', v_owner) RETURNING id INTO v_conversation;
+            INSERT INTO signals.conversation_members(conversation_id, user_id, member_role) VALUES (v_conversation, v_owner, 'owner'), (v_conversation, v_peer, 'member');
+            INSERT INTO signals.messages(conversation_id, sender_id, body) VALUES (v_conversation, v_owner, 'RiverDB CI smoke test') RETURNING id INTO v_message;
+            INSERT INTO signals.message_reads(message_id, user_id) VALUES (v_message, v_peer);
+            IF NOT EXISTS (SELECT 1 FROM signals.messages WHERE id = v_message AND conversation_id = v_conversation) THEN RAISE EXCEPTION 'message relation failed'; END IF;
+            IF NOT EXISTS (SELECT 1 FROM signals.message_reads WHERE message_id = v_message AND user_id = v_peer) THEN RAISE EXCEPTION 'read receipt relation failed'; END IF;
+            BEGIN
+              INSERT INTO signals.messages(conversation_id, sender_id, body) VALUES (v_conversation, gen_random_uuid(), 'must be rejected');
+              RAISE EXCEPTION 'inactive sender was unexpectedly accepted';
+            EXCEPTION WHEN insufficient_privilege THEN NULL;
+            END;
+            BEGIN
+              INSERT INTO signals.message_reads(message_id, user_id) VALUES (v_message, gen_random_uuid());
+              RAISE EXCEPTION 'non-member read receipt was unexpectedly accepted';
+            EXCEPTION WHEN insufficient_privilege THEN NULL;
+            END;
+            BEGIN
+              INSERT INTO signals.message_reads(message_id, user_id) VALUES (v_message, v_owner);
+              RAISE EXCEPTION 'sender read receipt was unexpectedly accepted';
+            EXCEPTION WHEN check_violation THEN NULL;
+            END;
+          END \$\$; ROLLBACK;"
+      - name: Test RiverDB migration runner, adapter and API contracts
+        run: node --test infra/riverdb/src/migrate.test.mjs infra/riverdb/src/space-signals-store.test.mjs infra/riverdb/src/space-signals-conversations.test.mjs infra/riverdb/src/space-signals-message-lifecycle.test.mjs infra/riverdb/src/space-signals-api.test.mjs
+      - name: Run two-account SpaceSignals HTTP-to-PostgreSQL round trip
+        env:
+          RIVERDB_DATABASE_URL: postgresql://riverdb:riverdb-ci-only@localhost:5432/riverdb
+        run: node --test infra/riverdb/src/space-signals-e2e.test.mjs
+      - name: Validate isolated Docker Compose configuration
+        env:
+          RIVERDB_PASSWORD: riverdb-compose-ci-only
+        run: docker compose -f infra/riverdb/docker-compose.yml config --quiet
+
+      - name: Preserve generated npm lockfile for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: riverdb-npm-lockfile
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Commit the npm lockfile generated by this successful install
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "chore: sync npm lockfile for RiverDB driver"
+          file_pattern: package-lock.json

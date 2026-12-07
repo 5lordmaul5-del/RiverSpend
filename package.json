@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev --webpack",
     "build": "next build",
-    "test:scrollchat": "node --test tests/scrollchat-feed.test.js"
+    "test:scrollchat": "node --test tests/scrollchat-feed.test.js",
+    "riverdb:migrate": "node infra/riverdb/src/migrate.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
@@ -16,7 +17,8 @@
     "@bg0/browser": "^0.1.1",
     "stripe": "^18.5.0",
     "web-push": "^3.6.7",
-    "mediasoup-client": "3.26.0"
+    "mediasoup-client": "3.26.0",
+    "pg": "^8.16.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.13",

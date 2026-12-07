@@ -7,9 +7,17 @@ import SignalsArea51 from '../components/SignalsArea51';
 import SignalsGroupMeeting from '../components/SignalsGroupMeeting';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
+import { createRiverDbSignalsClient } from '../lib/riverdb/signals-client.mjs';
+import { mapRiverDbConversation, mapRiverDbMessage, mapRiverDbMember, mapRiverDbUnreadCounts } from '../lib/riverdb/signals-view-model.mjs';
 
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
+  const riverDbSignalsEnabled = process.env.NEXT_PUBLIC_RIVERDB_SIGNALS_ENABLED === 'true';
+  const riverDbSignals = useMemo(() => createRiverDbSignalsClient({ getAccessToken: async () => {
+    const { data, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    return data?.session?.access_token || null;
+  } }), []);
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState('');
   const [emailOtp, setEmailOtp] = useState('');
@@ -34,6 +42,7 @@ export default function SpaceSignals() {
   const [beamSignal, setBeamSignal] = useState(null);
   const [active, setActive] = useState('');
   const [draft, setDraft] = useState('');
+  const [editingMessage, setEditingMessage] = useState(null);
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -115,6 +124,10 @@ export default function SpaceSignals() {
   const otherId = activeConversation && activeConversation.conversation_type !== 'group'
     ? (activeConversation.participant_one === user?.id ? activeConversation.participant_two : activeConversation.participant_one)
     : '';
+  const conversationsRef = useRef(conversations);
+  conversationsRef.current = conversations;
+  const otherIdRef = useRef(otherId);
+  otherIdRef.current = otherId;
   const otherProfile = profiles.find(p => p.id === otherId);
   const enigmaActive = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id, otherId);
   const myEnigmaConsent = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id);
@@ -440,6 +453,10 @@ export default function SpaceSignals() {
   }
 
   async function startCall(kind) {
+    if (riverDbSignalsEnabled) {
+      setError('Le chiamate audio/video saranno collegate al runtime RiverDB in un passaggio dedicato.');
+      return;
+    }
     if (!user || !activeConversation || activeConversation.conversation_type === 'group' || !otherId) {
       setError('Le chiamate sono disponibili nelle conversazioni private uno-a-uno.');
       return;
@@ -776,6 +793,11 @@ export default function SpaceSignals() {
 
 
   const loadConversations = useCallback(async (uid) => {
+    if (riverDbSignalsEnabled) {
+      const result = await riverDbSignals.listConversations({ limit: 100 });
+      setConversations((result.conversations || []).map(mapRiverDbConversation));
+      return;
+    }
     const ids = [];
     let offset = 0;
     for (;;) {
@@ -808,7 +830,7 @@ export default function SpaceSignals() {
       return byMessage || Date.parse(b.created_at) - Date.parse(a.created_at);
     });
     setConversations(rows);
-  }, []);
+  }, [riverDbSignalsEnabled, riverDbSignals]);
 
   useEffect(() => {
     const total = Object.values(unreadCounts).reduce((sum, count) => sum + (Number(count) || 0), 0);
@@ -826,10 +848,17 @@ export default function SpaceSignals() {
 
   const refreshUnreadCounts = useCallback(async (uid) => {
     if (!uid) { setUnreadCounts({}); return; }
+    if (riverDbSignalsEnabled) {
+      try {
+        const result = await riverDbSignals.getUnreadCounts();
+        setUnreadCounts(mapRiverDbUnreadCounts(result.unread || []));
+      } catch (error) { console.warn('RiverDB unread count refresh:', error?.message || error); }
+      return;
+    }
     const { data, error: e } = await supabase.from('rs_chat_messages')
       .select('id,conversation_id').neq('sender_id', uid).is('read_at', null);
     if (e) { console.warn('Unread count refresh:', e.message); return; }
-    const groupIds = new Set(conversations.filter(c => c.conversation_type === 'group').map(c => c.id));
+    const groupIds = new Set(conversationsRef.current.filter(c => c.conversation_type === 'group').map(c => c.id));
     const groupUnreadIds = (data || []).filter(row => groupIds.has(row.conversation_id)).map(row => row.id);
     let readGroupIds = new Set();
     if (groupUnreadIds.length) {
@@ -844,13 +873,31 @@ export default function SpaceSignals() {
       counts[row.conversation_id] = (counts[row.conversation_id] || 0) + 1;
     }
     setUnreadCounts(counts);
-  }, [conversations]);
+  }, [riverDbSignalsEnabled, riverDbSignals]);
 
   const loadMessages = useCallback(async (conversationId) => {
     const requestId = ++messageLoadSequenceRef.current;
     if (!conversationId) { setMessages([]); setMediaUrls({}); return; }
+    if (riverDbSignalsEnabled) {
+      if (user?.id) {
+        await riverDbSignals.markConversationRead(conversationId);
+        refreshUnreadCounts(user.id).catch(() => {});
+      }
+      let page = [], before = null;
+      for (let pageIndex = 0; pageIndex < 3; pageIndex += 1) {
+        const result = await riverDbSignals.listMessages(conversationId, { limit: 100, ...(before ? { before } : {}) });
+        const rows = result.messages || [];
+        page.push(...rows);
+        if (rows.length < 100) break;
+        before = rows[rows.length - 1]?.id;
+        if (!before) break;
+      }
+      const mapped = page.map(mapRiverDbMessage).reverse();
+      if (requestId === messageLoadSequenceRef.current) { setMessages(mapped); setMediaUrls({}); }
+      return;
+    }
     const { data, error: e } = await supabase.from('rs_chat_messages')
-      .select('id,conversation_id,sender_id,body,created_at,read_at,message_type,attachment_path,attachment_name,attachment_mime,attachment_size,metadata')
+      .select('id,conversation_id,sender_id,body,created_at,read_at,edited_at,deleted_at,message_type,attachment_path,attachment_name,attachment_mime,attachment_size,metadata')
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
@@ -870,11 +917,11 @@ export default function SpaceSignals() {
     const decoded = await Promise.all([...(data || [])].reverse().map(async message => {
       const row = { ...message, displayBody: message.body };
       if (isEnigmaCiphertext(message.body)) {
-        if (conversations.find(c => c.id === conversationId)?.conversation_type === 'group') {
+        if (conversationsRef.current.find(c => c.id === conversationId)?.conversation_type === 'group') {
           row.displayBody = '🔒 Messaggio cifrato di gruppo non supportato da questa versione: contenuto non decifrato.';
         } else {
           try {
-            const peerId = message.sender_id === user?.id ? otherId : message.sender_id;
+            const peerId = message.sender_id === user?.id ? otherIdRef.current : message.sender_id;
             const peerDeviceId = message.sender_id === user?.id ? message.metadata?.enigma_recipient_device_id : message.metadata?.enigma_sender_device_id;
             row.displayBody = await decryptEnigmaText(supabase, user.id, conversationId, peerId, peerDeviceId, message.body);
           } catch { row.displayBody = '🔒 Messaggio ENIGMA: impossibile decifrare su questo dispositivo.'; }
@@ -883,12 +930,12 @@ export default function SpaceSignals() {
       if (message.attachment_path) {
         const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
         if (!signedError && signed?.signedUrl) {
-          if (message.metadata?.enigma && message.metadata?.enigma_file && conversations.find(c => c.id === conversationId)?.conversation_type !== 'group') {
+          if (message.metadata?.enigma && message.metadata?.enigma_file && conversationsRef.current.find(c => c.id === conversationId)?.conversation_type !== 'group') {
             try {
               const response = await fetch(signed.signedUrl);
               if (!response.ok) throw new Error('Download cifrato non riuscito');
               const encryptedBlob = await response.blob();
-              const peerId = message.sender_id === user?.id ? otherId : message.sender_id;
+              const peerId = message.sender_id === user?.id ? otherIdRef.current : message.sender_id;
               const peerDeviceId = message.sender_id === user?.id ? message.metadata.enigma_recipient_device_id : message.metadata.enigma_sender_device_id;
               const result = await decryptEnigmaFile(supabase, user.id, conversationId, peerId, peerDeviceId, encryptedBlob, message.metadata.enigma_file);
               media[message.id] = URL.createObjectURL(result.blob);
@@ -909,7 +956,7 @@ export default function SpaceSignals() {
     });
     mediaUrlsRef.current = media;
     setMessages(decoded); setMediaUrls(media);
-  }, [user, otherId, conversations, refreshUnreadCounts]);
+  }, [user, refreshUnreadCounts, riverDbSignalsEnabled, riverDbSignals]);
 
   useEffect(() => {
     function beforeInstall(event) {
@@ -1120,6 +1167,18 @@ export default function SpaceSignals() {
 
   useEffect(() => {
     setBeamSignal(null);
+    if (riverDbSignalsEnabled) {
+      setEnigmaConsents([]);
+      if (!user) { setMessages([]); return; }
+      const syncRiverDb = () => {
+        loadConversations(user.id).catch(e => setError(e.message || 'Aggiornamento conversazioni RiverDB non riuscito.'));
+        refreshUnreadCounts(user.id).catch(() => {});
+        if (active) loadMessages(active).catch(e => setError(e.message || 'Aggiornamento messaggi RiverDB non riuscito.'));
+      };
+      syncRiverDb();
+      const timer = window.setInterval(syncRiverDb, 5000);
+      return () => window.clearInterval(timer);
+    }
     if (!active) { setMessages([]); setEnigmaConsents([]); return; }
     supabase.from('rs_chat_enigma_consents').select('conversation_id,user_id,accepted_at,revoked_at').eq('conversation_id', active)
       .then(({ data, error: consentError }) => { if (consentError) setError(consentError.message); else setEnigmaConsents(data || []); });
@@ -1141,7 +1200,7 @@ export default function SpaceSignals() {
         }
       });
     return () => { supabase.removeChannel(channel); supabase.removeChannel(consentChannel); };
-  }, [active, loadMessages]);
+  }, [active, loadMessages, user, riverDbSignalsEnabled, loadConversations, refreshUnreadCounts]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -1244,9 +1303,14 @@ export default function SpaceSignals() {
     setBusy(true); setError(''); setNotice('');
     let conversationId = null;
     try {
-      const { data, error: createError } = await supabase.rpc('signals_create_direct', { p_peer_id: person.id });
-      if (createError) throw createError;
-      conversationId = data;
+      if (riverDbSignalsEnabled) {
+        const result = await riverDbSignals.createDirectConversation(person.id);
+        conversationId = result.conversation?.id;
+      } else {
+        const { data, error: createError } = await supabase.rpc('signals_create_direct', { p_peer_id: person.id });
+        if (createError) throw createError;
+        conversationId = data;
+      }
       if (!conversationId) throw new Error('Il server non ha restituito l’identificativo della chat.');
       // Switch to the confirmed conversation even if refreshing the sidebar later fails.
       setActive(conversationId);
@@ -1258,6 +1322,22 @@ export default function SpaceSignals() {
 
   async function loadGroupMembers(conversationId) {
     if (!conversationId) return;
+    if (riverDbSignalsEnabled) {
+      const result = await riverDbSignals.listMembers(conversationId);
+      const memberships = (result.members || []).map(mapRiverDbMember).filter(m => !m.left_at);
+      const ids = memberships.map(m => m.user_id);
+      const profileRows = [];
+      for (let i = 0; i < ids.length; i += 500) {
+        const batch = ids.slice(i, i + 500);
+        if (!batch.length) continue;
+        const { data, error: profileError } = await supabase.from('profiles').select('id,display_name').in('id', batch);
+        if (profileError) throw profileError;
+        profileRows.push(...(data || []));
+      }
+      const names = new Map(profileRows.map(p => [p.id, p.display_name]));
+      setGroupManageMembers(memberships.map(m => ({ ...m, display_name: names.get(m.user_id) || 'Membro RiverSpend' })));
+      return;
+    }
     let memberships = [], offset = 0;
     for (;;) {
       const { data, error: memberError } = await supabase.from('rs_chat_conversation_members')
@@ -1294,8 +1374,11 @@ export default function SpaceSignals() {
     if (!active || !groupSelectedIds.length || groupManageBusy) return;
     setGroupManageBusy(true); setError('');
     try {
-      const { error: rpcError } = await supabase.rpc('signals_group_add_members', { p_conversation_id: active, p_member_ids: groupSelectedIds });
-      if (rpcError) throw rpcError;
+      if (riverDbSignalsEnabled) await riverDbSignals.addMembers(active, groupSelectedIds);
+      else {
+        const { error: rpcError } = await supabase.rpc('signals_group_add_members', { p_conversation_id: active, p_member_ids: groupSelectedIds });
+        if (rpcError) throw rpcError;
+      }
       setNotice('Membri aggiunti al gruppo.'); setGroupSelectedIds([]); setGroupMemberSearch('');
       await Promise.all([loadGroupMembers(active),loadConversations(user.id)]);
     } catch (e) { setError('Aggiunta membri non riuscita: ' + (e.message || 'errore')); }
@@ -1306,8 +1389,11 @@ export default function SpaceSignals() {
     if (!active || !member?.user_id || member.member_role === 'owner' || !window.confirm('Rimuovere ' + member.display_name + ' dal gruppo?')) return;
     setGroupManageBusy(true); setError('');
     try {
-      const { error: rpcError } = await supabase.rpc('signals_group_remove_member', { p_conversation_id: active, p_member_id: member.user_id });
-      if (rpcError) throw rpcError;
+      if (riverDbSignalsEnabled) await riverDbSignals.removeMember(active, member.user_id);
+      else {
+        const { error: rpcError } = await supabase.rpc('signals_group_remove_member', { p_conversation_id: active, p_member_id: member.user_id });
+        if (rpcError) throw rpcError;
+      }
       await Promise.all([loadGroupMembers(active),loadConversations(user.id)]);
       setNotice('Membro rimosso dal gruppo.');
     } catch (e) { setError('Rimozione membro non riuscita: ' + (e.message || 'errore')); }
@@ -1318,8 +1404,11 @@ export default function SpaceSignals() {
     if (!active || !member?.user_id || !['admin','member'].includes(role) || !window.confirm('Modificare il ruolo di ' + member.display_name + '?')) return;
     setGroupManageBusy(true); setError('');
     try {
-      const { error: rpcError } = await supabase.rpc('signals_group_set_role', { p_conversation_id: active, p_member_id: member.user_id, p_role: role });
-      if (rpcError) throw rpcError;
+      if (riverDbSignalsEnabled) await riverDbSignals.changeMemberRole(active, member.user_id, role);
+      else {
+        const { error: rpcError } = await supabase.rpc('signals_group_set_role', { p_conversation_id: active, p_member_id: member.user_id, p_role: role });
+        if (rpcError) throw rpcError;
+      }
       await loadGroupMembers(active); setNotice('Ruolo aggiornato.');
     } catch (e) { setError('Modifica ruolo non riuscita: ' + (e.message || 'errore')); }
     finally { setGroupManageBusy(false); }
@@ -1329,8 +1418,11 @@ export default function SpaceSignals() {
     if (!active || !window.confirm('Vuoi uscire da questo gruppo?')) return;
     setGroupManageBusy(true); setError('');
     try {
-      const { error: rpcError } = await supabase.rpc('signals_group_leave', { p_conversation_id: active });
-      if (rpcError) throw rpcError;
+      if (riverDbSignalsEnabled) await riverDbSignals.leaveConversation(active);
+      else {
+        const { error: rpcError } = await supabase.rpc('signals_group_leave', { p_conversation_id: active });
+        if (rpcError) throw rpcError;
+      }
       await loadConversations(user.id); setActive(''); setGroupManageOpen(false); setNotice('Hai lasciato il gruppo.');
     } catch (e) { setError('Uscita dal gruppo non riuscita: ' + (e.message || 'errore')); }
     finally { setGroupManageBusy(false); }
@@ -1341,10 +1433,18 @@ export default function SpaceSignals() {
     if (!user || !groupNameDraft.trim() || !groupSelectedIds.length || busy) return;
     setBusy(true); setError('');
     try {
-      const { data, error: groupError } = await supabase.rpc('signals_create_group', { p_name: groupNameDraft.trim(), p_member_ids: groupSelectedIds });
-      if (groupError) throw groupError;
+      let groupId;
+      if (riverDbSignalsEnabled) {
+        const result = await riverDbSignals.createGroupConversation({ name: groupNameDraft.trim(), memberIds: groupSelectedIds });
+        groupId = result.conversation?.id;
+      } else {
+        const { data, error: groupError } = await supabase.rpc('signals_create_group', { p_name: groupNameDraft.trim(), p_member_ids: groupSelectedIds });
+        if (groupError) throw groupError;
+        groupId = data;
+      }
+      if (!groupId) throw new Error('Il server non ha restituito l’identificativo del gruppo.');
       await loadConversations(user.id);
-      setActive(data);
+      setActive(groupId);
       setNotice('Gruppo creato con ' + (groupSelectedIds.length + 1) + ' membri.');
       setGroupDialogOpen(false); setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]);
     } catch (e) { setError('Creazione gruppo non riuscita: ' + (e.message || 'errore')); }
@@ -1352,6 +1452,7 @@ export default function SpaceSignals() {
   }
 
   async function enableEnigma() {
+    if (riverDbSignalsEnabled) { setNotice('ENIGMA sarà riattivato quando la cifratura end-to-end sarà collegata anche al runtime RiverDB.'); return; }
     if (!requireLifetimeUnlock('Cifratura ENIGMA')) return;
     if (!user || !active || enigmaBusy) return;
     if (activeConversation?.conversation_type === 'group') { setNotice('ENIGMA multi-dispositivo per gruppi non è ancora implementato. I messaggi di questo gruppo non vengono cifrati ENIGMA.'); return; }
@@ -1372,6 +1473,7 @@ export default function SpaceSignals() {
   }
 
   async function disableEnigma() {
+    if (riverDbSignalsEnabled) { setNotice('ENIGMA non è attivo nella modalità RiverDB.'); return; }
     if (!user || !active || enigmaBusy) return;
     if (activeConversation?.conversation_type === 'group') { setNotice('ENIGMA non è attivo nelle chat di gruppo.'); return; }
     setEnigmaBusy(true); setError('');
@@ -1412,12 +1514,51 @@ export default function SpaceSignals() {
     e.preventDefault();
     const body = draft.trim(), file = attachment, conversationId = active, conversation = activeConversation;
     if ((!body && !file) || !conversationId || !user || busy) return;
+    if (editingMessage) {
+      if (!body || file) { setError('La modifica riguarda solo il testo del messaggio.'); return; }
+      setBusy(true); setError('');
+      try {
+        if (riverDbSignalsEnabled) await riverDbSignals.editMessage(editingMessage.id, body);
+        else {
+          const { error: editError } = await supabase.rpc('signals_edit_own_message', { p_message_id: editingMessage.id, p_body: body });
+          if (editError) throw editError;
+        }
+        setDraft(''); setEditingMessage(null);
+        await loadMessages(conversationId);
+        setNotice('Messaggio modificato.');
+      } catch (e) { setError('Modifica non riuscita: ' + (e?.message || 'errore')); }
+      finally { setBusy(false); }
+      return;
+    }
     const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'file';
+    if (riverDbSignalsEnabled && (file || enigmaActive || messageType !== 'text')) {
+      setError('Questa modalità RiverDB supporta al momento i messaggi testuali. Allegati ed ENIGMA restano temporaneamente sulla modalità precedente finché il trasferimento sicuro non sarà completato.');
+      return;
+    }
     if (file && ((messageType === 'image' && file.size > 10 * 1024 * 1024) || (messageType === 'video' && file.size > 50 * 1024 * 1024))) {
       setError(messageType === 'image' ? 'Foto troppo grande: limite Signals 10 MB per immagine.' : 'Video troppo grande: limite Signals 50 MB per video.'); return;
     }
     if (file && !['image','video'].includes(messageType) && !lifetimeUnlocked) { setError('Nel piano gratuito sono consentite solo foto e video.'); openLifetimeUpgrade('Allegati avanzati'); return; }
     if (!lifetimeUnlocked && !isFreeSignalsMessage({ conversationType: conversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) { setError('Questa funzione è riservata a Signals Premium.'); openLifetimeUpgrade('Questo tipo di messaggio'); return; }
+    if (riverDbSignalsEnabled) {
+      setBusy(true); setError('');
+      const sendFingerprint = JSON.stringify([conversationId, body]);
+      if (pendingMessageFingerprintRef.current !== sendFingerprint) {
+        pendingMessageIdRef.current = createCallId();
+        pendingMessageFingerprintRef.current = sendFingerprint;
+      }
+      try {
+        await riverDbSignals.sendMessage({ conversationId, body, messageType: 'text', clientMessageId: pendingMessageIdRef.current });
+        pendingMessageIdRef.current = null;
+        pendingMessageFingerprintRef.current = null;
+        setDraft('');
+        setBeamSignal({ id: null, senderId: user.id });
+        await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
+      } catch (sendError) {
+        setError('Invio non riuscito. Il testo resta nel composer: ' + (sendError?.message || 'errore'));
+      } finally { setBusy(false); }
+      return;
+    }
     setBusy(true); setUploading(Boolean(file)); setError('');
     let storedBody = body || (messageType === 'image' ? 'Immagine' : 'Video messaggio'), uploadFile = file;
     let messageMetadata = file ? { upload_status: 'uploading' } : {};
@@ -1500,6 +1641,21 @@ export default function SpaceSignals() {
     } finally { setBusy(false); setUploading(false); }
   }
 
+  async function deleteOwnMessage(message) {
+    if (!user || message?.sender_id !== user.id || message?.deleted_at) return;
+    if (!window.confirm('Vuoi eliminare questo messaggio? Il contenuto verrà rimosso dalla conversazione.')) return;
+    setError('');
+    try {
+      if (riverDbSignalsEnabled) await riverDbSignals.deleteMessage(message.id);
+      else {
+        const { error: deleteError } = await supabase.rpc('signals_delete_own_message', { p_message_id: message.id });
+        if (deleteError) throw deleteError;
+      }
+      await loadMessages(active); await loadConversations(user.id);
+      setNotice('Messaggio eliminato.');
+    } catch (e) { setError('Eliminazione non riuscita: ' + (e?.message || 'errore')); }
+  }
+
   async function removeFailedAttachmentMessage(message) {
     if (!user || message?.sender_id !== user.id || message?.metadata?.upload_status !== 'failed') return;
     if (!window.confirm('Rimuovere il messaggio con allegato non caricato?')) return;
@@ -1540,6 +1696,15 @@ export default function SpaceSignals() {
       const { latitude, longitude } = position.coords;
       let body = '📍 La mia posizione: https://www.google.com/maps?q=' + latitude + ',' + longitude;
       let metadata = { latitude, longitude, accuracy_m: Math.round(position.coords.accuracy) };
+      if (riverDbSignalsEnabled) {
+        try {
+          if (enigmaActive) throw new Error('ENIGMA non è ancora supportato dal runtime RiverDB.');
+          await riverDbSignals.sendMessage({ conversationId: active, body, messageType: 'location', metadata });
+          setBusy(false);
+          await Promise.all([loadMessages(active), loadConversations(user.id)]);
+        } catch (error) { setBusy(false); setError('Posizione non inviata: ' + (error?.message || 'errore')); }
+        return;
+      }
       if (enigmaActive) {
         try {
           const { data: peerKeys, error: keyError } = await supabase.from('rs_chat_device_keys').select('device_id').eq('user_id', otherId).order('updated_at', { ascending: false });
@@ -1563,6 +1728,17 @@ export default function SpaceSignals() {
   async function sendSticker(sticker) {
     if (!requireLifetimeUnlock('Sticker')) return;
     if (!active || !user || busy) return;
+    if (riverDbSignalsEnabled) {
+      if (enigmaActive) { setError('Disattiva ENIGMA prima di inviare sticker con il runtime RiverDB.'); return; }
+      setBusy(true); setError('');
+      try {
+        await riverDbSignals.sendMessage({ conversationId: active, body: sticker, messageType: 'sticker', metadata: { sticker } });
+        setStickerOpen(false);
+        await Promise.all([loadMessages(active), loadConversations(user.id)]);
+      } catch (error) { setError('Sticker non inviato: ' + (error?.message || 'errore')); }
+      finally { setBusy(false); }
+      return;
+    }
     setBusy(true); setError('');
     let body = sticker;
     let metadata = { sticker };
@@ -1592,6 +1768,17 @@ export default function SpaceSignals() {
     const labels = { send: '💸 Proposta di invio denaro', request: '💰 Richiesta di denaro', donate: '🎁 Proposta di donazione', receive_donation: '🙏 Richiesta di donazione' };
     let body = labels[moneyAction] + '\\nImporto: € ' + amount.toFixed(2) + (moneyReason.trim() ? '\\nCausale: ' + moneyReason.trim() : '') + '\\n\\nStato: da concordare. Nessun pagamento è stato eseguito.';
     let metadata = { kind: 'money_intent', action: moneyAction, amount, currency: 'EUR', reason: moneyReason.trim(), status: 'awaiting_provider' };
+    if (riverDbSignalsEnabled) {
+      if (enigmaActive) { setError('ENIGMA non è ancora supportato dal runtime RiverDB.'); return; }
+      setBusy(true); setError('');
+      try {
+        await riverDbSignals.sendMessage({ conversationId: active, body, messageType: 'text', metadata });
+        setMoneyAction(''); setMoneyAmount(''); setMoneyReason('');
+        await Promise.all([loadMessages(active), loadConversations(user.id)]);
+      } catch (error) { setError('Non è stato possibile inviare la proposta: ' + (error?.message || 'errore')); }
+      finally { setBusy(false); }
+      return;
+    }
     if (enigmaActive) {
       try {
         const { data: peerKeys, error: keyError } = await supabase.from('rs_chat_device_keys').select('device_id').eq('user_id', otherId).order('updated_at', { ascending: false });
@@ -1865,11 +2052,12 @@ export default function SpaceSignals() {
                   {m.message_type === 'audio' && mediaUrls[m.id] && <audio controls preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-w-full" />}
                   {m.message_type === 'video' && mediaUrls[m.id] && <video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" />}
                   {m.message_type === 'file' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm underline">📎 {m.attachment_name || 'Apri documento'}</a>}
-                  <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || m.body}</p>
-                  <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
+                  {m.deleted_at ? <p className="whitespace-pre-wrap break-words text-sm italic opacity-75">Questo messaggio è stato eliminato</p> : <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || m.body}</p>}
+                  <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{m.edited_at ? 'Modificato · ' : ''}{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}{m.sender_id === user.id && !m.deleted_at && m.message_type === 'text' && !m.metadata?.enigma && <><button type="button" onClick={() => { setEditingMessage(m); setDraft(m.body || ''); }} className="ml-2 underline">Modifica</button><button type="button" onClick={() => deleteOwnMessage(m)} className="ml-2 underline">Elimina</button></>}</div>
                 </div>
               </div>)}
             </div>
+            {editingMessage && <div className="flex items-center justify-between border-t border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950"><span>Modifica messaggio</span><button type="button" onClick={() => { setEditingMessage(null); setDraft(''); }} className="font-semibold underline">Annulla</button></div>}
             <form onSubmit={sendMessage} className="relative flex items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
               <button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
               {attachMenuOpen && <div className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
@@ -1887,8 +2075,8 @@ export default function SpaceSignals() {
               {emojiOpen && <div className="absolute bottom-16 left-3 z-10 grid max-h-64 grid-cols-5 gap-1 overflow-y-auto rounded-2xl border bg-white p-3 shadow-xl">{['😀','😃','😄','😁','😆','😅','😂','🤣','🥹','😊','😇','🙂','😉','😍','🥰','😘','😋','😎','🤩','🥳','🤗','🤔','🙄','😴','😭','😡','🤯','😱','😌','🤝','🙏','👏','👍','👎','👌','✌️','🤞','💪','👋','❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','💕','💞','💖','💘','💝','🔥','✨','⭐','🌟','🎉','🎊','🎁','🌈','☀️','🌙','🌊','🪷','🌺','🌸','🌻','🍀','🐠','🐬','🦋','🚀','💎','💬','📍','🎵'].map(x => <button key={x} type="button" onClick={() => addEmoji(x)} className="rounded-lg p-1.5 text-3xl hover:bg-slate-100">{x}</button>)}</div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
-              <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={1} placeholder="Scrivi un messaggio…" className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
-              <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{uploading ? 'Carico…' : busy ? '…' : 'Invia'}</button>
+              <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={1} placeholder={editingMessage ? "Modifica il messaggio…" : "Scrivi un messaggio…"} className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
+              <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{editingMessage ? (busy ? 'Salvo…' : 'Salva modifica') : uploading ? 'Carico…' : busy ? '…' : 'Invia'}</button>
             </form>
           </> : <div className="grid flex-1 place-items-center p-8 text-center">
             <div><div className="text-6xl">🌊</div><h2 className="mt-4 text-2xl font-bold text-[#073b4c]">Il tuo spazio, i tuoi segnali</h2><p className="mt-2 max-w-sm text-sm text-slate-500">Scegli una conversazione oppure trova un membro RiverSpend per iniziare a scrivere.</p><Link href="/karma-zen-relax.html" className="mt-5 inline-block rounded-full border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800">🪷 Apri Karma Zen Relax</Link></div>
