@@ -27,8 +27,6 @@ The flag is intentionally off unless explicitly set to `true`. Do not enable it 
 
 - File/media upload and signed media retrieval
 - ENIGMA key exchange and encrypted messages
-- File/media upload and signed media retrieval
-- ENIGMA key exchange and encrypted messages
 - Push notification dispatch for RiverDB messages
 
 The UI blocks unsupported message paths in RiverDB mode rather than silently writing to the legacy Supabase chat tables. Profile lookup and avatar storage remain on Supabase.
