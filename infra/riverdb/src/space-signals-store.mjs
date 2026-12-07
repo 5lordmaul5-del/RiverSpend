@@ -102,9 +102,18 @@ export function createRiverDbSignalsStore({ pool }) {
       }
       const result = await pool.query(
         `SELECT c.id, c.conversation_type, c.group_name, c.created_by,
-                c.created_at, c.updated_at, m.member_role
+                c.created_at, c.updated_at, m.member_role,
+                low_identity.subject AS participant_one,
+                high_identity.subject AS participant_two,
+                CASE WHEN c.direct_user_low = $1 THEN high_identity.subject
+                     WHEN c.direct_user_high = $1 THEN low_identity.subject
+                     ELSE NULL END AS other_user_id
            FROM signals.conversations c
            JOIN signals.conversation_members m ON m.conversation_id = c.id
+           LEFT JOIN identity.external_identities low_identity
+             ON low_identity.user_id = c.direct_user_low AND low_identity.provider = 'supabase'
+           LEFT JOIN identity.external_identities high_identity
+             ON high_identity.user_id = c.direct_user_high AND high_identity.provider = 'supabase'
           WHERE m.user_id = $1 AND m.left_at IS NULL
           ORDER BY c.updated_at DESC, c.id DESC
           LIMIT $2`,
@@ -207,8 +216,11 @@ export function createRiverDbSignalsStore({ pool }) {
       requirePrincipal(principal);
       requireUuid(conversationId, 'invalid_conversation_id');
       const result = await pool.query(
-        `SELECT cm.user_id, cm.member_role, cm.joined_at, cm.left_at
+        `SELECT cm.user_id, external_identity.subject AS external_subject,
+                cm.member_role, cm.joined_at, cm.left_at
            FROM signals.conversation_members cm
+           LEFT JOIN identity.external_identities external_identity
+             ON external_identity.user_id = cm.user_id AND external_identity.provider = 'supabase'
           WHERE cm.conversation_id = $1
             AND EXISTS (SELECT 1 FROM signals.conversation_members me
                          WHERE me.conversation_id = cm.conversation_id
@@ -394,11 +406,14 @@ export function createRiverDbSignalsStore({ pool }) {
       }
       if (before !== null) requireUuid(before, 'invalid_cursor');
       const result = await pool.query(
-        `SELECT msg.id, msg.conversation_id, msg.sender_id, msg.body,
+        `SELECT msg.id, msg.conversation_id, msg.sender_id,
+                sender_identity.subject AS sender_external_subject, msg.body,
                 msg.message_type, msg.attachment_path, msg.attachment_name,
                 msg.attachment_mime, msg.attachment_size, msg.metadata,
                 msg.created_at, msg.edited_at, msg.deleted_at
            FROM signals.messages msg
+           LEFT JOIN identity.external_identities sender_identity
+             ON sender_identity.user_id = msg.sender_id AND sender_identity.provider = 'supabase'
           WHERE msg.conversation_id = $1
             AND EXISTS (
               SELECT 1 FROM signals.conversation_members cm
