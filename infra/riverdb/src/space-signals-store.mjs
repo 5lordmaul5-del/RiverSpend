@@ -216,7 +216,9 @@ export function createRiverDbSignalsStore({ pool }) {
       requirePrincipal(principal);
       requireUuid(conversationId, 'invalid_conversation_id');
       const result = await pool.query(
-        `SELECT cm.user_id, external_identity.subject AS external_subject,
+        `SELECT cm.user_id AS riverdb_user_id,
+                COALESCE(external_identity.subject, cm.user_id::text) AS user_id,
+                external_identity.subject AS external_subject,
                 cm.member_role, cm.joined_at, cm.left_at
            FROM signals.conversation_members cm
            LEFT JOIN identity.external_identities external_identity
