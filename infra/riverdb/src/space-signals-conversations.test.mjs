@@ -31,7 +31,7 @@ test('direct conversation creation normalizes user pair and creates both members
   assert.equal(result.created, true);
   assert.equal(pool.calls[0].sql, 'BEGIN');
   const create = pool.calls.find((x) => x.sql.includes('INSERT INTO signals.conversations'));
-  assert.deepEqual(create.values, [OWNER, OWNER, OTHER].sort((a,b)=>a.localeCompare(b)).slice(0,0)); // values asserted below without relying on UUID sort order
+  assert.deepEqual(create.values, [OWNER, OWNER, OTHER]);
   assert.match(create.sql, /direct_user_low, direct_user_high/);
   const members = pool.calls.find((x) => x.sql.includes('INSERT INTO signals.conversation_members'));
   assert.deepEqual(members.values, [CONVERSATION, OWNER, OTHER]);
