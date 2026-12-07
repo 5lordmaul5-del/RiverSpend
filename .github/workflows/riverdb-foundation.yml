@@ -38,6 +38,8 @@ jobs:
           node-version: 24
       - name: Install Node.js dependencies for adapter and API tests
         run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Test browser-to-server Signals API client contract
+        run: node --test infra/riverdb/src/signals-client.test.mjs
       - name: Apply all RiverDB migrations with checksum tracking
         env:
           RIVERDB_DATABASE_URL: postgresql://riverdb:riverdb-ci-only@localhost:5432/riverdb
