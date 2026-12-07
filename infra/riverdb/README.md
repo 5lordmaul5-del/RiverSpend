@@ -85,3 +85,30 @@ Run the dependency-free contract tests with:
 ```sh
 node --test infra/riverdb/src/space-signals-store.test.mjs
 ```
+
+
+## SpaceSignals server-side API bridge
+
+A fail-closed Next.js API bridge now exists at `pages/api/riverdb/signals/[...action].js`:
+
+- `GET /api/riverdb/signals/conversations` — list the caller's active conversations.
+- `GET /api/riverdb/signals/messages?conversationId=<uuid>&limit=50&before=<uuid>` — list messages for an active member.
+- `POST /api/riverdb/signals/messages` — send a text message.
+- `POST /api/riverdb/signals/read` — mark a received message as read.
+
+Every request requires a Bearer access token. The server verifies it with the existing Supabase Auth admin client, maps the verified Supabase subject to an internal RiverDB identity, and ignores client-supplied user IDs or authentication flags. Responses are not cacheable and database errors are not returned verbatim.
+
+### Runtime prerequisites — not yet provisioned
+
+The API intentionally fails closed until all of these are supplied in a server-only environment:
+
+- `RIVERDB_DATABASE_URL`: private PostgreSQL connection string for a dedicated LOGIN role that is a member of `riverdb_app`.
+- `RIVERDB_POOL_MAX` (optional, defaults to 5).
+- `RIVERDB_SSL=require` when the private provider requires TLS with certificate verification.
+- Existing Supabase server URL and service-role/secret key for token verification.
+
+The Node PostgreSQL driver `pg` must also be installed and locked in the application dependencies before runtime use. It is not currently present in `package.json` / `package-lock.json`; therefore the API returns a controlled 503 until that dependency and a database connection are configured. Do not copy credentials into source code or browser-visible `NEXT_PUBLIC_*` variables.
+
+Migration `005_signals_app_privileges.sql` grants the application group role only the specific read/insert/delete operations required by identity resolution and the initial chat API. It does not create a LOGIN role or password. Apply migrations 001–005 only to an isolated RiverDB development/preview database after its owner has reviewed the target; never apply them to the existing Supabase database.
+
+The current SpaceSignals page is not switched to these endpoints. Supabase remains the active chat store for all users; this bridge is an isolated server-side integration surface pending driver installation, private DB provisioning, and two-account preview tests.
