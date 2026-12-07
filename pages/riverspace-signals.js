@@ -1616,6 +1616,7 @@ export default function SpaceSignals() {
         pendingMessageFingerprintRef.current = sendFingerprint;
       }
       let uploadedPath = null;
+      let messageRequestStarted = false;
       let persisted = false;
       const safeName = file ? file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) : null;
       try {
@@ -1627,15 +1628,16 @@ export default function SpaceSignals() {
             attachmentMime: file.type || 'application/octet-stream',
             attachmentSize: file.size
           });
+          uploadedPath = ticket.path;
           const { error: uploadError } = await supabase.storage.from('signals-private-media')
             .uploadToSignedUrl(ticket.path, ticket.token, file, {
               contentType: file.type || 'application/octet-stream',
               upsert: false
             });
           if (uploadError) throw uploadError;
-          uploadedPath = ticket.path;
         }
         const storedBody = body || (messageType === 'image' ? 'Immagine' : messageType === 'video' ? 'Video messaggio' : 'Allegato');
+        messageRequestStarted = true;
         const result = await riverDbSignals.sendMessage({
           conversationId,
           body: storedBody,
@@ -1661,7 +1663,7 @@ export default function SpaceSignals() {
       } catch (sendError) {
         // On an ambiguous network/server failure keep the uploaded object: the
         // message may already have committed and a retry must not lose its file.
-        if (uploadedPath && [400, 403, 404, 409].includes(sendError?.status)) {
+        if (uploadedPath && (!messageRequestStarted || [400, 403, 404, 409].includes(sendError?.status))) {
           try { await riverDbSignals.deleteAttachmentUpload(conversationId, uploadedPath); }
           catch (cleanupError) { console.warn('Signals rejected RiverDB upload cleanup:', cleanupError?.message || cleanupError); }
         }
