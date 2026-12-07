@@ -1618,7 +1618,6 @@ export default function SpaceSignals() {
       let uploadedPath = null;
       let persisted = false;
       const safeName = file ? file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) : null;
-      const attachmentPath = file ? conversationId + '/' + user.id + '/' + crypto.randomUUID() + '-' + safeName : null;
       try {
         if (file) {
           const ticket = await riverDbSignals.createAttachmentUpload({
