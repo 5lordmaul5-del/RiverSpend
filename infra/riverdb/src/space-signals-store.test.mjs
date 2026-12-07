@@ -93,8 +93,12 @@ test('read receipt is scoped to the authenticated user and message', async () =>
 
 test('identity race reuses the winning provider subject and removes the unused user', async () => {
   const winner = '44444444-4444-4444-8444-444444444444';
+  let identityLookups = 0;
   const pool = mockPool(async (sql) => {
-    if (sql.startsWith('SELECT user_id')) return { rows: [{ user_id: winner }] };
+    if (sql.startsWith('SELECT user_id')) {
+      identityLookups += 1;
+      return identityLookups === 1 ? { rows: [] } : { rows: [{ user_id: winner }] };
+    }
     if (sql.startsWith('INSERT INTO identity.users')) return { rows: [{ id: USER }] };
     if (sql.includes('INSERT INTO identity.external_identities')) return { rows: [] };
     return { rows: [] };
