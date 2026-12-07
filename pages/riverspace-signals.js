@@ -273,11 +273,13 @@ export default function SpaceSignals() {
       if (!token || !id) return;
       const dispatchUrl = kind === 'riverdb-call'
         ? '/api/riverdb/signals/call-push-dispatch'
-        : '/api/signals/push/dispatch';
+        : kind === 'riverdb-message'
+          ? '/api/riverdb/signals/message-push-dispatch'
+          : '/api/signals/push/dispatch';
       const response = await fetch(dispatchUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ kind: kind === 'riverdb-call' ? 'call' : kind, id })
+        body: JSON.stringify({ kind: kind === 'riverdb-call' ? 'call' : kind === 'riverdb-message' ? 'message' : kind, id })
       });
       if (!response.ok) {
         const result = await response.json().catch(() => ({}));
@@ -1650,6 +1652,7 @@ export default function SpaceSignals() {
           clientMessageId: pendingMessageIdRef.current
         });
         persisted = true;
+        if (result?.message?.id) void dispatchSignalsPush('riverdb-message', result.message.id);
         if (uploadedPath && result?.message?.attachment_path !== uploadedPath) {
           try { await riverDbSignals.deleteAttachmentUpload(conversationId, uploadedPath); }
           catch (cleanupError) { console.warn('Signals duplicate RiverDB upload cleanup:', cleanupError?.message || cleanupError); }
