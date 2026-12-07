@@ -1621,8 +1621,8 @@ export default function SpaceSignals() {
           body: storedBody,
           messageType,
           attachmentPath: uploadedPath,
-          attachmentName: file?.name || null,
-          attachmentMime: file?.type || null,
+          attachmentName: safeName,
+          attachmentMime: file ? (file.type || 'application/octet-stream') : null,
           attachmentSize: file?.size || null,
           metadata: file ? { upload_status: 'sent' } : {},
           clientMessageId: pendingMessageIdRef.current
