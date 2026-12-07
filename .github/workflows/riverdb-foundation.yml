@@ -41,6 +41,14 @@ jobs:
         env:
           PGPASSWORD: riverdb-ci-only
         run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/002_least_privilege_roles.sql
+      - name: Apply SpaceSignals core migration
+        env:
+          PGPASSWORD: riverdb-ci-only
+        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/003_signals_core.sql
+      - name: Verify SpaceSignals migration is idempotent
+        env:
+          PGPASSWORD: riverdb-ci-only
+        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/003_signals_core.sql
       - name: Assert schemas, registry and least privilege
         env:
           PGPASSWORD: riverdb-ci-only
@@ -49,11 +57,28 @@ jobs:
             IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'riverdb') THEN RAISE EXCEPTION 'riverdb schema missing'; END IF;
             IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'signals') THEN RAISE EXCEPTION 'signals schema missing'; END IF;
             IF (SELECT count(*) FROM riverdb.service_registry) <> 4 THEN RAISE EXCEPTION 'unexpected service registry count'; END IF;
-            IF (SELECT count(*) FROM riverdb.schema_migrations WHERE version IN ('001','002')) <> 2 THEN RAISE EXCEPTION 'migration ledger mismatch'; END IF;
+            IF (SELECT count(*) FROM riverdb.schema_migrations WHERE version IN ('001','002','003')) <> 3 THEN RAISE EXCEPTION 'migration ledger mismatch'; END IF;
             IF (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'riverdb_app') IS DISTINCT FROM false THEN RAISE EXCEPTION 'app role must not login directly'; END IF;
             IF has_schema_privilege('public', 'public', 'CREATE') THEN RAISE EXCEPTION 'PUBLIC must not create objects in public schema'; END IF;
             IF has_table_privilege('riverdb_app', 'riverdb.service_registry', 'SELECT') THEN RAISE EXCEPTION 'app role must not receive blanket table access'; END IF;
+            IF to_regclass('signals.messages') IS NULL OR to_regclass('signals.conversation_members') IS NULL THEN RAISE EXCEPTION 'SpaceSignals core tables missing'; END IF;
           END \$\$;"
+      - name: Exercise isolated SpaceSignals relational flow
+        env:
+          PGPASSWORD: riverdb-ci-only
+        run: |
+          psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -c "BEGIN; DO \$\$ DECLARE
+            v_owner uuid := gen_random_uuid(); v_peer uuid := gen_random_uuid(); v_conversation uuid; v_message uuid;
+          BEGIN
+            INSERT INTO identity.users(id) VALUES (v_owner), (v_peer);
+            INSERT INTO identity.external_identities(user_id, provider, subject) VALUES (v_owner, 'test', 'owner-001'), (v_peer, 'test', 'peer-001');
+            INSERT INTO signals.conversations(conversation_type, created_by) VALUES ('direct', v_owner) RETURNING id INTO v_conversation;
+            INSERT INTO signals.conversation_members(conversation_id, user_id, member_role) VALUES (v_conversation, v_owner, 'owner'), (v_conversation, v_peer, 'member');
+            INSERT INTO signals.messages(conversation_id, sender_id, body) VALUES (v_conversation, v_owner, 'RiverDB CI smoke test') RETURNING id INTO v_message;
+            INSERT INTO signals.message_reads(message_id, user_id) VALUES (v_message, v_peer);
+            IF NOT EXISTS (SELECT 1 FROM signals.messages WHERE id = v_message AND conversation_id = v_conversation) THEN RAISE EXCEPTION 'message relation failed'; END IF;
+            IF NOT EXISTS (SELECT 1 FROM signals.message_reads WHERE message_id = v_message AND user_id = v_peer) THEN RAISE EXCEPTION 'read receipt relation failed'; END IF;
+          END \$\$; ROLLBACK;"
       - name: Validate isolated Docker Compose configuration
         env:
           RIVERDB_PASSWORD: riverdb-compose-ci-only
