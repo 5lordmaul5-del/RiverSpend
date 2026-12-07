@@ -217,3 +217,25 @@ test('enforces image/video attachment MIME and size limits before database acces
   }), /invalid_attachment_size/);
   assert.equal(pool.calls.length, 0);
 });
+
+test('attachment authorization is scoped to active conversation membership', async () => {
+  const pool = mockPool(async (sql) => sql.includes('SELECT 1 FROM signals.conversation_members')
+    ? { rows: [{ '?column?': 1 }] }
+    : { rows: [] });
+  const store = createRiverDbSignalsStore({ pool });
+  assert.equal(await store.isActiveConversationMember(principal, CONVERSATION), true);
+  assert.match(pool.calls[0].sql, /user_id = \$2 AND left_at IS NULL/);
+  assert.deepEqual(pool.calls[0].values, [CONVERSATION, USER]);
+});
+
+test('attachment lookup returns a path only to an active member of the message conversation', async () => {
+  const pool = mockPool(async (sql) => sql.includes('FROM signals.messages msg')
+    ? { rows: [{ id: MESSAGE, conversation_id: CONVERSATION, sender_id: USER, attachment_path: CONVERSATION + '/' + USER + '/photo.webp' }] }
+    : { rows: [] });
+  const store = createRiverDbSignalsStore({ pool });
+  const result = await store.getMessageAttachment(principal, MESSAGE);
+  assert.equal(result.attachment_path, CONVERSATION + '/' + USER + '/photo.webp');
+  assert.match(pool.calls[0].sql, /msg\.deleted_at IS NULL/);
+  assert.match(pool.calls[0].sql, /cm\.left_at IS NULL/);
+  assert.deepEqual(pool.calls[0].values, [MESSAGE, USER]);
+});
