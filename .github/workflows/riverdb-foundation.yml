@@ -113,7 +113,7 @@ jobs:
       - name: Test guarded isolated runtime role provisioning
         run: node --test infra/riverdb/src/provision-runtime-role.test.mjs
       - name: Test RiverDB migration runner, adapter and API contracts
-        run: node --test infra/riverdb/src/migrate.test.mjs infra/riverdb/src/space-signals-store.test.mjs infra/riverdb/src/space-signals-conversations.test.mjs infra/riverdb/src/space-signals-message-lifecycle.test.mjs infra/riverdb/src/space-signals-api.test.mjs infra/riverdb/src/space-signals-call-store.test.mjs infra/riverdb/src/space-signals-call-api.test.mjs infra/riverdb/src/space-signals-call-push.test.mjs infra/riverdb/src/space-signals-call-push-handler.test.mjs
+        run: node --test infra/riverdb/src/migrate.test.mjs infra/riverdb/src/space-signals-store.test.mjs infra/riverdb/src/space-signals-conversations.test.mjs infra/riverdb/src/space-signals-message-lifecycle.test.mjs infra/riverdb/src/space-signals-api.test.mjs infra/riverdb/src/space-signals-call-store.test.mjs infra/riverdb/src/space-signals-call-api.test.mjs infra/riverdb/src/space-signals-call-push.test.mjs infra/riverdb/src/space-signals-call-push-handler.test.mjs infra/riverdb/src/space-signals-message-push.test.mjs infra/riverdb/src/space-signals-message-push-handler.test.mjs infra/riverdb/src/space-signals-call-store.test.mjs
       - name: Run two-account SpaceSignals HTTP-to-PostgreSQL round trip
         env:
           RIVERDB_DATABASE_URL: postgresql://riverdb:riverdb-ci-only@localhost:5432/riverdb
