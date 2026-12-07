@@ -154,3 +154,29 @@ change roles or transfer ownership. Membership history is retained with
 This is still an isolated integration surface. The existing SpaceSignals page
 continues to use Supabase, and no user traffic has been switched. CI exercises
 the lifecycle contracts against mocks and the disposable PostgreSQL service.
+
+
+## Message lifecycle — migration 007
+
+Migration `007_signals_message_lifecycle.sql` adds a sender-scoped client
+message key with a partial unique index. A client retry using the same key
+returns the original message rather than creating a duplicate. The server
+accepts the key as an idempotency token; it does not trust a browser-supplied
+sender identity.
+
+The adapter and authenticated API now provide:
+- idempotent text message send, requiring active conversation membership;
+- text edit by the original sender while the message is not deleted;
+- soft deletion by the original sender, clearing body and attachment references
+  while retaining a tombstone for conversation history;
+- bulk read receipts for incoming messages in a conversation;
+- unread counts grouped by conversation for the authenticated user;
+- existing descending cursor pagination, constrained to the same conversation.
+
+The API actions are `PATCH/DELETE /api/riverdb/signals/message`,
+`POST /api/riverdb/signals/read-conversation`, and
+`GET /api/riverdb/signals/unread`. Existing single-message read receipts remain
+available. Attachments are not uploaded or deleted from object storage by this
+increment; it only clears references in the isolated database. The SpaceSignals
+frontend and production traffic remain on Supabase pending separate integration
+and two-account preview validation.
