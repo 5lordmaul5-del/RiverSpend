@@ -126,3 +126,11 @@ jobs:
         env:
           RIVERDB_PASSWORD: riverdb-compose-ci-only
         run: docker compose -f infra/riverdb/docker-compose.yml config --quiet
+
+      - name: Preserve generated npm lockfile for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: riverdb-npm-lockfile
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 3
