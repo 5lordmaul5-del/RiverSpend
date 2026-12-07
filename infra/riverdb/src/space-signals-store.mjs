@@ -464,7 +464,7 @@ export function createRiverDbSignalsStore({ pool }) {
         const expectedPrefix = conversationId + '/' + (principal.subject || '') + '/';
         if (!principal.subject || typeof attachmentPath !== 'string' ||
             attachmentPath.length > 1024 || !attachmentPath.startsWith(expectedPrefix) ||
-            attachmentPath.includes('..') || attachmentPath.includes('\\') ||
+            attachmentPath.split('/').some((segment) => segment === '..' || segment === '.') || attachmentPath.includes('\\') ||
             /[\x00-\x1f\x7f]/.test(attachmentPath)) {
           throw new TypeError('invalid_attachment_path');
         }
