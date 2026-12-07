@@ -1,5 +1,5 @@
-export function createSignalsHandler({ authenticate, getStore, mapError }) {
-  if (typeof authenticate !== 'function' || typeof getStore !== 'function' || typeof mapError !== 'function') {
+export function createSignalsHandler({ authenticate, getStore, mapError, resolveContact = null }) {
+  if (typeof authenticate !== 'function' || typeof getStore !== 'function' || typeof mapError !== 'function' || (resolveContact !== null && typeof resolveContact !== 'function')) {
     throw new TypeError('riverdb_signals_handler_dependencies_required');
   }
 
@@ -39,14 +39,25 @@ export function createSignalsHandler({ authenticate, getStore, mapError }) {
       const principal = { authenticated: true, userId: identity.userId };
 
       if (action === 'direct') {
-        const conversation = await store.createDirectConversation(principal, req.body?.otherUserId);
+        const externalSubject = req.body?.otherUserId;
+        const otherUserId = resolveContact
+          ? await resolveContact({ subject: externalSubject, requester: auth.user })
+          : externalSubject;
+        if (!otherUserId) return reply(res, 404, { error: 'Contatto RiverSpend non trovato.' });
+        const conversation = await store.createDirectConversation(principal, otherUserId);
         return reply(res, conversation.created ? 201 : 200, { conversation });
       }
 
       if (action === 'groups') {
+        const externalMemberIds = req.body?.memberIds || [];
+        if (!Array.isArray(externalMemberIds)) return reply(res, 400, { error: 'Membri non validi.' });
+        const memberIds = resolveContact
+          ? await Promise.all(externalMemberIds.map((subject) => resolveContact({ subject, requester: auth.user })))
+          : externalMemberIds;
+        if (memberIds.some((id) => !id)) return reply(res, 404, { error: 'Uno o più contatti RiverSpend non sono disponibili.' });
         const conversation = await store.createGroupConversation(principal, {
           name: req.body?.name,
-          memberIds: req.body?.memberIds || []
+          memberIds
         });
         return reply(res, 201, { conversation });
       }
