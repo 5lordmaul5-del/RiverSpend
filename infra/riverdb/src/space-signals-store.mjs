@@ -445,6 +445,51 @@ export function createRiverDbSignalsStore({ pool }) {
       return result.rows;
     },
 
+    async syncMessages(principal, conversationId, { since = null, limit = 500 } = {}) {
+      requirePrincipal(principal);
+      requireUuid(conversationId, 'invalid_conversation_id');
+      if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new TypeError('invalid_limit');
+      if (since !== null && (typeof since !== 'string' || !Number.isFinite(Date.parse(since)))) {
+        throw new TypeError('invalid_sync_cursor');
+      }
+
+      // Keep a two-minute overlap to recover commits that completed late while
+      // the client was offline. The client merges by message UUID, so replay is safe.
+      const serverClock = await pool.query('SELECT now() AS server_time');
+      const serverTime = serverClock.rows[0]?.server_time || new Date().toISOString();
+      const effectiveSince = since
+        ? new Date(Date.parse(since) - 120000).toISOString()
+        : new Date(Date.parse(serverTime) - 120000).toISOString();
+      const result = await pool.query(
+        `SELECT msg.id, msg.conversation_id, msg.sender_id,
+                sender_identity.subject AS sender_external_subject, msg.body,
+                msg.message_type, msg.attachment_path, msg.attachment_name,
+                msg.attachment_mime, msg.attachment_size, msg.metadata,
+                msg.created_at, msg.edited_at, msg.deleted_at, read_receipt.read_at
+           FROM signals.messages msg
+           LEFT JOIN identity.external_identities sender_identity
+             ON sender_identity.user_id = msg.sender_id AND sender_identity.provider = 'supabase'
+           LEFT JOIN signals.message_reads read_receipt
+             ON read_receipt.message_id = msg.id AND read_receipt.user_id = $2
+          WHERE msg.conversation_id = $1
+            AND EXISTS (
+              SELECT 1 FROM signals.conversation_members cm
+               WHERE cm.conversation_id = msg.conversation_id
+                 AND cm.user_id = $2 AND cm.left_at IS NULL
+            )
+            AND (
+              msg.created_at >= $3::timestamptz
+              OR msg.edited_at >= $3::timestamptz
+              OR msg.deleted_at >= $3::timestamptz
+              OR read_receipt.read_at >= $3::timestamptz
+            )
+          ORDER BY msg.created_at ASC, msg.id ASC
+          LIMIT $4`,
+        [conversationId, principal.userId, effectiveSince, limit]
+      );
+      return { messages: result.rows, serverTime };
+    },
+
     async isActiveConversationMember(principal, conversationId) {
       requirePrincipal(principal);
       requireUuid(conversationId, 'invalid_conversation_id');
