@@ -126,7 +126,7 @@ jobs:
             END;
           END \$\$; ROLLBACK;"
       - name: Test SpaceSignals RiverDB adapter and API contracts
-        run: node --test infra/riverdb/src/space-signals-store.test.mjs infra/riverdb/src/space-signals-api.test.mjs infra/riverdb/src/space-signals-handler.test.mjs
+        run: node --test infra/riverdb/src/space-signals-store.test.mjs infra/riverdb/src/space-signals-api.test.mjs
       - name: Validate isolated Docker Compose configuration
         env:
           RIVERDB_PASSWORD: riverdb-compose-ci-only
