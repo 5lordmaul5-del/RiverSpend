@@ -11,12 +11,12 @@ test('client sends the current bearer token and serializes message requests', as
       return { ok: true, status: 200, json: async () => ({ message: { id: 'm1' } }) };
     }
   });
-  const result = await client.sendMessage({ conversationId: 'c1', body: 'hello' });
+  const result = await client.sendMessage({ conversationId: 'c1', body: 'hello', clientMessageId: 'client-1' });
   assert.deepEqual(result, { message: { id: 'm1' } });
   assert.equal(call.url, '/api/riverdb/signals/messages');
   assert.equal(call.options.method, 'POST');
   assert.equal(call.options.headers.Authorization, 'Bearer session-token');
-  assert.deepEqual(JSON.parse(call.options.body), { conversationId: 'c1', body: 'hello' });
+  assert.deepEqual(JSON.parse(call.options.body), { conversationId: 'c1', body: 'hello', clientMessageId: 'client-1' });
   assert.equal(call.options.cache, 'no-store');
 });
 
