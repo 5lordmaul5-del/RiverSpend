@@ -103,6 +103,7 @@ export function createRiverDbSignalsStore({ pool }) {
       const result = await pool.query(
         `SELECT c.id, c.conversation_type, c.group_name, c.created_by,
                 c.created_at, c.updated_at, m.member_role,
+                last_message.created_at AS last_message_at,
                 low_identity.subject AS participant_one,
                 high_identity.subject AS participant_two,
                 CASE WHEN c.direct_user_low = $1 THEN high_identity.subject
@@ -110,12 +111,17 @@ export function createRiverDbSignalsStore({ pool }) {
                      ELSE NULL END AS other_user_id
            FROM signals.conversations c
            JOIN signals.conversation_members m ON m.conversation_id = c.id
+           LEFT JOIN LATERAL (
+             SELECT msg.created_at FROM signals.messages msg
+              WHERE msg.conversation_id = c.id AND msg.deleted_at IS NULL
+              ORDER BY msg.created_at DESC, msg.id DESC LIMIT 1
+           ) last_message ON true
            LEFT JOIN identity.external_identities low_identity
              ON low_identity.user_id = c.direct_user_low AND low_identity.provider = 'supabase'
            LEFT JOIN identity.external_identities high_identity
              ON high_identity.user_id = c.direct_user_high AND high_identity.provider = 'supabase'
           WHERE m.user_id = $1 AND m.left_at IS NULL
-          ORDER BY c.updated_at DESC, c.id DESC
+          ORDER BY COALESCE(last_message.created_at, c.updated_at) DESC, c.id DESC
           LIMIT $2`,
         [principal.userId, limit]
       );
