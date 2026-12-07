@@ -145,7 +145,8 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
   const subjectA = 'riverdb-group-a-' + crypto.randomUUID();
   const subjectB = 'riverdb-group-b-' + crypto.randomUUID();
   const subjectC = 'riverdb-group-c-' + crypto.randomUUID();
-  const allowedSubjects = new Set([subjectA, subjectB, subjectC]);
+  const subjectD = 'riverdb-group-outsider-' + crypto.randomUUID();
+  const allowedSubjects = new Set([subjectA, subjectB, subjectC, subjectD]);
   const users = [];
   let groupId;
 
@@ -166,7 +167,7 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
   });
 
   try {
-    for (const subject of [subjectA, subjectB, subjectC]) {
+    for (const subject of [subjectA, subjectB, subjectC, subjectD]) {
       users.push((await store.resolveIdentity({ provider: 'supabase', subject })).userId);
     }
 
@@ -244,6 +245,82 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
     assert.equal(restoredMessages.statusCode, 200);
     assert.equal(restoredMessages.body.messages.length, 1);
     assert.equal(restoredMessages.body.messages[0].id, messageId);
+
+    // A non-member may not read group data or mutate membership.
+    const outsiderMessages = await request(handler, subjectD, 'GET', 'messages', {}, { conversationId: groupId });
+    assert.equal(outsiderMessages.statusCode, 200);
+    assert.deepEqual(outsiderMessages.body.messages, []);
+    const outsiderMembers = await request(handler, subjectD, 'GET', 'members', {}, { conversationId: groupId });
+    assert.equal(outsiderMembers.statusCode, 200);
+    assert.deepEqual(outsiderMembers.body.members, []);
+    const outsiderInvite = await request(handler, subjectD, 'POST', 'members', {
+      conversationId: groupId, memberIds: [subjectD]
+    });
+    assert.equal(outsiderInvite.statusCode, 403);
+
+    // The owner cannot leave while still holding ownership.
+    await assert.rejects(
+      () => store.leaveConversation({ authenticated: true, userId: users[0] }, groupId),
+      (error) => error?.code === '23514' && error?.message === 'owner_must_transfer_before_leaving'
+    );
+
+    // Ownership transfer is atomic: B becomes owner and A is demoted to admin.
+    const transferred = await request(handler, subjectA, 'POST', 'ownership', {
+      conversationId: groupId, newOwnerId: subjectB
+    });
+    assert.equal(transferred.statusCode, 200);
+    assert.equal(transferred.body.owner_id, users[1]);
+    assert.equal(transferred.body.previous_owner_id, users[0]);
+
+    const membersAfterTransfer = await request(handler, subjectB, 'GET', 'members', {}, { conversationId: groupId });
+    const roleA = membersAfterTransfer.body.members.find((member) => member.user_id === subjectA);
+    const roleB = membersAfterTransfer.body.members.find((member) => member.user_id === subjectB);
+    assert.equal(roleA.member_role, 'admin');
+    assert.equal(roleB.member_role, 'owner');
+
+    // Previous owner is now an admin: cannot transfer ownership or change roles.
+    const formerOwnerTransfer = await request(handler, subjectA, 'POST', 'ownership', {
+      conversationId: groupId, newOwnerId: subjectC
+    });
+    assert.equal(formerOwnerTransfer.statusCode, 403);
+    const formerOwnerRoleChange = await request(handler, subjectA, 'PATCH', 'member', {
+      conversationId: groupId, memberId: subjectC, role: 'admin'
+    });
+    assert.equal(formerOwnerRoleChange.statusCode, 403);
+
+    // New owner can demote A; a normal member cannot invite anyone.
+    const demoted = await request(handler, subjectB, 'PATCH', 'member', {
+      conversationId: groupId, memberId: subjectA, role: 'member'
+    });
+    assert.equal(demoted.statusCode, 200);
+    assert.equal(demoted.body.member.member_role, 'member');
+    const demotedInvite = await request(handler, subjectA, 'POST', 'members', {
+      conversationId: groupId, memberIds: [subjectD]
+    });
+    assert.equal(demotedInvite.statusCode, 403);
+
+    // New owner removes C; removed member loses write access and sees no history.
+    const removed = await request(handler, subjectB, 'DELETE', 'member', {
+      conversationId: groupId, memberId: subjectC
+    });
+    assert.equal(removed.statusCode, 200);
+    assert.equal(removed.body.removed, true);
+    const removedSend = await request(handler, subjectC, 'POST', 'messages', {
+      conversationId: groupId, body: 'Invio vietato dopo la rimozione'
+    });
+    assert.equal(removedSend.statusCode, 403);
+    const removedHistory = await request(handler, subjectC, 'GET', 'messages', {}, { conversationId: groupId });
+    assert.equal(removedHistory.statusCode, 200);
+    assert.deepEqual(removedHistory.body.messages, []);
+
+    // New owner can still send; the group remains active and retains its history.
+    const ownerMessage = await request(handler, subjectB, 'POST', 'messages', {
+      conversationId: groupId, body: 'Messaggio del nuovo proprietario'
+    });
+    assert.equal(ownerMessage.statusCode, 201);
+    const ownerHistory = await request(handler, subjectA, 'GET', 'messages', {}, { conversationId: groupId });
+    assert.equal(ownerHistory.statusCode, 200);
+    assert.equal(ownerHistory.body.messages.length, 2);
   } finally {
     if (groupId) {
       await pool.query("UPDATE signals.conversation_members SET member_role = 'admin' WHERE conversation_id = $1 AND member_role = 'owner'", [groupId]);
