@@ -125,3 +125,32 @@ RIVERDB_DATABASE_URL='postgresql://…' npm run riverdb:migrate
 ```
 
 The runner records a SHA-256 checksum for each applied migration. Re-running it skips an unchanged migration; a changed checksum or an existing legacy ledger row without a checksum stops execution for manual review. The runner requires an explicit `RIVERDB_DATABASE_URL` and does not create a database or credentials. Use only an isolated RiverDB development/preview database; never point it at Supabase or production.
+
+## Conversation lifecycle — migration 006
+
+Migration `006_signals_conversation_lifecycle.sql` adds a normalized unique
+pair key for direct conversations and the membership indexes/constraints needed
+by the server-side lifecycle adapter. It backfills only legacy direct chats with
+exactly two active members; ambiguous historical conversations are left
+unclassified rather than guessed.
+
+The adapter now exposes these server-side operations:
+
+- create or reuse a direct conversation for a user pair;
+- create a group with one owner and validated active members;
+- list active and historical membership records for an active member;
+- add members, remove members (soft leave), and change member roles;
+- transfer group ownership; a group owner must transfer ownership before leaving;
+- leave a direct conversation or a group as a non-owner.
+
+The API bridge exposes corresponding authenticated actions under
+`/api/riverdb/signals`: `direct`, `groups`, `members`, `member`,
+`ownership`, and `leave`. The caller identity always comes from verified
+server authentication, never from request JSON. Group membership mutations
+are transactional and require owner/admin authorization; only the owner may
+change roles or transfer ownership. Membership history is retained with
+`left_at` rather than physically deleting rows.
+
+This is still an isolated integration surface. The existing SpaceSignals page
+continues to use Supabase, and no user traffic has been switched. CI exercises
+the lifecycle contracts against mocks and the disposable PostgreSQL service.
