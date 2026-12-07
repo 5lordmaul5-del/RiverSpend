@@ -412,10 +412,12 @@ export function createRiverDbSignalsStore({ pool }) {
                 sender_identity.subject AS sender_external_subject, msg.body,
                 msg.message_type, msg.attachment_path, msg.attachment_name,
                 msg.attachment_mime, msg.attachment_size, msg.metadata,
-                msg.created_at, msg.edited_at, msg.deleted_at
+                msg.created_at, msg.edited_at, msg.deleted_at, read_receipt.read_at
            FROM signals.messages msg
            LEFT JOIN identity.external_identities sender_identity
              ON sender_identity.user_id = msg.sender_id AND sender_identity.provider = 'supabase'
+           LEFT JOIN signals.message_reads read_receipt
+             ON read_receipt.message_id = msg.id AND read_receipt.user_id = $2
           WHERE msg.conversation_id = $1
             AND EXISTS (
               SELECT 1 FROM signals.conversation_members cm
@@ -456,7 +458,10 @@ export function createRiverDbSignalsStore({ pool }) {
          RETURNING id, conversation_id, sender_id, body, message_type, metadata, created_at, edited_at, deleted_at`,
         [conversationId, principal.userId, body.trim(), messageType, JSON.stringify(metadata), clientMessageId]
       );
-      if (result.rows[0]) return { ...result.rows[0], duplicate: false };
+      if (result.rows[0]) {
+        await pool.query('UPDATE signals.conversations SET updated_at = now() WHERE id = $1', [conversationId]);
+        return { ...result.rows[0], duplicate: false };
+      }
       if (clientMessageId) {
         const existing = await pool.query(
           `SELECT id, conversation_id, sender_id, body, message_type, metadata, created_at, edited_at, deleted_at
