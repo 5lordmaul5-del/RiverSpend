@@ -1688,6 +1688,15 @@ export default function SpaceSignals() {
       const { latitude, longitude } = position.coords;
       let body = '📍 La mia posizione: https://www.google.com/maps?q=' + latitude + ',' + longitude;
       let metadata = { latitude, longitude, accuracy_m: Math.round(position.coords.accuracy) };
+      if (riverDbSignalsEnabled) {
+        try {
+          if (enigmaActive) throw new Error('ENIGMA non è ancora supportato dal runtime RiverDB.');
+          await riverDbSignals.sendMessage({ conversationId: active, body, messageType: 'location', metadata });
+          setBusy(false);
+          await Promise.all([loadMessages(active), loadConversations(user.id)]);
+        } catch (error) { setBusy(false); setError('Posizione non inviata: ' + (error?.message || 'errore')); }
+        return;
+      }
       if (enigmaActive) {
         try {
           const { data: peerKeys, error: keyError } = await supabase.from('rs_chat_device_keys').select('device_id').eq('user_id', otherId).order('updated_at', { ascending: false });
@@ -1711,6 +1720,17 @@ export default function SpaceSignals() {
   async function sendSticker(sticker) {
     if (!requireLifetimeUnlock('Sticker')) return;
     if (!active || !user || busy) return;
+    if (riverDbSignalsEnabled) {
+      if (enigmaActive) { setError('Disattiva ENIGMA prima di inviare sticker con il runtime RiverDB.'); return; }
+      setBusy(true); setError('');
+      try {
+        await riverDbSignals.sendMessage({ conversationId: active, body: sticker, messageType: 'sticker', metadata: { sticker } });
+        setStickerOpen(false);
+        await Promise.all([loadMessages(active), loadConversations(user.id)]);
+      } catch (error) { setError('Sticker non inviato: ' + (error?.message || 'errore')); }
+      finally { setBusy(false); }
+      return;
+    }
     setBusy(true); setError('');
     let body = sticker;
     let metadata = { sticker };
@@ -1740,6 +1760,17 @@ export default function SpaceSignals() {
     const labels = { send: '💸 Proposta di invio denaro', request: '💰 Richiesta di denaro', donate: '🎁 Proposta di donazione', receive_donation: '🙏 Richiesta di donazione' };
     let body = labels[moneyAction] + '\\nImporto: € ' + amount.toFixed(2) + (moneyReason.trim() ? '\\nCausale: ' + moneyReason.trim() : '') + '\\n\\nStato: da concordare. Nessun pagamento è stato eseguito.';
     let metadata = { kind: 'money_intent', action: moneyAction, amount, currency: 'EUR', reason: moneyReason.trim(), status: 'awaiting_provider' };
+    if (riverDbSignalsEnabled) {
+      if (enigmaActive) { setError('ENIGMA non è ancora supportato dal runtime RiverDB.'); return; }
+      setBusy(true); setError('');
+      try {
+        await riverDbSignals.sendMessage({ conversationId: active, body, messageType: 'text', metadata });
+        setMoneyAction(''); setMoneyAmount(''); setMoneyReason('');
+        await Promise.all([loadMessages(active), loadConversations(user.id)]);
+      } catch (error) { setError('Non è stato possibile inviare la proposta: ' + (error?.message || 'errore')); }
+      finally { setBusy(false); }
+      return;
+    }
     if (enigmaActive) {
       try {
         const { data: peerKeys, error: keyError } = await supabase.from('rs_chat_device_keys').select('device_id').eq('user_id', otherId).order('updated_at', { ascending: false });
