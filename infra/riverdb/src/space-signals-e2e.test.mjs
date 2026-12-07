@@ -162,7 +162,7 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
       return (await store.resolveIdentity({ provider: 'supabase', subject })).userId;
     },
     mapError: (error) => ({
-      status: error?.code === '42501' ? 403 : error?.code === '23503' ? 404 : 500,
+      status: error?.code === '42501' ? 403 : error?.code === '23503' ? 404 : error?.code === '23514' ? 409 : 500,
       message: error?.message || 'isolated_group_test_error'
     })
   });
@@ -318,11 +318,10 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
     });
     assert.equal(outsiderInvite.statusCode, 403);
 
-    // The owner cannot leave while still holding ownership.
-    await assert.rejects(
-      () => store.leaveConversation({ authenticated: true, userId: users[0] }, groupId),
-      (error) => error?.code === '23514' && error?.message === 'owner_must_transfer_before_leaving'
-    );
+    // The owner cannot leave while still holding ownership; the API returns a conflict, not a server error.
+    const ownerLeave = await request(handler, subjectA, 'POST', 'leave', { conversationId: groupId });
+    assert.equal(ownerLeave.statusCode, 409);
+    assert.equal(ownerLeave.body.error, 'owner_must_transfer_before_leaving');
 
     // Ownership transfer is atomic: B becomes owner and A is demoted to admin.
     const transferred = await request(handler, subjectA, 'POST', 'ownership', {
@@ -337,6 +336,12 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
     const roleB = membersAfterTransfer.body.members.find((member) => member.user_id === subjectB);
     assert.equal(roleA.member_role, 'admin');
     assert.equal(roleB.member_role, 'owner');
+
+    // An administrator cannot remove the current owner.
+    const adminRemoveOwner = await request(handler, subjectC, 'DELETE', 'member', {
+      conversationId: groupId, memberId: subjectB
+    });
+    assert.equal(adminRemoveOwner.statusCode, 409);
 
     // Previous owner is now an admin: cannot transfer ownership or change roles.
     const formerOwnerTransfer = await request(handler, subjectA, 'POST', 'ownership', {
