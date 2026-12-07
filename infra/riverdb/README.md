@@ -62,9 +62,10 @@ PostgreSQL connection string or service credential.
 This increment does **not** switch the SpaceSignals UI or production traffic.
 The app still uses its existing Supabase client for chat, auth, media, calls,
 push and other features. No RiverDB connection pool or login credential is
-created by CI. The runtime adapter is intentionally dependency-injected until
-the server-only PostgreSQL driver, secret storage, narrowly scoped database
-login, and API authorization layer are configured.
+created by CI. The runtime adapter remains dependency-injected. The PostgreSQL driver is now
+installed and locked, and the API authorization bridge is implemented; secret
+storage, a narrowly scoped database login, and a private database are still
+required before runtime traffic can use RiverDB.
 
 Before a controlled preview integration:
 1. Add and lock the PostgreSQL driver in the app dependency manifest.
@@ -107,8 +108,19 @@ The API intentionally fails closed until all of these are supplied in a server-o
 - `RIVERDB_SSL=require` when the private provider requires TLS with certificate verification.
 - Existing Supabase server URL and service-role/secret key for token verification.
 
-The Node PostgreSQL driver `pg` must also be installed and locked in the application dependencies before runtime use. It is not currently present in `package.json` / `package-lock.json`; therefore the API returns a controlled 503 until that dependency and a database connection are configured. Do not copy credentials into source code or browser-visible `NEXT_PUBLIC_*` variables.
+The Node PostgreSQL driver `pg` is now declared in `package.json` and locked in `package-lock.json`. The API still returns a controlled 503 until a private database connection and its server-only credentials are configured. Do not copy credentials into source code or browser-visible `NEXT_PUBLIC_*` variables.
 
 Migration `005_signals_app_privileges.sql` grants the application group role only the specific read/insert/delete operations required by identity resolution and the initial chat API. It does not create a LOGIN role or password. Apply migrations 001–005 only to an isolated RiverDB development/preview database after its owner has reviewed the target; never apply them to the existing Supabase database.
 
-The current SpaceSignals page is not switched to these endpoints. Supabase remains the active chat store for all users; this bridge is an isolated server-side integration surface pending driver installation, private DB provisioning, and two-account preview tests.
+The current SpaceSignals page is not switched to these endpoints. Supabase remains the active chat store for all users; this bridge is an isolated server-side integration surface pending private DB provisioning, server-only credentials, and two-account preview tests.
+
+
+## Checksum-aware migration runner
+
+Run pending SQL migrations in filename order with:
+
+```sh
+RIVERDB_DATABASE_URL='postgresql://…' npm run riverdb:migrate
+```
+
+The runner records a SHA-256 checksum for each applied migration. Re-running it skips an unchanged migration; a changed checksum or an existing legacy ledger row without a checksum stops execution for manual review. The runner requires an explicit `RIVERDB_DATABASE_URL` and does not create a database or credentials. Use only an isolated RiverDB development/preview database; never point it at Supabase or production.
