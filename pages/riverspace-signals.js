@@ -985,11 +985,22 @@ export default function SpaceSignals() {
         }
       }
       if (message.attachment_path) {
-        const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
-        if (!signedError && signed?.signedUrl) {
+        let signedUrl = '';
+        if (riverDbSignalsEnabled) {
+          try {
+            const signed = await riverDbSignals.getAttachmentUrl(message.id);
+            signedUrl = signed?.url || '';
+          } catch (signedError) {
+            console.warn('Signals RiverDB attachment URL unavailable:', signedError?.message || signedError);
+          }
+        } else {
+          const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
+          if (!signedError) signedUrl = signed?.signedUrl || '';
+        }
+        if (signedUrl) {
           if (message.metadata?.enigma && message.metadata?.enigma_file && conversationsRef.current.find(c => c.id === conversationId)?.conversation_type !== 'group') {
             try {
-              const response = await fetch(signed.signedUrl);
+              const response = await fetch(signedUrl);
               if (!response.ok) throw new Error('Download cifrato non riuscito');
               const encryptedBlob = await response.blob();
               const peerId = message.sender_id === user?.id ? otherIdRef.current : message.sender_id;
@@ -1610,10 +1621,20 @@ export default function SpaceSignals() {
       const attachmentPath = file ? conversationId + '/' + user.id + '/' + crypto.randomUUID() + '-' + safeName : null;
       try {
         if (file) {
+          const ticket = await riverDbSignals.createAttachmentUpload({
+            conversationId,
+            messageType,
+            attachmentName: file.name,
+            attachmentMime: file.type || 'application/octet-stream',
+            attachmentSize: file.size
+          });
           const { error: uploadError } = await supabase.storage.from('signals-private-media')
-            .upload(attachmentPath, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+            .uploadToSignedUrl(ticket.path, ticket.token, file, {
+              contentType: file.type || 'application/octet-stream',
+              upsert: false
+            });
           if (uploadError) throw uploadError;
-          uploadedPath = attachmentPath;
+          uploadedPath = ticket.path;
         }
         const storedBody = body || (messageType === 'image' ? 'Immagine' : messageType === 'video' ? 'Video messaggio' : 'Allegato');
         const result = await riverDbSignals.sendMessage({
@@ -1629,8 +1650,8 @@ export default function SpaceSignals() {
         });
         persisted = true;
         if (uploadedPath && result?.message?.attachment_path !== uploadedPath) {
-          const { error: cleanupError } = await supabase.storage.from('signals-private-media').remove([uploadedPath]);
-          if (cleanupError) console.warn('Signals duplicate RiverDB upload cleanup:', cleanupError.message);
+          try { await riverDbSignals.deleteAttachmentUpload(conversationId, uploadedPath); }
+          catch (cleanupError) { console.warn('Signals duplicate RiverDB upload cleanup:', cleanupError?.message || cleanupError); }
           uploadedPath = null;
         }
         pendingMessageIdRef.current = null;
@@ -1642,8 +1663,8 @@ export default function SpaceSignals() {
         // On an ambiguous network/server failure keep the uploaded object: the
         // message may already have committed and a retry must not lose its file.
         if (uploadedPath && [400, 403, 404, 409].includes(sendError?.status)) {
-          const { error: cleanupError } = await supabase.storage.from('signals-private-media').remove([uploadedPath]);
-          if (cleanupError) console.warn('Signals rejected RiverDB upload cleanup:', cleanupError.message);
+          try { await riverDbSignals.deleteAttachmentUpload(conversationId, uploadedPath); }
+          catch (cleanupError) { console.warn('Signals rejected RiverDB upload cleanup:', cleanupError?.message || cleanupError); }
         }
         if (persisted) {
           setNotice('Messaggio inviato e salvato. La chat verrà riallineata appena la connessione sarà disponibile.');
