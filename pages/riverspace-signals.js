@@ -1159,6 +1159,18 @@ export default function SpaceSignals() {
 
   useEffect(() => {
     setBeamSignal(null);
+    if (riverDbSignalsEnabled) {
+      setEnigmaConsents([]);
+      if (!user) { setMessages([]); return; }
+      const syncRiverDb = () => {
+        loadConversations(user.id).catch(e => setError(e.message || 'Aggiornamento conversazioni RiverDB non riuscito.'));
+        refreshUnreadCounts(user.id).catch(() => {});
+        if (active) loadMessages(active).catch(e => setError(e.message || 'Aggiornamento messaggi RiverDB non riuscito.'));
+      };
+      syncRiverDb();
+      const timer = window.setInterval(syncRiverDb, 5000);
+      return () => window.clearInterval(timer);
+    }
     if (!active) { setMessages([]); setEnigmaConsents([]); return; }
     supabase.from('rs_chat_enigma_consents').select('conversation_id,user_id,accepted_at,revoked_at').eq('conversation_id', active)
       .then(({ data, error: consentError }) => { if (consentError) setError(consentError.message); else setEnigmaConsents(data || []); });
@@ -1180,7 +1192,7 @@ export default function SpaceSignals() {
         }
       });
     return () => { supabase.removeChannel(channel); supabase.removeChannel(consentChannel); };
-  }, [active, loadMessages]);
+  }, [active, loadMessages, user, riverDbSignalsEnabled, loadConversations, refreshUnreadCounts]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
