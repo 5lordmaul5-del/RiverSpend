@@ -17,7 +17,7 @@ export function createSignalsHandler({ authenticate, getStore, mapError }) {
 
   return async function handler(req, res) {
     const action = Array.isArray(req.query?.action) ? req.query.action.join('/') : req.query?.action;
-    const allowed = { conversations: ['GET'], messages: ['GET', 'POST'], read: ['POST'] };
+    const allowed = { conversations: ['GET'], direct: ['POST'], groups: ['POST'], members: ['GET', 'POST'], member: ['DELETE', 'PATCH'], leave: ['POST'], ownership: ['POST'], messages: ['GET', 'POST'], read: ['POST'] };
     if (!allowed[action]) return reply(res, 404, { error: 'Endpoint non trovato.' });
     if (!allowed[action].includes(req.method)) {
       res.setHeader('Allow', allowed[action].join(', '));
@@ -37,6 +37,55 @@ export function createSignalsHandler({ authenticate, getStore, mapError }) {
       // Identity is derived only from the verified server-side auth result.
       const identity = await store.resolveIdentity({ provider: 'supabase', subject: auth.user.id });
       const principal = { authenticated: true, userId: identity.userId };
+
+      if (action === 'direct') {
+        const conversation = await store.createDirectConversation(principal, req.body?.otherUserId);
+        return reply(res, conversation.created ? 201 : 200, { conversation });
+      }
+
+      if (action === 'groups') {
+        const conversation = await store.createGroupConversation(principal, {
+          name: req.body?.name,
+          memberIds: req.body?.memberIds || []
+        });
+        return reply(res, 201, { conversation });
+      }
+
+      if (action === 'members') {
+        const conversationId = typeof req.query?.conversationId === 'string'
+          ? req.query.conversationId : req.body?.conversationId;
+        if (!conversationId) return reply(res, 400, { error: 'Conversazione non valida.' });
+        if (req.method === 'GET') {
+          const members = await store.listConversationMembers(principal, conversationId);
+          return reply(res, 200, { members });
+        }
+        const result = await store.addConversationMembers(principal, conversationId, req.body?.memberIds || []);
+        return reply(res, 200, result);
+      }
+
+      if (action === 'member' && req.method === 'DELETE') {
+        const result = await store.removeConversationMember(principal, req.body?.conversationId, req.body?.memberId);
+        return reply(res, 200, result);
+      }
+
+      if (action === 'member' && req.method === 'PATCH') {
+        const member = await store.setConversationMemberRole(
+          principal, req.body?.conversationId, req.body?.memberId, req.body?.role
+        );
+        return reply(res, 200, { member });
+      }
+
+      if (action === 'leave') {
+        const result = await store.leaveConversation(principal, req.body?.conversationId);
+        return reply(res, 200, result);
+      }
+
+      if (action === 'ownership') {
+        const result = await store.transferConversationOwnership(
+          principal, req.body?.conversationId, req.body?.newOwnerId
+        );
+        return reply(res, 200, result);
+      }
 
       if (action === 'conversations') {
         const limit = parseLimit(req.query?.limit);
