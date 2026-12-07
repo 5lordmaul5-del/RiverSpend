@@ -258,6 +258,14 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
     assert.equal(readC.body.markedCount, 1);
     const readBackC = await request(handler, subjectC, 'GET', 'messages', {}, { conversationId: groupId });
     assert.ok(readBackC.body.messages[0].read_at);
+
+    // Read receipts are private to each recipient: C reading must not mark B as read.
+    const stillUnreadForB = await request(handler, subjectB, 'GET', 'messages', {}, { conversationId: groupId });
+    assert.equal(stillUnreadForB.statusCode, 200);
+    assert.equal(stillUnreadForB.body.messages[0].read_at, null);
+    const unreadBAfterCRead = await request(handler, subjectB, 'GET', 'unread');
+    assert.equal(unreadBAfterCRead.body.unread.find((row) => row.conversation_id === groupId)?.unread_count, 1);
+
     const unreadC = await request(handler, subjectC, 'GET', 'unread');
     assert.equal(unreadC.body.unread.some((row) => row.conversation_id === groupId), false);
 
@@ -346,6 +354,14 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
     const removedHistory = await request(handler, subjectC, 'GET', 'messages', {}, { conversationId: groupId });
     assert.equal(removedHistory.statusCode, 200);
     assert.deepEqual(removedHistory.body.messages, []);
+
+    // A removed member cannot create read receipts or retain unread access.
+    const removedRead = await request(handler, subjectC, 'POST', 'read-conversation', { conversationId: groupId });
+    assert.equal(removedRead.statusCode, 200);
+    assert.equal(removedRead.body.markedCount, 0);
+    const removedUnread = await request(handler, subjectC, 'GET', 'unread');
+    assert.equal(removedUnread.statusCode, 200);
+    assert.equal(removedUnread.body.unread.some((row) => row.conversation_id === groupId), false);
 
     // New owner can still send; the group remains active and retains its history.
     const ownerMessage = await request(handler, subjectB, 'POST', 'messages', {
