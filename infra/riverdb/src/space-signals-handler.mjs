@@ -137,7 +137,8 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
           conversationId: req.body?.conversationId,
           body: req.body?.body,
           messageType: req.body?.messageType || 'text',
-          metadata: req.body?.metadata || {}
+          metadata: req.body?.metadata || {},
+          clientMessageId: req.body?.clientMessageId || null
         });
         return reply(res, 201, { message });
       }
