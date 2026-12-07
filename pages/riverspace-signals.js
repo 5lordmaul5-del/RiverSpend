@@ -449,6 +449,10 @@ export default function SpaceSignals() {
   }
 
   async function startCall(kind) {
+    if (riverDbSignalsEnabled) {
+      setError('Le chiamate audio/video saranno collegate al runtime RiverDB in un passaggio dedicato.');
+      return;
+    }
     if (!user || !activeConversation || activeConversation.conversation_type === 'group' || !otherId) {
       setError('Le chiamate sono disponibili nelle conversazioni private uno-a-uno.');
       return;
