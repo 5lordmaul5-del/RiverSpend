@@ -37,3 +37,51 @@ Back up the named volume before any destructive operation. Do not run docker com
 3. Design the SpaceSignals domain schema against actual application queries.
 4. Add a narrow adapter/API so SpaceSignals can be tested against RiverDB without switching production traffic.
 5. Define backup/restore drills and operational monitoring before any real data migration.
+
+
+## SpaceSignals adapter — isolated integration stage
+
+`src/space-signals-store.mjs` is a server-side adapter contract. It accepts a
+node-postgres-compatible Pool by dependency injection and never imports database
+credentials into browser code. Its operations cover:
+
+- mapping a verified external auth subject to an internal RiverDB identity;
+- listing only conversations for which the principal has active membership;
+- listing messages only for active members;
+- sending a message as the verified principal (the database trigger independently
+  checks active membership);
+- recording a read receipt only for a non-sender active member.
+
+The caller must validate the Supabase access token on the server and derive the
+external subject from the verified auth response. Never accept a user ID, role,
+or authenticated flag from request JSON. The browser must never receive a
+PostgreSQL connection string or service credential.
+
+### Current boundary
+
+This increment does **not** switch the SpaceSignals UI or production traffic.
+The app still uses its existing Supabase client for chat, auth, media, calls,
+push and other features. No RiverDB connection pool or login credential is
+created by CI. The runtime adapter is intentionally dependency-injected until
+the server-only PostgreSQL driver, secret storage, narrowly scoped database
+login, and API authorization layer are configured.
+
+Before a controlled preview integration:
+1. Add and lock the PostgreSQL driver in the app dependency manifest.
+2. Provision a private RiverDB instance and a dedicated login role that is a
+   member of `riverdb_app`; keep credentials in server-only environment secrets.
+3. Grant only the exact table/function privileges required by the adapter.
+4. Add authenticated server API routes; derive identity from verified auth,
+   never from request payloads.
+5. Test two distinct accounts, unauthorized membership, direct/group chats,
+   message pagination and read receipts in an isolated preview database.
+6. Only after parity and backup/restore drills, consider a separately approved
+   migration/cutover. Keep Supabase as the active source until then.
+
+### Adapter tests
+
+Run the dependency-free contract tests with:
+
+```sh
+node --test infra/riverdb/src/space-signals-store.test.mjs
+```
