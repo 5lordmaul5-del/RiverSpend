@@ -59,7 +59,7 @@ jobs:
             IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'riverdb') THEN RAISE EXCEPTION 'riverdb schema missing'; END IF;
             IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'signals') THEN RAISE EXCEPTION 'signals schema missing'; END IF;
             IF (SELECT count(*) FROM riverdb.service_registry) <> 4 THEN RAISE EXCEPTION 'unexpected service registry count'; END IF;
-            IF (SELECT count(*) FROM riverdb.schema_migrations WHERE version IN ('001','002','003','004','005','006','007','008')) <> 8 THEN RAISE EXCEPTION 'migration ledger mismatch'; END IF;
+            IF (SELECT count(*) FROM riverdb.schema_migrations WHERE version IN ('001','002','003','004','005','006','007','008','009')) <> 9 THEN RAISE EXCEPTION 'migration ledger mismatch'; END IF;
             IF (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'riverdb_app') IS DISTINCT FROM false THEN RAISE EXCEPTION 'app role must not login directly'; END IF;
             IF has_schema_privilege('public', 'public', 'CREATE') THEN RAISE EXCEPTION 'PUBLIC must not create objects in public schema'; END IF;
             IF has_table_privilege('riverdb_app', 'riverdb.service_registry', 'SELECT') THEN RAISE EXCEPTION 'app role must not receive blanket table access'; END IF;
@@ -70,6 +70,8 @@ jobs:
             IF to_regclass('signals.call_signals') IS NULL THEN RAISE EXCEPTION 'SpaceSignals call signaling table missing'; END IF;
             IF NOT has_table_privilege('riverdb_app', 'signals.call_signals', 'INSERT') OR NOT has_table_privilege('riverdb_app', 'signals.call_signals', 'SELECT') OR NOT has_table_privilege('riverdb_app', 'signals.call_signals', 'DELETE') THEN RAISE EXCEPTION 'call signaling grants missing'; END IF;
             IF has_table_privilege('riverdb_app', 'signals.call_signals', 'UPDATE') THEN RAISE EXCEPTION 'call signaling must not allow update'; END IF;
+            IF to_regclass('signals.signals_call_signals_conversation_idx') IS NULL OR to_regclass('signals.signals_call_signals_sender_idx') IS NULL THEN RAISE EXCEPTION 'call signaling foreign-key indexes missing'; END IF;
+            IF to_regclass('signals.signals_conversations_created_by_idx') IS NULL OR to_regclass('signals.signals_conversations_direct_user_high_idx') IS NULL THEN RAISE EXCEPTION 'conversation foreign-key indexes missing'; END IF;
             IF has_table_privilege('riverdb_app', 'signals.messages', 'DELETE') THEN RAISE EXCEPTION 'app role must not delete messages'; END IF;
             IF to_regclass('signals.messages') IS NULL OR to_regclass('signals.conversation_members') IS NULL THEN RAISE EXCEPTION 'SpaceSignals core tables missing'; END IF;
           END \$\$;"
