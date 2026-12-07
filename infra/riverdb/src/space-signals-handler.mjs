@@ -36,7 +36,7 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
       const store = await getStore();
       // Identity is derived only from the verified server-side auth result.
       const identity = await store.resolveIdentity({ provider: 'supabase', subject: auth.user.id });
-      const principal = { authenticated: true, userId: identity.userId };
+      const principal = { authenticated: true, userId: identity.userId, subject: auth.user.id };
 
       if (action === 'call-signals' && req.method === 'GET') {
         const limit = parseLimit(req.query?.limit);
@@ -165,7 +165,11 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
           body: req.body?.body,
           messageType: req.body?.messageType || 'text',
           metadata: req.body?.metadata || {},
-          clientMessageId: req.body?.clientMessageId || null
+          clientMessageId: req.body?.clientMessageId || null,
+          attachmentPath: req.body?.attachmentPath ?? null,
+          attachmentName: req.body?.attachmentName ?? null,
+          attachmentMime: req.body?.attachmentMime ?? null,
+          attachmentSize: req.body?.attachmentSize ?? null
         });
         return reply(res, 201, { message });
       }
