@@ -209,6 +209,16 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
     });
     assert.equal(promotedC.statusCode, 200);
     assert.equal(promotedC.body.member.member_role, 'admin');
+
+    // Re-inviting an active admin is idempotent and must not silently downgrade the role.
+    const duplicateActiveInvite = await request(handler, subjectA, 'POST', 'members', {
+      conversationId: groupId, memberIds: [subjectC, subjectC]
+    });
+    assert.equal(duplicateActiveInvite.statusCode, 200);
+    assert.equal(duplicateActiveInvite.body.added, 0);
+    const membersAfterDuplicateInvite = await request(handler, subjectA, 'GET', 'members', {}, { conversationId: groupId });
+    assert.equal(membersAfterDuplicateInvite.body.members.find((member) => member.user_id === subjectC).member_role, 'admin');
+
     const adminInvitedE = await request(handler, subjectB, 'POST', 'members', {
       conversationId: groupId, memberIds: [subjectE]
     });
