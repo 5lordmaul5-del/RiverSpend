@@ -65,3 +65,12 @@ configuration and a registered browser/device subscription.
 The screen first requests a server-issued signed upload ticket. The server verifies the caller's active RiverDB conversation membership and generates the object path under the authenticated Supabase subject's folder; the browser then uploads with that one-time token. Reads use a server-signed URL only after the API confirms active membership and that the message still references an attachment. Deleting a message tombstones its metadata and best-effort removes the private object. If a send response is ambiguous, the client retains the object so a retry cannot destroy an attachment whose message may already have committed; definitive rejection triggers authenticated cleanup.
 
 This slice does **not** migrate object bytes out of Supabase Storage or complete ENIGMA key exchange/encrypted attachments. Binary bytes remain in the existing private Supabase Storage bucket, but direct browser storage-policy checks are bypassed only through short-lived server-issued upload/download signatures after RiverDB authorization. The RiverDB E2E validates metadata and membership against PostgreSQL; CI does not exercise a live Supabase Storage upload.
+
+
+### Signed storage endpoints
+
+- `POST /api/riverdb/signals/attachment-upload` — validates file metadata, verifies active RiverDB membership, generates a server-owned object path and returns a one-time Supabase Storage upload token.
+- `POST /api/riverdb/signals/attachment-url` — accepts a message ID and returns a 15-minute signed URL only when the caller is an active member and the message still has an attachment.
+- `POST /api/riverdb/signals/attachment-delete` — best-effort cleanup for an uncommitted upload; the path must be under the caller's own folder and the caller must remain an active member.
+
+The catch-all route uses a server-only Supabase service key for signing/removal. The key is never sent to the browser. The legacy storage RLS helper is deliberately not reused for RiverDB conversation IDs because it queries the legacy Supabase membership table.
