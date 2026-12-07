@@ -271,10 +271,13 @@ export default function SpaceSignals() {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData?.session?.access_token;
       if (!token || !id) return;
-      const response = await fetch('/api/signals/push/dispatch', {
+      const dispatchUrl = kind === 'riverdb-call'
+        ? '/api/riverdb/signals/call-push-dispatch'
+        : '/api/signals/push/dispatch';
+      const response = await fetch(dispatchUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ kind, id })
+        body: JSON.stringify({ kind: kind === 'riverdb-call' ? 'call' : kind, id })
       });
       if (!response.ok) {
         const result = await response.json().catch(() => ({}));
@@ -378,13 +381,16 @@ export default function SpaceSignals() {
   async function sendCallSignal(call, eventType, payload) {
     if (!call?.conversationId || !call?.peerId || !call?.callId) throw new Error('Sessione chiamata non valida.');
     if (riverDbSignalsEnabled) {
-      await requestRiverDbCallSignals('POST', {
+      const result = await requestRiverDbCallSignals('POST', {
         conversationId: call.conversationId,
         callId: call.callId,
         recipientId: call.peerId,
         eventType,
         payload: payload || {}
       });
+      if (eventType === 'invite' && result?.signal?.id) {
+        void dispatchSignalsPush('riverdb-call', result.signal.id);
+      }
       return;
     }
     const signalId = createCallId();
