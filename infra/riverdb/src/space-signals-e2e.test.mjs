@@ -562,6 +562,11 @@ test('two-account SpaceSignals attachment metadata round trip enforces sender na
     assert.equal(sent.statusCode, 201);
     assert.equal(sent.body.message.attachment_path, attachmentPath);
     assert.equal(sent.body.message.attachment_mime, 'image/webp');
+    const pushRecipients = await store.getMessagePushRecipientsForSender(
+      { authenticated: true, userId: userA, subject: subjectA },
+      sent.body.message.id
+    );
+    assert.deepEqual(pushRecipients.map(row => row.recipient_subject), [subjectB]);
 
     const received = await request(handler, subjectB, 'GET', 'messages', {}, { conversationId });
     assert.equal(received.statusCode, 200);
