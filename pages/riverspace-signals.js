@@ -1588,8 +1588,8 @@ export default function SpaceSignals() {
       return;
     }
     const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'file';
-    if (riverDbSignalsEnabled && (file || enigmaActive || messageType !== 'text')) {
-      setError('Questa modalità RiverDB supporta al momento i messaggi testuali. Allegati ed ENIGMA restano temporaneamente sulla modalità precedente finché il trasferimento sicuro non sarà completato.');
+    if (riverDbSignalsEnabled && enigmaActive) {
+      setError('ENIGMA resta temporaneamente disattivato nel percorso RiverDB finché non completiamo lo scambio chiavi e la cifratura end-to-end.');
       return;
     }
     if (file && ((messageType === 'image' && file.size > 10 * 1024 * 1024) || (messageType === 'video' && file.size > 50 * 1024 * 1024))) {
@@ -1598,22 +1598,59 @@ export default function SpaceSignals() {
     if (file && !['image','video'].includes(messageType) && !lifetimeUnlocked) { setError('Nel piano gratuito sono consentite solo foto e video.'); openLifetimeUpgrade('Allegati avanzati'); return; }
     if (!lifetimeUnlocked && !isFreeSignalsMessage({ conversationType: conversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) { setError('Questa funzione è riservata a Signals Premium.'); openLifetimeUpgrade('Questo tipo di messaggio'); return; }
     if (riverDbSignalsEnabled) {
-      setBusy(true); setError('');
-      const sendFingerprint = JSON.stringify([conversationId, body]);
+      setBusy(true); setUploading(Boolean(file)); setError('');
+      const sendFingerprint = JSON.stringify([conversationId, body, file?.name || null, file?.size || null, file?.lastModified || null, file?.type || null]);
       if (pendingMessageFingerprintRef.current !== sendFingerprint) {
         pendingMessageIdRef.current = createCallId();
         pendingMessageFingerprintRef.current = sendFingerprint;
       }
+      let uploadedPath = null;
+      let persisted = false;
+      const safeName = file ? file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) : null;
+      const attachmentPath = file ? conversationId + '/' + user.id + '/' + crypto.randomUUID() + '-' + safeName : null;
       try {
-        await riverDbSignals.sendMessage({ conversationId, body, messageType: 'text', clientMessageId: pendingMessageIdRef.current });
+        if (file) {
+          const { error: uploadError } = await supabase.storage.from('signals-private-media')
+            .upload(attachmentPath, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+          if (uploadError) throw uploadError;
+          uploadedPath = attachmentPath;
+        }
+        const storedBody = body || (messageType === 'image' ? 'Immagine' : messageType === 'video' ? 'Video messaggio' : 'Allegato');
+        const result = await riverDbSignals.sendMessage({
+          conversationId,
+          body: storedBody,
+          messageType,
+          attachmentPath: uploadedPath,
+          attachmentName: file?.name || null,
+          attachmentMime: file?.type || null,
+          attachmentSize: file?.size || null,
+          metadata: file ? { upload_status: 'sent' } : {},
+          clientMessageId: pendingMessageIdRef.current
+        });
+        persisted = true;
+        if (uploadedPath && result?.message?.attachment_path !== uploadedPath) {
+          const { error: cleanupError } = await supabase.storage.from('signals-private-media').remove([uploadedPath]);
+          if (cleanupError) console.warn('Signals duplicate RiverDB upload cleanup:', cleanupError.message);
+          uploadedPath = null;
+        }
         pendingMessageIdRef.current = null;
         pendingMessageFingerprintRef.current = null;
-        setDraft('');
-        setBeamSignal({ id: null, senderId: user.id });
+        setDraft(''); setAttachment(null);
+        setBeamSignal({ id: result?.message?.id || null, senderId: user.id });
         await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
       } catch (sendError) {
-        setError('Invio non riuscito. Il testo resta nel composer: ' + (sendError?.message || 'errore'));
-      } finally { setBusy(false); }
+        // On an ambiguous network/server failure keep the uploaded object: the
+        // message may already have committed and a retry must not lose its file.
+        if (uploadedPath && [400, 403, 404, 409].includes(sendError?.status)) {
+          const { error: cleanupError } = await supabase.storage.from('signals-private-media').remove([uploadedPath]);
+          if (cleanupError) console.warn('Signals rejected RiverDB upload cleanup:', cleanupError.message);
+        }
+        if (persisted) {
+          setNotice('Messaggio inviato e salvato. La chat verrà riallineata appena la connessione sarà disponibile.');
+        } else {
+          setError('Invio non riuscito. Testo e allegato restano nel composer: ' + (sendError?.message || 'errore'));
+        }
+      } finally { setBusy(false); setUploading(false); }
       return;
     }
     setBusy(true); setUploading(Boolean(file)); setError('');
