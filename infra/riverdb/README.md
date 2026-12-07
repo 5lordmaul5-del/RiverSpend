@@ -62,8 +62,8 @@ PostgreSQL connection string or service credential.
 
 This increment does **not** switch the SpaceSignals UI or production traffic.
 The app still uses its existing Supabase client for chat, auth, media, calls,
-push and other features. No RiverDB connection pool or login credential is
-created by CI. The runtime adapter remains dependency-injected. The PostgreSQL driver is now
+push and other features. CI creates a short-lived connection pool only against its disposable PostgreSQL
+service; it does not create persistent or production database credentials. The runtime adapter remains dependency-injected. The PostgreSQL driver is now
 installed and locked, and the API authorization bridge is implemented; secret
 storage, a narrowly scoped database login, and a private database are still
 required before runtime traffic can use RiverDB.
