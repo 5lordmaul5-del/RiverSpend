@@ -87,3 +87,17 @@ test('endpoint: refuses unknown external group members before mutating RiverDB',
  assert.equal(res.statusCode,404);
  assert.equal(calls.length,1);
 });
+
+test('RiverDB API maps missing group members to 404 without exposing database details', () => {
+  assert.deepEqual(mapRiverDbError({ code: '23503', detail: 'private constraint detail' }), {
+    status: 404,
+    message: 'Conversazione o membro non trovato.'
+  });
+});
+
+test('RiverDB API maps invalid group state transitions to 409 without exposing SQL details', () => {
+  assert.deepEqual(mapRiverDbError({ code: '23514', detail: 'private constraint detail' }), {
+    status: 409,
+    message: 'Operazione non consentita nello stato attuale.'
+  });
+});
