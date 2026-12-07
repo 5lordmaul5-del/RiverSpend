@@ -27,6 +27,12 @@ jobs:
           --health-retries 20
     steps:
       - uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Node.js dependencies for adapter and API tests
+        run: npm install --ignore-scripts --no-audit --no-fund
       - name: Apply RiverDB foundation migration
         env:
           PGPASSWORD: riverdb-ci-only
