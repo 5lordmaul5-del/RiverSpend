@@ -138,7 +138,7 @@ test('conversation members and messages expose external subjects without replaci
       return { rows: [{ id: MESSAGE, sender_id: USER, sender_external_subject: USER, body: 'hello' }] };
     }
     if (sql.includes('FROM signals.conversation_members cm')) {
-      return { rows: [{ user_id: USER, external_subject: USER, member_role: 'owner' }] };
+      return { rows: [{ riverdb_user_id: USER, user_id: USER, external_subject: USER, member_role: 'owner' }] };
     }
     return { rows: [] };
   });
@@ -146,6 +146,7 @@ test('conversation members and messages expose external subjects without replaci
   const members = await store.listConversationMembers(principal, CONVERSATION);
   const messages = await store.listMessages(principal, CONVERSATION);
   assert.equal(members[0].user_id, USER);
+  assert.equal(members[0].riverdb_user_id, USER);
   assert.equal(members[0].external_subject, USER);
   assert.equal(messages[0].sender_id, USER);
   assert.equal(messages[0].sender_external_subject, USER);
