@@ -55,3 +55,28 @@ test('client reports server-side failures without losing the API error', async (
     (error) => error.status === 503 && error.message === 'RiverDB non raggiungibile.'
   );
 });
+
+test('client requests signed upload, read and cleanup tickets through authenticated API actions', async () => {
+  const calls = [];
+  const client = createRiverDbSignalsClient({
+    getAccessToken: async () => 'media-session-token',
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      return { ok: true, status: 200, json: async () => ({ path: 'c1/u1/file.webp', token: 'upload-token', url: 'https://signed.example/file' }) };
+    }
+  });
+  const ticket = await client.createAttachmentUpload({
+    conversationId: 'c1', messageType: 'image', attachmentName: 'file.webp',
+    attachmentMime: 'image/webp', attachmentSize: 1024
+  });
+  assert.equal(ticket.token, 'upload-token');
+  await client.getAttachmentUrl('message-1');
+  await client.deleteAttachmentUpload('c1', 'c1/u1/file.webp');
+  assert.deepEqual(calls.map((call) => call.url), [
+    '/api/riverdb/signals/attachment-upload',
+    '/api/riverdb/signals/attachment-url',
+    '/api/riverdb/signals/attachment-delete'
+  ]);
+  assert.ok(calls.every((call) => call.options.headers.Authorization === 'Bearer media-session-token'));
+  assert.deepEqual(JSON.parse(calls[2].options.body), { conversationId: 'c1', path: 'c1/u1/file.webp' });
+});
