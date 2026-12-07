@@ -25,6 +25,7 @@ The first migration deliberately avoids copying or altering existing Supabase ta
 2. Replace RIVERDB_PASSWORD with a unique, long random local password.
 3. From this directory run docker compose up -d.
 4. Verify readiness with docker compose ps and docker compose logs postgres.
+5. From the repository root, run `npm run riverdb:migrate` with `RIVERDB_DATABASE_URL` set to this isolated local database.
 
 The database is reachable locally at 127.0.0.1:55432 by default. Keep the port private.
 
