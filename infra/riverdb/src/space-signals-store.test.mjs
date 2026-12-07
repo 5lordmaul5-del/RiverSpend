@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRiverDbSignalsStore } from './space-signals-store.mjs';
+
+const USER = '11111111-1111-4111-8111-111111111111';
+const CONVERSATION = '22222222-2222-4222-8222-222222222222';
+const MESSAGE = '33333333-3333-4333-8333-333333333333';
+const principal = { authenticated: true, userId: USER };
+
+function mockPool(handler = async () => ({ rows: [] })) {
+  const calls = [];
+  const client = {
+    async query(sql, values = []) {
+      calls.push({ sql, values });
+      return handler(sql, values);
+    },
+    release() { calls.push({ sql: 'RELEASE', values: [] }); }
+  };
+  return {
+    calls,
+    async query(sql, values = []) {
+      calls.push({ sql, values });
+      return handler(sql, values);
+    },
+    async connect() { return client; }
+  };
+}
+
+test('adapter requires a server-side pool', () => {
+  assert.throws(() => createRiverDbSignalsStore({ pool: null }), /riverdb_pool_required/);
+});
+
+test('rejects unauthenticated callers before querying RiverDB', async () => {
+  const pool = mockPool();
+  const store = createRiverDbSignalsStore({ pool });
+  await assert.rejects(store.listConversations({ authenticated: false }), /unauthenticated/);
+  assert.equal(pool.calls.length, 0);
+});
+
+test('resolves external auth subject inside a transaction', async () => {
+  const pool = mockPool(async (sql) => {
+    if (sql.startsWith('SELECT user_id')) return { rows: [] };
+    if (sql.startsWith('INSERT INTO identity.users')) return { rows: [{ id: USER }] };
+    return { rows: [] };
+  });
+  const store = createRiverDbSignalsStore({ pool });
+  const result = await store.resolveIdentity({ provider: 'supabase', subject: USER });
+  assert.deepEqual(result, { userId: USER, created: true });
+  assert.equal(pool.calls[0].sql, 'BEGIN');
+  assert.equal(pool.calls.at(-2).sql, 'COMMIT');
+  assert.equal(pool.calls.at(-1).sql, 'RELEASE');
+  const identityInsert = pool.calls.find((call) => call.sql.includes('INSERT INTO identity.external_identities'));
+  assert.deepEqual(identityInsert.values, [USER, 'supabase', USER]);
+});
+
+test('send message uses bound parameters and verified principal id', async () => {
+  const pool = mockPool(async (sql) => sql.includes('INSERT INTO signals.messages')
+    ? { rows: [{ id: MESSAGE, conversation_id: CONVERSATION, sender_id: USER, body: 'hello' }] }
+    : { rows: [] });
+  const store = createRiverDbSignalsStore({ pool });
+  const result = await store.sendMessage(principal, {
+    conversationId: CONVERSATION,
+    body: ' hello ',
+    metadata: { source: 'test' }
+  });
+  assert.equal(result.id, MESSAGE);
+  const call = pool.calls[0];
+  assert.match(call.sql, /VALUES \(\$1, \$2, \$3, \$4, \$5::jsonb\)/);
+  assert.deepEqual(call.values, [CONVERSATION, USER, 'hello', 'text', '{"source":"test"}']);
+});
+
+test('rejects invalid conversation ids and message payloads before database access', async () => {
+  const pool = mockPool();
+  const store = createRiverDbSignalsStore({ pool });
+  await assert.rejects(store.listMessages(principal, 'not-a-uuid'), /invalid_conversation_id/);
+  await assert.rejects(store.sendMessage(principal, { conversationId: CONVERSATION, body: '  ' }), /invalid_message_body/);
+  assert.equal(pool.calls.length, 0);
+});
+
+test('read receipt is scoped to the authenticated user and message', async () => {
+  const pool = mockPool(async (sql) => sql.includes('INSERT INTO signals.message_reads')
+    ? { rows: [{ message_id: MESSAGE, user_id: USER, read_at: '2026-12-07T00:00:00Z' }] }
+    : { rows: [] });
+  const store = createRiverDbSignalsStore({ pool });
+  const result = await store.markMessageRead(principal, MESSAGE);
+  assert.equal(result.marked, true);
+  assert.deepEqual(pool.calls[0].values, [MESSAGE, USER]);
+  assert.match(pool.calls[0].sql, /cm\.left_at IS NULL/);
+});
