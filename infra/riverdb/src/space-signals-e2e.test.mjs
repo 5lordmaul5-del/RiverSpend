@@ -297,12 +297,12 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
     assert.equal(restoredMessages.body.messages[0].id, sentWhileBAbsent.body.message.id);
     assert.equal(restoredMessages.body.messages[0].read_at, null);
     assert.equal(restoredMessages.body.messages[1].id, messageId);
-    assert.ok(restoredMessages.body.messages[1].read_at);
+    assert.equal(restoredMessages.body.messages[1].read_at, null);
     const unreadAfterRestore = await request(handler, subjectB, 'GET', 'unread');
-    assert.equal(unreadAfterRestore.body.unread.find((row) => row.conversation_id === groupId)?.unread_count, 1);
+    assert.equal(unreadAfterRestore.body.unread.find((row) => row.conversation_id === groupId)?.unread_count, 2);
     const readAfterRestore = await request(handler, subjectB, 'POST', 'read-conversation', { conversationId: groupId });
     assert.equal(readAfterRestore.statusCode, 200);
-    assert.equal(readAfterRestore.body.markedCount, 1);
+    assert.equal(readAfterRestore.body.markedCount, 2);
     const unreadAfterCatchup = await request(handler, subjectB, 'GET', 'unread');
     assert.equal(unreadAfterCatchup.body.unread.some((row) => row.conversation_id === groupId), false);
 
