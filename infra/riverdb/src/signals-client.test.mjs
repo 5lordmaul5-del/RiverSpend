@@ -45,7 +45,7 @@ test('client refuses unauthenticated requests before network access', async () =
   assert.equal(called, false);
 });
 
-test('client rejects unsupported actions and reports server errors', async () => {
+test('client reports server-side failures without losing the API error', async () => {
   const client = createRiverDbSignalsClient({
     getAccessToken: async () => 'token',
     fetchImpl: async () => ({ ok: false, status: 503, json: async () => ({ error: 'RiverDB non raggiungibile.' }) })
