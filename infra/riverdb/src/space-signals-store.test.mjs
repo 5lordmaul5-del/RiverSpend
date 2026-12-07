@@ -68,7 +68,7 @@ test('send message uses bound parameters and verified principal id', async () =>
   assert.equal(result.id, MESSAGE);
   const call = pool.calls[0];
   assert.match(call.sql, /VALUES \(\$1, \$2, \$3, \$4, \$5::jsonb\)/);
-  assert.deepEqual(call.values, [CONVERSATION, USER, 'hello', 'text', '{"source":"test"}']);
+  assert.deepEqual(call.values, [CONVERSATION, USER, 'hello', 'text', '{"source":"test"}', null]);
 });
 
 test('rejects invalid conversation ids and message payloads before database access', async () => {
