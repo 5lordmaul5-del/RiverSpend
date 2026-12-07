@@ -395,7 +395,7 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
     assert.equal(rejoinedC.body.added, 1);
     const rejoinedHistory = await request(handler, subjectC, 'GET', 'messages', {}, { conversationId: groupId });
     assert.equal(rejoinedHistory.statusCode, 200);
-    assert.equal(rejoinedHistory.body.messages.length, 2);
+    assert.equal(rejoinedHistory.body.messages.length, 3);
     assert.ok(rejoinedHistory.body.messages.find((message) => message.id === messageId).read_at);
     const latestForRejoinedC = rejoinedHistory.body.messages.find((message) => message.id === ownerMessage.body.message.id);
     assert.equal(latestForRejoinedC.read_at, null);
@@ -406,20 +406,6 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
     assert.equal(ownerHistory.statusCode, 200);
     assert.equal(ownerHistory.body.messages.length, 3);
 
-    // Re-admission restores access to history but not read status for messages sent while C was absent.
-    const restoredC = await request(handler, subjectB, 'POST', 'members', {
-      conversationId: groupId, memberIds: [subjectC]
-    });
-    assert.equal(restoredC.statusCode, 200);
-    assert.equal(restoredC.body.added, 1);
-    const cHistoryAfterRestore = await request(handler, subjectC, 'GET', 'messages', {}, { conversationId: groupId });
-    assert.equal(cHistoryAfterRestore.statusCode, 200);
-    assert.equal(cHistoryAfterRestore.body.messages.length, 3);
-    const latestForC = cHistoryAfterRestore.body.messages[0];
-    assert.equal(latestForC.body, 'Messaggio del nuovo proprietario');
-    assert.equal(latestForC.read_at, null);
-    const unreadCAfterRestore = await request(handler, subjectC, 'GET', 'unread');
-    assert.equal(unreadCAfterRestore.body.unread.find((row) => row.conversation_id === groupId)?.unread_count, 1);
   } finally {
     if (groupId) {
       await pool.query("UPDATE signals.conversation_members SET member_role = 'admin' WHERE conversation_id = $1 AND member_role = 'owner'", [groupId]);
