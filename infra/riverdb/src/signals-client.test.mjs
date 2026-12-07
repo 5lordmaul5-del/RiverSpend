@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRiverDbSignalsClient } from './signals-client.mjs';
+import { createRiverDbSignalsClient } from '../../../lib/riverdb/signals-client.mjs';
 
 test('client sends the current bearer token and serializes message requests', async () => {
   let call;
