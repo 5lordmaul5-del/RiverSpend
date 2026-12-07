@@ -871,6 +871,10 @@ export default function SpaceSignals() {
     const requestId = ++messageLoadSequenceRef.current;
     if (!conversationId) { setMessages([]); setMediaUrls({}); return; }
     if (riverDbSignalsEnabled) {
+      if (user?.id) {
+        await riverDbSignals.markConversationRead(conversationId);
+        refreshUnreadCounts(user.id).catch(() => {});
+      }
       let page = [], before = null;
       for (let pageIndex = 0; pageIndex < 3; pageIndex += 1) {
         const result = await riverDbSignals.listMessages(conversationId, { limit: 100, ...(before ? { before } : {}) });
@@ -881,10 +885,6 @@ export default function SpaceSignals() {
         if (!before) break;
       }
       const mapped = page.map(mapRiverDbMessage).reverse();
-      if (user?.id) {
-        await riverDbSignals.markConversationRead(conversationId);
-        refreshUnreadCounts(user.id).catch(() => {});
-      }
       if (requestId === messageLoadSequenceRef.current) { setMessages(mapped); setMediaUrls({}); }
       return;
     }
@@ -1444,6 +1444,7 @@ export default function SpaceSignals() {
   }
 
   async function enableEnigma() {
+    if (riverDbSignalsEnabled) { setNotice('ENIGMA sarà riattivato quando la cifratura end-to-end sarà collegata anche al runtime RiverDB.'); return; }
     if (!requireLifetimeUnlock('Cifratura ENIGMA')) return;
     if (!user || !active || enigmaBusy) return;
     if (activeConversation?.conversation_type === 'group') { setNotice('ENIGMA multi-dispositivo per gruppi non è ancora implementato. I messaggi di questo gruppo non vengono cifrati ENIGMA.'); return; }
@@ -1464,6 +1465,7 @@ export default function SpaceSignals() {
   }
 
   async function disableEnigma() {
+    if (riverDbSignalsEnabled) { setNotice('ENIGMA non è attivo nella modalità RiverDB.'); return; }
     if (!user || !active || enigmaBusy) return;
     if (activeConversation?.conversation_type === 'group') { setNotice('ENIGMA non è attivo nelle chat di gruppo.'); return; }
     setEnigmaBusy(true); setError('');
