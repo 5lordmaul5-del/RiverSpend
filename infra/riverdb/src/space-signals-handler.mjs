@@ -70,18 +70,32 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
           const members = await store.listConversationMembers(principal, conversationId);
           return reply(res, 200, { members });
         }
-        const result = await store.addConversationMembers(principal, conversationId, req.body?.memberIds || []);
+        const externalMemberIds = req.body?.memberIds || [];
+        if (!Array.isArray(externalMemberIds)) return reply(res, 400, { error: 'Membri non validi.' });
+        const memberIds = resolveContact
+          ? await Promise.all(externalMemberIds.map((subject) => resolveContact({ subject, requester: auth.user })))
+          : externalMemberIds;
+        if (memberIds.some((id) => !id)) return reply(res, 404, { error: 'Uno o più contatti RiverSpend non sono disponibili.' });
+        const result = await store.addConversationMembers(principal, conversationId, memberIds);
         return reply(res, 200, result);
       }
 
       if (action === 'member' && req.method === 'DELETE') {
-        const result = await store.removeConversationMember(principal, req.body?.conversationId, req.body?.memberId);
+        const memberId = resolveContact
+          ? await resolveContact({ subject: req.body?.memberId, requester: auth.user })
+          : req.body?.memberId;
+        if (!memberId) return reply(res, 404, { error: 'Contatto RiverSpend non trovato.' });
+        const result = await store.removeConversationMember(principal, req.body?.conversationId, memberId);
         return reply(res, 200, result);
       }
 
       if (action === 'member' && req.method === 'PATCH') {
+        const memberId = resolveContact
+          ? await resolveContact({ subject: req.body?.memberId, requester: auth.user })
+          : req.body?.memberId;
+        if (!memberId) return reply(res, 404, { error: 'Contatto RiverSpend non trovato.' });
         const member = await store.setConversationMemberRole(
-          principal, req.body?.conversationId, req.body?.memberId, req.body?.role
+          principal, req.body?.conversationId, memberId, req.body?.role
         );
         return reply(res, 200, { member });
       }
@@ -92,8 +106,12 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
       }
 
       if (action === 'ownership') {
+        const newOwnerId = resolveContact
+          ? await resolveContact({ subject: req.body?.newOwnerId, requester: auth.user })
+          : req.body?.newOwnerId;
+        if (!newOwnerId) return reply(res, 404, { error: 'Contatto RiverSpend non trovato.' });
         const result = await store.transferConversationOwnership(
-          principal, req.body?.conversationId, req.body?.newOwnerId
+          principal, req.body?.conversationId, newOwnerId
         );
         return reply(res, 200, result);
       }
