@@ -38,46 +38,14 @@ jobs:
           node-version: 24
       - name: Install Node.js dependencies for adapter and API tests
         run: npm install --ignore-scripts --no-audit --no-fund
-      - name: Apply RiverDB foundation migration
+      - name: Apply all RiverDB migrations with checksum tracking
         env:
-          PGPASSWORD: riverdb-ci-only
-        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/001_foundation.sql
-      - name: Verify foundation migration is idempotent
+          RIVERDB_DATABASE_URL: postgresql://riverdb:riverdb-ci-only@localhost:5432/riverdb
+        run: npm run riverdb:migrate
+      - name: Verify checksum-aware migration rerun is idempotent
         env:
-          PGPASSWORD: riverdb-ci-only
-        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/001_foundation.sql
-      - name: Apply least-privilege role migration
-        env:
-          PGPASSWORD: riverdb-ci-only
-        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/002_least_privilege_roles.sql
-      - name: Verify role migration is idempotent
-        env:
-          PGPASSWORD: riverdb-ci-only
-        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/002_least_privilege_roles.sql
-      - name: Apply SpaceSignals core migration
-        env:
-          PGPASSWORD: riverdb-ci-only
-        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/003_signals_core.sql
-      - name: Verify SpaceSignals migration is idempotent
-        env:
-          PGPASSWORD: riverdb-ci-only
-        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/003_signals_core.sql
-      - name: Apply SpaceSignals membership guards
-        env:
-          PGPASSWORD: riverdb-ci-only
-        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/004_signals_membership_guards.sql
-      - name: Verify membership guards migration is idempotent
-        env:
-          PGPASSWORD: riverdb-ci-only
-        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/004_signals_membership_guards.sql
-      - name: Apply SpaceSignals app privilege migration
-        env:
-          PGPASSWORD: riverdb-ci-only
-        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/005_signals_app_privileges.sql
-      - name: Verify SpaceSignals app privilege migration is idempotent
-        env:
-          PGPASSWORD: riverdb-ci-only
-        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/005_signals_app_privileges.sql
+          RIVERDB_DATABASE_URL: postgresql://riverdb:riverdb-ci-only@localhost:5432/riverdb
+        run: npm run riverdb:migrate
       - name: Assert schemas, registry and least privilege
         env:
           PGPASSWORD: riverdb-ci-only
