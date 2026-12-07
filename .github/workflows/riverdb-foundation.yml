@@ -29,11 +29,19 @@ jobs:
         env:
           PGPASSWORD: riverdb-ci-only
         run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/001_foundation.sql
-      - name: Verify migration is idempotent
+      - name: Verify foundation migration is idempotent
         env:
           PGPASSWORD: riverdb-ci-only
         run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/001_foundation.sql
-      - name: Assert schemas and registry
+      - name: Apply least-privilege role migration
+        env:
+          PGPASSWORD: riverdb-ci-only
+        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/002_least_privilege_roles.sql
+      - name: Verify role migration is idempotent
+        env:
+          PGPASSWORD: riverdb-ci-only
+        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/002_least_privilege_roles.sql
+      - name: Assert schemas, registry and least privilege
         env:
           PGPASSWORD: riverdb-ci-only
         run: |
@@ -41,7 +49,10 @@ jobs:
             IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'riverdb') THEN RAISE EXCEPTION 'riverdb schema missing'; END IF;
             IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'signals') THEN RAISE EXCEPTION 'signals schema missing'; END IF;
             IF (SELECT count(*) FROM riverdb.service_registry) <> 4 THEN RAISE EXCEPTION 'unexpected service registry count'; END IF;
-            IF (SELECT count(*) FROM riverdb.schema_migrations WHERE version = '001') <> 1 THEN RAISE EXCEPTION 'migration ledger not idempotent'; END IF;
+            IF (SELECT count(*) FROM riverdb.schema_migrations WHERE version IN ('001','002')) <> 2 THEN RAISE EXCEPTION 'migration ledger mismatch'; END IF;
+            IF (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'riverdb_app') IS DISTINCT FROM false THEN RAISE EXCEPTION 'app role must not login directly'; END IF;
+            IF has_schema_privilege('public', 'public', 'CREATE') THEN RAISE EXCEPTION 'PUBLIC must not create objects in public schema'; END IF;
+            IF has_table_privilege('riverdb_app', 'riverdb.service_registry', 'SELECT') THEN RAISE EXCEPTION 'app role must not receive blanket table access'; END IF;
           END \$\$;"
       - name: Validate isolated Docker Compose configuration
         env:
