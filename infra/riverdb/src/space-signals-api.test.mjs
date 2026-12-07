@@ -176,7 +176,7 @@ test('endpoint: signs attachment reads only after member-scoped message lookup',
  const storageCalls=[];
  const {handler,calls}=endpointSetup({getStorageAdmin:async()=>fakeStorageAdmin(storageCalls)});
  const res=endpointResponse();
- await handler({method:'POST',query:{action:'attachment-url'},headers:{},body:{messageId:endpointMessageId}});
+ await handler({method:'POST',query:{action:'attachment-url'},headers:{},body:{messageId:endpointMessageId}},res);
  assert.equal(res.statusCode,200);
  assert.equal(res.body.url,'https://signed.example/private-media');
  assert.deepEqual(calls[1],['attachment',{authenticated:true,userId:endpointUserId,subject:'verified-subject'},endpointMessageId]);
