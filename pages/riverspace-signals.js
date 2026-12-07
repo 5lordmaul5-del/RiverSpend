@@ -34,6 +34,7 @@ export default function SpaceSignals() {
   const [beamSignal, setBeamSignal] = useState(null);
   const [active, setActive] = useState('');
   const [draft, setDraft] = useState('');
+  const [editingMessage, setEditingMessage] = useState(null);
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -850,7 +851,7 @@ export default function SpaceSignals() {
     const requestId = ++messageLoadSequenceRef.current;
     if (!conversationId) { setMessages([]); setMediaUrls({}); return; }
     const { data, error: e } = await supabase.from('rs_chat_messages')
-      .select('id,conversation_id,sender_id,body,created_at,read_at,message_type,attachment_path,attachment_name,attachment_mime,attachment_size,metadata')
+      .select('id,conversation_id,sender_id,body,created_at,read_at,edited_at,deleted_at,message_type,attachment_path,attachment_name,attachment_mime,attachment_size,metadata')
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
@@ -1412,6 +1413,19 @@ export default function SpaceSignals() {
     e.preventDefault();
     const body = draft.trim(), file = attachment, conversationId = active, conversation = activeConversation;
     if ((!body && !file) || !conversationId || !user || busy) return;
+    if (editingMessage) {
+      if (!body || file) { setError('La modifica riguarda solo il testo del messaggio.'); return; }
+      setBusy(true); setError('');
+      try {
+        const { error: editError } = await supabase.rpc('signals_edit_own_message', { p_message_id: editingMessage.id, p_body: body });
+        if (editError) throw editError;
+        setDraft(''); setEditingMessage(null);
+        await loadMessages(conversationId);
+        setNotice('Messaggio modificato.');
+      } catch (e) { setError('Modifica non riuscita: ' + (e?.message || 'errore')); }
+      finally { setBusy(false); }
+      return;
+    }
     const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'file';
     if (file && ((messageType === 'image' && file.size > 10 * 1024 * 1024) || (messageType === 'video' && file.size > 50 * 1024 * 1024))) {
       setError(messageType === 'image' ? 'Foto troppo grande: limite Signals 10 MB per immagine.' : 'Video troppo grande: limite Signals 50 MB per video.'); return;
@@ -1498,6 +1512,18 @@ export default function SpaceSignals() {
         setError('Invio non riuscito. Testo e allegato restano nel composer: ' + (sendError?.message || 'errore'));
       }
     } finally { setBusy(false); setUploading(false); }
+  }
+
+  async function deleteOwnMessage(message) {
+    if (!user || message?.sender_id !== user.id || message?.deleted_at) return;
+    if (!window.confirm('Vuoi eliminare questo messaggio? Il contenuto verrà rimosso dalla conversazione.')) return;
+    setError('');
+    try {
+      const { error: deleteError } = await supabase.rpc('signals_delete_own_message', { p_message_id: message.id });
+      if (deleteError) throw deleteError;
+      await loadMessages(active); await loadConversations(user.id);
+      setNotice('Messaggio eliminato.');
+    } catch (e) { setError('Eliminazione non riuscita: ' + (e?.message || 'errore')); }
   }
 
   async function removeFailedAttachmentMessage(message) {
@@ -1865,11 +1891,12 @@ export default function SpaceSignals() {
                   {m.message_type === 'audio' && mediaUrls[m.id] && <audio controls preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-w-full" />}
                   {m.message_type === 'video' && mediaUrls[m.id] && <video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" />}
                   {m.message_type === 'file' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm underline">📎 {m.attachment_name || 'Apri documento'}</a>}
-                  <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || m.body}</p>
-                  <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
+                  {m.deleted_at ? <p className="whitespace-pre-wrap break-words text-sm italic opacity-75">Questo messaggio è stato eliminato</p> : <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || m.body}</p>}
+                  <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{m.edited_at ? 'Modificato · ' : ''}{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}{m.sender_id === user.id && !m.deleted_at && m.message_type === 'text' && <><button type="button" onClick={() => { setEditingMessage(m); setDraft(m.body || ''); }} className="ml-2 underline">Modifica</button><button type="button" onClick={() => deleteOwnMessage(m)} className="ml-2 underline">Elimina</button></>}</div>
                 </div>
               </div>)}
             </div>
+            {editingMessage && <div className="flex items-center justify-between border-t border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950"><span>Modifica messaggio</span><button type="button" onClick={() => { setEditingMessage(null); setDraft(''); }} className="font-semibold underline">Annulla</button></div>}
             <form onSubmit={sendMessage} className="relative flex items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
               <button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
               {attachMenuOpen && <div className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
@@ -1887,8 +1914,8 @@ export default function SpaceSignals() {
               {emojiOpen && <div className="absolute bottom-16 left-3 z-10 grid max-h-64 grid-cols-5 gap-1 overflow-y-auto rounded-2xl border bg-white p-3 shadow-xl">{['😀','😃','😄','😁','😆','😅','😂','🤣','🥹','😊','😇','🙂','😉','😍','🥰','😘','😋','😎','🤩','🥳','🤗','🤔','🙄','😴','😭','😡','🤯','😱','😌','🤝','🙏','👏','👍','👎','👌','✌️','🤞','💪','👋','❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','💕','💞','💖','💘','💝','🔥','✨','⭐','🌟','🎉','🎊','🎁','🌈','☀️','🌙','🌊','🪷','🌺','🌸','🌻','🍀','🐠','🐬','🦋','🚀','💎','💬','📍','🎵'].map(x => <button key={x} type="button" onClick={() => addEmoji(x)} className="rounded-lg p-1.5 text-3xl hover:bg-slate-100">{x}</button>)}</div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
-              <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={1} placeholder="Scrivi un messaggio…" className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
-              <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{uploading ? 'Carico…' : busy ? '…' : 'Invia'}</button>
+              <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={1} placeholder={editingMessage ? "Modifica il messaggio…" : "Scrivi un messaggio…"} className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
+              <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{editingMessage ? (busy ? 'Salvo…' : 'Salva modifica') : uploading ? 'Carico…' : busy ? '…' : 'Invia'}</button>
             </form>
           </> : <div className="grid flex-1 place-items-center p-8 text-center">
             <div><div className="text-6xl">🌊</div><h2 className="mt-4 text-2xl font-bold text-[#073b4c]">Il tuo spazio, i tuoi segnali</h2><p className="mt-2 max-w-sm text-sm text-slate-500">Scegli una conversazione oppure trova un membro RiverSpend per iniziare a scrivere.</p><Link href="/karma-zen-relax.html" className="mt-5 inline-block rounded-full border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800">🪷 Apri Karma Zen Relax</Link></div>
