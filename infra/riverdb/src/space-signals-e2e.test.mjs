@@ -123,6 +123,9 @@ test('two-account SpaceSignals round trip persists, receives, reads, retries and
     assert.equal(history.body.messages[0].id, messageId);
   } finally {
     if (conversationId) {
+      // The owner-history trigger intentionally prevents deleting owner rows;
+      // demote this disposable test owner before cascading test cleanup.
+      await pool.query("UPDATE signals.conversation_members SET member_role = 'admin' WHERE conversation_id = $1 AND member_role = 'owner'", [conversationId]);
       await pool.query('DELETE FROM signals.conversations WHERE id = $1', [conversationId]);
     }
     const ids = [userA, userB].filter(Boolean);
