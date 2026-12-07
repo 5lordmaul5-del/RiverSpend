@@ -180,3 +180,21 @@ available. Attachments are not uploaded or deleted from object storage by this
 increment; it only clears references in the isolated database. The SpaceSignals
 frontend and production traffic remain on Supabase pending separate integration
 and two-account preview validation.
+
+
+## Current SpaceSignals screen lifecycle controls
+
+The existing SpaceSignals page remains backed by Supabase until RiverDB is
+provisioned and the conversation identity/data migration is separately tested.
+The screen now exposes sender-owned text edit and soft-delete controls through
+the authenticated RPCs in
+`20261207120000_signals_message_edit_delete_lifecycle.sql`. The UI displays
+edited and deleted states, and keeps ENIGMA ciphertext out of the plaintext
+edit path. Existing send retry identity, conversation read marking, unread
+refresh and chronological loading remain in the current screen.
+
+This is an intentional staged bridge: the RiverDB message lifecycle API is
+implemented and tested independently, but it is not falsely presented as the
+active store for existing conversations. A controlled RiverDB screen cutover
+still requires private database provisioning, identity/conversation mapping,
+and two-account end-to-end validation.
