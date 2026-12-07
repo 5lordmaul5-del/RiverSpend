@@ -420,27 +420,106 @@ export function createRiverDbSignalsStore({ pool }) {
       return result.rows;
     },
 
-    async sendMessage(principal, { conversationId, body, messageType = 'text', metadata = {} }) {
+    async sendMessage(principal, { conversationId, body, messageType = 'text', metadata = {}, clientMessageId = null }) {
       requirePrincipal(principal);
       requireUuid(conversationId, 'invalid_conversation_id');
-      if (typeof body !== 'string' || !body.trim() || body.length > 100000) {
-        throw new TypeError('invalid_message_body');
-      }
-      if (typeof messageType !== 'string' || messageType.length > 40) {
-        throw new TypeError('invalid_message_type');
-      }
-      if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
-        throw new TypeError('invalid_message_metadata');
-      }
+      if (typeof body !== 'string' || !body.trim() || body.length > 100000) throw new TypeError('invalid_message_body');
+      if (typeof messageType !== 'string' || messageType.length > 40) throw new TypeError('invalid_message_type');
+      if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) throw new TypeError('invalid_message_metadata');
+      if (clientMessageId !== null) requireUuid(clientMessageId, 'invalid_client_message_id');
       const result = await pool.query(
         `INSERT INTO signals.messages
-          (conversation_id, sender_id, body, message_type, metadata)
-         VALUES ($1, $2, $3, $4, $5::jsonb)
-         RETURNING id, conversation_id, sender_id, body, message_type,
-                   metadata, created_at`,
-        [conversationId, principal.userId, body.trim(), messageType, JSON.stringify(metadata)]
+          (conversation_id, sender_id, body, message_type, metadata, client_message_id)
+         SELECT $1, $2, $3, $4, $5::jsonb, $6
+          WHERE EXISTS (SELECT 1 FROM signals.conversation_members
+                         WHERE conversation_id = $1 AND user_id = $2 AND left_at IS NULL)
+         ON CONFLICT (sender_id, client_message_id)
+           WHERE client_message_id IS NOT NULL
+         DO NOTHING
+         RETURNING id, conversation_id, sender_id, body, message_type, metadata, created_at, edited_at, deleted_at`,
+        [conversationId, principal.userId, body.trim(), messageType, JSON.stringify(metadata), clientMessageId]
       );
+      if (result.rows[0]) return { ...result.rows[0], duplicate: false };
+      if (clientMessageId) {
+        const existing = await pool.query(
+          `SELECT id, conversation_id, sender_id, body, message_type, metadata, created_at, edited_at, deleted_at
+             FROM signals.messages WHERE sender_id = $1 AND client_message_id = $2`,
+          [principal.userId, clientMessageId]
+        );
+        if (existing.rows[0]?.conversation_id === conversationId) return { ...existing.rows[0], duplicate: true };
+        if (existing.rows[0]) throw Object.assign(new Error('client_message_id_conflict'), { code: '23505' });
+      }
+      throw Object.assign(new Error('conversation_forbidden'), { code: '42501' });
+    },
+
+    async editMessage(principal, messageId, body) {
+      requirePrincipal(principal);
+      requireUuid(messageId, 'invalid_message_id');
+      if (typeof body !== 'string' || !body.trim() || body.length > 100000) throw new TypeError('invalid_message_body');
+      const result = await pool.query(
+        `UPDATE signals.messages msg
+            SET body = $3, edited_at = now()
+          WHERE msg.id = $1 AND msg.sender_id = $2
+            AND msg.deleted_at IS NULL AND msg.message_type = 'text'
+            AND EXISTS (SELECT 1 FROM signals.conversation_members cm
+                         WHERE cm.conversation_id = msg.conversation_id
+                           AND cm.user_id = $2 AND cm.left_at IS NULL)
+         RETURNING msg.id, msg.conversation_id, msg.sender_id, msg.body, msg.created_at, msg.edited_at`,
+        [messageId, principal.userId, body.trim()]
+      );
+      if (!result.rows[0]) throw Object.assign(new Error('message_not_editable'), { code: '42501' });
       return result.rows[0];
+    },
+
+    async deleteMessage(principal, messageId) {
+      requirePrincipal(principal);
+      requireUuid(messageId, 'invalid_message_id');
+      const result = await pool.query(
+        `UPDATE signals.messages msg
+            SET body = NULL, attachment_path = NULL, attachment_name = NULL,
+                attachment_mime = NULL, attachment_size = NULL,
+                metadata = '{}'::jsonb, deleted_at = now()
+          WHERE msg.id = $1 AND msg.sender_id = $2 AND msg.deleted_at IS NULL
+            AND EXISTS (SELECT 1 FROM signals.conversation_members cm
+                         WHERE cm.conversation_id = msg.conversation_id
+                           AND cm.user_id = $2 AND cm.left_at IS NULL)
+         RETURNING msg.id, msg.conversation_id, msg.sender_id, msg.deleted_at`,
+        [messageId, principal.userId]
+      );
+      if (!result.rows[0]) throw Object.assign(new Error('message_not_deletable'), { code: '42501' });
+      return result.rows[0];
+    },
+
+    async markConversationRead(principal, conversationId) {
+      requirePrincipal(principal);
+      requireUuid(conversationId, 'invalid_conversation_id');
+      const result = await pool.query(
+        `INSERT INTO signals.message_reads (message_id, user_id)
+         SELECT msg.id, $2 FROM signals.messages msg
+          WHERE msg.conversation_id = $1 AND msg.sender_id <> $2
+            AND msg.deleted_at IS NULL
+            AND EXISTS (SELECT 1 FROM signals.conversation_members cm
+                         WHERE cm.conversation_id = $1 AND cm.user_id = $2 AND cm.left_at IS NULL)
+         ON CONFLICT (message_id, user_id) DO NOTHING
+         RETURNING message_id`,
+        [conversationId, principal.userId]
+      );
+      return { markedCount: result.rows.length };
+    },
+
+    async getUnreadCounts(principal) {
+      requirePrincipal(principal);
+      const result = await pool.query(
+        `SELECT msg.conversation_id, count(*)::int AS unread_count
+           FROM signals.messages msg
+           JOIN signals.conversation_members cm
+             ON cm.conversation_id = msg.conversation_id AND cm.user_id = $1 AND cm.left_at IS NULL
+           LEFT JOIN signals.message_reads mr ON mr.message_id = msg.id AND mr.user_id = $1
+          WHERE msg.sender_id <> $1 AND msg.deleted_at IS NULL AND mr.message_id IS NULL
+          GROUP BY msg.conversation_id ORDER BY msg.conversation_id`,
+        [principal.userId]
+      );
+      return result.rows;
     },
 
     async markMessageRead(principal, messageId) {
