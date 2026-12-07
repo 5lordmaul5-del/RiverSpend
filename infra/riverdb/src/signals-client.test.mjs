@@ -80,3 +80,25 @@ test('client requests signed upload, read and cleanup tickets through authentica
   assert.ok(calls.every((call) => call.options.headers.Authorization === 'Bearer media-session-token'));
   assert.deepEqual(JSON.parse(calls[2].options.body), { conversationId: 'c1', path: 'c1/u1/file.webp' });
 });
+
+test('client requests incremental message changes with the opaque server cursor', async () => {
+  let call;
+  const client = createRiverDbSignalsClient({
+    getAccessToken: async () => 'sync-token',
+    fetchImpl: async (url, options) => {
+      call = { url, options };
+      return { ok: true, status: 200, json: async () => ({
+        messages: [{ id: 'm2', body: 'new message' }],
+        serverTime: '2026-12-07T12:00:00.000Z'
+      }) };
+    }
+  });
+  const result = await client.syncMessages('conversation-1', {
+    since: '2026-12-07T11:59:00.000Z', limit: 100
+  });
+  assert.equal(call.url, '/api/riverdb/signals/messages?conversationId=conversation-1&since=2026-12-07T11%3A59%3A00.000Z&limit=100');
+  assert.equal(call.options.method, 'GET');
+  assert.equal(call.options.headers.Authorization, 'Bearer sync-token');
+  assert.deepEqual(result.messages, [{ id: 'm2', body: 'new message' }]);
+  assert.equal(result.serverTime, '2026-12-07T12:00:00.000Z');
+});
