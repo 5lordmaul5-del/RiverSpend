@@ -464,16 +464,16 @@ export function createRiverDbSignalsStore({ pool }) {
         const expectedPrefix = conversationId + '/' + (principal.subject || '') + '/';
         if (!principal.subject || typeof attachmentPath !== 'string' ||
             attachmentPath.length > 1024 || !attachmentPath.startsWith(expectedPrefix) ||
-            attachmentPath.includes('..') || attachmentPath.includes('\\\\') ||
-            /[\\u0000-\\u001f\\u007f]/.test(attachmentPath)) {
+            attachmentPath.includes('..') || attachmentPath.includes('\\') ||
+            /[\x00-\x1f\x7f]/.test(attachmentPath)) {
           throw new TypeError('invalid_attachment_path');
         }
         if (typeof attachmentName !== 'string' || !attachmentName.trim() || attachmentName.length > 160 ||
-            /[\\/\\\\\\u0000-\\u001f\\u007f]/.test(attachmentName)) {
+            /[\/\\\x00-\x1f\x7f]/.test(attachmentName)) {
           throw new TypeError('invalid_attachment_name');
         }
         if (typeof attachmentMime !== 'string' || !attachmentMime.trim() || attachmentMime.length > 127 ||
-            /[\\r\\n\\u0000]/.test(attachmentMime)) {
+            /[\r\n\x00]/.test(attachmentMime)) {
           throw new TypeError('invalid_attachment_mime');
         }
         if (!Number.isSafeInteger(attachmentSize) || attachmentSize < 1 || attachmentSize > 50 * 1024 * 1024) {
