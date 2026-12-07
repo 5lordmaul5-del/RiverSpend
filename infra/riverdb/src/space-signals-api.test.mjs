@@ -55,3 +55,35 @@ test('endpoint: exposes edit, delete, bulk read and unread counts for verified i
  const unread=endpointResponse(); await handler({method:'GET',query:{action:'unread'},headers:{}},unread);
  assert.equal(unread.statusCode,200); assert.equal(calls.at(-1)[0],'unread');
 });
+
+
+test('endpoint: resolves verified Supabase identities for every group membership mutation', async () => {
+ const externalId='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+ const internalId='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+ const resolver=async({subject})=>subject===externalId?internalId:null;
+ const {handler,calls}=endpointSetup({resolveContact:resolver});
+ const add=endpointResponse();
+ await handler({method:'POST',query:{action:'members'},headers:{},body:{conversationId:endpointConversationId,memberIds:[externalId]}},add);
+ assert.equal(add.statusCode,200);
+ assert.deepEqual(calls.at(-1),['addMembers',{authenticated:true,userId:endpointUserId},endpointConversationId,[internalId]]);
+ const remove=endpointResponse();
+ await handler({method:'DELETE',query:{action:'member'},headers:{},body:{conversationId:endpointConversationId,memberId:externalId}},remove);
+ assert.equal(remove.statusCode,200);
+ assert.deepEqual(calls.at(-1),['removeMember',{authenticated:true,userId:endpointUserId},endpointConversationId,internalId]);
+ const role=endpointResponse();
+ await handler({method:'PATCH',query:{action:'member'},headers:{},body:{conversationId:endpointConversationId,memberId:externalId,role:'admin'}},role);
+ assert.equal(role.statusCode,200);
+ assert.deepEqual(calls.at(-1),['role',{authenticated:true,userId:endpointUserId},endpointConversationId,internalId,'admin']);
+ const ownership=endpointResponse();
+ await handler({method:'POST',query:{action:'ownership'},headers:{},body:{conversationId:endpointConversationId,newOwnerId:externalId}},ownership);
+ assert.equal(ownership.statusCode,200);
+ assert.deepEqual(calls.at(-1),['ownership',{authenticated:true,userId:endpointUserId},endpointConversationId,internalId]);
+});
+
+test('endpoint: refuses unknown external group members before mutating RiverDB', async () => {
+ const {handler,calls}=endpointSetup({resolveContact:async()=>null});
+ const res=endpointResponse();
+ await handler({method:'POST',query:{action:'members'},headers:{},body:{conversationId:endpointConversationId,memberIds:['dddddddd-dddd-4ddd-8ddd-dddddddddddd']}},res);
+ assert.equal(res.statusCode,404);
+ assert.equal(calls.length,1);
+});
