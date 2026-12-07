@@ -135,3 +135,121 @@ test('two-account SpaceSignals round trip persists, receives, reads, retries and
     await pool.end();
   }
 });
+
+
+test('three-account SpaceSignals group lifecycle enforces roles, membership and read receipts', {
+  skip: !connectionString && 'RIVERDB_DATABASE_URL is required for the isolated PostgreSQL integration test'
+}, async () => {
+  const pool = new Pool({ connectionString, max: 3 });
+  const store = createRiverDbSignalsStore({ pool });
+  const subjectA = 'riverdb-group-a-' + crypto.randomUUID();
+  const subjectB = 'riverdb-group-b-' + crypto.randomUUID();
+  const subjectC = 'riverdb-group-c-' + crypto.randomUUID();
+  const allowedSubjects = new Set([subjectA, subjectB, subjectC]);
+  const users = [];
+  let groupId;
+
+  const handler = createSignalsHandler({
+    authenticate: async (req) => {
+      const id = req.headers['x-riverdb-test-subject'];
+      return allowedSubjects.has(id) ? { user: { id } } : { user: null, error: 'test_identity_required' };
+    },
+    getStore: async () => store,
+    resolveContact: async ({ subject }) => {
+      if (!allowedSubjects.has(subject)) return null;
+      return (await store.resolveIdentity({ provider: 'supabase', subject })).userId;
+    },
+    mapError: (error) => ({
+      status: error?.code === '42501' ? 403 : error?.code === '23503' ? 404 : 500,
+      message: error?.message || 'isolated_group_test_error'
+    })
+  });
+
+  try {
+    for (const subject of [subjectA, subjectB, subjectC]) {
+      users.push((await store.resolveIdentity({ provider: 'supabase', subject })).userId);
+    }
+
+    const created = await request(handler, subjectA, 'POST', 'groups', {
+      name: 'Collaudo RiverSignals',
+      memberIds: [subjectB]
+    });
+    assert.equal(created.statusCode, 201);
+    groupId = created.body.conversation.id;
+    assert.equal(created.body.conversation.conversation_type, 'group');
+    assert.equal(created.body.conversation.member_count, 2);
+
+    const initialMembers = await request(handler, subjectA, 'GET', 'members', {}, { conversationId: groupId });
+    assert.equal(initialMembers.statusCode, 200);
+    assert.deepEqual(new Set(initialMembers.body.members.map((member) => member.user_id)), new Set([subjectA, subjectB]));
+
+    // A normal member cannot invite contacts until an owner explicitly promotes them.
+    const deniedInvite = await request(handler, subjectB, 'POST', 'members', {
+      conversationId: groupId, memberIds: [subjectC]
+    });
+    assert.equal(deniedInvite.statusCode, 403);
+
+    const promoted = await request(handler, subjectA, 'PATCH', 'member', {
+      conversationId: groupId, memberId: subjectB, role: 'admin'
+    });
+    assert.equal(promoted.statusCode, 200);
+    assert.equal(promoted.body.member.member_role, 'admin');
+
+    const invited = await request(handler, subjectB, 'POST', 'members', {
+      conversationId: groupId, memberIds: [subjectC]
+    });
+    assert.equal(invited.statusCode, 200);
+    assert.equal(invited.body.added, 1);
+
+    const sent = await request(handler, subjectA, 'POST', 'messages', {
+      conversationId: groupId,
+      body: 'Messaggio di gruppo A → B e C',
+      clientMessageId: crypto.randomUUID()
+    });
+    assert.equal(sent.statusCode, 201);
+    const messageId = sent.body.message.id;
+
+    for (const recipient of [subjectB, subjectC]) {
+      const received = await request(handler, recipient, 'GET', 'messages', {}, { conversationId: groupId });
+      assert.equal(received.statusCode, 200);
+      assert.equal(received.body.messages.length, 1);
+      assert.equal(received.body.messages[0].id, messageId);
+      assert.equal(received.body.messages[0].sender_external_subject, subjectA);
+      assert.equal(received.body.messages[0].read_at, null);
+    }
+
+    const readC = await request(handler, subjectC, 'POST', 'read-conversation', { conversationId: groupId });
+    assert.equal(readC.statusCode, 200);
+    assert.equal(readC.body.markedCount, 1);
+    const readBackC = await request(handler, subjectC, 'GET', 'messages', {}, { conversationId: groupId });
+    assert.ok(readBackC.body.messages[0].read_at);
+    const unreadC = await request(handler, subjectC, 'GET', 'unread');
+    assert.equal(unreadC.body.unread.some((row) => row.conversation_id === groupId), false);
+
+    const left = await request(handler, subjectB, 'POST', 'leave', { conversationId: groupId });
+    assert.equal(left.statusCode, 200);
+    assert.equal(left.body.left, true);
+    const blockedAfterLeave = await request(handler, subjectB, 'POST', 'messages', {
+      conversationId: groupId, body: 'Non deve passare'
+    });
+    assert.equal(blockedAfterLeave.statusCode, 403);
+
+    // An owner can restore a departed member without duplicating the membership row.
+    const restored = await request(handler, subjectA, 'POST', 'members', {
+      conversationId: groupId, memberIds: [subjectB]
+    });
+    assert.equal(restored.statusCode, 200);
+    assert.equal(restored.body.added, 1);
+    const restoredMessages = await request(handler, subjectB, 'GET', 'messages', {}, { conversationId: groupId });
+    assert.equal(restoredMessages.statusCode, 200);
+    assert.equal(restoredMessages.body.messages.length, 1);
+    assert.equal(restoredMessages.body.messages[0].id, messageId);
+  } finally {
+    if (groupId) {
+      await pool.query("UPDATE signals.conversation_members SET member_role = 'admin' WHERE conversation_id = $1 AND member_role = 'owner'", [groupId]);
+      await pool.query('DELETE FROM signals.conversations WHERE id = $1', [groupId]);
+    }
+    if (users.length) await pool.query('DELETE FROM identity.users WHERE id = ANY($1::uuid[])', [users]);
+    await pool.end();
+  }
+});
