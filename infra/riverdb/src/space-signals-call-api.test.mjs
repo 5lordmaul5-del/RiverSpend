@@ -56,3 +56,11 @@ test('call signaling endpoint acknowledges only through the authenticated store 
   assert.equal(res.statusCode, 200);
   assert.deepEqual(calls[0], ['delete', { authenticated: true, userId: user }, signalId]);
 });
+
+test('call signaling endpoint rejects an invalid polling limit', async () => {
+  const { handler, calls } = setup();
+  const res = response();
+  await handler({ method: 'GET', query: { action: 'call-signals', limit: '1000' } }, res);
+  assert.equal(res.statusCode, 400);
+  assert.equal(calls.length, 0);
+});
