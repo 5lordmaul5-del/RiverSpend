@@ -386,6 +386,22 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
       conversationId: groupId, body: 'Messaggio del nuovo proprietario'
     });
     assert.equal(ownerMessage.statusCode, 201);
+
+    // Rejoining restores access without duplicating membership or fabricating old read receipts.
+    const rejoinedC = await request(handler, subjectB, 'POST', 'members', {
+      conversationId: groupId, memberIds: [subjectC]
+    });
+    assert.equal(rejoinedC.statusCode, 200);
+    assert.equal(rejoinedC.body.added, 1);
+    const rejoinedHistory = await request(handler, subjectC, 'GET', 'messages', {}, { conversationId: groupId });
+    assert.equal(rejoinedHistory.statusCode, 200);
+    assert.equal(rejoinedHistory.body.messages.length, 2);
+    assert.ok(rejoinedHistory.body.messages.find((message) => message.id === messageId).read_at);
+    const latestForRejoinedC = rejoinedHistory.body.messages.find((message) => message.id === ownerMessage.body.message.id);
+    assert.equal(latestForRejoinedC.read_at, null);
+    const rejoinedUnread = await request(handler, subjectC, 'GET', 'unread');
+    assert.equal(rejoinedUnread.body.unread.find((row) => row.conversation_id === groupId)?.unread_count, 1);
+
     const ownerHistory = await request(handler, subjectA, 'GET', 'messages', {}, { conversationId: groupId });
     assert.equal(ownerHistory.statusCode, 200);
     assert.equal(ownerHistory.body.messages.length, 3);
