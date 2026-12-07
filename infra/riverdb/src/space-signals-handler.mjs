@@ -1,5 +1,7 @@
-export function createSignalsHandler({ authenticate, getStore, mapError, resolveContact = null }) {
-  if (typeof authenticate !== 'function' || typeof getStore !== 'function' || typeof mapError !== 'function' || (resolveContact !== null && typeof resolveContact !== 'function')) {
+import { randomUUID } from 'node:crypto';
+
+export function createSignalsHandler({ authenticate, getStore, mapError, resolveContact = null, getStorageAdmin = null }) {
+  if (typeof authenticate !== 'function' || typeof getStore !== 'function' || typeof mapError !== 'function' || (resolveContact !== null && typeof resolveContact !== 'function') || (getStorageAdmin !== null && typeof getStorageAdmin !== 'function')) {
     throw new TypeError('riverdb_signals_handler_dependencies_required');
   }
 
@@ -17,7 +19,7 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
 
   return async function handler(req, res) {
     const action = Array.isArray(req.query?.action) ? req.query.action.join('/') : req.query?.action;
-    const allowed = { conversations: ['GET'], direct: ['POST'], groups: ['POST'], members: ['GET', 'POST'], member: ['DELETE', 'PATCH'], leave: ['POST'], ownership: ['POST'], messages: ['GET', 'POST'], message: ['PATCH', 'DELETE'], read: ['POST'], 'read-conversation': ['POST'], unread: ['GET'], 'call-signals': ['GET', 'POST', 'DELETE'] };
+    const allowed = { conversations: ['GET'], direct: ['POST'], groups: ['POST'], members: ['GET', 'POST'], member: ['DELETE', 'PATCH'], leave: ['POST'], ownership: ['POST'], messages: ['GET', 'POST'], message: ['PATCH', 'DELETE'], read: ['POST'], 'read-conversation': ['POST'], unread: ['GET'], 'call-signals': ['GET', 'POST', 'DELETE'], 'attachment-upload': ['POST'], 'attachment-url': ['POST'], 'attachment-delete': ['POST'] };
     if (!allowed[action]) return reply(res, 404, { error: 'Endpoint non trovato.' });
     if (!allowed[action].includes(req.method)) {
       res.setHeader('Allow', allowed[action].join(', '));
@@ -37,6 +39,74 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
       // Identity is derived only from the verified server-side auth result.
       const identity = await store.resolveIdentity({ provider: 'supabase', subject: auth.user.id });
       const principal = { authenticated: true, userId: identity.userId, subject: auth.user.id };
+
+      if (action === 'attachment-upload') {
+        if (!getStorageAdmin) return reply(res, 503, { error: 'Archivio allegati non configurato.' });
+        const conversationId = req.body?.conversationId;
+        const messageType = req.body?.messageType;
+        const attachmentName = req.body?.attachmentName;
+        const attachmentMime = req.body?.attachmentMime;
+        const attachmentSize = req.body?.attachmentSize;
+        if (typeof conversationId !== 'string' || typeof attachmentName !== 'string' ||
+            !attachmentName.trim() || attachmentName.length > 160 ||
+            /[\/\\\x00-\x1f\x7f]/.test(attachmentName) ||
+            typeof attachmentMime !== 'string' || !attachmentMime.trim() ||
+            attachmentMime.length > 127 || /[\r\n\x00]/.test(attachmentMime) ||
+            !Number.isSafeInteger(attachmentSize) || attachmentSize < 1 ||
+            attachmentSize > 50 * 1024 * 1024 ||
+            !['image', 'video', 'audio', 'file'].includes(messageType)) {
+          return reply(res, 400, { error: 'Dati allegato non validi.' });
+        }
+        if (messageType === 'image' && (!attachmentMime.startsWith('image/') || attachmentSize > 10 * 1024 * 1024)) {
+          return reply(res, 400, { error: 'Foto non valida o superiore a 10 MB.' });
+        }
+        if (messageType === 'video' && !attachmentMime.startsWith('video/')) {
+          return reply(res, 400, { error: 'Video non valido.' });
+        }
+        if (messageType === 'audio' && !attachmentMime.startsWith('audio/')) {
+          return reply(res, 400, { error: 'Audio non valido.' });
+        }
+        if (!await store.isActiveConversationMember(principal, conversationId)) {
+          return reply(res, 403, { error: 'Non hai accesso a questa conversazione.' });
+        }
+        const safeName = attachmentName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100);
+        const objectPath = conversationId + '/' + auth.user.id + '/' + randomUUID() + '-' + safeName;
+        const admin = await getStorageAdmin();
+        const { data, error } = await admin.storage.from('signals-private-media')
+          .createSignedUploadUrl(objectPath, { upsert: false });
+        if (error || !data?.token) throw error || new Error('signed_upload_ticket_missing');
+        return reply(res, 200, { path: objectPath, token: data.token });
+      }
+
+      if (action === 'attachment-url') {
+        if (!getStorageAdmin) return reply(res, 503, { error: 'Archivio allegati non configurato.' });
+        const attachment = await store.getMessageAttachment(principal, req.body?.messageId);
+        if (!attachment) return reply(res, 404, { error: 'Allegato non trovato.' });
+        const admin = await getStorageAdmin();
+        const { data, error } = await admin.storage.from('signals-private-media')
+          .createSignedUrl(attachment.attachment_path, 900);
+        if (error || !data?.signedUrl) throw error || new Error('signed_download_url_missing');
+        return reply(res, 200, { url: data.signedUrl, expiresIn: 900 });
+      }
+
+      if (action === 'attachment-delete') {
+        if (!getStorageAdmin) return reply(res, 503, { error: 'Archivio allegati non configurato.' });
+        const conversationId = req.body?.conversationId;
+        const objectPath = req.body?.path;
+        const prefix = typeof conversationId === 'string' ? conversationId + '/' + auth.user.id + '/' : '';
+        if (!prefix || typeof objectPath !== 'string' || !objectPath.startsWith(prefix) ||
+            objectPath.length > 1024 || objectPath.split('/').some((part) => part === '..' || part === '.') ||
+            objectPath.includes('\\') || /[\x00-\x1f\x7f]/.test(objectPath)) {
+          return reply(res, 400, { error: 'Percorso allegato non valido.' });
+        }
+        if (!await store.isActiveConversationMember(principal, conversationId)) {
+          return reply(res, 403, { error: 'Non hai accesso a questa conversazione.' });
+        }
+        const admin = await getStorageAdmin();
+        const { error } = await admin.storage.from('signals-private-media').remove([objectPath]);
+        if (error) throw error;
+        return reply(res, 200, { deleted: true });
+      }
 
       if (action === 'call-signals' && req.method === 'GET') {
         const limit = parseLimit(req.query?.limit);
