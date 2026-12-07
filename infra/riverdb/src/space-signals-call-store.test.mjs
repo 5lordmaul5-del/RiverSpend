@@ -75,3 +75,32 @@ test('call signaling acknowledgements can delete only the recipient envelope', a
   assert.match(pool.calls[0].sql, /id = \$1 AND recipient_id = \$2/);
   assert.deepEqual(pool.calls[0].values, [signal, user]);
 });
+
+test('push dispatch lookup exposes only an active sender-owned invite and recipient auth subject', async () => {
+  const pool = poolFor({ rows: [{
+    id: signal, call_id: call, call_kind: 'audio', recipient_subject: 'supabase-recipient-id'
+  }] });
+  const store = createRiverDbSignalsCallStore({ pool });
+  const invite = await store.getCallInviteForSender(
+    { authenticated: true, userId: user, subject: 'supabase-sender-id' },
+    signal
+  );
+  assert.deepEqual(invite, {
+    id: signal, call_id: call, call_kind: 'audio', recipient_subject: 'supabase-recipient-id'
+  });
+  assert.match(pool.calls[0].sql, /s\.event_type = 'invite'/);
+  assert.match(pool.calls[0].sql, /s\.expires_at > now\(\)/);
+  assert.match(pool.calls[0].sql, /sender\.subject = \$2/);
+  assert.match(pool.calls[0].sql, /recipient\.subject AS recipient_subject/);
+  assert.deepEqual(pool.calls[0].values, [signal, 'supabase-sender-id']);
+});
+
+test('push dispatch lookup requires authenticated sender and valid signal id', async () => {
+  const pool = poolFor();
+  const store = createRiverDbSignalsCallStore({ pool });
+  await assert.rejects(() => store.getCallInviteForSender({}, signal), /unauthenticated/);
+  await assert.rejects(() => store.getCallInviteForSender(
+    { authenticated: true, userId: user, subject: 'supabase-sender-id' }, 'not-a-uuid'
+  ), /invalid_signal_id/);
+  assert.equal(pool.calls.length, 0);
+});
