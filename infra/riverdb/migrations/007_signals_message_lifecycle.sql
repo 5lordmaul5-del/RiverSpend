@@ -5,6 +5,7 @@ ALTER TABLE signals.messages
 CREATE UNIQUE INDEX IF NOT EXISTS signals_messages_sender_client_id_uidx
   ON signals.messages(sender_id, client_message_id)
   WHERE client_message_id IS NOT NULL;
+GRANT UPDATE ON signals.messages TO riverdb_app;
 CREATE INDEX IF NOT EXISTS signals_messages_unread_lookup_idx
   ON signals.messages(conversation_id, created_at DESC, id DESC)
   WHERE deleted_at IS NULL;
