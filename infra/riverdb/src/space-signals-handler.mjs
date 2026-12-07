@@ -17,7 +17,7 @@ export function createSignalsHandler({ authenticate, getStore, mapError }) {
 
   return async function handler(req, res) {
     const action = Array.isArray(req.query?.action) ? req.query.action.join('/') : req.query?.action;
-    const allowed = { conversations: ['GET'], direct: ['POST'], groups: ['POST'], members: ['GET', 'POST'], member: ['DELETE', 'PATCH'], leave: ['POST'], ownership: ['POST'], messages: ['GET', 'POST'], read: ['POST'] };
+    const allowed = { conversations: ['GET'], direct: ['POST'], groups: ['POST'], members: ['GET', 'POST'], member: ['DELETE', 'PATCH'], leave: ['POST'], ownership: ['POST'], messages: ['GET', 'POST'], message: ['PATCH', 'DELETE'], read: ['POST'], 'read-conversation': ['POST'], unread: ['GET'] };
     if (!allowed[action]) return reply(res, 404, { error: 'Endpoint non trovato.' });
     if (!allowed[action].includes(req.method)) {
       res.setHeader('Allow', allowed[action].join(', '));
@@ -111,6 +111,26 @@ export function createSignalsHandler({ authenticate, getStore, mapError }) {
           metadata: req.body?.metadata || {}
         });
         return reply(res, 201, { message });
+      }
+
+      if (action === 'message' && req.method === 'PATCH') {
+        const message = await store.editMessage(principal, req.body?.messageId, req.body?.body);
+        return reply(res, 200, { message });
+      }
+
+      if (action === 'message' && req.method === 'DELETE') {
+        const message = await store.deleteMessage(principal, req.body?.messageId);
+        return reply(res, 200, { message });
+      }
+
+      if (action === 'read-conversation') {
+        const result = await store.markConversationRead(principal, req.body?.conversationId);
+        return reply(res, 200, result);
+      }
+
+      if (action === 'unread') {
+        const unread = await store.getUnreadCounts(principal);
+        return reply(res, 200, { unread });
       }
 
       if (action === 'read') {
