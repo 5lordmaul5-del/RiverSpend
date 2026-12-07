@@ -706,6 +706,7 @@ export default function SpaceSignals() {
     if (riverDbSignalsEnabled) {
       let stopped = false;
       let polling = false;
+      // Rehydrate short-lived signaling events after a temporary offline period from RiverDB.
       const pollCallSignals = async () => {
         if (stopped || polling) return;
         polling = true;
