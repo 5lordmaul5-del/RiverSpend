@@ -49,6 +49,14 @@ jobs:
         env:
           PGPASSWORD: riverdb-ci-only
         run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/003_signals_core.sql
+      - name: Apply SpaceSignals membership guards
+        env:
+          PGPASSWORD: riverdb-ci-only
+        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/004_signals_membership_guards.sql
+      - name: Verify membership guards migration is idempotent
+        env:
+          PGPASSWORD: riverdb-ci-only
+        run: psql -h localhost -U riverdb -d riverdb -v ON_ERROR_STOP=1 -f infra/riverdb/migrations/004_signals_membership_guards.sql
       - name: Assert schemas, registry and least privilege
         env:
           PGPASSWORD: riverdb-ci-only
@@ -57,7 +65,7 @@ jobs:
             IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'riverdb') THEN RAISE EXCEPTION 'riverdb schema missing'; END IF;
             IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'signals') THEN RAISE EXCEPTION 'signals schema missing'; END IF;
             IF (SELECT count(*) FROM riverdb.service_registry) <> 4 THEN RAISE EXCEPTION 'unexpected service registry count'; END IF;
-            IF (SELECT count(*) FROM riverdb.schema_migrations WHERE version IN ('001','002','003')) <> 3 THEN RAISE EXCEPTION 'migration ledger mismatch'; END IF;
+            IF (SELECT count(*) FROM riverdb.schema_migrations WHERE version IN ('001','002','003','004')) <> 4 THEN RAISE EXCEPTION 'migration ledger mismatch'; END IF;
             IF (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'riverdb_app') IS DISTINCT FROM false THEN RAISE EXCEPTION 'app role must not login directly'; END IF;
             IF has_schema_privilege('public', 'public', 'CREATE') THEN RAISE EXCEPTION 'PUBLIC must not create objects in public schema'; END IF;
             IF has_table_privilege('riverdb_app', 'riverdb.service_registry', 'SELECT') THEN RAISE EXCEPTION 'app role must not receive blanket table access'; END IF;
@@ -78,6 +86,21 @@ jobs:
             INSERT INTO signals.message_reads(message_id, user_id) VALUES (v_message, v_peer);
             IF NOT EXISTS (SELECT 1 FROM signals.messages WHERE id = v_message AND conversation_id = v_conversation) THEN RAISE EXCEPTION 'message relation failed'; END IF;
             IF NOT EXISTS (SELECT 1 FROM signals.message_reads WHERE message_id = v_message AND user_id = v_peer) THEN RAISE EXCEPTION 'read receipt relation failed'; END IF;
+            BEGIN
+              INSERT INTO signals.messages(conversation_id, sender_id, body) VALUES (v_conversation, gen_random_uuid(), 'must be rejected');
+              RAISE EXCEPTION 'inactive sender was unexpectedly accepted';
+            EXCEPTION WHEN insufficient_privilege THEN NULL;
+            END;
+            BEGIN
+              INSERT INTO signals.message_reads(message_id, user_id) VALUES (v_message, gen_random_uuid());
+              RAISE EXCEPTION 'non-member read receipt was unexpectedly accepted';
+            EXCEPTION WHEN insufficient_privilege THEN NULL;
+            END;
+            BEGIN
+              INSERT INTO signals.message_reads(message_id, user_id) VALUES (v_message, v_owner);
+              RAISE EXCEPTION 'sender read receipt was unexpectedly accepted';
+            EXCEPTION WHEN check_violation THEN NULL;
+            END;
           END \$\$; ROLLBACK;"
       - name: Validate isolated Docker Compose configuration
         env:
