@@ -29,7 +29,7 @@ const endpointUserId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const endpointConversationId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const endpointMessageId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 function endpointResponse() { return { headers: {}, statusCode: 200, body: undefined, setHeader(k,v){this.headers[k]=v;}, status(c){this.statusCode=c;return this;}, json(b){this.body=b;return this;} }; }
-function endpointSetup(overrides={}) { const calls=[]; const store={ async resolveIdentity(v){calls.push(['identity',v]);return {userId:endpointUserId};}, async listConversations(p,o){calls.push(['list',p,o]);return [{id:endpointConversationId}];}, async listMessages(p,id,o){calls.push(['messages',p,id,o]);return [{id:endpointMessageId}];}, async sendMessage(p,v){calls.push(['send',p,v]);return {id:endpointMessageId,...v};}, async markMessageRead(p,id){calls.push(['read',p,id]);return {marked:true};}, async editMessage(p,id,body){calls.push(['edit',p,id,body]);return {id,body};}, async deleteMessage(p,id){calls.push(['delete',p,id]);return {id,deleted:true};}, async markConversationRead(p,id){calls.push(['readConversation',p,id]);return {markedCount:2};}, async getUnreadCounts(p){calls.push(['unread',p]);return [{conversation_id:endpointConversationId,unread_count:3}];}, async createDirectConversation(p,id){calls.push(['direct',p,id]);return {id:endpointConversationId,created:true};}, async createGroupConversation(p,v){calls.push(['group',p,v]);return {id:endpointConversationId,created:true};}, async listConversationMembers(p,id){calls.push(['members',p,id]);return [{user_id:endpointUserId}];}, async addConversationMembers(p,id,ids){calls.push(['addMembers',p,id,ids]);return {added:ids.length};}, async removeConversationMember(p,id,member){calls.push(['removeMember',p,id,member]);return {removed:true};}, async setConversationMemberRole(p,id,member,role){calls.push(['role',p,id,member,role]);return {user_id:member,member_role:role};}, async leaveConversation(p,id){calls.push(['leave',p,id]);return {left:true};}, async transferConversationOwnership(p,id,next){calls.push(['ownership',p,id,next]);return {owner_id:next};} }; return {calls, handler:createSignalsHandler({authenticate:async()=>({user:{id:'verified-subject'}}),getStore:async()=>store,mapError:(e)=>({status:e?.code==='42501'?403:503,message:'Servizio non disponibile.'}),...overrides})}; }
+function endpointSetup(overrides={}) { const calls=[]; const store={ async resolveIdentity(v){calls.push(['identity',v]);return {userId:endpointUserId};}, async isActiveConversationMember(p,id){calls.push(['activeMember',p,id]);return true;}, async getMessageAttachment(p,id){calls.push(['attachment',p,id]);return {id,conversation_id:endpointConversationId,sender_id:endpointUserId,attachment_path:endpointConversationId+'/verified-subject/photo.webp'};}, async listConversations(p,o){calls.push(['list',p,o]);return [{id:endpointConversationId}];}, async listMessages(p,id,o){calls.push(['messages',p,id,o]);return [{id:endpointMessageId}];}, async sendMessage(p,v){calls.push(['send',p,v]);return {id:endpointMessageId,...v};}, async markMessageRead(p,id){calls.push(['read',p,id]);return {marked:true};}, async editMessage(p,id,body){calls.push(['edit',p,id,body]);return {id,body};}, async deleteMessage(p,id){calls.push(['delete',p,id]);return {id,deleted:true};}, async markConversationRead(p,id){calls.push(['readConversation',p,id]);return {markedCount:2};}, async getUnreadCounts(p){calls.push(['unread',p]);return [{conversation_id:endpointConversationId,unread_count:3}];}, async createDirectConversation(p,id){calls.push(['direct',p,id]);return {id:endpointConversationId,created:true};}, async createGroupConversation(p,v){calls.push(['group',p,v]);return {id:endpointConversationId,created:true};}, async listConversationMembers(p,id){calls.push(['members',p,id]);return [{user_id:endpointUserId}];}, async addConversationMembers(p,id,ids){calls.push(['addMembers',p,id,ids]);return {added:ids.length};}, async removeConversationMember(p,id,member){calls.push(['removeMember',p,id,member]);return {removed:true};}, async setConversationMemberRole(p,id,member,role){calls.push(['role',p,id,member,role]);return {user_id:member,member_role:role};}, async leaveConversation(p,id){calls.push(['leave',p,id]);return {left:true};}, async transferConversationOwnership(p,id,next){calls.push(['ownership',p,id,next]);return {owner_id:next};} }; return {calls, handler:createSignalsHandler({authenticate:async()=>({user:{id:'verified-subject'}}),getStore:async()=>store,mapError:(e)=>({status:e?.code==='42501'?403:503,message:'Servizio non disponibile.'}),...overrides})}; }
 test('endpoint: rejects missing auth before accessing the database', async()=>{let opened=false;const {handler}=endpointSetup({authenticate:async()=>({user:null,error:'missing'}),getStore:async()=>{opened=true;}});const res=endpointResponse();await handler({method:'GET',query:{action:'conversations'},headers:{}},res);assert.equal(res.statusCode,401);assert.equal(opened,false);assert.equal(res.headers['Cache-Control'],'no-store');});
 test('endpoint: enforces route and HTTP method allowlists', async()=>{const {handler}=endpointSetup();const no=endpointResponse();await handler({method:'GET',query:{action:'admin'},headers:{}},no);assert.equal(no.statusCode,404);const method=endpointResponse();await handler({method:'DELETE',query:{action:'messages'},headers:{}},method);assert.equal(method.statusCode,405);assert.equal(method.headers.Allow,'GET, POST');});
 test('endpoint: lists conversations for verified identity', async()=>{const {handler,calls}=endpointSetup();const res=endpointResponse();await handler({method:'GET',query:{action:'conversations',limit:'25'},headers:{}},res);assert.equal(res.statusCode,200);assert.equal(calls[0][1].subject,'verified-subject');assert.equal(calls[1][2].limit,25);});
@@ -131,4 +131,83 @@ test('endpoint: forwards missing attachment fields as null and does not trust bo
  assert.equal(calls[1][1].subject,'verified-subject');
  assert.equal(calls[1][2].attachmentPath,null);
  assert.equal(calls[1][2].attachmentName,null);
+});
+
+function fakeStorageAdmin(calls) {
+ return {storage:{from(bucket){return {
+  async createSignedUploadUrl(path,options){calls.push(['uploadTicket',bucket,path,options]);return {data:{token:'signed-upload-token',path},error:null};},
+  async createSignedUrl(path,ttl){calls.push(['signedUrl',bucket,path,ttl]);return {data:{signedUrl:'https://signed.example/private-media'},error:null};},
+  async remove(paths){calls.push(['remove',bucket,paths]);return {data:{},error:null};}
+ };}}};
+}
+
+test('endpoint: issues a short-lived upload ticket only after active membership validation', async()=>{
+ const storageCalls=[];
+ const {handler,calls}=endpointSetup({getStorageAdmin:async()=>fakeStorageAdmin(storageCalls)});
+ const res=endpointResponse();
+ await handler({method:'POST',query:{action:'attachment-upload'},headers:{},body:{
+  conversationId:endpointConversationId,messageType:'image',attachmentName:'photo.webp',
+  attachmentMime:'image/webp',attachmentSize:2048
+ }},res);
+ assert.equal(res.statusCode,200);
+ assert.equal(res.body.token,'signed-upload-token');
+ assert.ok(res.body.path.startsWith(endpointConversationId+'/verified-subject/'));
+ assert.equal(calls[1][0],'activeMember');
+ assert.equal(storageCalls[0][0],'uploadTicket');
+ assert.equal(storageCalls[0][1],'signals-private-media');
+});
+
+test('endpoint: does not issue upload ticket to a non-member', async()=>{
+ const storageCalls=[];
+ const {handler,calls}=endpointSetup({
+  getStorageAdmin:async()=>fakeStorageAdmin(storageCalls),
+  getStore:async()=>({resolveIdentity:async()=>({userId:endpointUserId}),isActiveConversationMember:async()=>false})
+ });
+ const res=endpointResponse();
+ await handler({method:'POST',query:{action:'attachment-upload'},headers:{},body:{
+  conversationId:endpointConversationId,messageType:'image',attachmentName:'photo.webp',
+  attachmentMime:'image/webp',attachmentSize:2048
+ }},res);
+ assert.equal(res.statusCode,403);
+ assert.equal(storageCalls.length,0);
+});
+
+test('endpoint: signs attachment reads only after member-scoped message lookup', async()=>{
+ const storageCalls=[];
+ const {handler,calls}=endpointSetup({getStorageAdmin:async()=>fakeStorageAdmin(storageCalls)});
+ const res=endpointResponse();
+ await handler({method:'POST',query:{action:'attachment-url'},headers:{},body:{messageId:endpointMessageId}});
+ assert.equal(res.statusCode,200);
+ assert.equal(res.body.url,'https://signed.example/private-media');
+ assert.deepEqual(calls[1],['attachment',{authenticated:true,userId:endpointUserId,subject:'verified-subject'},endpointMessageId]);
+ assert.deepEqual(storageCalls[0],['signedUrl','signals-private-media',endpointConversationId+'/verified-subject/photo.webp',900]);
+});
+
+test('endpoint: attachment deletion is limited to the caller folder and active membership', async()=>{
+ const storageCalls=[];
+ const {handler}=endpointSetup({getStorageAdmin:async()=>fakeStorageAdmin(storageCalls)});
+ const res=endpointResponse();
+ await handler({method:'POST',query:{action:'attachment-delete'},headers:{},body:{
+  conversationId:endpointConversationId,path:endpointConversationId+'/verified-subject/orphan.webp'
+ }},res);
+ assert.equal(res.statusCode,200);
+ assert.deepEqual(storageCalls[0],['remove','signals-private-media',[endpointConversationId+'/verified-subject/orphan.webp']]);
+ const denied=endpointResponse();
+ await handler({method:'POST',query:{action:'attachment-delete'},headers:{},body:{
+  conversationId:endpointConversationId,path:endpointConversationId+'/another-user/orphan.webp'
+ }},denied);
+ assert.equal(denied.statusCode,400);
+ assert.equal(storageCalls.length,1);
+});
+
+test('endpoint: validates upload MIME and declared size before storage access', async()=>{
+ const storageCalls=[];
+ const {handler}=endpointSetup({getStorageAdmin:async()=>fakeStorageAdmin(storageCalls)});
+ const res=endpointResponse();
+ await handler({method:'POST',query:{action:'attachment-upload'},headers:{},body:{
+  conversationId:endpointConversationId,messageType:'image',attachmentName:'photo.webp',
+  attachmentMime:'application/octet-stream',attachmentSize:2048
+ }},res);
+ assert.equal(res.statusCode,400);
+ assert.equal(storageCalls.length,0);
 });
