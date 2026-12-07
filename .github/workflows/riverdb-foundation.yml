@@ -61,6 +61,7 @@ jobs:
             IF NOT has_table_privilege('riverdb_app', 'signals.messages', 'INSERT') THEN RAISE EXCEPTION 'app role message insert grant missing'; END IF;
             IF NOT has_table_privilege('riverdb_app', 'signals.conversations', 'INSERT') THEN RAISE EXCEPTION 'app role conversation insert grant missing'; END IF;
             IF NOT has_table_privilege('riverdb_app', 'signals.conversation_members', 'UPDATE') THEN RAISE EXCEPTION 'app role membership update grant missing'; END IF;
+            IF NOT has_table_privilege('riverdb_app', 'signals.messages', 'UPDATE') THEN RAISE EXCEPTION 'app role message update grant missing'; END IF;
             IF has_table_privilege('riverdb_app', 'signals.messages', 'DELETE') THEN RAISE EXCEPTION 'app role must not delete messages'; END IF;
             IF to_regclass('signals.messages') IS NULL OR to_regclass('signals.conversation_members') IS NULL THEN RAISE EXCEPTION 'SpaceSignals core tables missing'; END IF;
           END \$\$;"
