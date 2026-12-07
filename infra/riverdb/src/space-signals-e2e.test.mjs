@@ -512,3 +512,85 @@ test('two-account SpaceSignals WebRTC signaling round trip enforces membership a
     await pool.end();
   }
 });
+
+test('two-account SpaceSignals attachment metadata round trip enforces sender namespace', {
+  skip: !connectionString && 'RIVERDB_DATABASE_URL is required for the isolated PostgreSQL integration test'
+}, async () => {
+  const pool = new Pool({ connectionString, max: 3 });
+  const store = createRiverDbSignalsStore({ pool });
+  const subjectA = 'riverdb-attachment-a-' + crypto.randomUUID();
+  const subjectB = 'riverdb-attachment-b-' + crypto.randomUUID();
+  const allowedSubjects = new Set([subjectA, subjectB]);
+  let userA;
+  let userB;
+  let conversationId;
+  const handler = createSignalsHandler({
+    authenticate: async (req) => {
+      const id = req.headers['x-riverdb-test-subject'];
+      return allowedSubjects.has(id) ? { user: { id } } : { user: null, error: 'test_identity_required' };
+    },
+    getStore: async () => store,
+    resolveContact: async ({ subject }) => {
+      if (!allowedSubjects.has(subject)) return null;
+      return (await store.resolveIdentity({ provider: 'supabase', subject })).userId;
+    },
+    mapError: (error) => ({
+      status: error?.code === '42501' ? 403 : 400,
+      message: error?.code || 'isolated_attachment_test_error'
+    })
+  });
+
+  try {
+    userA = (await store.resolveIdentity({ provider: 'supabase', subject: subjectA })).userId;
+    userB = (await store.resolveIdentity({ provider: 'supabase', subject: subjectB })).userId;
+    const created = await request(handler, subjectA, 'POST', 'direct', { otherUserId: subjectB });
+    assert.equal(created.statusCode, 201);
+    conversationId = created.body.conversation.id;
+
+    const attachmentPath = conversationId + '/' + subjectA + '/photo.webp';
+    const sent = await request(handler, subjectA, 'POST', 'messages', {
+      conversationId,
+      body: 'Foto di prova',
+      messageType: 'image',
+      attachmentPath,
+      attachmentName: 'photo.webp',
+      attachmentMime: 'image/webp',
+      attachmentSize: 2048,
+      metadata: { upload_status: 'sent' },
+      clientMessageId: crypto.randomUUID()
+    });
+    assert.equal(sent.statusCode, 201);
+    assert.equal(sent.body.message.attachment_path, attachmentPath);
+    assert.equal(sent.body.message.attachment_mime, 'image/webp');
+
+    const received = await request(handler, subjectB, 'GET', 'messages', {}, { conversationId });
+    assert.equal(received.statusCode, 200);
+    assert.equal(received.body.messages.length, 1);
+    assert.equal(received.body.messages[0].sender_external_subject, subjectA);
+    assert.equal(received.body.messages[0].attachment_path, attachmentPath);
+    assert.equal(received.body.messages[0].attachment_name, 'photo.webp');
+    assert.equal(received.body.messages[0].attachment_size, 2048);
+
+    const spoofed = await request(handler, subjectB, 'POST', 'messages', {
+      conversationId,
+      body: 'Allegato non autorizzato',
+      messageType: 'image',
+      attachmentPath: conversationId + '/' + subjectA + '/not-mine.webp',
+      attachmentName: 'not-mine.webp',
+      attachmentMime: 'image/webp',
+      attachmentSize: 2048,
+      clientMessageId: crypto.randomUUID()
+    });
+    assert.equal(spoofed.statusCode, 400);
+    const afterSpoof = await store.listMessages({ authenticated: true, userId: userB }, conversationId);
+    assert.equal(afterSpoof.length, 1);
+  } finally {
+    if (conversationId) {
+      await pool.query("UPDATE signals.conversation_members SET member_role = 'admin' WHERE conversation_id = $1 AND member_role = 'owner'", [conversationId]);
+      await pool.query('DELETE FROM signals.conversations WHERE id = $1', [conversationId]);
+    }
+    const ids = [userA, userB].filter(Boolean);
+    if (ids.length) await pool.query('DELETE FROM identity.users WHERE id = ANY($1::uuid[])', [ids]);
+    await pool.end();
+  }
+});
