@@ -67,8 +67,8 @@ test('send message uses bound parameters and verified principal id', async () =>
   });
   assert.equal(result.id, MESSAGE);
   const call = pool.calls[0];
-  assert.ok(call.sql.includes('SELECT $1, $2, $3, $4, $5::jsonb, $6'));
-  assert.deepEqual(call.values, [CONVERSATION, USER, 'hello', 'text', '{"source":"test"}', null]);
+  assert.ok(call.sql.includes('SELECT $1, $2, NULLIF($3, \'\'), $4, $5, $6, $7, $8, $9::jsonb, $10'));
+  assert.deepEqual(call.values, [CONVERSATION, USER, 'hello', 'text', null, null, null, null, '{"source":"test"}', null]);
 });
 
 test('rejects invalid conversation ids and message payloads before database access', async () => {
@@ -152,4 +152,68 @@ test('conversation members and messages expose external subjects without replaci
   assert.equal(messages[0].sender_external_subject, USER);
   assert.match(pool.calls[0].sql, /external_identity\.subject AS external_subject/);
   assert.match(pool.calls[1].sql, /sender_identity\.subject AS sender_external_subject/);
+});
+
+test('send message persists private attachment metadata under the verified sender path', async () => {
+  const pool = mockPool(async (sql) => sql.includes('INSERT INTO signals.messages')
+    ? { rows: [{
+      id: MESSAGE, conversation_id: CONVERSATION, sender_id: USER, body: 'Foto',
+      message_type: 'image', attachment_path: CONVERSATION + '/' + USER + '/photo.webp',
+      attachment_name: 'photo.webp', attachment_mime: 'image/webp', attachment_size: 2048
+    }] }
+    : { rows: [] });
+  const store = createRiverDbSignalsStore({ pool });
+  const result = await store.sendMessage({ ...principal, subject: USER }, {
+    conversationId: CONVERSATION, body: 'Foto', messageType: 'image',
+    attachmentPath: CONVERSATION + '/' + USER + '/photo.webp',
+    attachmentName: 'photo.webp', attachmentMime: 'image/webp', attachmentSize: 2048,
+    metadata: { upload_status: 'sent' }, clientMessageId: MESSAGE
+  });
+  assert.equal(result.attachment_path, CONVERSATION + '/' + USER + '/photo.webp');
+  assert.equal(result.attachment_size, 2048);
+  assert.match(pool.calls[0].sql, /attachment_path, attachment_name, attachment_mime, attachment_size/);
+  assert.equal(pool.calls[0].values[4], CONVERSATION + '/' + USER + '/photo.webp');
+  assert.equal(pool.calls[0].values[5], 'photo.webp');
+  assert.equal(pool.calls[0].values[6], 'image/webp');
+  assert.equal(pool.calls[0].values[7], 2048);
+});
+
+test('rejects attachment paths outside the verified conversation and sender namespace', async () => {
+  const pool = mockPool();
+  const store = createRiverDbSignalsStore({ pool });
+  await assert.rejects(() => store.sendMessage({ ...principal, subject: USER }, {
+    conversationId: CONVERSATION, body: 'Foto', messageType: 'image',
+    attachmentPath: 'another-conversation/' + USER + '/photo.webp',
+    attachmentName: 'photo.webp', attachmentMime: 'image/webp', attachmentSize: 2048
+  }), /invalid_attachment_path/);
+  await assert.rejects(() => store.sendMessage({ ...principal, subject: USER }, {
+    conversationId: CONVERSATION, body: 'Foto', messageType: 'image',
+    attachmentPath: CONVERSATION + '/' + USER + '/../photo.webp',
+    attachmentName: 'photo.webp', attachmentMime: 'image/webp', attachmentSize: 2048
+  }), /invalid_attachment_path/);
+  await assert.rejects(() => store.sendMessage(principal, {
+    conversationId: CONVERSATION, body: 'Foto', messageType: 'image',
+    attachmentPath: CONVERSATION + '/' + USER + '/photo.webp',
+    attachmentName: 'photo.webp', attachmentMime: 'image/webp', attachmentSize: 2048
+  }), /invalid_attachment_path/);
+  assert.equal(pool.calls.length, 0);
+});
+
+test('enforces image/video attachment MIME and size limits before database access', async () => {
+  const pool = mockPool();
+  const store = createRiverDbSignalsStore({ pool });
+  const path = CONVERSATION + '/' + USER + '/upload.bin';
+  await assert.rejects(() => store.sendMessage({ ...principal, subject: USER }, {
+    conversationId: CONVERSATION, body: 'Foto', messageType: 'image',
+    attachmentPath: path, attachmentName: 'upload.bin', attachmentMime: 'application/octet-stream', attachmentSize: 2048
+  }), /invalid_attachment_type_or_size/);
+  await assert.rejects(() => store.sendMessage({ ...principal, subject: USER }, {
+    conversationId: CONVERSATION, body: 'Foto', messageType: 'image',
+    attachmentPath: path, attachmentName: 'upload.bin', attachmentMime: 'image/png', attachmentSize: 11 * 1024 * 1024
+  }), /invalid_attachment_type_or_size/);
+  await assert.rejects(() => store.sendMessage({ ...principal, subject: USER }, {
+    conversationId: CONVERSATION, body: 'file', messageType: 'file',
+    attachmentPath: path, attachmentName: 'upload.bin', attachmentMime: 'application/octet-stream', attachmentSize: 51 * 1024 * 1024
+  }), /invalid_attachment_size/);
+  assert.equal(pool.calls.length, 0);
 });
