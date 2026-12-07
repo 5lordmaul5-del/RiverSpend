@@ -113,6 +113,268 @@ export function createRiverDbSignalsStore({ pool }) {
       return result.rows;
     },
 
+    async createDirectConversation(principal, otherUserId) {
+      requirePrincipal(principal);
+      requireUuid(otherUserId, 'invalid_member_id');
+      if (otherUserId === principal.userId) throw Object.assign(new TypeError('cannot_create_self_conversation'), { code: '23514' });
+      const [low, high] = [principal.userId, otherUserId].sort();
+      return transaction(pool, async (db) => {
+        const created = await db.query(
+          `INSERT INTO signals.conversations
+             (conversation_type, created_by, direct_user_low, direct_user_high)
+           VALUES ('direct', $1, $2, $3)
+           ON CONFLICT (direct_user_low, direct_user_high)
+             WHERE conversation_type = 'direct'
+               AND direct_user_low IS NOT NULL AND direct_user_high IS NOT NULL
+           DO NOTHING
+           RETURNING id, conversation_type, group_name, created_by, created_at, updated_at`,
+          [principal.userId, low, high]
+        );
+        if (created.rows[0]) {
+          const conversation = created.rows[0];
+          await db.query(
+            `INSERT INTO signals.conversation_members (conversation_id, user_id, member_role)
+             VALUES ($1, $2, 'owner'), ($1, $3, 'member')`,
+            [conversation.id, principal.userId, otherUserId]
+          );
+          return { ...conversation, created: true };
+        }
+        const existing = await db.query(
+          `SELECT c.id, c.conversation_type, c.group_name, c.created_by,
+                  c.created_at, c.updated_at, m.member_role
+             FROM signals.conversations c
+             JOIN signals.conversation_members m ON m.conversation_id = c.id
+            WHERE c.direct_user_low = $1 AND c.direct_user_high = $2
+              AND m.user_id = $3 AND m.left_at IS NULL`,
+          [low, high, principal.userId]
+        );
+        if (!existing.rows[0]) throw Object.assign(new Error('direct_conversation_conflict'), { code: '40001' });
+        return { ...existing.rows[0], created: false };
+      });
+    },
+
+    async createGroupConversation(principal, { name, memberIds = [] } = {}) {
+      requirePrincipal(principal);
+      if (typeof name !== 'string' || !name.trim() || name.trim().length > 120) {
+        throw new TypeError('invalid_group_name');
+      }
+      if (!Array.isArray(memberIds) || memberIds.length > 99) throw new TypeError('invalid_member_ids');
+      const uniqueIds = [...new Set(memberIds.map((id) => requireUuid(id, 'invalid_member_id')))]
+        .filter((id) => id !== principal.userId);
+      return transaction(pool, async (db) => {
+        if (uniqueIds.length) {
+          const found = await db.query(
+            'SELECT id FROM identity.users WHERE id = ANY($1::uuid[]) AND status = \'active\'',
+            [uniqueIds]
+          );
+          if (found.rows.length !== uniqueIds.length) throw Object.assign(new Error('group_member_not_found'), { code: '23503' });
+        }
+        const inserted = await db.query(
+          `INSERT INTO signals.conversations (conversation_type, group_name, created_by)
+           VALUES ('group', $1, $2)
+           RETURNING id, conversation_type, group_name, created_by, created_at, updated_at`,
+          [name.trim(), principal.userId]
+        );
+        const conversation = inserted.rows[0];
+        await db.query(
+          `INSERT INTO signals.conversation_members (conversation_id, user_id, member_role)
+           VALUES ($1, $2, 'owner')`,
+          [conversation.id, principal.userId]
+        );
+        if (uniqueIds.length) {
+          await db.query(
+            `INSERT INTO signals.conversation_members (conversation_id, user_id, member_role)
+             SELECT $1, member_id, 'member' FROM unnest($2::uuid[]) AS member_id`,
+            [conversation.id, uniqueIds]
+          );
+        }
+        return { ...conversation, created: true, member_count: uniqueIds.length + 1 };
+      });
+    },
+
+    async listConversationMembers(principal, conversationId) {
+      requirePrincipal(principal);
+      requireUuid(conversationId, 'invalid_conversation_id');
+      const result = await pool.query(
+        `SELECT cm.user_id, cm.member_role, cm.joined_at, cm.left_at
+           FROM signals.conversation_members cm
+          WHERE cm.conversation_id = $1
+            AND EXISTS (SELECT 1 FROM signals.conversation_members me
+                         WHERE me.conversation_id = cm.conversation_id
+                           AND me.user_id = $2 AND me.left_at IS NULL)
+          ORDER BY cm.left_at NULLS FIRST, cm.joined_at, cm.user_id`,
+        [conversationId, principal.userId]
+      );
+      return result.rows;
+    },
+
+    async addConversationMembers(principal, conversationId, memberIds = []) {
+      requirePrincipal(principal);
+      requireUuid(conversationId, 'invalid_conversation_id');
+      if (!Array.isArray(memberIds) || memberIds.length < 1 || memberIds.length > 99) throw new TypeError('invalid_member_ids');
+      const uniqueIds = [...new Set(memberIds.map((id) => requireUuid(id, 'invalid_member_id')))]
+        .filter((id) => id !== principal.userId);
+      return transaction(pool, async (db) => {
+        const conversation = await db.query(
+          'SELECT conversation_type FROM signals.conversations WHERE id = $1 FOR UPDATE',
+          [conversationId]
+        );
+        if (!conversation.rows[0]) throw Object.assign(new Error('conversation_not_found'), { code: '23503' });
+        if (conversation.rows[0].conversation_type !== 'group') throw Object.assign(new Error('group_only_operation'), { code: '23514' });
+        const actor = await db.query(
+          `SELECT member_role FROM signals.conversation_members
+            WHERE conversation_id = $1 AND user_id = $2 AND left_at IS NULL FOR UPDATE`,
+          [conversationId, principal.userId]
+        );
+        if (!['owner', 'admin'].includes(actor.rows[0]?.member_role)) throw Object.assign(new Error('conversation_forbidden'), { code: '42501' });
+        if (!uniqueIds.length) return { added: 0 };
+        const found = await db.query(
+          'SELECT id FROM identity.users WHERE id = ANY($1::uuid[]) AND status = \'active\'',
+          [uniqueIds]
+        );
+        if (found.rows.length !== uniqueIds.length) throw Object.assign(new Error('group_member_not_found'), { code: '23503' });
+        const result = await db.query(
+          `INSERT INTO signals.conversation_members (conversation_id, user_id, member_role, joined_at, left_at)
+           SELECT $1, member_id, 'member', now(), NULL FROM unnest($2::uuid[]) AS member_id
+           ON CONFLICT (conversation_id, user_id) DO UPDATE
+             SET member_role = CASE WHEN signals.conversation_members.member_role = 'owner' THEN 'owner' ELSE 'member' END,
+                 joined_at = now(), left_at = NULL
+           WHERE signals.conversation_members.left_at IS NOT NULL
+           RETURNING user_id`,
+          [conversationId, uniqueIds]
+        );
+        await db.query('UPDATE signals.conversations SET updated_at = now() WHERE id = $1', [conversationId]);
+        return { added: result.rows.length };
+      });
+    },
+
+    async removeConversationMember(principal, conversationId, memberId) {
+      requirePrincipal(principal);
+      requireUuid(conversationId, 'invalid_conversation_id');
+      requireUuid(memberId, 'invalid_member_id');
+      return transaction(pool, async (db) => {
+        const conversation = await db.query(
+          'SELECT conversation_type FROM signals.conversations WHERE id = $1 FOR UPDATE',
+          [conversationId]
+        );
+        if (!conversation.rows[0]) throw Object.assign(new Error('conversation_not_found'), { code: '23503' });
+        if (conversation.rows[0].conversation_type !== 'group') throw Object.assign(new Error('group_only_operation'), { code: '23514' });
+        const actor = await db.query(
+          `SELECT member_role FROM signals.conversation_members
+            WHERE conversation_id = $1 AND user_id = $2 AND left_at IS NULL FOR UPDATE`,
+          [conversationId, principal.userId]
+        );
+        const target = await db.query(
+          `SELECT member_role FROM signals.conversation_members
+            WHERE conversation_id = $1 AND user_id = $2 AND left_at IS NULL FOR UPDATE`,
+          [conversationId, memberId]
+        );
+        if (!['owner', 'admin'].includes(actor.rows[0]?.member_role)) throw Object.assign(new Error('conversation_forbidden'), { code: '42501' });
+        if (!target.rows[0]) return { removed: false };
+        if (target.rows[0].member_role === 'owner') throw Object.assign(new Error('cannot_remove_owner'), { code: '23514' });
+        if (actor.rows[0].member_role !== 'owner' && target.rows[0].member_role === 'admin') {
+          throw Object.assign(new Error('conversation_forbidden'), { code: '42501' });
+        }
+        await db.query(
+          'UPDATE signals.conversation_members SET left_at = now() WHERE conversation_id = $1 AND user_id = $2',
+          [conversationId, memberId]
+        );
+        await db.query('UPDATE signals.conversations SET updated_at = now() WHERE id = $1', [conversationId]);
+        return { removed: true };
+      });
+    },
+
+    async setConversationMemberRole(principal, conversationId, memberId, role) {
+      requirePrincipal(principal);
+      requireUuid(conversationId, 'invalid_conversation_id');
+      requireUuid(memberId, 'invalid_member_id');
+      if (!['admin', 'member'].includes(role)) throw new TypeError('invalid_member_role');
+      return transaction(pool, async (db) => {
+        await db.query('SELECT id FROM signals.conversations WHERE id = $1 AND conversation_type = \'group\' FOR UPDATE', [conversationId]);
+        const actor = await db.query(
+          `SELECT member_role FROM signals.conversation_members
+            WHERE conversation_id = $1 AND user_id = $2 AND left_at IS NULL FOR UPDATE`,
+          [conversationId, principal.userId]
+        );
+        if (actor.rows[0]?.member_role !== 'owner') throw Object.assign(new Error('conversation_forbidden'), { code: '42501' });
+        const target = await db.query(
+          `UPDATE signals.conversation_members SET member_role = $3
+            WHERE conversation_id = $1 AND user_id = $2 AND left_at IS NULL
+              AND member_role <> 'owner' RETURNING user_id, member_role`,
+          [conversationId, memberId, role]
+        );
+        if (!target.rows[0]) throw Object.assign(new Error('conversation_member_not_found'), { code: '23503' });
+        await db.query('UPDATE signals.conversations SET updated_at = now() WHERE id = $1', [conversationId]);
+        return target.rows[0];
+      });
+    },
+
+    async transferConversationOwnership(principal, conversationId, newOwnerId) {
+      requirePrincipal(principal);
+      requireUuid(conversationId, 'invalid_conversation_id');
+      requireUuid(newOwnerId, 'invalid_member_id');
+      if (newOwnerId === principal.userId) throw new TypeError('invalid_new_owner');
+      return transaction(pool, async (db) => {
+        await db.query('SELECT id FROM signals.conversations WHERE id = $1 AND conversation_type = \'group\' FOR UPDATE', [conversationId]);
+        const owner = await db.query(
+          `SELECT user_id FROM signals.conversation_members
+            WHERE conversation_id = $1 AND user_id = $2 AND member_role = 'owner' AND left_at IS NULL FOR UPDATE`,
+          [conversationId, principal.userId]
+        );
+        if (!owner.rows[0]) throw Object.assign(new Error('conversation_forbidden'), { code: '42501' });
+        const successor = await db.query(
+          `SELECT user_id FROM signals.conversation_members
+            WHERE conversation_id = $1 AND user_id = $2 AND left_at IS NULL FOR UPDATE`,
+          [conversationId, newOwnerId]
+        );
+        if (!successor.rows[0]) throw Object.assign(new Error('conversation_member_not_found'), { code: '23503' });
+        await db.query(
+          `UPDATE signals.conversation_members SET member_role = 'admin'
+            WHERE conversation_id = $1 AND user_id = $2`,
+          [conversationId, principal.userId]
+        );
+        await db.query(
+          `UPDATE signals.conversation_members SET member_role = 'owner'
+            WHERE conversation_id = $1 AND user_id = $2`,
+          [conversationId, newOwnerId]
+        );
+        await db.query('UPDATE signals.conversations SET updated_at = now() WHERE id = $1', [conversationId]);
+        return { owner_id: newOwnerId, previous_owner_id: principal.userId };
+      });
+    },
+
+    async leaveConversation(principal, conversationId) {
+      requirePrincipal(principal);
+      requireUuid(conversationId, 'invalid_conversation_id');
+      return transaction(pool, async (db) => {
+        const conversation = await db.query(
+          'SELECT conversation_type FROM signals.conversations WHERE id = $1 FOR UPDATE',
+          [conversationId]
+        );
+        if (!conversation.rows[0]) return { left: false };
+        const member = await db.query(
+          `SELECT member_role FROM signals.conversation_members
+            WHERE conversation_id = $1 AND user_id = $2 AND left_at IS NULL FOR UPDATE`,
+          [conversationId, principal.userId]
+        );
+        if (!member.rows[0]) return { left: false };
+        if (conversation.rows[0].conversation_type === 'direct') {
+          await db.query(
+            'UPDATE signals.conversation_members SET left_at = now() WHERE conversation_id = $1 AND user_id = $2',
+            [conversationId, principal.userId]
+          );
+        } else {
+          if (member.rows[0].member_role === 'owner') throw Object.assign(new Error('owner_must_transfer_before_leaving'), { code: '23514' });
+          await db.query(
+            'UPDATE signals.conversation_members SET left_at = now() WHERE conversation_id = $1 AND user_id = $2',
+            [conversationId, principal.userId]
+          );
+        }
+        await db.query('UPDATE signals.conversations SET updated_at = now() WHERE id = $1', [conversationId]);
+        return { left: true };
+      });
+    },
+
     async listMessages(principal, conversationId, { limit = 50, before = null } = {}) {
       requirePrincipal(principal);
       requireUuid(conversationId, 'invalid_conversation_id');
