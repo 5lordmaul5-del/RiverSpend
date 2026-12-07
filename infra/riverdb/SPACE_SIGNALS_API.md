@@ -74,3 +74,16 @@ This slice does **not** migrate object bytes out of Supabase Storage or complete
 - `POST /api/riverdb/signals/attachment-delete` — best-effort cleanup for an uncommitted upload; the path must be under the caller's own folder and the caller must remain an active member.
 
 The catch-all route uses a server-only Supabase service key for signing/removal. The key is never sent to the browser. The legacy storage RLS helper is deliberately not reused for RiverDB conversation IDs because it queries the legacy Supabase membership table.
+
+
+## RiverDB message Web Push
+
+After a message is persisted by `POST /api/riverdb/signals/messages`, the browser requests `POST /api/riverdb/signals/message-push-dispatch` with the persisted message UUID.
+
+The dispatch route authenticates the Supabase bearer token, resolves the sender's RiverDB identity and asks the database for active conversation members other than the sender. The lookup is sender-owned and excludes deleted messages and members who have left. Direct conversations and groups use the same path.
+
+Each recipient subscription is claimed in `rs_signals_push_dispatches` with `event_kind='message'` and the message UUID, preventing duplicate notifications per subscription. Expired Web Push subscriptions (404/410) are removed; transient delivery failures release the dedupe claim for retry.
+
+The notification is intentionally generic: it contains no message text, sender identity, group name, attachment path, image, audio, video, or encryption metadata. The existing service worker recognizes the `signals-message` kind and opens `/riverspace-signals`. No new migration is needed; the existing dispatch ledger supports the `message` event kind.
+
+CI covers recipient authorization, sender ownership, duplicate claims, transient failures, expired subscriptions, notification payload privacy, and authenticated dispatch. It does not prove delivery to a real device or browser push subscription.
