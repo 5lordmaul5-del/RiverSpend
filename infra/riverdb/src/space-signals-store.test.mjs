@@ -134,11 +134,11 @@ test('conversation list exposes only mapped Supabase participant subjects for di
 
 test('conversation members and messages expose external subjects without replacing internal authorization ids', async () => {
   const pool = mockPool(async (sql) => {
-    if (sql.includes('FROM signals.conversation_members cm')) {
-      return { rows: [{ user_id: USER, external_subject: USER, member_role: 'owner' }] };
-    }
     if (sql.includes('FROM signals.messages msg')) {
       return { rows: [{ id: MESSAGE, sender_id: USER, sender_external_subject: USER, body: 'hello' }] };
+    }
+    if (sql.includes('FROM signals.conversation_members cm')) {
+      return { rows: [{ user_id: USER, external_subject: USER, member_role: 'owner' }] };
     }
     return { rows: [] };
   });
