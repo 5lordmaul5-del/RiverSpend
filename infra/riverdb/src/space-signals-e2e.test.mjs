@@ -517,7 +517,7 @@ test('two-account SpaceSignals attachment metadata round trip enforces sender na
   skip: !connectionString && 'RIVERDB_DATABASE_URL is required for the isolated PostgreSQL integration test'
 }, async () => {
   const pool = new Pool({ connectionString, max: 3 });
-  const store = createRiverDbSignalsStore({ pool });
+  const store = Object.freeze({ ...createRiverDbSignalsStore({ pool }), ...createRiverDbSignalsCallStore({ pool }) });
   const subjectA = 'riverdb-attachment-a-' + crypto.randomUUID();
   const subjectB = 'riverdb-attachment-b-' + crypto.randomUUID();
   const allowedSubjects = new Set([subjectA, subjectB]);
