@@ -69,12 +69,29 @@ export function createRiverDbSignalsStore({ pool }) {
         const user = await db.query(
           "INSERT INTO identity.users DEFAULT VALUES RETURNING id"
         );
-        const userId = user.rows[0].id;
-        await db.query(
-          'INSERT INTO identity.external_identities (user_id, provider, subject) VALUES ($1, $2, $3)',
-          [userId, provider, subject]
+        const candidateUserId = user.rows[0].id;
+        const linked = await db.query(
+          `INSERT INTO identity.external_identities (user_id, provider, subject)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (provider, subject) DO NOTHING
+           RETURNING user_id`,
+          [candidateUserId, provider, subject]
         );
-        return { userId, created: true };
+        if (linked.rows[0]) return { userId: linked.rows[0].user_id, created: true };
+
+        // Another request won the unique provider/subject race. Remove the
+        // unused candidate and return the identity that was just committed.
+        await db.query('DELETE FROM identity.users WHERE id = $1', [candidateUserId]);
+        const raced = await db.query(
+          'SELECT user_id FROM identity.external_identities WHERE provider = $1 AND subject = $2',
+          [provider, subject]
+        );
+        if (!raced.rows[0]) {
+          const error = new Error('identity_resolution_conflict');
+          error.code = 'identity_resolution_conflict';
+          throw error;
+        }
+        return { userId: raced.rows[0].user_id, created: false };
       });
     },
 
@@ -115,9 +132,14 @@ export function createRiverDbSignalsStore({ pool }) {
                WHERE cm.conversation_id = msg.conversation_id
                  AND cm.user_id = $2 AND cm.left_at IS NULL
             )
-            AND ($3::uuid IS NULL OR (msg.created_at, msg.id) <
-              (SELECT cursor_msg.created_at, cursor_msg.id
-                 FROM signals.messages cursor_msg WHERE cursor_msg.id = $3))
+            AND ($3::uuid IS NULL OR EXISTS (
+              SELECT 1
+                FROM signals.messages cursor_msg
+               WHERE cursor_msg.id = $3
+                 AND cursor_msg.conversation_id = msg.conversation_id
+                 AND (msg.created_at, msg.id) <
+                     (cursor_msg.created_at, cursor_msg.id)
+            ))
           ORDER BY msg.created_at DESC, msg.id DESC
           LIMIT $4`,
         [conversationId, principal.userId, before, limit]
