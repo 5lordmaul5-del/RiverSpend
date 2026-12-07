@@ -6,7 +6,8 @@
     "dev": "next dev --webpack",
     "build": "next build",
     "test:scrollchat": "node --test tests/scrollchat-feed.test.js",
-    "riverdb:migrate": "node infra/riverdb/src/migrate.mjs"
+    "riverdb:migrate": "node infra/riverdb/src/migrate.mjs",
+    "riverdb:audit-migrations": "node infra/riverdb/src/audit-migration-ledger.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
