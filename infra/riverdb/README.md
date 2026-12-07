@@ -217,3 +217,10 @@ This is an isolated integration change. It does not activate the RiverDB feature
 flag, provision a private database, configure TURN credentials, or enable
 background push delivery for RiverDB calls. A real two-account/two-device call
 test is still required before declaring the feature production-ready.
+
+
+## RiverDB message attachment metadata
+
+The existing `signals.messages` attachment columns are now wired through the authenticated API and SpaceSignals screen. The browser uploads bytes to the existing private `signals-private-media` Supabase Storage bucket, then RiverDB stores the object path and validated file metadata. The server binds the object path to the authenticated Supabase subject and active conversation membership, and enforces image/video/general size limits. Message history already returns these fields and the screen obtains a time-limited signed URL from the private bucket.
+
+No new migration is needed because the base message schema already contains the attachment columns. This is a staged integration: object storage remains Supabase, while message metadata is written to RiverDB. It does not yet migrate binary objects to an independent RiverSpend storage service, and ENIGMA encrypted attachment support remains blocked pending the key-exchange work.
