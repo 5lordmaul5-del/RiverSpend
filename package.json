@@ -16,7 +16,8 @@
     "@bg0/browser": "^0.1.1",
     "stripe": "^18.5.0",
     "web-push": "^3.6.7",
-    "mediasoup-client": "3.26.0"
+    "mediasoup-client": "3.26.0",
+    "pg": "^8.16.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.13",
