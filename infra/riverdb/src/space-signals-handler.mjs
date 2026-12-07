@@ -250,7 +250,19 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
       }
 
       if (action === 'message' && req.method === 'DELETE') {
+        const attachment = getStorageAdmin
+          ? await store.getMessageAttachment(principal, req.body?.messageId)
+          : null;
         const message = await store.deleteMessage(principal, req.body?.messageId);
+        if (attachment?.attachment_path && getStorageAdmin) {
+          try {
+            const admin = await getStorageAdmin();
+            const { error } = await admin.storage.from('signals-private-media').remove([attachment.attachment_path]);
+            if (error) console.warn('RiverDB attachment cleanup:', error?.message || 'storage_remove_failed');
+          } catch (cleanupError) {
+            console.warn('RiverDB attachment cleanup:', cleanupError?.message || 'storage_remove_failed');
+          }
+        }
         return reply(res, 200, { message });
       }
 
