@@ -3,10 +3,15 @@ name: RiverDB foundation checks
 on:
   pull_request:
     paths:
+      - "package.json"
+      - "package-lock.json"
       - "infra/riverdb/**"
       - "lib/riverdb/**"
       - "pages/api/riverdb/**"
       - ".github/workflows/riverdb-foundation.yml"
+
+permissions:
+  contents: write
 
 jobs:
   riverdb-postgres:
