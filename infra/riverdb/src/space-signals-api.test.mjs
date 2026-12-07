@@ -211,3 +211,13 @@ test('endpoint: validates upload MIME and declared size before storage access', 
  assert.equal(res.statusCode,400);
  assert.equal(storageCalls.length,0);
 });
+
+test('endpoint: deleting a message removes its private object after the database tombstone', async()=>{
+ const storageCalls=[];
+ const {handler,calls}=endpointSetup({getStorageAdmin:async()=>fakeStorageAdmin(storageCalls)});
+ const res=endpointResponse();
+ await handler({method:'DELETE',query:{action:'message'},headers:{},body:{messageId:endpointMessageId}},res);
+ assert.equal(res.statusCode,200);
+ assert.equal(calls.find(x=>x[0]==='delete')?.[0],'delete');
+ assert.deepEqual(storageCalls[0],['remove','signals-private-media',[endpointConversationId+'/verified-subject/photo.webp']]);
+});
