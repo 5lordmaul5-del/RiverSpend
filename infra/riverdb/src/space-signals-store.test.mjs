@@ -67,7 +67,7 @@ test('send message uses bound parameters and verified principal id', async () =>
   });
   assert.equal(result.id, MESSAGE);
   const call = pool.calls[0];
-  assert.match(call.sql, /SELECT \\$1, \\$2, \\$3, \\$4, \\$5::jsonb, \\$6/);
+  assert.ok(call.sql.includes('SELECT $1, $2, $3, $4, $5::jsonb, $6'));
   assert.deepEqual(call.values, [CONVERSATION, USER, 'hello', 'text', '{"source":"test"}', null]);
 });
 
