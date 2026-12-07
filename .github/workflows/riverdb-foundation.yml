@@ -125,8 +125,8 @@ jobs:
             EXCEPTION WHEN check_violation THEN NULL;
             END;
           END \$\$; ROLLBACK;"
-      - name: Test SpaceSignals RiverDB adapter and API contracts
-        run: node --test infra/riverdb/src/space-signals-store.test.mjs infra/riverdb/src/space-signals-api.test.mjs
+      - name: Test RiverDB migration runner, adapter and API contracts
+        run: node --test infra/riverdb/src/migrate.test.mjs infra/riverdb/src/space-signals-store.test.mjs infra/riverdb/src/space-signals-api.test.mjs
       - name: Validate isolated Docker Compose configuration
         env:
           RIVERDB_PASSWORD: riverdb-compose-ci-only
