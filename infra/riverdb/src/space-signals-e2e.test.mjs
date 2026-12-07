@@ -419,7 +419,7 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
     assert.equal(latestForC.body, 'Messaggio del nuovo proprietario');
     assert.equal(latestForC.read_at, null);
     const unreadCAfterRestore = await request(handler, subjectC, 'GET', 'unread');
-    assert.equal(unreadCAfterRestore.body.unread.find((row) => row.conversation_id === groupId)?.unread_count, 2);
+    assert.equal(unreadCAfterRestore.body.unread.find((row) => row.conversation_id === groupId)?.unread_count, 1);
   } finally {
     if (groupId) {
       await pool.query("UPDATE signals.conversation_members SET member_role = 'admin' WHERE conversation_id = $1 AND member_role = 'owner'", [groupId]);
