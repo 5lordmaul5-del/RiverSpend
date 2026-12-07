@@ -146,7 +146,8 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
   const subjectB = 'riverdb-group-b-' + crypto.randomUUID();
   const subjectC = 'riverdb-group-c-' + crypto.randomUUID();
   const subjectD = 'riverdb-group-outsider-' + crypto.randomUUID();
-  const allowedSubjects = new Set([subjectA, subjectB, subjectC, subjectD]);
+  const subjectE = 'riverdb-group-member-e-' + crypto.randomUUID();
+  const allowedSubjects = new Set([subjectA, subjectB, subjectC, subjectD, subjectE]);
   const users = [];
   let groupId;
 
@@ -167,7 +168,7 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
   });
 
   try {
-    for (const subject of [subjectA, subjectB, subjectC, subjectD]) {
+    for (const subject of [subjectA, subjectB, subjectC, subjectD, subjectE]) {
       users.push((await store.resolveIdentity({ provider: 'supabase', subject })).userId);
     }
 
@@ -201,6 +202,29 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
     });
     assert.equal(invited.statusCode, 200);
     assert.equal(invited.body.added, 1);
+
+    // Owner promotes C to admin; admin B invites E as a regular member.
+    const promotedC = await request(handler, subjectA, 'PATCH', 'member', {
+      conversationId: groupId, memberId: subjectC, role: 'admin'
+    });
+    assert.equal(promotedC.statusCode, 200);
+    assert.equal(promotedC.body.member.member_role, 'admin');
+    const adminInvitedE = await request(handler, subjectB, 'POST', 'members', {
+      conversationId: groupId, memberIds: [subjectE]
+    });
+    assert.equal(adminInvitedE.statusCode, 200);
+    assert.equal(adminInvitedE.body.added, 1);
+
+    // An admin may remove an ordinary member, but cannot remove another admin.
+    const adminRemoveMember = await request(handler, subjectB, 'DELETE', 'member', {
+      conversationId: groupId, memberId: subjectE
+    });
+    assert.equal(adminRemoveMember.statusCode, 200);
+    assert.equal(adminRemoveMember.body.removed, true);
+    const adminRemoveAdmin = await request(handler, subjectB, 'DELETE', 'member', {
+      conversationId: groupId, memberId: subjectC
+    });
+    assert.equal(adminRemoveAdmin.statusCode, 403);
 
     const sent = await request(handler, subjectA, 'POST', 'messages', {
       conversationId: groupId,
