@@ -239,3 +239,32 @@ test('attachment lookup returns a path only to an active member of the message c
   assert.match(pool.calls[0].sql, /cm\.left_at IS NULL/);
   assert.deepEqual(pool.calls[0].values, [MESSAGE, USER]);
 });
+
+test('incremental message sync returns inserts, edits, deletes and read receipts within an authorized conversation', async () => {
+  const pool = mockPool(async (sql) => {
+    if (sql.includes('SELECT now() AS server_time')) return { rows: [{ server_time: '2026-12-07T12:00:00.000Z' }] };
+    if (sql.includes('FROM signals.messages msg')) return { rows: [{ id: MESSAGE, conversation_id: CONVERSATION, body: 'updated', edited_at: '2026-12-07T11:59:00.000Z' }] };
+    return { rows: [] };
+  });
+  const store = createRiverDbSignalsStore({ pool });
+  const result = await store.syncMessages(principal, CONVERSATION, { since: '2026-12-07T11:58:00.000Z', limit: 100 });
+  assert.equal(result.serverTime, '2026-12-07T12:00:00.000Z');
+  assert.equal(result.messages[0].id, MESSAGE);
+  const query = pool.calls.find((call) => call.sql.includes('FROM signals.messages msg'));
+  assert.match(query.sql, /msg\.created_at >= \$3::timestamptz/);
+  assert.match(query.sql, /msg\.edited_at >= \$3::timestamptz/);
+  assert.match(query.sql, /msg\.deleted_at >= \$3::timestamptz/);
+  assert.match(query.sql, /read_receipt\.read_at >= \$3::timestamptz/);
+  assert.match(query.sql, /cm\.left_at IS NULL/);
+  assert.equal(query.values[0], CONVERSATION);
+  assert.equal(query.values[1], USER);
+  assert.equal(query.values[2], '2026-12-07T11:56:00.000Z');
+  assert.equal(query.values[3], 100);
+});
+
+test('incremental message sync rejects malformed cursors before database access', async () => {
+  const pool = mockPool();
+  const store = createRiverDbSignalsStore({ pool });
+  await assert.rejects(store.syncMessages(principal, CONVERSATION, { since: 'not-a-date' }), /invalid_sync_cursor/);
+  assert.equal(pool.calls.length, 0);
+});
