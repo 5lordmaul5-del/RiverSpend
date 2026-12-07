@@ -100,6 +100,7 @@ export default function SpaceSignals() {
   const messagesEndRef = useRef(null);
   const mediaUrlsRef = useRef({});
   const messageLoadSequenceRef = useRef(0);
+  const riverDbSyncCursorRef = useRef({});
   const pendingMessageIdRef = useRef(null);
   const pendingMessageFingerprintRef = useRef(null);
   const [incomingCall, setIncomingCall] = useState(null);
@@ -1240,14 +1241,63 @@ export default function SpaceSignals() {
     if (riverDbSignalsEnabled) {
       setEnigmaConsents([]);
       if (!user) { setMessages([]); return; }
+      let stopped = false;
+      let syncingMessages = false;
       const syncRiverDb = () => {
         loadConversations(user.id).catch(e => setError(e.message || 'Aggiornamento conversazioni RiverDB non riuscito.'));
         refreshUnreadCounts(user.id).catch(() => {});
-        if (active) loadMessages(active).catch(e => setError(e.message || 'Aggiornamento messaggi RiverDB non riuscito.'));
+      };
+      const syncActiveMessages = async () => {
+        if (stopped || syncingMessages || !active || document.visibilityState === 'hidden') return;
+        syncingMessages = true;
+        try {
+          const since = riverDbSyncCursorRef.current[active] || null;
+          const result = await riverDbSignals.syncMessages(active, { ...(since ? { since } : {}), limit: 100 });
+          if (stopped) return;
+          const rows = (result.messages || []).map(mapRiverDbMessage);
+          if (rows.length) {
+            if (rows.some(message => message.attachment_path)) {
+              // Attachments need fresh server-signed URLs; use the full hydration path.
+              await loadMessages(active);
+            } else {
+              setMessages(previous => {
+                const byId = new Map(previous.map(message => [message.id, message]));
+                for (const message of rows) byId.set(message.id, { ...byId.get(message.id), ...message });
+                return [...byId.values()].sort((left, right) =>
+                  String(left.created_at || '').localeCompare(String(right.created_at || '')) ||
+                  String(left.id).localeCompare(String(right.id))
+                );
+              });
+            }
+            const incoming = rows.find(message => message.sender_id !== user.id && !message.deleted_at);
+            if (incoming) {
+              setBeamSignal({ id: incoming.id, senderId: incoming.sender_id });
+              await riverDbSignals.markConversationRead(active);
+              refreshUnreadCounts(user.id).catch(() => {});
+            }
+            loadConversations(user.id).catch(() => {});
+          }
+          if (result.serverTime) riverDbSyncCursorRef.current[active] = result.serverTime;
+        } catch (e) {
+          if (!stopped) setError(e.message || 'Sincronizzazione messaggi RiverDB temporaneamente non disponibile.');
+        } finally {
+          syncingMessages = false;
+        }
       };
       syncRiverDb();
-      const timer = window.setInterval(syncRiverDb, 5000);
-      return () => window.clearInterval(timer);
+      syncActiveMessages();
+      const listTimer = window.setInterval(syncRiverDb, 5000);
+      const messageTimer = window.setInterval(syncActiveMessages, 1500);
+      const onResume = () => { syncRiverDb(); syncActiveMessages(); };
+      document.addEventListener('visibilitychange', onResume);
+      window.addEventListener('online', onResume);
+      return () => {
+        stopped = true;
+        window.clearInterval(listTimer);
+        window.clearInterval(messageTimer);
+        document.removeEventListener('visibilitychange', onResume);
+        window.removeEventListener('online', onResume);
+      };
     }
     if (!active) { setMessages([]); setEnigmaConsents([]); return; }
     supabase.from('rs_chat_enigma_consents').select('conversation_id,user_id,accepted_at,revoked_at').eq('conversation_id', active)
