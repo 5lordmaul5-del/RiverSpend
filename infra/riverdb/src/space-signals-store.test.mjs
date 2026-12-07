@@ -41,6 +41,7 @@ test('resolves external auth subject inside a transaction', async () => {
   const pool = mockPool(async (sql) => {
     if (sql.startsWith('SELECT user_id')) return { rows: [] };
     if (sql.startsWith('INSERT INTO identity.users')) return { rows: [{ id: USER }] };
+    if (sql.includes('INSERT INTO identity.external_identities')) return { rows: [{ user_id: USER }] };
     return { rows: [] };
   });
   const store = createRiverDbSignalsStore({ pool });
@@ -51,6 +52,7 @@ test('resolves external auth subject inside a transaction', async () => {
   assert.equal(pool.calls.at(-1).sql, 'RELEASE');
   const identityInsert = pool.calls.find((call) => call.sql.includes('INSERT INTO identity.external_identities'));
   assert.deepEqual(identityInsert.values, [USER, 'supabase', USER]);
+  assert.match(identityInsert.sql, /ON CONFLICT \(provider, subject\) DO NOTHING/);
 });
 
 test('send message uses bound parameters and verified principal id', async () => {
@@ -86,4 +88,29 @@ test('read receipt is scoped to the authenticated user and message', async () =>
   assert.equal(result.marked, true);
   assert.deepEqual(pool.calls[0].values, [MESSAGE, USER]);
   assert.match(pool.calls[0].sql, /cm\.left_at IS NULL/);
+});
+
+
+test('identity race reuses the winning provider subject and removes the unused user', async () => {
+  const winner = '44444444-4444-4444-8444-444444444444';
+  const pool = mockPool(async (sql) => {
+    if (sql.startsWith('SELECT user_id')) return { rows: [{ user_id: winner }] };
+    if (sql.startsWith('INSERT INTO identity.users')) return { rows: [{ id: USER }] };
+    if (sql.includes('INSERT INTO identity.external_identities')) return { rows: [] };
+    return { rows: [] };
+  });
+  const store = createRiverDbSignalsStore({ pool });
+  const result = await store.resolveIdentity({ provider: 'supabase', subject: USER });
+  assert.deepEqual(result, { userId: winner, created: false });
+  assert.ok(pool.calls.some((call) => call.sql === 'DELETE FROM identity.users WHERE id = $1'));
+});
+
+test('message pagination cursor is constrained to the requested conversation', async () => {
+  const pool = mockPool();
+  const store = createRiverDbSignalsStore({ pool });
+  await store.listMessages(principal, CONVERSATION, { before: MESSAGE });
+  const query = pool.calls[0];
+  assert.match(query.sql, /cursor_msg\.conversation_id = msg\.conversation_id/);
+  assert.match(query.sql, /cursor_msg\.id = \$3/);
+  assert.deepEqual(query.values, [CONVERSATION, USER, MESSAGE, 50]);
 });
