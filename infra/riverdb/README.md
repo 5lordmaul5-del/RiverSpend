@@ -198,3 +198,22 @@ implemented and tested independently, but it is not falsely presented as the
 active store for existing conversations. A controlled RiverDB screen cutover
 still requires private database provisioning, identity/conversation mapping,
 and two-account end-to-end validation.
+
+
+## WebRTC call signaling — migration 008
+
+When the isolated RiverDB feature flag is enabled, SpaceSignals routes call-control
+messages through `/api/riverdb/signals/call-signals`. The API authenticates the
+Supabase bearer token, resolves the recipient to a RiverDB identity, and permits
+signaling only between active members of a direct conversation.
+
+The `signals.call_signals` table stores only short-lived SDP/ICE and call-state
+envelopes. Rows expire after two minutes; media remains peer-to-peer through
+WebRTC and is never proxied through RiverDB. The recipient polls the authenticated
+endpoint and acknowledges each envelope. Group calling is not included in this
+increment.
+
+This is an isolated integration change. It does not activate the RiverDB feature
+flag, provision a private database, configure TURN credentials, or enable
+background push delivery for RiverDB calls. A real two-account/two-device call
+test is still required before declaring the feature production-ready.
