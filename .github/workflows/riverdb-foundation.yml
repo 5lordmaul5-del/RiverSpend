@@ -110,6 +110,8 @@ jobs:
           END \$\$; ROLLBACK;"
       - name: Test read-only legacy migration ledger audit
         run: node --test infra/riverdb/src/audit-migration-ledger.test.mjs
+      - name: Test guarded isolated runtime role provisioning
+        run: node --test infra/riverdb/src/provision-runtime-role.test.mjs
       - name: Test RiverDB migration runner, adapter and API contracts
         run: node --test infra/riverdb/src/migrate.test.mjs infra/riverdb/src/space-signals-store.test.mjs infra/riverdb/src/space-signals-conversations.test.mjs infra/riverdb/src/space-signals-message-lifecycle.test.mjs infra/riverdb/src/space-signals-api.test.mjs infra/riverdb/src/space-signals-call-store.test.mjs infra/riverdb/src/space-signals-call-api.test.mjs infra/riverdb/src/space-signals-call-push.test.mjs infra/riverdb/src/space-signals-call-push-handler.test.mjs
       - name: Run two-account SpaceSignals HTTP-to-PostgreSQL round trip
