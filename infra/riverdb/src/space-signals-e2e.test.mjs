@@ -569,7 +569,7 @@ test('two-account SpaceSignals attachment metadata round trip enforces sender na
     assert.equal(received.body.messages[0].sender_external_subject, subjectA);
     assert.equal(received.body.messages[0].attachment_path, attachmentPath);
     assert.equal(received.body.messages[0].attachment_name, 'photo.webp');
-    assert.equal(received.body.messages[0].attachment_size, 2048);
+    assert.equal(received.body.messages[0].attachment_size, '2048');
 
     const spoofed = await request(handler, subjectB, 'POST', 'messages', {
       conversationId,
