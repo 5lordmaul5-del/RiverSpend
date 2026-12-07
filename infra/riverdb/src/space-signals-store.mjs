@@ -445,6 +445,35 @@ export function createRiverDbSignalsStore({ pool }) {
       return result.rows;
     },
 
+    async isActiveConversationMember(principal, conversationId) {
+      requirePrincipal(principal);
+      requireUuid(conversationId, 'invalid_conversation_id');
+      const result = await pool.query(
+        `SELECT 1 FROM signals.conversation_members
+          WHERE conversation_id = $1 AND user_id = $2 AND left_at IS NULL
+          LIMIT 1`,
+        [conversationId, principal.userId]
+      );
+      return result.rows.length === 1;
+    },
+
+    async getMessageAttachment(principal, messageId) {
+      requirePrincipal(principal);
+      requireUuid(messageId, 'invalid_message_id');
+      const result = await pool.query(
+        `SELECT msg.id, msg.conversation_id, msg.sender_id, msg.attachment_path
+           FROM signals.messages msg
+          WHERE msg.id = $1 AND msg.deleted_at IS NULL
+            AND msg.attachment_path IS NOT NULL
+            AND EXISTS (SELECT 1 FROM signals.conversation_members cm
+                         WHERE cm.conversation_id = msg.conversation_id
+                           AND cm.user_id = $2 AND cm.left_at IS NULL)
+          LIMIT 1`,
+        [messageId, principal.userId]
+      );
+      return result.rows[0] || null;
+    },
+
     async sendMessage(principal, {
       conversationId, body, messageType = 'text', metadata = {}, clientMessageId = null,
       attachmentPath = null, attachmentName = null, attachmentMime = null, attachmentSize = null
