@@ -48,3 +48,20 @@ or service-role credentials. Delivery is best-effort; the recipient retrieves
 the actual call signaling envelope through the authenticated RiverDB polling
 API after opening/resuming Signals. Push delivery still depends on valid VAPID
 configuration and a registered browser/device subscription.
+
+
+## Message attachments — isolated integration slice
+
+`POST /api/riverdb/signals/messages` accepts optional attachment metadata alongside the message:
+
+- `attachmentPath`: object path in the private `signals-private-media` bucket, constrained to `<conversation-id>/<verified-supabase-subject>/...`.
+- `attachmentName`, `attachmentMime`, `attachmentSize`: validated display metadata.
+- Supported message kinds: text, image, video, audio, file and sticker.
+- Image limit: 10 MiB; video and general object limit: 50 MiB.
+- The API derives sender identity from the verified bearer token; client-supplied sender IDs are ignored.
+- Active conversation membership is checked before the message row is inserted.
+- Existing RiverDB message listing returns the attachment fields; the current screen requests a short-lived signed URL from the existing private Supabase Storage bucket.
+
+The screen uploads the binary to the existing private bucket first, then persists its metadata through the authenticated RiverDB API. If the API response is ambiguous, the client retains the object so a retry cannot destroy an attachment whose message may already have committed. Definitive client-side rejection triggers best-effort cleanup.
+
+This slice does **not** migrate object bytes out of Supabase Storage, implement server-issued upload tickets, or complete ENIGMA key exchange/encrypted attachments. Binary upload and signed download still depend on the existing Supabase Storage bucket and its policies; the RiverDB E2E validates metadata persistence and authorization against PostgreSQL, not a real Storage upload.
