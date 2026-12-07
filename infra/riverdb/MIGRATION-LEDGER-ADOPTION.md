@@ -24,3 +24,10 @@ Do not calculate a checksum from the current repository file and write it into a
 5. Take a verified backup and obtain explicit approval before applying any ledger reconciliation to the isolated database. Production is out of scope.
 
 The audit utility is diagnostic only. It does not repair, adopt, alter roles, enable RLS, or change credentials.
+
+
+## Isolated runtime login role
+
+A guarded provisioner is available as `npm run riverdb:provision-runtime-role`. It accepts only the direct database host for the isolated preview project, requires explicit confirmation, TLS certificate verification, and a 32+ character runtime password supplied through the process environment. It creates `riverdb_runtime` with LOGIN/INHERIT, no elevated role attributes, a connection limit of 10, and membership in `riverdb_app`. It refuses to modify an existing role with unexpected privileges and never rotates an existing password. The operation is transactional and verifies the final role state.
+
+The provisioner has not been run against the cloud database: the isolated project's admin database connection secret and a new runtime password are not available in the execution environment. After execution, the runtime connection must be stored as server-only `RIVERDB_DATABASE_URL` in the Preview environment. Do not expose it through `NEXT_PUBLIC_*` or commit it.
