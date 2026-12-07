@@ -70,6 +70,7 @@ async function main() {
       const exists = await client.query("SELECT to_regclass('riverdb.schema_migrations') AS ledger");
       if (!exists.rows[0]?.ledger) {
         process.stdout.write(JSON.stringify({ ledger: 'missing', migrations: migrations.map((m) => ({ version: m.version, status: 'unknown_no_ledger' })) }, null, 2) + '\n');
+        process.exitCode = 2;
         return;
       }
       const result = await client.query('SELECT version, checksum FROM riverdb.schema_migrations ORDER BY version');
