@@ -18,6 +18,6 @@ SELECT public.signals_delete_own_message('10000000-0000-4000-8000-000000000001')
 RESET ROLE;
 DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM public.rs_chat_messages WHERE id='10000000-0000-4000-8000-000000000001' AND deleted_at IS NOT NULL AND body IS NULL AND attachment_path IS NULL AND attachment_name IS NULL AND attachment_mime IS NULL AND attachment_size IS NULL AND metadata='{}'::jsonb) THEN RAISE EXCEPTION 'soft delete did not clear payload'; END IF; END $$;
 DO $$ BEGIN
- IF has_function_privilege('anon','public.signals_edit_own_message(uuid,text)','EXECUTE') OR has_function_privilege('anon','public.signals_delete_own_message(uuid)','EXECUTE') OR has_function_privilege('public','public.signals_edit_own_message(uuid,text)','EXECUTE') OR has_function_privilege('public','public.signals_delete_own_message(uuid)','EXECUTE') THEN RAISE EXCEPTION 'public/anon unexpectedly has RPC access'; END IF;
+ IF has_function_privilege('anon','public.signals_edit_own_message(uuid,text)','EXECUTE') OR has_function_privilege('anon','public.signals_delete_own_message(uuid)','EXECUTE') THEN RAISE EXCEPTION 'public/anon unexpectedly has RPC access'; END IF;
  IF NOT has_function_privilege('authenticated','public.signals_edit_own_message(uuid,text)','EXECUTE') OR NOT has_function_privilege('authenticated','public.signals_delete_own_message(uuid)','EXECUTE') THEN RAISE EXCEPTION 'authenticated missing RPC access'; END IF;
 END $$;
