@@ -110,3 +110,21 @@ test('member removal never physically deletes membership history', async () => {
   assert.ok(pool.calls.some((x) => x.sql.includes('SET left_at = now()')));
   assert.ok(!pool.calls.some((x) => /DELETE FROM signals\.conversation_members/.test(x.sql)));
 });
+
+test('reopening a direct conversation reactivates only the requesting member', async () => {
+  const pool = mockPool(async (sql) => {
+    if (sql.includes('SELECT id, conversation_type, group_name, created_by')) {
+      return { rows: [{ id: CONVERSATION, conversation_type: 'direct', created_by: OTHER }] };
+    }
+    if (sql.includes('SELECT member_role FROM signals.conversation_members')) {
+      return { rows: [{ member_role: 'member' }] };
+    }
+    return { rows: [] };
+  });
+  const store = createRiverDbSignalsStore({ pool });
+  const result = await store.createDirectConversation(principal, OTHER);
+  assert.equal(result.created, false);
+  assert.equal(result.id, CONVERSATION);
+  assert.ok(pool.calls.some((x) => x.sql.includes('left_at = NULL')));
+  assert.deepEqual(pool.calls.find((x) => x.sql.includes('VALUES ($1, $2, \'member\')')).values, [CONVERSATION, OWNER]);
+});
