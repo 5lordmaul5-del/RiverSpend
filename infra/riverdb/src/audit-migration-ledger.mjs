@@ -48,7 +48,7 @@ async function main() {
   if (!connectionString) throw new Error('RIVERDB_DATABASE_URL is required; no connection attempted.');
 
   const files = (await readdir(migrationsDirectory))
-    .filter((file) => /^\\d{3}_[a-z0-9_-]+\\.sql$/.test(file))
+    .filter((file) => /^\d{3}_[a-z0-9_-]+\.sql$/.test(file))
     .sort();
   const migrations = await Promise.all(files.map(async (file) => ({
     file,
@@ -69,12 +69,12 @@ async function main() {
       await client.query('BEGIN READ ONLY');
       const exists = await client.query("SELECT to_regclass('riverdb.schema_migrations') AS ledger");
       if (!exists.rows[0]?.ledger) {
-        process.stdout.write(JSON.stringify({ ledger: 'missing', migrations: migrations.map((m) => ({ version: m.version, status: 'unknown_no_ledger' })) }, null, 2) + '\\n');
+        process.stdout.write(JSON.stringify({ ledger: 'missing', migrations: migrations.map((m) => ({ version: m.version, status: 'unknown_no_ledger' })) }, null, 2) + '\n');
         return;
       }
       const result = await client.query('SELECT version, checksum FROM riverdb.schema_migrations ORDER BY version');
       const report = auditMigrationLedger({ migrations, ledgerRows: result.rows });
-      process.stdout.write(JSON.stringify({ ledger: 'read_only_audit', migrations: report }, null, 2) + '\\n');
+      process.stdout.write(JSON.stringify({ ledger: 'read_only_audit', migrations: report }, null, 2) + '\n');
       if (report.some((item) => item.status === 'checksum_mismatch_stop' || item.status === 'ledger_entry_without_repository_file')) {
         process.exitCode = 2;
       } else if (report.some((item) => item.status === 'applied_without_checksum_requires_evidence')) {
@@ -91,7 +91,7 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   main().catch((error) => {
-    process.stderr.write(`RiverDB migration audit failed: ${error.message}\\n`);
+    process.stderr.write(`RiverDB migration audit failed: ${error.message}\n`);
     process.exitCode = 1;
   });
 }
