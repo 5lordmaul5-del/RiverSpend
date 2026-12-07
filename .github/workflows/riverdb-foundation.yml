@@ -54,7 +54,7 @@ jobs:
             IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'riverdb') THEN RAISE EXCEPTION 'riverdb schema missing'; END IF;
             IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'signals') THEN RAISE EXCEPTION 'signals schema missing'; END IF;
             IF (SELECT count(*) FROM riverdb.service_registry) <> 4 THEN RAISE EXCEPTION 'unexpected service registry count'; END IF;
-            IF (SELECT count(*) FROM riverdb.schema_migrations WHERE version IN ('001','002','003','004','005','006')) <> 6 THEN RAISE EXCEPTION 'migration ledger mismatch'; END IF;
+            IF (SELECT count(*) FROM riverdb.schema_migrations WHERE version IN ('001','002','003','004','005','006','007')) <> 7 THEN RAISE EXCEPTION 'migration ledger mismatch'; END IF;
             IF (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'riverdb_app') IS DISTINCT FROM false THEN RAISE EXCEPTION 'app role must not login directly'; END IF;
             IF has_schema_privilege('public', 'public', 'CREATE') THEN RAISE EXCEPTION 'PUBLIC must not create objects in public schema'; END IF;
             IF has_table_privilege('riverdb_app', 'riverdb.service_registry', 'SELECT') THEN RAISE EXCEPTION 'app role must not receive blanket table access'; END IF;
@@ -96,7 +96,7 @@ jobs:
             END;
           END \$\$; ROLLBACK;"
       - name: Test RiverDB migration runner, adapter and API contracts
-        run: node --test infra/riverdb/src/migrate.test.mjs infra/riverdb/src/space-signals-store.test.mjs infra/riverdb/src/space-signals-conversations.test.mjs infra/riverdb/src/space-signals-api.test.mjs
+        run: node --test infra/riverdb/src/migrate.test.mjs infra/riverdb/src/space-signals-store.test.mjs infra/riverdb/src/space-signals-conversations.test.mjs infra/riverdb/src/space-signals-message-lifecycle.test.mjs infra/riverdb/src/space-signals-api.test.mjs
       - name: Validate isolated Docker Compose configuration
         env:
           RIVERDB_PASSWORD: riverdb-compose-ci-only
