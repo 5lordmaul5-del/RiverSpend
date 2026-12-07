@@ -39,7 +39,9 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
       const principal = { authenticated: true, userId: identity.userId };
 
       if (action === 'call-signals' && req.method === 'GET') {
-        const signals = await store.listCallSignals(principal, { limit: parseLimit(req.query?.limit) || 50 });
+        const limit = parseLimit(req.query?.limit);
+        if (!limit) return reply(res, 400, { error: 'Limite non valido.' });
+        const signals = await store.listCallSignals(principal, { limit });
         return reply(res, 200, { signals });
       }
 
