@@ -140,16 +140,27 @@ export function createRiverDbSignalsStore({ pool }) {
           return { ...conversation, created: true };
         }
         const existing = await db.query(
-          `SELECT c.id, c.conversation_type, c.group_name, c.created_by,
-                  c.created_at, c.updated_at, m.member_role
-             FROM signals.conversations c
-             JOIN signals.conversation_members m ON m.conversation_id = c.id
-            WHERE c.direct_user_low = $1 AND c.direct_user_high = $2
-              AND m.user_id = $3 AND m.left_at IS NULL`,
-          [low, high, principal.userId]
+          `SELECT id, conversation_type, group_name, created_by, created_at, updated_at
+             FROM signals.conversations
+            WHERE direct_user_low = $1 AND direct_user_high = $2
+            FOR UPDATE`,
+          [low, high]
         );
         if (!existing.rows[0]) throw Object.assign(new Error('direct_conversation_conflict'), { code: '40001' });
-        return { ...existing.rows[0], created: false };
+        await db.query(
+          `INSERT INTO signals.conversation_members (conversation_id, user_id, member_role)
+           VALUES ($1, $2, 'member')
+           ON CONFLICT (conversation_id, user_id) DO UPDATE
+             SET joined_at = CASE WHEN signals.conversation_members.left_at IS NOT NULL THEN now()
+                                  ELSE signals.conversation_members.joined_at END,
+                 left_at = NULL`,
+          [existing.rows[0].id, principal.userId]
+        );
+        const membership = await db.query(
+          'SELECT member_role FROM signals.conversation_members WHERE conversation_id = $1 AND user_id = $2',
+          [existing.rows[0].id, principal.userId]
+        );
+        return { ...existing.rows[0], member_role: membership.rows[0]?.member_role, created: false };
       });
     },
 
