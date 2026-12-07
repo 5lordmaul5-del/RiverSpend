@@ -397,10 +397,10 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
     assert.equal(rejoinedHistory.statusCode, 200);
     assert.equal(rejoinedHistory.body.messages.length, 3);
     assert.ok(rejoinedHistory.body.messages.find((message) => message.id === messageId).read_at);
-    const latestForRejoinedC = rejoinedHistory.body.messages.find((message) => message.id === ownerMessage.body.message.id);
-    assert.equal(latestForRejoinedC.read_at, null);
+    assert.equal(rejoinedHistory.body.messages.find((message) => message.id === sentWhileBAbsent.body.message.id).read_at, null);
+    assert.equal(rejoinedHistory.body.messages.find((message) => message.id === ownerMessage.body.message.id).read_at, null);
     const rejoinedUnread = await request(handler, subjectC, 'GET', 'unread');
-    assert.equal(rejoinedUnread.body.unread.find((row) => row.conversation_id === groupId)?.unread_count, 1);
+    assert.equal(rejoinedUnread.body.unread.find((row) => row.conversation_id === groupId)?.unread_count, 2);
 
     const ownerHistory = await request(handler, subjectA, 'GET', 'messages', {}, { conversationId: groupId });
     assert.equal(ownerHistory.statusCode, 200);
