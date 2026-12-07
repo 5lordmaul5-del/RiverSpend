@@ -17,7 +17,7 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
 
   return async function handler(req, res) {
     const action = Array.isArray(req.query?.action) ? req.query.action.join('/') : req.query?.action;
-    const allowed = { conversations: ['GET'], direct: ['POST'], groups: ['POST'], members: ['GET', 'POST'], member: ['DELETE', 'PATCH'], leave: ['POST'], ownership: ['POST'], messages: ['GET', 'POST'], message: ['PATCH', 'DELETE'], read: ['POST'], 'read-conversation': ['POST'], unread: ['GET'] };
+    const allowed = { conversations: ['GET'], direct: ['POST'], groups: ['POST'], members: ['GET', 'POST'], member: ['DELETE', 'PATCH'], leave: ['POST'], ownership: ['POST'], messages: ['GET', 'POST'], message: ['PATCH', 'DELETE'], read: ['POST'], 'read-conversation': ['POST'], unread: ['GET'], 'call-signals': ['GET', 'POST', 'DELETE'] };
     if (!allowed[action]) return reply(res, 404, { error: 'Endpoint non trovato.' });
     if (!allowed[action].includes(req.method)) {
       res.setHeader('Allow', allowed[action].join(', '));
@@ -37,6 +37,31 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
       // Identity is derived only from the verified server-side auth result.
       const identity = await store.resolveIdentity({ provider: 'supabase', subject: auth.user.id });
       const principal = { authenticated: true, userId: identity.userId };
+
+      if (action === 'call-signals' && req.method === 'GET') {
+        const signals = await store.listCallSignals(principal, { limit: parseLimit(req.query?.limit) || 50 });
+        return reply(res, 200, { signals });
+      }
+
+      if (action === 'call-signals' && req.method === 'POST') {
+        const recipientId = resolveContact
+          ? await resolveContact({ subject: req.body?.recipientId, requester: auth.user })
+          : req.body?.recipientId;
+        if (!recipientId) return reply(res, 404, { error: 'Contatto RiverSpend non trovato.' });
+        const signal = await store.sendCallSignal(principal, {
+          conversationId: req.body?.conversationId,
+          callId: req.body?.callId,
+          recipientId,
+          eventType: req.body?.eventType,
+          payload: req.body?.payload || {}
+        });
+        return reply(res, 201, { signal });
+      }
+
+      if (action === 'call-signals' && req.method === 'DELETE') {
+        const result = await store.deleteCallSignal(principal, req.body?.signalId);
+        return reply(res, 200, result);
+      }
 
       if (action === 'direct') {
         const externalSubject = req.body?.otherUserId;
