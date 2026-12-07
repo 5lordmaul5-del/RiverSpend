@@ -104,3 +104,30 @@ test('push dispatch lookup requires authenticated sender and valid signal id', a
   ), /invalid_signal_id/);
   assert.equal(pool.calls.length, 0);
 });
+
+test('message push recipient lookup is sender-owned and includes active group members only', async () => {
+  const pool = poolFor({ rows: [
+    { id: signal, conversation_id: conversation, recipient_subject: 'peer-supabase', conversation_type: 'group' },
+    { id: signal, conversation_id: conversation, recipient_subject: 'peer-2-supabase', conversation_type: 'group' }
+  ] });
+  const store = createRiverDbSignalsCallStore({ pool });
+  const recipients = await store.getMessagePushRecipientsForSender(
+    { authenticated: true, userId: user, subject: 'sender-supabase' }, signal
+  );
+  assert.equal(recipients.length, 2);
+  assert.match(pool.calls[0].sql, /msg\.deleted_at IS NULL/);
+  assert.match(pool.calls[0].sql, /sender\.subject = \$2/);
+  assert.match(pool.calls[0].sql, /member\.left_at IS NULL/);
+  assert.match(pool.calls[0].sql, /recipient\.subject AS recipient_subject/);
+  assert.deepEqual(pool.calls[0].values, [signal, 'sender-supabase']);
+});
+
+test('message push recipient lookup validates caller and message UUID before SQL', async () => {
+  const pool = poolFor();
+  const store = createRiverDbSignalsCallStore({ pool });
+  await assert.rejects(() => store.getMessagePushRecipientsForSender({}, signal), /unauthenticated/);
+  await assert.rejects(() => store.getMessagePushRecipientsForSender(
+    { authenticated: true, userId: user, subject: 'sender-supabase' }, 'invalid'
+  ), /invalid_message_id/);
+  assert.equal(pool.calls.length, 0);
+});
