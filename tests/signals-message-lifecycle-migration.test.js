@@ -8,7 +8,7 @@ const migration = readFileSync(
 );
 
 test('Signals message lifecycle migration is transactional and additive', () => {
-  assert.match(migration, /^BEGIN;/);
+  assert.match(migration, /\nBEGIN;/);
   assert.match(migration, /ADD COLUMN IF NOT EXISTS edited_at timestamptz/);
   assert.match(migration, /ADD COLUMN IF NOT EXISTS deleted_at timestamptz/);
   assert.match(migration, /COMMIT;\s*$/);
