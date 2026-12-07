@@ -59,7 +59,7 @@ jobs:
             IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'riverdb') THEN RAISE EXCEPTION 'riverdb schema missing'; END IF;
             IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'signals') THEN RAISE EXCEPTION 'signals schema missing'; END IF;
             IF (SELECT count(*) FROM riverdb.service_registry) <> 4 THEN RAISE EXCEPTION 'unexpected service registry count'; END IF;
-            IF (SELECT count(*) FROM riverdb.schema_migrations WHERE version IN ('001','002','003','004','005','006','007')) <> 7 THEN RAISE EXCEPTION 'migration ledger mismatch'; END IF;
+            IF (SELECT count(*) FROM riverdb.schema_migrations WHERE version IN ('001','002','003','004','005','006','007','008')) <> 8 THEN RAISE EXCEPTION 'migration ledger mismatch'; END IF;
             IF (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'riverdb_app') IS DISTINCT FROM false THEN RAISE EXCEPTION 'app role must not login directly'; END IF;
             IF has_schema_privilege('public', 'public', 'CREATE') THEN RAISE EXCEPTION 'PUBLIC must not create objects in public schema'; END IF;
             IF has_table_privilege('riverdb_app', 'riverdb.service_registry', 'SELECT') THEN RAISE EXCEPTION 'app role must not receive blanket table access'; END IF;
@@ -67,6 +67,9 @@ jobs:
             IF NOT has_table_privilege('riverdb_app', 'signals.conversations', 'INSERT') THEN RAISE EXCEPTION 'app role conversation insert grant missing'; END IF;
             IF NOT has_table_privilege('riverdb_app', 'signals.conversation_members', 'UPDATE') THEN RAISE EXCEPTION 'app role membership update grant missing'; END IF;
             IF NOT has_table_privilege('riverdb_app', 'signals.messages', 'UPDATE') THEN RAISE EXCEPTION 'app role message update grant missing'; END IF;
+            IF to_regclass('signals.call_signals') IS NULL THEN RAISE EXCEPTION 'SpaceSignals call signaling table missing'; END IF;
+            IF NOT has_table_privilege('riverdb_app', 'signals.call_signals', 'INSERT') OR NOT has_table_privilege('riverdb_app', 'signals.call_signals', 'SELECT') OR NOT has_table_privilege('riverdb_app', 'signals.call_signals', 'DELETE') THEN RAISE EXCEPTION 'call signaling grants missing'; END IF;
+            IF has_table_privilege('riverdb_app', 'signals.call_signals', 'UPDATE') THEN RAISE EXCEPTION 'call signaling must not allow update'; END IF;
             IF has_table_privilege('riverdb_app', 'signals.messages', 'DELETE') THEN RAISE EXCEPTION 'app role must not delete messages'; END IF;
             IF to_regclass('signals.messages') IS NULL OR to_regclass('signals.conversation_members') IS NULL THEN RAISE EXCEPTION 'SpaceSignals core tables missing'; END IF;
           END \$\$;"
@@ -85,6 +88,8 @@ jobs:
             INSERT INTO signals.message_reads(message_id, user_id) VALUES (v_message, v_peer);
             IF NOT EXISTS (SELECT 1 FROM signals.messages WHERE id = v_message AND conversation_id = v_conversation) THEN RAISE EXCEPTION 'message relation failed'; END IF;
             IF NOT EXISTS (SELECT 1 FROM signals.message_reads WHERE message_id = v_message AND user_id = v_peer) THEN RAISE EXCEPTION 'read receipt relation failed'; END IF;
+            INSERT INTO signals.call_signals(conversation_id, call_id, sender_id, recipient_id, event_type, payload) VALUES (v_conversation, gen_random_uuid(), v_owner, v_peer, 'invite', '{\"kind\":\"audio\"}'::jsonb);
+            IF NOT EXISTS (SELECT 1 FROM signals.call_signals WHERE conversation_id = v_conversation AND recipient_id = v_peer AND event_type = 'invite' AND expires_at > now()) THEN RAISE EXCEPTION 'call signaling relation failed'; END IF;
             BEGIN
               INSERT INTO signals.messages(conversation_id, sender_id, body) VALUES (v_conversation, gen_random_uuid(), 'must be rejected');
               RAISE EXCEPTION 'inactive sender was unexpectedly accepted';
@@ -102,7 +107,7 @@ jobs:
             END;
           END \$\$; ROLLBACK;"
       - name: Test RiverDB migration runner, adapter and API contracts
-        run: node --test infra/riverdb/src/migrate.test.mjs infra/riverdb/src/space-signals-store.test.mjs infra/riverdb/src/space-signals-conversations.test.mjs infra/riverdb/src/space-signals-message-lifecycle.test.mjs infra/riverdb/src/space-signals-api.test.mjs
+        run: node --test infra/riverdb/src/migrate.test.mjs infra/riverdb/src/space-signals-store.test.mjs infra/riverdb/src/space-signals-conversations.test.mjs infra/riverdb/src/space-signals-message-lifecycle.test.mjs infra/riverdb/src/space-signals-api.test.mjs infra/riverdb/src/space-signals-call-store.test.mjs infra/riverdb/src/space-signals-call-api.test.mjs
       - name: Run two-account SpaceSignals HTTP-to-PostgreSQL round trip
         env:
           RIVERDB_DATABASE_URL: postgresql://riverdb:riverdb-ci-only@localhost:5432/riverdb
