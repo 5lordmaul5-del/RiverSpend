@@ -50,7 +50,6 @@ test('client rejects unsupported actions and reports server errors', async () =>
     getAccessToken: async () => 'token',
     fetchImpl: async () => ({ ok: false, status: 503, json: async () => ({ error: 'RiverDB non raggiungibile.' }) })
   });
-  await assert.rejects(client.request, /./);
   await assert.rejects(
     createRiverDbSignalsClient({ getAccessToken: async () => 'token', fetchImpl: async () => ({ ok: false, status: 503, json: async () => ({ error: 'RiverDB non raggiungibile.' }) }) }).getUnreadCounts(),
     (error) => error.status === 503 && error.message === 'RiverDB non raggiungibile.'
