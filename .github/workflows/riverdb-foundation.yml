@@ -8,6 +8,7 @@ on:
       - "infra/riverdb/**"
       - "lib/riverdb/**"
       - "pages/api/riverdb/**"
+      - "pages/riverspace-signals.js"
       - ".github/workflows/riverdb-foundation.yml"
 
 permissions:
