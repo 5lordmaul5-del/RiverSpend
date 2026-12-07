@@ -357,8 +357,36 @@ export default function SpaceSignals() {
     setCameraOff(false);
   }
 
+  async function requestRiverDbCallSignals(method, body, query = {}) {
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const token = sessionData?.session?.access_token;
+    if (!token) throw new Error('Accedi a SpaceSignals per continuare.');
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== null) params.set(key, String(value));
+    const response = await fetch('/api/riverdb/signals/call-signals' + (params.size ? '?' + params.toString() : ''), {
+      method,
+      cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || 'Segnalazione chiamata RiverDB non disponibile.');
+    return result;
+  }
+
   async function sendCallSignal(call, eventType, payload) {
     if (!call?.conversationId || !call?.peerId || !call?.callId) throw new Error('Sessione chiamata non valida.');
+    if (riverDbSignalsEnabled) {
+      await requestRiverDbCallSignals('POST', {
+        conversationId: call.conversationId,
+        callId: call.callId,
+        recipientId: call.peerId,
+        eventType,
+        payload: payload || {}
+      });
+      return;
+    }
     const signalId = createCallId();
     const { error: signalError } = await supabase.from('rs_chat_call_signals').insert({
       id: signalId,
@@ -453,10 +481,6 @@ export default function SpaceSignals() {
   }
 
   async function startCall(kind) {
-    if (riverDbSignalsEnabled) {
-      setError('Le chiamate audio/video saranno collegate al runtime RiverDB in un passaggio dedicato.');
-      return;
-    }
     if (!user || !activeConversation || activeConversation.conversation_type === 'group' || !otherId) {
       setError('Le chiamate sono disponibili nelle conversazioni private uno-a-uno.');
       return;
@@ -641,8 +665,13 @@ export default function SpaceSignals() {
       stopActiveCall(true);
     } finally {
       if (signal.id) {
-        const { error: deleteError } = await supabase.from('rs_chat_call_signals').delete().eq('id', signal.id);
-        if (deleteError) console.warn('Signals call signal cleanup:', deleteError.message);
+        if (riverDbSignalsEnabled) {
+          requestRiverDbCallSignals('DELETE', { signalId: signal.id })
+            .catch(error => console.warn('RiverDB call signal cleanup:', error?.message || error));
+        } else {
+          const { error: deleteError } = await supabase.from('rs_chat_call_signals').delete().eq('id', signal.id);
+          if (deleteError) console.warn('Signals call signal cleanup:', deleteError.message);
+        }
       }
     }
   }
@@ -674,7 +703,29 @@ export default function SpaceSignals() {
 
   useEffect(() => {
     if (!user) return;
-    // Opportunistically prune expired envelopes belonging to this account.
+    if (riverDbSignalsEnabled) {
+      let stopped = false;
+      let polling = false;
+      const pollCallSignals = async () => {
+        if (stopped || polling) return;
+        polling = true;
+        try {
+          const result = await requestRiverDbCallSignals('GET', null, { limit: 50 });
+          for (const signal of result.signals || []) {
+            if (stopped) break;
+            await processCallSignal(signal);
+          }
+        } catch (error) {
+          if (!stopped) setCallError(error?.message || 'Segnalazioni chiamata non disponibili.');
+        } finally {
+          polling = false;
+        }
+      };
+      pollCallSignals();
+      const timer = setInterval(pollCallSignals, 1200);
+      return () => { stopped = true; clearInterval(timer); };
+    }
+    // Legacy Supabase signaling remains available only while RiverDB is disabled.
     supabase.from('rs_chat_call_signals').delete()
       .or('sender_id.eq.' + user.id + ',recipient_id.eq.' + user.id)
       .lt('expires_at', new Date().toISOString())
@@ -684,7 +735,6 @@ export default function SpaceSignals() {
         processCallSignal(payload.new).catch(e => setCallError(e?.message || 'Errore segnalazione chiamata.'));
       }).subscribe(status => {
         if (status !== 'SUBSCRIBED') return;
-        // Rehydrate short-lived signaling events after a temporary offline period.
         supabase.from('rs_chat_call_signals').select('*').eq('recipient_id', user.id)
           .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: true }).limit(50)
           .then(({ data, error: pendingError }) => {
@@ -698,7 +748,7 @@ export default function SpaceSignals() {
           });
       });
     return () => { supabase.removeChannel(channel); };
-  }, [user]);
+  }, [user, riverDbSignalsEnabled]);
 
   useEffect(() => {
     if (localVideoRef.current && localStream) localVideoRef.current.srcObject = localStream;
