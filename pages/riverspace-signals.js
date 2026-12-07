@@ -1243,12 +1243,13 @@ export default function SpaceSignals() {
       if (!user) { setMessages([]); return; }
       let stopped = false;
       let syncingMessages = false;
+      let initialLoading = Boolean(active);
       const syncRiverDb = () => {
         loadConversations(user.id).catch(e => setError(e.message || 'Aggiornamento conversazioni RiverDB non riuscito.'));
         refreshUnreadCounts(user.id).catch(() => {});
       };
       const syncActiveMessages = async () => {
-        if (stopped || syncingMessages || !active || document.visibilityState === 'hidden') return;
+        if (stopped || initialLoading || syncingMessages || !active || document.visibilityState === 'hidden') return;
         syncingMessages = true;
         try {
           const since = riverDbSyncCursorRef.current[active] || null;
@@ -1285,7 +1286,15 @@ export default function SpaceSignals() {
         }
       };
       syncRiverDb();
-      syncActiveMessages();
+      const loadInitialConversation = async () => {
+        if (active) {
+          try { await loadMessages(active); }
+          catch (e) { if (!stopped) setError(e.message || 'Caricamento cronologia RiverDB non riuscito.'); }
+        }
+        initialLoading = false;
+        if (!stopped) syncActiveMessages();
+      };
+      loadInitialConversation();
       const listTimer = window.setInterval(syncRiverDb, 5000);
       const messageTimer = window.setInterval(syncActiveMessages, 1500);
       const onResume = () => { syncRiverDb(); syncActiveMessages(); };
