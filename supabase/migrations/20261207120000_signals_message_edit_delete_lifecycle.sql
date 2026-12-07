@@ -51,6 +51,7 @@ BEGIN
      SET body = btrim(p_body), edited_at = now()
    WHERE m.id = p_message_id AND m.sender_id = v_uid
      AND m.deleted_at IS NULL AND m.message_type = 'text'
+     AND coalesce(m.metadata->>'enigma', 'false') <> 'true'
      AND public.signals_is_active_member(m.conversation_id, v_uid)
   RETURNING m.* INTO v_message;
   IF NOT FOUND THEN RAISE EXCEPTION 'message not editable'; END IF;
