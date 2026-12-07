@@ -445,24 +445,68 @@ export function createRiverDbSignalsStore({ pool }) {
       return result.rows;
     },
 
-    async sendMessage(principal, { conversationId, body, messageType = 'text', metadata = {}, clientMessageId = null }) {
+    async sendMessage(principal, {
+      conversationId, body, messageType = 'text', metadata = {}, clientMessageId = null,
+      attachmentPath = null, attachmentName = null, attachmentMime = null, attachmentSize = null
+    }) {
       requirePrincipal(principal);
       requireUuid(conversationId, 'invalid_conversation_id');
-      if (typeof body !== 'string' || !body.trim() || body.length > 100000) throw new TypeError('invalid_message_body');
-      if (typeof messageType !== 'string' || messageType.length > 40) throw new TypeError('invalid_message_type');
+      const hasAttachment = attachmentPath !== null;
+      if (typeof body !== 'string' || (!body.trim() && !hasAttachment) || body.length > 100000) {
+        throw new TypeError('invalid_message_body');
+      }
+      if (!['text', 'image', 'video', 'audio', 'file', 'sticker'].includes(messageType)) {
+        throw new TypeError('invalid_message_type');
+      }
       if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) throw new TypeError('invalid_message_metadata');
       if (clientMessageId !== null) requireUuid(clientMessageId, 'invalid_client_message_id');
+      if (hasAttachment) {
+        const expectedPrefix = conversationId + '/' + (principal.subject || '') + '/';
+        if (!principal.subject || typeof attachmentPath !== 'string' ||
+            attachmentPath.length > 1024 || !attachmentPath.startsWith(expectedPrefix) ||
+            attachmentPath.includes('..') || attachmentPath.includes('\\\\') ||
+            /[\\u0000-\\u001f\\u007f]/.test(attachmentPath)) {
+          throw new TypeError('invalid_attachment_path');
+        }
+        if (typeof attachmentName !== 'string' || !attachmentName.trim() || attachmentName.length > 160 ||
+            /[\\/\\\\\\u0000-\\u001f\\u007f]/.test(attachmentName)) {
+          throw new TypeError('invalid_attachment_name');
+        }
+        if (typeof attachmentMime !== 'string' || !attachmentMime.trim() || attachmentMime.length > 127 ||
+            /[\\r\\n\\u0000]/.test(attachmentMime)) {
+          throw new TypeError('invalid_attachment_mime');
+        }
+        if (!Number.isSafeInteger(attachmentSize) || attachmentSize < 1 || attachmentSize > 50 * 1024 * 1024) {
+          throw new TypeError('invalid_attachment_size');
+        }
+        if (messageType === 'image' && (!attachmentMime.startsWith('image/') || attachmentSize > 10 * 1024 * 1024)) {
+          throw new TypeError('invalid_attachment_type_or_size');
+        }
+        if (messageType === 'video' && (!attachmentMime.startsWith('video/') || attachmentSize > 50 * 1024 * 1024)) {
+          throw new TypeError('invalid_attachment_type_or_size');
+        }
+        if (messageType === 'audio' && !attachmentMime.startsWith('audio/')) {
+          throw new TypeError('invalid_attachment_type_or_size');
+        }
+      } else if (attachmentName !== null || attachmentMime !== null || attachmentSize !== null) {
+        throw new TypeError('invalid_attachment_metadata');
+      }
+
       const result = await pool.query(
         `INSERT INTO signals.messages
-          (conversation_id, sender_id, body, message_type, metadata, client_message_id)
-         SELECT $1, $2, $3, $4, $5::jsonb, $6
+          (conversation_id, sender_id, body, message_type, attachment_path,
+           attachment_name, attachment_mime, attachment_size, metadata, client_message_id)
+         SELECT $1, $2, NULLIF($3, ''), $4, $5, $6, $7, $8, $9::jsonb, $10
           WHERE EXISTS (SELECT 1 FROM signals.conversation_members
                          WHERE conversation_id = $1 AND user_id = $2 AND left_at IS NULL)
          ON CONFLICT (sender_id, client_message_id)
            WHERE client_message_id IS NOT NULL
          DO NOTHING
-         RETURNING id, conversation_id, sender_id, body, message_type, metadata, created_at, edited_at, deleted_at`,
-        [conversationId, principal.userId, body.trim(), messageType, JSON.stringify(metadata), clientMessageId]
+         RETURNING id, conversation_id, sender_id, body, message_type,
+                   attachment_path, attachment_name, attachment_mime, attachment_size,
+                   metadata, created_at, edited_at, deleted_at`,
+        [conversationId, principal.userId, body.trim(), messageType, attachmentPath,
+          attachmentName, attachmentMime, attachmentSize, JSON.stringify(metadata), clientMessageId]
       );
       if (result.rows[0]) {
         await pool.query('UPDATE signals.conversations SET updated_at = now() WHERE id = $1', [conversationId]);
@@ -470,7 +514,9 @@ export function createRiverDbSignalsStore({ pool }) {
       }
       if (clientMessageId) {
         const existing = await pool.query(
-          `SELECT id, conversation_id, sender_id, body, message_type, metadata, created_at, edited_at, deleted_at
+          `SELECT id, conversation_id, sender_id, body, message_type,
+                  attachment_path, attachment_name, attachment_mime, attachment_size,
+                  metadata, created_at, edited_at, deleted_at
              FROM signals.messages WHERE sender_id = $1 AND client_message_id = $2`,
           [principal.userId, clientMessageId]
         );
