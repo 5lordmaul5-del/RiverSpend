@@ -21,7 +21,7 @@ The flag is intentionally off unless explicitly set to `true`. Do not enable it 
 - Message history with cursor pagination (up to 300 records per screen load)
 - Text, sticker, location and money-intent messages
 - Text edit/delete, read receipts and unread counters
-- Five-second refresh loop while the page is open
+- Cursor-based incremental message synchronization while the page is open (1.5-second foreground polling, resume/online recovery, and a two-minute replay overlap)
 
 ## Not yet routed
 
@@ -87,3 +87,12 @@ Each recipient subscription is claimed in `rs_signals_push_dispatches` with `eve
 The notification is intentionally generic: it contains no message text, sender identity, group name, attachment path, image, audio, video, or encryption metadata. The existing service worker recognizes the `signals-message` kind and opens `/riverspace-signals`. No new migration is needed; the existing dispatch ledger supports the `message` event kind.
 
 CI covers recipient authorization, sender ownership, duplicate claims, transient failures, expired subscriptions, notification payload privacy, and authenticated dispatch. It does not prove delivery to a real device or browser push subscription.
+
+
+## Incremental message synchronization
+
+The authenticated `GET /api/riverdb/signals/messages` endpoint accepts an optional ISO-8601 `since` cursor. When present, it returns messages created, edited, deleted, or marked read since that cursor, plus a server timestamp for the next poll. The query remains scoped to active conversation membership.
+
+The client keeps a per-conversation cursor and merges updates by message UUID. A two-minute replay overlap protects against delayed commits and reconnect gaps; replay is idempotent. The active conversation is hydrated from its paginated history first, then incrementally synchronized every 1.5 seconds while the page is visible. Conversation lists and unread counts continue on a slower five-second refresh. Returning online or making the page visible triggers an immediate sync.
+
+This is near-real-time polling, not a persistent WebSocket subscription. Background delivery remains the responsibility of generic Web Push. CI validates query scoping and cursor behavior; two real devices are still required to validate end-to-end delivery and timing.
