@@ -277,6 +277,14 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
     });
     assert.equal(blockedAfterLeave.statusCode, 403);
 
+    // Messages sent while B is absent must not be delivered or marked read for B.
+    const sentWhileBAbsent = await request(handler, subjectA, 'POST', 'messages', {
+      conversationId: groupId, body: 'Messaggio inviato durante assenza di B'
+    });
+    assert.equal(sentWhileBAbsent.statusCode, 201);
+    const absentUnread = await request(handler, subjectB, 'GET', 'unread');
+    assert.equal(absentUnread.body.unread.some((row) => row.conversation_id === groupId), false);
+
     // An owner can restore a departed member without duplicating the membership row.
     const restored = await request(handler, subjectA, 'POST', 'members', {
       conversationId: groupId, memberIds: [subjectB]
@@ -285,8 +293,18 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
     assert.equal(restored.body.added, 1);
     const restoredMessages = await request(handler, subjectB, 'GET', 'messages', {}, { conversationId: groupId });
     assert.equal(restoredMessages.statusCode, 200);
-    assert.equal(restoredMessages.body.messages.length, 1);
-    assert.equal(restoredMessages.body.messages[0].id, messageId);
+    assert.equal(restoredMessages.body.messages.length, 2);
+    assert.equal(restoredMessages.body.messages[0].id, sentWhileBAbsent.body.message.id);
+    assert.equal(restoredMessages.body.messages[0].read_at, null);
+    assert.equal(restoredMessages.body.messages[1].id, messageId);
+    assert.ok(restoredMessages.body.messages[1].read_at);
+    const unreadAfterRestore = await request(handler, subjectB, 'GET', 'unread');
+    assert.equal(unreadAfterRestore.body.unread.find((row) => row.conversation_id === groupId)?.unread_count, 1);
+    const readAfterRestore = await request(handler, subjectB, 'POST', 'read-conversation', { conversationId: groupId });
+    assert.equal(readAfterRestore.statusCode, 200);
+    assert.equal(readAfterRestore.body.markedCount, 1);
+    const unreadAfterCatchup = await request(handler, subjectB, 'GET', 'unread');
+    assert.equal(unreadAfterCatchup.body.unread.some((row) => row.conversation_id === groupId), false);
 
     // A non-member may not read group data or mutate membership.
     const outsiderMessages = await request(handler, subjectD, 'GET', 'messages', {}, { conversationId: groupId });
@@ -370,7 +388,22 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
     assert.equal(ownerMessage.statusCode, 201);
     const ownerHistory = await request(handler, subjectA, 'GET', 'messages', {}, { conversationId: groupId });
     assert.equal(ownerHistory.statusCode, 200);
-    assert.equal(ownerHistory.body.messages.length, 2);
+    assert.equal(ownerHistory.body.messages.length, 3);
+
+    // Re-admission restores access to history but not read status for messages sent while C was absent.
+    const restoredC = await request(handler, subjectB, 'POST', 'members', {
+      conversationId: groupId, memberIds: [subjectC]
+    });
+    assert.equal(restoredC.statusCode, 200);
+    assert.equal(restoredC.body.added, 1);
+    const cHistoryAfterRestore = await request(handler, subjectC, 'GET', 'messages', {}, { conversationId: groupId });
+    assert.equal(cHistoryAfterRestore.statusCode, 200);
+    assert.equal(cHistoryAfterRestore.body.messages.length, 3);
+    const latestForC = cHistoryAfterRestore.body.messages[0];
+    assert.equal(latestForC.body, 'Messaggio del nuovo proprietario');
+    assert.equal(latestForC.read_at, null);
+    const unreadCAfterRestore = await request(handler, subjectC, 'GET', 'unread');
+    assert.equal(unreadCAfterRestore.body.unread.find((row) => row.conversation_id === groupId)?.unread_count, 1);
   } finally {
     if (groupId) {
       await pool.query("UPDATE signals.conversation_members SET member_role = 'admin' WHERE conversation_id = $1 AND member_role = 'owner'", [groupId]);
