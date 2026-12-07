@@ -69,8 +69,7 @@ BEGIN
     RETURN OLD;
   END IF;
 
-  IF OLD.member_role = 'owner' AND
-     (NEW.member_role <> 'owner' OR NEW.left_at IS NOT NULL) THEN
+  IF OLD.member_role = 'owner' AND NEW.left_at IS NOT NULL AND v_type = 'group' THEN
     SELECT count(*) INTO v_owner_count
       FROM signals.conversation_members
      WHERE conversation_id = OLD.conversation_id
