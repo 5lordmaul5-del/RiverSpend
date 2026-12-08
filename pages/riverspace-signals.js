@@ -7,8 +7,36 @@ import SignalsArea51 from '../components/SignalsArea51';
 import SignalsGroupMeeting from '../components/SignalsGroupMeeting';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
+import { SIGNALS_LANGUAGES, getSignalsLocale, normalizeSignalsLanguage } from '../lib/signals-i18n';
 import { createRiverDbSignalsClient } from '../lib/riverdb/signals-client.mjs';
+import { isRiverDbSignalsEnabled } from '../lib/riverdb/signals-mode.mjs';
 import { mapRiverDbConversation, mapRiverDbMessage, mapRiverDbMember, mapRiverDbUnreadCounts } from '../lib/riverdb/signals-view-model.mjs';
+
+const SIGNALS_ZODIAC_SIGNS = [
+  { id: 'aries', name: 'Ariete', symbol: '♈', start: '21 marzo', end: '19 aprile', startKey: '03-21', endKey: '04-19', tone: 'from-red-500/25 to-orange-500/10' },
+  { id: 'taurus', name: 'Toro', symbol: '♉', start: '20 aprile', end: '20 maggio', startKey: '04-20', endKey: '05-20', tone: 'from-emerald-500/25 to-lime-500/10' },
+  { id: 'gemini', name: 'Gemelli', symbol: '♊', start: '21 maggio', end: '20 giugno', startKey: '05-21', endKey: '06-20', tone: 'from-yellow-400/25 to-cyan-400/10' },
+  { id: 'cancer', name: 'Cancro', symbol: '♋', start: '21 giugno', end: '22 luglio', startKey: '06-21', endKey: '07-22', tone: 'from-sky-400/25 to-blue-500/10' },
+  { id: 'leo', name: 'Leone', symbol: '♌', start: '23 luglio', end: '22 agosto', startKey: '07-23', endKey: '08-22', tone: 'from-amber-400/25 to-orange-500/10' },
+  { id: 'virgo', name: 'Vergine', symbol: '♍', start: '23 agosto', end: '22 settembre', startKey: '08-23', endKey: '09-22', tone: 'from-lime-500/25 to-emerald-500/10' },
+  { id: 'libra', name: 'Bilancia', symbol: '♎', start: '23 settembre', end: '22 ottobre', startKey: '09-23', endKey: '10-22', tone: 'from-pink-400/25 to-violet-500/10' },
+  { id: 'scorpio', name: 'Scorpione', symbol: '♏', start: '23 ottobre', end: '21 novembre', startKey: '10-23', endKey: '11-21', tone: 'from-violet-500/25 to-fuchsia-500/10' },
+  { id: 'sagittarius', name: 'Sagittario', symbol: '♐', start: '22 novembre', end: '21 dicembre', startKey: '11-22', endKey: '12-21', tone: 'from-indigo-500/25 to-blue-500/10' },
+  { id: 'capricorn', name: 'Capricorno', symbol: '♑', start: '22 dicembre', end: '19 gennaio', startKey: '12-22', endKey: '01-19', tone: 'from-stone-400/25 to-slate-500/10' },
+  { id: 'aquarius', name: 'Acquario', symbol: '♒', start: '20 gennaio', end: '18 febbraio', startKey: '01-20', endKey: '02-18', tone: 'from-cyan-400/25 to-blue-500/10' },
+  { id: 'pisces', name: 'Pesci', symbol: '♓', start: '19 febbraio', end: '20 marzo', startKey: '02-19', endKey: '03-20', tone: 'from-teal-400/25 to-indigo-500/10' }
+];
+
+const SIGNALS_EVENT_DAYS = [
+  { id: 'valentines', name: 'San Valentino', date: '14 febbraio', icon: '💝', theme: 'Amore e regali' },
+  { id: 'womens-day', name: 'Festa della Donna', date: '8 marzo', icon: '🌼', theme: 'Fiori e pensieri' },
+  { id: 'easter', name: 'Pasqua', date: 'Data variabile', icon: '🐣', theme: 'Idee regalo di primavera' },
+  { id: 'mothers-day', name: 'Festa della Mamma', date: 'Seconda domenica di maggio', icon: '💐', theme: 'Regali per la mamma' },
+  { id: 'fathers-day', name: 'Festa del Papà', date: '19 marzo · Italia', icon: '👔', theme: 'Idee regalo per lui' },
+  { id: 'halloween', name: 'Halloween', date: '31 ottobre', icon: '🎃', theme: 'Costumi e decorazioni' },
+  { id: 'christmas', name: 'Natale', date: '25 dicembre', icon: '🎄', theme: 'Regali e atmosfera' },
+  { id: 'new-year', name: 'Capodanno', date: '31 dicembre', icon: '✨', theme: 'Festa e nuovi inizi' }
+];
 
 function getSignalsWallpaperBackground(customWallpaper, wallpaperPreset, brightness) {
   const dim = Math.max(0, Math.min(1, (100 - Number(brightness || 78)) / 100));
@@ -26,7 +54,11 @@ function getSignalsWallpaperBackground(customWallpaper, wallpaperPreset, brightn
 }
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
-  const riverDbSignalsEnabled = process.env.NEXT_PUBLIC_RIVERDB_SIGNALS_ENABLED === 'true';
+  const [language, setLanguage] = useState('en');
+  const locale = getSignalsLocale(language);
+  const t = locale.messages;
+  const changeLanguage = (nextLanguage) => setLanguage(normalizeSignalsLanguage(nextLanguage));
+  const riverDbSignalsEnabled = isRiverDbSignalsEnabled(process.env.NEXT_PUBLIC_RIVERDB_SIGNALS_ENABLED);
   const riverDbSignals = useMemo(() => createRiverDbSignalsClient({ getAccessToken: async () => {
     const { data, error: sessionError } = await supabase.auth.getSession();
     if (sessionError) throw sessionError;
@@ -72,7 +104,21 @@ export default function SpaceSignals() {
     volatili:['🦅','🦉','🦜','🦚','🦩','🦆','🐧','🐦','🦢','🐤','🪶','🦃'],
     dinosauri:['🦖','🦕','🥚','🌋','🦴','🦖','🦕','🔥'],
     fantasy:['🐉','🐲','👹','👺','👾','👻','🧌','🦄','🐉','✨','🔥','💜'],
-    spazio:['🤖','👽','🛸','🚀','🪐','🌌','👾','🛰️','🤖','💫','⭐','🌠']
+    spazio:['🤖','👽','🛸','🚀','🪐','🌌','👾','🛰️','🤖','💫','⭐','🌠'],
+    emozioni:['😀','😃','😄','😁','😆','😂','🤣','🥹','😊','😇','🤩','🥳','😎','🤔','🙄','😴','😭','😡','🤯','😱','🥺','🤗'],
+    amore:['❤️','🧡','💛','💚','💙','💜','🖤','🤍','💕','💞','💓','💗','💖','💘','💝','💟','😘','😍','🥰','💋'],
+    feste:['🎉','🎊','🎁','🎂','🎈','🥂','🏆','🎆','🎇','🪅','🎀','🪩'],
+    gesti:['👋','🤚','🖐️','✋','👌','🤌','✌️','🤞','🫶','🤝','🙏','👏','🙌','💪','👍','👎','☝️','👇'],
+    natura:['🌈','☀️','🌤️','🌙','⭐','🌟','✨','🌊','🌳','🌴','🍀','🌻','🌺','🌸','🪷','🍁','🍄','🌵'],
+    cibo:['🍕','🍔','🍟','🌭','🍿','🍩','🍪','🍰','🧁','🍫','🍓','🍉','🍍','🍇','🍒','🥑','🍣','🍜','☕','🧋'],
+    sport:['⚽','🏀','🏈','⚾','🎾','🏐','🏉','🥊','🥋','🏓','🏸','🏆','🥇','🚴','🏊','⛷️','🏄','🧗'],
+    musica:['🎵','🎶','🎤','🎧','🎸','🎹','🥁','🎷','🎺','🎻','🪇','🪘','💿','📻'],
+    gaming:['🎮','🕹️','👾','🎯','🎲','🧩','♟️','🃏','🀄','🏹','⚔️','🛡️','🪄','💎'],
+    viaggi:['🧳','🗺️','🧭','🏖️','🏝️','🏕️','⛺','🗻','🏔️','🗼','🗽','🏰','🚉','✈️','🚢','🚀'],
+    veicoli:['🚗','🚕','🚙','🚌','🚎','🏎️','🚓','🚑','🚒','🚚','🚲','🛵','🏍️','🚁','✈️','🚀'],
+    mare:['🐠','🐟','🐡','🦈','🐬','🐳','🐋','🦭','🦀','🦞','🦐','🐙','🪼','🪸','🐚','⚓'],
+    lavoro:['💼','📁','📂','🗂️','📊','📈','📉','📝','📌','📎','💻','⌨️','🖥️','📱','🔧','🛠️'],
+    simboli:['❤️','❣️','💯','♻️','⚡','🔥','💧','❄️','☮️','☯️','♾️','🔔','🔒','🔑','🚩','✅','❌','❗','❓']
   };
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -153,6 +199,26 @@ export default function SpaceSignals() {
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const remoteAudioRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      const savedLanguage = window.localStorage.getItem('riverspace-signals-language');
+      const deviceLanguage = window.navigator.languages?.[0] || window.navigator.language || 'en';
+      const selectedLanguage = savedLanguage ? normalizeSignalsLanguage(savedLanguage) : normalizeSignalsLanguage(deviceLanguage);
+      setLanguage(selectedLanguage);
+      window.localStorage.setItem('riverspace-signals-language', selectedLanguage);
+      document.documentElement.lang = selectedLanguage;
+      document.documentElement.dir = getSignalsLocale(selectedLanguage).dir;
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('riverspace-signals-language', language);
+      document.documentElement.lang = language;
+      document.documentElement.dir = locale.dir;
+    } catch {}
+  }, [language, locale.dir]);
 
   useEffect(() => {
     try {
@@ -1576,7 +1642,7 @@ export default function SpaceSignals() {
     e.preventDefault();
     if (busy) return;
     const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail) { setError('Inserisci la tua email.'); return; }
+    if (!cleanEmail) { setError(t.emailRequired); return; }
     setBusy(true); setError(''); setNotice('');
     try {
       if (!otpSent) {
@@ -1586,18 +1652,18 @@ export default function SpaceSignals() {
         });
         if (authError) throw authError;
         setOtpSent(true);
-        setNotice('Codice di attivazione inviato via email. Inseriscilo qui sotto per entrare in Signals.');
+        setNotice(t.codeSent);
       } else {
         const token = emailOtp.replace(/\s/g, '');
-        if (!/^(?:\d{6}|\d{8})$/.test(token)) throw new Error('Inserisci il codice numerico di 6 oppure 8 cifre ricevuto via email.');
+        if (!/^(?:\d{6}|\d{8})$/.test(token)) throw new Error(t.codeInvalid);
         const { data, error: verifyError } = await supabase.auth.verifyOtp({
           email: cleanEmail,
           token,
           type: 'email'
         });
         if (verifyError) throw verifyError;
-        if (!data?.session || !data?.user) throw new Error('Il codice non ha attivato una sessione valida. Richiedi un nuovo codice.');
-        setNotice('Account attivato. Benvenuto in SpaceSignals.');
+        if (!data?.session || !data?.user) throw new Error(t.sessionInvalid);
+        setNotice(t.accountReady);
       }
     } catch (authError) {
       setError(String(authError?.message || 'Attivazione non riuscita.'));
@@ -2228,12 +2294,13 @@ export default function SpaceSignals() {
     {installPanelOpen && !isInstalled && <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-install-title">
       <section className="w-full max-w-sm rounded-3xl border border-amber-300/70 bg-white p-6 text-center shadow-2xl">
         <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-teal-50"><img src="/icons/space-signals-app.svg" alt="SpaceSignals" className="h-full w-full object-contain" /></div>
-        <h2 id="signals-install-title" className="text-2xl font-black text-[#073b4c]">Installa SpaceSignals</h2>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600">Aggiungi Signals al telefono e aprilo dalla sua icona, come una normale app.</p>
-        <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-extrabold text-white shadow-lg">{installPrompt ? 'INSTALLA SPACESIGNALS' : 'VERIFICA INSTALLAZIONE'}</button>
+        <div className="mb-4 text-left"><label htmlFor="signals-language-install" className="mb-1 block text-xs font-bold text-slate-600">{t.chooseLanguage}</label><select id="signals-language-install" value={language} onChange={e => changeLanguage(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm text-slate-800">{SIGNALS_LANGUAGES.map(item => <option key={item.code} value={item.code}>{item.native} · {item.label}</option>)}</select></div>
+         <h2 id="signals-install-title" className="text-2xl font-black text-[#073b4c]">{t.installTitle}</h2>
+        <p className="mt-2 text-sm leading-relaxed text-slate-600">{t.installIntro}</p>
+        <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-extrabold text-white shadow-lg">{installPrompt ? t.installButton : t.checkInstall}</button>
         {installMessage && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{installMessage}</p>}
-        {!installPrompt && <p className="mt-3 text-xs text-slate-500">Se il dispositivo non offre l’installazione automatica, potrai continuare a usare Signals dal sito. La disponibilità dipende dal browser e dal sistema operativo.</p>}
-        <button type="button" onClick={() => setInstallPanelOpen(false)} className="mt-4 text-sm font-semibold text-slate-500 underline">Continua sul sito</button>
+        {!installPrompt && <p className="mt-3 text-xs text-slate-500">{t.installFallback}</p>}
+        <button type="button" onClick={() => setInstallPanelOpen(false)} className="mt-4 text-sm font-semibold text-slate-500 underline">{t.continueWeb}</button>
       </section>
     </div>}
     <SignalsArea51 open={area51Open && lifetimeUnlocked} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA con il consenso di entrambi.'); }} />
@@ -2298,18 +2365,19 @@ export default function SpaceSignals() {
       {error && <div role="alert" className="mx-auto mt-3 max-w-6xl rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
       {notice && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
 
-      {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Ripristino della sessione…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 shadow-lg">
+      {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">{t.restore}</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 shadow-lg">
         <div className="mb-5 text-center text-5xl">💬</div>
-        <h1 className="text-center text-2xl font-bold text-[#073b4c]">Entra in Signals</h1>
-        <p className="mt-2 text-center text-sm text-slate-600">Accedi con la tua email per inviare e ricevere messaggi privati.</p>
-        <form onSubmit={sendLogin} className="mt-6 space-y-3">
-          <label className="block text-sm font-semibold">La tua email</label>
+        <h1 className="text-center text-2xl font-bold text-[#073b4c]">{t.authTitle}</h1>
+        <p className="mt-2 text-center text-sm text-slate-600">{t.authIntro}</p>
+        <div className="mt-5 text-left"><label htmlFor="signals-language-auth" className="mb-1 block text-xs font-bold text-slate-600">{t.chooseLanguage}</label><select id="signals-language-auth" value={language} onChange={e => changeLanguage(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm text-slate-800">{SIGNALS_LANGUAGES.map(item => <option key={item.code} value={item.code}>{item.native} · {item.label}</option>)}</select></div>
+         <form onSubmit={sendLogin} className="mt-4 space-y-3">
+          <label className="block text-sm font-semibold">{t.email}</label>
           <input type="email" required value={email} onChange={e => setEmail(e.target.value)} disabled={otpSent} placeholder="nome@email.com" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600 disabled:bg-slate-50" />
-          {otpSent && <><label className="block text-sm font-semibold">Codice di attivazione</label><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}|[0-9]{8}" maxLength={8} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\D/g,'').slice(0,8))} placeholder="12345678" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-center text-2xl tracking-[0.4em] outline-none focus:border-teal-600" /></>}
-          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Attendi…' : otpSent ? 'Attiva e accedi' : 'Invia codice di attivazione'}</button>
-          {otpSent && <button type="button" disabled={busy} onClick={() => { setOtpSent(false); setEmailOtp(''); setNotice('Puoi correggere l’indirizzo email e richiedere un nuovo codice.'); }} className="w-full py-2 text-sm text-teal-800 underline">Cambia email</button>}
+          {otpSent && <><label className="block text-sm font-semibold">{t.otp}</label><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}|[0-9]{8}" maxLength={8} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\D/g,'').slice(0,8))} placeholder="12345678" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-center text-2xl tracking-[0.4em] outline-none focus:border-teal-600" /></>}
+          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? t.wait : otpSent ? t.verify : t.sendCode}</button>
+          {otpSent && <button type="button" disabled={busy} onClick={() => { setOtpSent(false); setEmailOtp(''); setNotice(t.correctEmail); }} className="w-full py-2 text-sm text-teal-800 underline">{t.changeEmail}</button>}
         </form>
-        <p className="mt-4 text-center text-xs text-slate-500">Il codice viene inviato all’indirizzo email. Dopo l’attivazione, la sessione resta salvata sul dispositivo.</p>
+        <p className="mt-4 text-center text-xs text-slate-500">{t.emailHelp}</p>
       </section> : <section className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 overflow-hidden bg-white shadow-xl md:grid-cols-[320px_1fr] md:rounded-3xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden md:block' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
@@ -2343,6 +2411,30 @@ export default function SpaceSignals() {
               </div>}
             </div>
             ) : null}
+            <details className="mb-3 overflow-hidden rounded-2xl border border-violet-200 bg-gradient-to-br from-[#10172f] to-[#173c50] text-white">
+              <summary className="cursor-pointer list-none p-3">
+                <div className="flex items-center justify-between"><span className="font-bold">✨ Oroscopo · 12 segni</span><span className="text-xs text-cyan-100">Date e segni zodiacali ▾</span></div>
+                <p className="mt-1 text-xs text-cyan-100/80">Scegli il tuo segno e scopri il suo periodo</p>
+              </summary>
+              <div className="grid grid-cols-2 gap-2 p-3 pt-0 sm:grid-cols-3">
+                {SIGNALS_ZODIAC_SIGNS.map(sign => <div key={sign.id} className={'rounded-xl border border-white/10 bg-gradient-to-br '+sign.tone+' p-2 text-center'}>
+                  <div className="text-3xl">{sign.symbol}</div><div className="text-sm font-bold">{sign.name}</div><div className="text-[10px] text-cyan-50/80">{sign.start} – {sign.end}</div>
+                </div>)}
+              </div>
+              <p className="px-3 pb-3 text-[10px] text-cyan-100/60">Le date sono intervalli astrologici tradizionali e possono variare leggermente secondo l'anno e il fuso orario.</p>
+            </details>
+            <details className="mb-4 overflow-hidden rounded-2xl border border-amber-200/30 bg-gradient-to-br from-[#34234b] to-[#173c50] text-white">
+              <summary className="cursor-pointer list-none p-3">
+                <div className="flex items-center justify-between"><span className="font-bold">🛍️ Event Days · RiverSpendShop</span><span className="text-xs text-amber-100">Apri ▾</span></div>
+                <p className="mt-1 text-xs text-amber-100/80">Ricorrenze, idee regalo e vetrine a tema</p>
+              </summary>
+              <div className="grid grid-cols-2 gap-2 p-3 pt-0">
+                {SIGNALS_EVENT_DAYS.map(event => <Link key={event.id} href={'/?event_day='+encodeURIComponent(event.id)} className="rounded-xl border border-white/10 bg-white/10 p-2 hover:bg-white/15">
+                  <div className="text-2xl">{event.icon}</div><div className="text-sm font-bold">{event.name}</div><div className="text-[10px] text-amber-100">{event.date}</div><div className="mt-1 text-[10px] text-white/70">{event.theme}</div><div className="mt-2 text-[10px] font-bold text-cyan-200">Apri RiverSpendShop →</div>
+                </Link>)}
+              </div>
+              <p className="px-3 pb-3 text-[10px] text-amber-100/60">Apri la vetrina della ricorrenza in RiverSpendShop: vedrai i prodotti che i venditori hanno contrassegnato per quell'evento.</p>
+            </details>
             <div className="flex items-center justify-between"><h1 className="text-xl font-bold text-[#073b4c]">Messaggi</h1><span className="text-[11px] text-emerald-700">● Sessione salvata</span></div>
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cerca persone…" className="mt-3 w-full rounded-xl bg-slate-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
@@ -2482,10 +2574,24 @@ export default function SpaceSignals() {
                   {id:'volatili',label:'Volatili',icon:'🦜'},
                   {id:'dinosauri',label:'Dinosauri',icon:'🦖'},
                   {id:'fantasy',label:'Draghi & mostri',icon:'🐉'},
-                  {id:'spazio',label:'Robot & spazio',icon:'🤖'}
+                  {id:'spazio',label:'Robot & spazio',icon:'🤖'},
+                  {id:'emozioni',label:'Emozioni',icon:'😂'},
+                  {id:'amore',label:'Amore',icon:'💖'},
+                  {id:'feste',label:'Feste & regali',icon:'🎁'},
+                  {id:'gesti',label:'Gesti',icon:'🫶'},
+                  {id:'natura',label:'Natura',icon:'🌈'},
+                  {id:'cibo',label:'Cibo',icon:'🍕'},
+                  {id:'sport',label:'Sport',icon:'⚽'},
+                  {id:'musica',label:'Musica',icon:'🎧'},
+                  {id:'gaming',label:'Gaming',icon:'🎮'},
+                  {id:'viaggi',label:'Viaggi',icon:'✈️'},
+                  {id:'veicoli',label:'Veicoli',icon:'🚗'},
+                  {id:'mare',label:'Mondo marino',icon:'🐬'},
+                  {id:'lavoro',label:'Lavoro',icon:'💻'},
+                  {id:'simboli',label:'Simboli',icon:'♾️'}
                 ].map(pack => <button key={pack.id} type="button" onClick={() => setStickerCategory(pack.id)} aria-pressed={stickerCategory===pack.id} className={'shrink-0 rounded-full border px-3 py-2 text-xs font-bold '+(stickerCategory===pack.id?'border-teal-700 bg-teal-700 text-white':'border-slate-200 bg-slate-50 text-slate-700')}>{pack.icon} {pack.label}</button>)}</div>
                 <div className="grid max-h-56 grid-cols-4 gap-2 overflow-y-auto">{(stickerSets[stickerCategory] || []).map((x,i) => <button key={stickerCategory+'-'+i} type="button" onClick={() => sendSticker(x)} aria-label={'Invia sticker '+x} className="grid aspect-square place-items-center rounded-xl border border-teal-100 bg-gradient-to-br from-cyan-50 to-white text-4xl shadow-sm transition hover:scale-105 hover:border-teal-400">{x}</button>)}</div>
-                <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[10px] leading-relaxed text-amber-900">Catalogo iniziale RiverSpend™: questi sono sticker emoji già inviabili. Le illustrazioni originali dei personaggi e i pacchetti grafici scaricabili saranno aggiunti come contenuti separati.</div>
+                <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[10px] leading-relaxed text-amber-900">Catalogo RiverSpend™: 22 collezioni di sticker emoji già inviabili. Le collezioni sono incluse nell'app e non richiedono download separati. Le illustrazioni originali e le emoji create dagli utenti saranno un'espansione successiva.</div>
               </div>}
               {emojiOpen && <div className="absolute bottom-16 left-3 z-10 grid max-h-64 grid-cols-5 gap-1 overflow-y-auto rounded-2xl border bg-white p-3 shadow-xl">{['😀','😃','😄','😁','😆','😅','😂','🤣','🥹','😊','😇','🙂','😉','😍','🥰','😘','😋','😎','🤩','🥳','🤗','🤔','🙄','😴','😭','😡','🤯','😱','😌','🤝','🙏','👏','👍','👎','👌','✌️','🤞','💪','👋','❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','💕','💞','💖','💘','💝','🔥','✨','⭐','🌟','🎉','🎊','🎁','🌈','☀️','🌙','🌊','🪷','🌺','🌸','🌻','🍀','🐠','🐬','🦋','🚀','💎','💬','📍','🎵'].map(x => <button key={x} type="button" onClick={() => addEmoji(x)} className="rounded-lg p-1.5 text-3xl hover:bg-slate-100">{x}</button>)}</div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}

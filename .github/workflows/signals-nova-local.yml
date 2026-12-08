@@ -11,6 +11,11 @@ on:
       - "server/river-ssai-signals.mjs"
       - "pages/api/river-ai/signals-base.js"
       - "pages/riverspace-signals.js"
+      - "pages/index.js"
+      - "pages/vendi/**"
+      - "pages/api/products.js"
+      - "lib/marketplace/event-days.mjs"
+      - "tests/river-spend-event-days.test.mjs"
       - "tests/riverSSAI/signalsGateway.test.mjs"
       - "tests/signals-direct-provisioning.test.js"
       - "tests/signals-entitlements.test.js"
@@ -70,6 +75,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
+      - name: Verify RiverSpend Event Days migration on isolated PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d signals_test -v ON_ERROR_STOP=1 -c "create table public.products (id bigint primary key)"
+          psql -h localhost -U postgres -d signals_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261208120000_riverspend_event_days_product_metadata.sql
+          psql -h localhost -U postgres -d signals_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261208120000_riverspend_event_days_product_metadata.sql
+          psql -h localhost -U postgres -d signals_test -v ON_ERROR_STOP=1 -c "insert into public.products (id, event_days) values (1, array['halloween']::text[])"
+          test "$(psql -h localhost -U postgres -d signals_test -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'products' and column_name = 'event_days'")" = "1"
+          test "$(psql -h localhost -U postgres -d signals_test -tAc "select count(*) from pg_indexes where schemaname = 'public' and indexname = 'products_event_days_gin_idx'")" = "1"
       - name: Execute message lifecycle migration against isolated PostgreSQL
         env:
           PGPASSWORD: postgres
@@ -78,7 +93,7 @@ jobs:
           psql -h localhost -U postgres -d signals_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261207120000_signals_message_edit_delete_lifecycle.sql
           psql -h localhost -U postgres -d signals_test -v ON_ERROR_STOP=1 -f tests/fixtures/signals-message-lifecycle-integration.sql
       - name: Test Signals release contracts and migrations
-        run: node --test tests/signals-direct-provisioning.test.js tests/signals-entitlements.test.js tests/signals-freemium-migration.test.js tests/signals-pwa-update.test.js tests/signals-webrtc-contract.test.js tests/signals-web-push.test.js tests/signals-message-lifecycle-migration.test.js
+        run: node --test tests/signals-direct-provisioning.test.js tests/signals-entitlements.test.js tests/signals-freemium-migration.test.js tests/signals-pwa-update.test.js tests/signals-webrtc-contract.test.js tests/signals-web-push.test.js tests/signals-message-lifecycle-migration.test.js tests/river-spend-event-days.test.mjs
       - name: Install application dependencies
         run: npm install --no-audit --no-fund
       - name: Build RiverSignals with placeholder-only configuration
