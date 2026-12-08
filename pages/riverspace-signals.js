@@ -102,6 +102,7 @@ export default function SpaceSignals() {
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [upgradeBusy, setUpgradeBusy] = useState(false);
   const [upgradeMessage, setUpgradeMessage] = useState('');
+  const [selectedSignalsPlan, setSelectedSignalsPlan] = useState('silver');
   const upgradeReturnHandledRef = useRef('');
   const recorderRef = useRef(null);
   const messagesEndRef = useRef(null);
@@ -2235,7 +2236,7 @@ export default function SpaceSignals() {
             </div>
             {user && !pushSubscriptionReady && <button type="button" onClick={() => { enableSignalsNotifications(); setSignalsMenuOpen(false); }} className="col-span-2 rounded-xl border border-red-200/40 bg-red-950/40 px-3 py-3 text-left font-semibold">🔔 {notificationPermission === 'granted' ? 'Completa gli avvisi' : 'Attiva avvisi'}</button>}
             <button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-[#263b2a] px-3 py-3 text-left font-bold text-amber-100">🚨 AREA51 · TOP SECRET {lifetimeUnlocked ? '' : '🔒'}</button>
-            <button type="button" onClick={() => { if (lifetimeUnlocked) setNotice('Signals Premium è già attivo su questo account.'); else openLifetimeUpgrade(); setSignalsMenuOpen(false); }} className="rounded-xl bg-amber-300 px-3 py-3 text-left font-bold text-slate-900">{lifetimeUnlocked ? '✓ Premium attivo' : '⭐ Signals Premium · 2 €'}</button>
+            <button type="button" onClick={() => { if (lifetimeUnlocked) setNotice('Signals Premium è già attivo su questo account.'); else openLifetimeUpgrade(); setSignalsMenuOpen(false); }} className="rounded-xl bg-amber-300 px-3 py-3 text-left font-bold text-slate-900">{lifetimeUnlocked ? '✓ Premium a vita attivo' : '⭐ Piani RiverSignals'}</button>
             <button type="button" onClick={() => { if (activeConversation?.conversation_type === 'group') setNotice('ENIGMA è disponibile solo nelle chat private.'); else if (lifetimeUnlocked && active) (enigmaActive ? disableEnigma() : enableEnigma()); else if (!active) setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); else openLifetimeUpgrade('ENIGMA'); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-amber-50/10 px-3 py-3 text-left font-semibold text-amber-100">🔐 ENIGMA · {enigmaActive ? 'Disattiva' : lifetimeUnlocked ? 'Attiva' : 'Sblocca'}</button>
             <button type="button" onClick={() => { if (requireLifetimeUnlock('Invia e richiedi denaro')) setMoneyAction('send'); setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">💸 Invia / richiedi denaro</button>
             <button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('nato'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">🔠 Morse · Walkie</button>
@@ -2608,10 +2609,15 @@ export default function SpaceSignals() {
       {upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
         <section className="w-full max-w-md rounded-3xl border border-amber-300 bg-white p-6 shadow-2xl">
           <div className="text-4xl">🌊</div>
-          <h2 id="signals-upgrade-title" className="mt-2 text-2xl font-black text-[#073b4c]">Signals Premium · per sempre</h2>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600">Il piano gratuito resta sempre disponibile: chat private uno-a-uno, testo, foto e video.</p>
+          <h2 id="signals-upgrade-title" className="mt-2 text-2xl font-black text-[#073b4c]">Scegli il tuo piano RiverSignals</h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">Quattro livelli pensati per esigenze diverse. I nuovi abbonamenti sono in preparazione: prezzi, rinnovi e attivazione saranno disponibili solo dopo il collegamento del sistema di pagamento e dei relativi permessi.</p>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            {[{id:'bronze',name:'Bronzo',sub:'Essential',color:'#9b592f',features:'Chat e personalizzazione essenziale'},{id:'silver',name:'Argento',sub:'Advanced',color:'#aebbc7',features:'Temi, sfondi e più strumenti'},{id:'gold',name:'Oro',sub:'Expert',color:'#c99a32',features:'Broadcast e funzioni professionali'},{id:'diamond',name:'Diamond',sub:'Max',color:'#77d8ee',features:'Tutte le funzioni e vantaggi esclusivi'}].map(plan => <button key={plan.id} type="button" onClick={() => setSelectedSignalsPlan(plan.id)} aria-pressed={selectedSignalsPlan===plan.id} className={'rounded-2xl border p-3 text-left '+(selectedSignalsPlan===plan.id?'border-cyan-600 bg-cyan-50 ring-2 ring-cyan-200':'border-slate-200 bg-white')}><span className="mb-2 grid h-9 w-9 place-items-center rounded-xl text-sm font-black text-white shadow" style={{background:'linear-gradient(145deg,#fff,'+plan.color+',#263746)'}}>{plan.id==='diamond'?'♦':plan.name[0]}</span><span className="block font-black text-slate-900">{plan.name}</span><span className="block text-[11px] font-semibold text-slate-500">{plan.sub}</span><span className="mt-2 block text-[11px] leading-snug text-slate-600">{plan.features}</span><span className="mt-2 inline-block rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">In preparazione</span></button>)}
+          </div>
+          <div className="mt-3 rounded-xl border border-cyan-100 bg-cyan-50 p-3 text-xs leading-relaxed text-cyan-950">Piano selezionato: <strong>{({bronze:'River Bronze',silver:'River Silver',gold:'River Gold',diamond:'River Diamond'})[selectedSignalsPlan]}</strong>. La selezione non avvia pagamenti né modifica il tuo account.</div>
           <div className="mt-4 rounded-2xl bg-amber-50 p-4">
-            <div className="text-3xl font-black text-amber-950">2 € <span className="text-sm font-semibold">una volta sola</span></div>
+            <div className="text-sm font-black text-amber-950">Opzione attualmente disponibile</div>
+            <div className="text-3xl font-black text-amber-950">2 € <span className="text-sm font-semibold">una volta sola · licenza a vita</span></div>
             <div className="mt-1 text-xs leading-relaxed text-amber-900">Sblocca a vita tutte le funzioni Premium: chat di gruppo e anonime, Morse, ENIGMA, Gift, invio e ricezione denaro tramite provider abilitati, River AI, giochi e nuove funzioni future. Nessun abbonamento e nessun rinnovo.</div>
           </div>
           <ul className="mt-4 space-y-1.5 text-sm text-slate-700">
@@ -2623,7 +2629,7 @@ export default function SpaceSignals() {
           </ul>
           {upgradeMessage && <p role="status" className="mt-3 rounded-xl bg-slate-100 p-3 text-xs text-slate-700">{upgradeMessage}</p>}
           {!paymentsAvailable && <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{paymentMessage || 'Il pagamento non è ancora attivato sul conto RiverSpend.'}</p>}
-          <button type="button" disabled={upgradeBusy || entitlementLoading || !paymentsAvailable} onClick={beginLifetimePurchase} className="mt-4 w-full rounded-xl bg-[#073b4c] px-4 py-3 font-black text-white disabled:opacity-50">{upgradeBusy ? 'Apro il pagamento…' : !paymentsAvailable ? 'Pagamento non ancora disponibile' : 'Sblocca Signals per 2 € con PayPal'}</button>
+          <button type="button" disabled={upgradeBusy || entitlementLoading || !paymentsAvailable} onClick={beginLifetimePurchase} className="mt-4 w-full rounded-xl bg-[#073b4c] px-4 py-3 font-black text-white disabled:opacity-50">{upgradeBusy ? 'Apro il pagamento…' : !paymentsAvailable ? 'Pagamento non ancora disponibile' : 'Acquista licenza a vita · 2 € con PayPal'}</button>
           <p className="mt-2 text-center text-[10px] leading-relaxed text-slate-500">Licenza associata al tuo account RiverSpend, non al telefono. L’accesso Premium si attiva solo dopo la conferma del pagamento.</p>
           <button type="button" onClick={() => setUpgradeOpen(false)} className="mt-3 w-full py-2 text-sm font-semibold text-slate-500">Continua con Signals gratis</button>
         </section>
