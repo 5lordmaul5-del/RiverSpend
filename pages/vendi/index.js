@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { riverSpendCategories } from '../../lib/riverSpendCategories';
-import { RIVERSPEND_EVENT_DAYS, normalizeRiverSpendEventDays } from '../../lib/marketplace/event-days.mjs';
+import { RIVERSPEND_EVENT_DAYS, normalizeRiverSpendEventDays, isMissingRiverSpendEventDaysColumnError } from '../../lib/marketplace/event-days.mjs';
 
 const MAX_PHOTOS = 20;
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
@@ -249,9 +249,18 @@ export default function Vendi() {
         const firstImage = newMedia.find((m) => m.type === 'image');
         update.image = firstImage?.url || newMedia[0]?.url || null;
       }
-      const { data, error } = await supabase.from('products').update(update).eq('id', prodotto.id).eq('seller_id', session.user.id).eq('status', 'published').select('*').maybeSingle();
+      let { data, error } = await supabase.from('products').update(update).eq('id', prodotto.id).eq('seller_id', session.user.id).eq('status', 'published').select('*').maybeSingle();
+      let eventDaysSaved = true;
+      if (error && isMissingRiverSpendEventDaysColumnError(error)) {
+        const { event_days: ignoredEventDays, ...legacyUpdate } = update;
+        ({ data, error } = await supabase.from('products').update(legacyUpdate).eq('id', prodotto.id).eq('seller_id', session.user.id).eq('status', 'published').select('*').maybeSingle());
+        eventDaysSaved = false;
+      }
       if (error) throw error;
       if (!data) throw new Error('Annuncio non aggiornato: verifica che sia ancora pubblicato e appartenga al tuo account.');
+      if (!eventDaysSaved && normalizeRiverSpendEventDays(form.event_days).length) {
+        setMessaggio('⚠️ Annuncio aggiornato, ma le occasioni Event Days non sono ancora disponibili sul database. Le potrai salvare quando sarà applicata la migrazione.');
+      }
       if (newMedia) {
         const { error: deleteError } = await supabase.from('product_media').delete().eq('product_id', prodotto.id).eq('seller_id', session.user.id);
         if (deleteError) throw deleteError;
@@ -515,33 +524,40 @@ export default function Vendi() {
         immaginiCaricate.push(urlData.publicUrl);
       }
 
-      const { error: productError } = await supabase
-        .from('products')
-        .insert({
-          id: productId,
-          name: titolo.trim(),
-          price: prezzoNumero,
-          stock: quantitaNumero,
-          variants: usaVarianti ? righeVarianti : [],
-          delivery_options: deliveryOptions,
-          event_days: normalizeRiverSpendEventDays(eventDays),
-          condition: condizione,
-          category: categoria,
-          description: descrizione.trim(),
-          image: immaginiCaricate[0],
-          seller_id: session.user.id,
-          seller_type: 'Privato',
-          seller_country: sellerCountry.trim() || null,
-          locality: locality.trim() || null,
-          province: province.trim() || null,
-          region: region.trim() || null,
-          origin_country: originCountry.trim() || null,
-          original_language: document.documentElement.lang || 'it',
-          homepage_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-          status: 'published'
-        });
-
+      const productPayload = {
+        id: productId,
+        name: titolo.trim(),
+        price: prezzoNumero,
+        stock: quantitaNumero,
+        variants: usaVarianti ? righeVarianti : [],
+        delivery_options: deliveryOptions,
+        event_days: normalizeRiverSpendEventDays(eventDays),
+        condition: condizione,
+        category: categoria,
+        description: descrizione.trim(),
+        image: immaginiCaricate[0],
+        seller_id: session.user.id,
+        seller_type: 'Privato',
+        seller_country: sellerCountry.trim() || null,
+        locality: locality.trim() || null,
+        province: province.trim() || null,
+        region: region.trim() || null,
+        origin_country: originCountry.trim() || null,
+        original_language: document.documentElement.lang || 'it',
+        homepage_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        status: 'published'
+      };
+      let { error: productError } = await supabase.from('products').insert(productPayload);
+      let eventDaysSaved = true;
+      if (productError && isMissingRiverSpendEventDaysColumnError(productError)) {
+        const { event_days: ignoredEventDays, ...legacyPayload } = productPayload;
+        ({ error: productError } = await supabase.from('products').insert(legacyPayload));
+        eventDaysSaved = false;
+      }
       if (productError) throw productError;
+      if (!eventDaysSaved && normalizeRiverSpendEventDays(eventDays).length) {
+        setMessaggio('⚠️ Prodotto pubblicato, ma le occasioni Event Days non sono ancora disponibili sul database. Le potrai salvare quando sarà applicata la migrazione.');
+      }
 
       const righeMedia = foto.map((item, index) => ({
         product_id: productId,
