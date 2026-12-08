@@ -21,7 +21,7 @@ test('Signals announces a new PWA version and waits for the user to apply it', (
   assert.ok(page.includes('pwaCanApplyUpdate'));
   assert.ok(page.includes('SpaceSignals by RiverSpend'));
   assert.ok(page.includes('aria-label="Menu SpaceSignals"'));
-  assert.ok(page.includes('/icons/space-signals-app.svg'));
+  assert.ok(page.includes('/icons/riverspace-signals-192.svg?v=20261208-cyan-ss'));
   assert.doesNotMatch(app, /registration\.waiting\.postMessage\(\{ type: 'RS_PWA_SKIP_WAITING' \}\);\s*\}\s*registration\.addEventListener/);
 });
 
