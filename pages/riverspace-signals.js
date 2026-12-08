@@ -2146,7 +2146,6 @@ export default function SpaceSignals() {
 
   async function sendMoneyIntent(e) {
     e.preventDefault();
-    if (!requireLifetimeUnlock('Invia e richiedi denaro')) return;
     const amount = Number(String(moneyAmount).replace(',', '.'));
     if (!active || !user || busy || !Number.isFinite(amount) || amount <= 0 || amount > 10000) return;
     const labels = { send: '💸 Proposta di invio denaro', request: '💰 Richiesta di denaro', donate: '🎁 Proposta di donazione', receive_donation: '🙏 Richiesta di donazione' };
@@ -2257,6 +2256,21 @@ export default function SpaceSignals() {
             <img src="/icons/space-signals-app.svg?v=20261208-shop-app" alt="SpaceSignals" className="h-8 w-8 shrink-0 rounded-full bg-white p-1 md:h-10 md:w-10" />
             <div className="min-w-0"><div className="truncate text-base font-bold tracking-wide md:text-lg">SpaceSignals by RiverSpend</div><div className="truncate text-[10px] text-teal-100 md:text-xs">YOUR SPACE · YOUR SIGNAL</div></div>
           </div>
+          <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
+          {moreMenuOpen && <nav aria-label="Opzioni SpaceSignals" className="absolute right-12 top-12 z-[60] max-h-[75dvh] w-[min(88vw,320px)] overflow-y-auto rounded-2xl border border-slate-200 bg-white py-1 text-sm text-slate-800 shadow-2xl">
+            {activeConversation?.conversation_type === 'group' && <button type="button" onClick={() => { setMoreMenuOpen(false); openGroupManagement(); }} className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left font-semibold hover:bg-teal-50"><span className="text-lg">⚙️</span><span>Gestisci gruppo</span></button>}
+            {[
+              ['🎭','Aspetto e avatar','__APPEARANCE__'],
+              ['👥','Crea gruppo','__CREATE_GROUP__'],
+              ['📱','Collega un dispositivo','Apri Signals sul secondo dispositivo e completa il collegamento ENIGMA.'],
+              ['🛟','Centro assistenza','Centro assistenza SpaceSignals in preparazione.'],
+              ['✉️','Invia un feedback','Feedback SpaceSignals: funzione di invio da collegare.'],
+              ['🛡️','Info sulla privacy','ENIGMA è beta e richiede il consenso di entrambi.'],
+              ['🚩','Segnalazioni persone e canali','Le segnalazioni richiedono ancora un flusso dedicato.'],
+              ['ℹ️','Info App','SpaceSignals · RiverSpend']
+            ].map(([icon,label,detail]) => <button key={label} type="button" onClick={() => { setMoreMenuOpen(false); if (label === 'Aspetto e avatar') setAvatarDialogOpen(true); else if (label === 'Crea gruppo') { if (!requireLifetimeUnlock('Chat di gruppo')) return; setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); } else if (label === 'Collega un dispositivo') { if (!requireLifetimeUnlock('Collegamento dispositivi ENIGMA')) return; setNotice(detail); } else setNotice(detail); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50"><span className="text-lg">{icon}</span><span>{label}{['Crea gruppo','Collega un dispositivo'].includes(label) && !lifetimeUnlocked ? ' 🔒' : ''}</span></button>)}
+            <button type="button" onClick={() => { setMoreMenuOpen(false); if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50"><span className="text-lg">🚨</span><span>AREA51 · TOP SECRET{lifetimeUnlocked ? '' : ' 🔒'}</span></button>
+          </nav>}
           <button type="button" onClick={() => setSignalsMenuOpen(v => !v)} aria-label="Apri il menu SpaceSignals" aria-expanded={signalsMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">☰</button>
           {signalsMenuOpen && <nav aria-label="Menu SpaceSignals" className="absolute right-0 top-12 z-50 grid w-[min(88vw,340px)] grid-cols-2 gap-2 rounded-2xl border border-cyan-200/30 bg-[#06283b] p-3 text-sm text-white shadow-2xl">
             <div className="col-span-2 rounded-xl border border-white/15 bg-white/5 p-2">
@@ -2271,7 +2285,7 @@ export default function SpaceSignals() {
             <button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-[#263b2a] px-3 py-3 text-left font-bold text-amber-100">🚨 AREA51 · TOP SECRET {lifetimeUnlocked ? '' : '🔒'}</button>
             <button type="button" onClick={() => { if (lifetimeUnlocked) setNotice('Signals Premium è già attivo su questo account.'); else openLifetimeUpgrade(); setSignalsMenuOpen(false); }} className="rounded-xl bg-amber-300 px-3 py-3 text-left font-bold text-slate-900">{lifetimeUnlocked ? '✓ Premium a vita attivo' : '⭐ Piani RiverSignals'}</button>
             <button type="button" onClick={() => { if (activeConversation?.conversation_type === 'group') setNotice('ENIGMA è disponibile solo nelle chat private.'); else if (lifetimeUnlocked && active) (enigmaActive ? disableEnigma() : enableEnigma()); else if (!active) setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); else openLifetimeUpgrade('ENIGMA'); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-amber-50/10 px-3 py-3 text-left font-semibold text-amber-100">🔐 ENIGMA · {enigmaActive ? 'Disattiva' : lifetimeUnlocked ? 'Attiva' : 'Sblocca'}</button>
-            <button type="button" onClick={() => { if (requireLifetimeUnlock('Invia e richiedi denaro')) setMoneyAction('send'); setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">💸 Invia / richiedi denaro</button>
+            <button type="button" onClick={() => { setMoneyAction('send'); setMoreMenuOpen(false); setSignalsMenuOpen(false); if (!active) setNotice('Apri una conversazione per inviare o richiedere denaro. Le opzioni sono disponibili senza Premium.'); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">💸 Invia / richiedi denaro</button>
             <button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('nato'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">🔠 Morse · Walkie</button>
             <button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">📡 Alfabeto Morse</button>
             <Link href="/river-alien-code" onClick={() => setSignalsMenuOpen(false)} className="col-span-2 rounded-xl border border-cyan-300/50 bg-gradient-to-r from-[#07566a] to-[#26345e] px-3 py-3 font-bold text-white">👽 RIVER ALIEN CODE · RAC</Link>
@@ -2402,29 +2416,16 @@ export default function SpaceSignals() {
                   <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-50 text-lg text-teal-800 disabled:opacity-40">🎥</button>
                 </>}
                 <Link href="/karma-zen-relax.html" className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300/60 bg-[#073b4c] px-1.5 py-1.5 text-[11px] font-semibold text-white sm:px-2"><img src="/images/karma-zen-animated.svg?v=1" alt="" className="h-6 w-6 rounded-full object-cover" />Karma</Link>
-                <div className="relative">
-                  <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Altre opzioni" aria-expanded={moreMenuOpen} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-slate-200 text-xl text-slate-700">⋮</button>
-                  {moreMenuOpen && <div className="absolute right-0 top-11 z-40 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1 text-sm text-slate-800 shadow-2xl">
-                    {activeConversation?.conversation_type === 'group' && <button type="button" onClick={() => { setMoreMenuOpen(false); openGroupManagement(); }} className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left font-semibold hover:bg-teal-50"><span className="text-lg">⚙️</span><span>Gestisci gruppo</span></button>}
-                  {[
-                      ['🎭','Aspetto e avatar','__APPEARANCE__'],
-                      ['👥','Crea gruppo','__CREATE_GROUP__'],
-                      ['📱','Collega un dispositivo','Apri Signals sul secondo dispositivo e completa il collegamento ENIGMA.'],
-                      ['🛟','Centro assistenza','Centro assistenza SpaceSignals in preparazione.'],
-                      ['✉️','Invia un feedback','Feedback SpaceSignals: funzione di invio da collegare.'],
-                      ['🛡️','Info sulla privacy','ENIGMA è beta e richiede il consenso di entrambi.'],
-                      ['🚩','Segnalazioni persone e canali','Le segnalazioni richiedono ancora un flusso dedicato.'],
-                      ['ℹ️','Info App','SpaceSignals · RiverSpend']
-                    ].map(([icon,label,detail]) => <button key={label} type="button" onClick={async () => { setMoreMenuOpen(false); if (label === 'Aspetto e avatar') { setAvatarDialogOpen(true); } else if (label === 'Crea gruppo') { if (!requireLifetimeUnlock('Chat di gruppo')) return; setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); } else if (label === 'Collega un dispositivo') { if (!requireLifetimeUnlock('Collegamento dispositivi ENIGMA')) return; setNotice(detail); } else setNotice(detail); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50"><span className="text-lg">{icon}</span><span>{label}{['Crea gruppo','Collega un dispositivo'].includes(label) && !lifetimeUnlocked ? ' 🔒' : ''}</span></button>)}
-                    <button type="button" onClick={() => { setMoreMenuOpen(false); if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50"><span className="text-lg">🚨</span><span>AREA51 · TOP SECRET{lifetimeUnlocked ? '' : ' 🔒'}</span></button>
-                  </div>}
-                </div>
+
               </div>
             </div>
 
-            {lifetimeUnlocked && moneyAction && <div className="shrink-0 border-b border-amber-200 bg-amber-50 p-3">
+            {moneyAction && active && <div className="shrink-0 border-b border-amber-200 bg-amber-50 p-3">
               <form onSubmit={sendMoneyIntent} className="mx-auto max-w-xl space-y-2">
-                <div className="flex items-center justify-between gap-2"><strong className="text-sm text-amber-950">{({send:"Invia denaro",request:"Richiedi denaro",donate:"Invia una donazione",receive_donation:"Richiedi una donazione"})[moneyAction]}</strong><button type="button" onClick={() => setMoneyAction("")} className="rounded-full px-2 text-lg text-slate-500" aria-label="Chiudi">×</button></div>
+                <div className="flex items-center justify-between gap-2"><strong className="text-sm text-amber-950">Pagamenti e denaro</strong><button type="button" onClick={() => setMoneyAction("")} className="rounded-full px-2 text-lg text-slate-500" aria-label="Chiudi">×</button></div>
+                <div className="grid grid-cols-2 gap-2">
+                  {[['send','💸 Invia denaro'],['request','💰 Richiedi denaro'],['donate','🎁 Fai una donazione'],['receive_donation','🙏 Richiedi donazione']].map(([value,label]) => <button key={value} type="button" onClick={() => setMoneyAction(value)} aria-pressed={moneyAction===value} className={'rounded-xl border px-3 py-2 text-xs font-bold '+(moneyAction===value?'border-teal-700 bg-teal-100 text-teal-950':'border-amber-200 bg-white text-slate-700')}>{label}</button>)}
+                </div>
                 <div className="grid grid-cols-[110px_1fr] gap-2"><label className="text-xs font-semibold text-slate-700" htmlFor="signals-money-amount">Importo (€)</label><input id="signals-money-amount" type="number" min="0.01" max="10000" step="0.01" required value={moneyAmount} onChange={e => setMoneyAmount(e.target.value)} placeholder="10.00" className="rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm" /></div>
                 <div className="grid grid-cols-[110px_1fr] gap-2"><label className="text-xs font-semibold text-slate-700" htmlFor="signals-money-reason">Causale</label><input id="signals-money-reason" maxLength={120} value={moneyReason} onChange={e => setMoneyReason(e.target.value)} placeholder="Motivo (facoltativo)" className="rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm" /></div>
                 <p className="text-[11px] leading-snug text-amber-900">Questa funzione invia una proposta nella chat. Non trasferisce denaro: il pagamento reale sarà attivato solo dopo il collegamento sicuro del gestore.</p>
