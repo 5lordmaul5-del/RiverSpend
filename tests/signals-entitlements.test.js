@@ -102,3 +102,12 @@ test('Morse and ENIGMA have visible, mobile-wrapping entry points', () => {
   assert.match(ui, /Apri una chat privata per attivare ENIGMA/);
   assert.match(ui, /requireLifetimeUnlock\('Morse e Walkie'\)/);
 });
+
+
+test('Signals lets the user safely request a fresh email login code', () => {
+  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(ui, /async function resendLoginCode\(\)/);
+  assert.match(ui, /supabase\.auth\.signInWithOtp\([\s\S]*setEmailOtp\(''\)[\s\S]*Nuovo codice richiesto/);
+  assert.match(ui, /onClick=\{resendLoginCode\}/);
+  assert.match(ui, /Invia di nuovo il codice/);
+});
