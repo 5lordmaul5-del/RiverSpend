@@ -986,7 +986,7 @@ export default function Home() {
         const categoria = String(p.categoria || '').toLowerCase();
         const testo = [titolo, descrizione, condizione, categoria].join(' ');
         if (eventDayAttivo) {
-          const productEvents = [p.event_day, p.eventDay, p.event_days, p.eventDays, p.campaign, p.tags]
+          const productEvents = [p.eventDays, p.event_days, p.event_day, p.eventDay, p.campaign, p.tags]
             .flatMap(value => Array.isArray(value) ? value : [value])
             .filter(Boolean).map(value => String(value).trim().toLowerCase());
           if (!productEvents.includes(eventDayAttivo.toLowerCase())) return null;
