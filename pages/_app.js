@@ -6,6 +6,7 @@ import CookieConsent from '../components/CookieConsent';
 import AnalyticsTracker from '../components/AnalyticsTracker';
 
 const APP_MANIFESTS = [
+  { match: '/scrollchat', href: '/manifest-scrollchat.json', color: '#090d24' },
   { match: '/electronics', href: '/manifest-electronics.json', color: '#10131b' },
   { match: '/river-ai', href: '/river-ai.webmanifest', color: '#06172b' },
   { match: '/servizi/sound-studio-live', href: '/manifest-soundstudioissa.json', color: '#7e22ce' },

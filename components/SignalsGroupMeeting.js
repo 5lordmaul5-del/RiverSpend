@@ -1,0 +1,265 @@
+import { useEffect, useRef, useState } from 'react';
+import { supabase } from '../lib/supabase';
+
+const SDK_URL = 'https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js';
+
+export default function SignalsGroupMeeting({ conversationId, title, onClose }) {
+  const [sdkReady, setSdkReady] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const [error, setError] = useState('');
+  const [mediaNotice, setMediaNotice] = useState('');
+  const [participants, setParticipants] = useState([]);
+  const [canModerate, setCanModerate] = useState(false);
+  const [moderatingIdentity, setModeratingIdentity] = useState('');
+  const [moderationNotice, setModerationNotice] = useState('');
+  const [trackControlKey, setTrackControlKey] = useState('');
+  const [micOn, setMicOn] = useState(true);
+  const [cameraOn, setCameraOn] = useState(true);
+  const [screenSharing, setScreenSharing] = useState(false);
+  const [screenNotice, setScreenNotice] = useState('');
+  const roomRef = useRef(null);
+  const mediaRef = useRef(null);
+  const localTracksRef = useRef([]);
+  const screenTracksRef = useRef([]);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    if (window.LivekitClient) { setSdkReady(true); return () => { mountedRef.current = false; }; }
+    let script = document.querySelector('script[data-scrollchat-livekit]');
+    const created = !script;
+    if (!script) {
+      script = document.createElement('script');
+      script.src = SDK_URL;
+      script.async = true;
+      script.dataset.scrollchatLivekit = 'true';
+      document.head.appendChild(script);
+    }
+    const ready = () => setSdkReady(Boolean(window.LivekitClient));
+    const failed = () => setError('Motore video non raggiungibile. Controlla la connessione.');
+    script.addEventListener('load', ready);
+    script.addEventListener('error', failed);
+    return () => {
+      mountedRef.current = false;
+      script?.removeEventListener('load', ready);
+      script?.removeEventListener('error', failed);
+      if (created && !window.LivekitClient) script?.remove();
+    };
+  }, []);
+
+  function refreshParticipants(room) {
+    const rows = [];
+    if (room?.localParticipant) rows.push({ id: room.localParticipant.identity, name: room.localParticipant.name || 'Tu' });
+    room?.remoteParticipants?.forEach((p) => rows.push({ id: p.identity, name: p.name || p.identity || 'Partecipante' }));
+    setParticipants(rows);
+  }
+
+  function attachTrack(track, participant) {
+    if (!mediaRef.current) return;
+    const element = track.attach();
+    element.autoplay = true;
+    element.playsInline = true;
+    element.className = 'w-full aspect-video rounded-xl bg-black object-contain';
+    element.dataset.participant = participant?.identity || 'local';
+    mediaRef.current.appendChild(element);
+  }
+
+  async function stopScreenShare() {
+    const room = roomRef.current;
+    const tracks = screenTracksRef.current;
+    screenTracksRef.current = [];
+    for (const track of tracks) {
+      try { await room?.localParticipant?.unpublishTrack(track); } catch {}
+      try { track.stop(); track.detach().forEach((node) => node.remove()); } catch {}
+    }
+    setScreenSharing(false);
+  }
+
+  async function startScreenShare() {
+    if (!roomRef.current || screenSharing) return;
+    setScreenNotice('');
+    const sdk = window.LivekitClient;
+    if (!navigator.mediaDevices?.getDisplayMedia || !sdk?.createLocalScreenTracks) {
+      setScreenNotice('La condivisione schermo non è supportata da questo browser o dispositivo. Prova da un browser desktop aggiornato.');
+      return;
+    }
+    try {
+      const tracks = await sdk.createLocalScreenTracks({ audio: false });
+      if (!tracks.length) throw new Error('Nessuna sorgente schermo selezionata.');
+      screenTracksRef.current = tracks;
+      for (const track of tracks) {
+        await roomRef.current.localParticipant.publishTrack(track);
+        attachTrack(track, roomRef.current.localParticipant);
+        if (track.mediaStreamTrack) track.mediaStreamTrack.onended = () => { void stopScreenShare(); };
+      }
+      setScreenSharing(true);
+    } catch (e) {
+      await stopScreenShare();
+      setScreenNotice(e?.name === 'NotAllowedError' ? 'Condivisione annullata o autorizzazione negata.' : e?.message || 'Non riesco ad avviare la condivisione schermo.');
+    }
+  }
+
+  async function toggleScreenShare() {
+    if (screenSharing) await stopScreenShare();
+    else await startScreenShare();
+  }
+  async function leave() {
+    await stopScreenShare();
+    localTracksRef.current.forEach((track) => {
+      try { track.stop(); track.detach().forEach((node) => node.remove()); } catch {}
+    });
+    localTracksRef.current = [];
+    try { await roomRef.current?.disconnect(); } catch {}
+    roomRef.current = null;
+    if (mediaRef.current) mediaRef.current.replaceChildren();
+    setParticipants([]);
+    setCanModerate(false);
+    setModerationNotice('');
+    setConnected(false);
+    setMicOn(false);
+    setCameraOn(false);
+    setScreenNotice('');
+  }
+
+  async function join() {
+    if (!sdkReady || joining || connected) return;
+    setJoining(true); setError(''); setMediaNotice('');
+    try {
+      const { data } = await supabase.auth.getSession();
+      const accessToken = data?.session?.access_token;
+      if (!accessToken) throw new Error('Accedi a SpaceSignals prima di entrare.');
+      const response = await fetch('/api/signals/group-meeting-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ conversationId })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Meeting non disponibile.');
+      setCanModerate(payload.canModerate === true);
+      const sdk = window.LivekitClient;
+      if (!sdk?.Room) throw new Error('Libreria video non caricata.');
+      const room = new sdk.Room({ adaptiveStream: true, dynacast: true });
+      roomRef.current = room;
+      room.on(sdk.RoomEvent.ParticipantConnected, () => refreshParticipants(room));
+      room.on(sdk.RoomEvent.ParticipantDisconnected, () => refreshParticipants(room));
+      room.on(sdk.RoomEvent.TrackSubscribed, (track, publication, participant) => attachTrack(track, participant));
+      room.on(sdk.RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach((node) => node.remove()));
+      room.on(sdk.RoomEvent.Disconnected, () => { if (mountedRef.current) setConnected(false); });
+      await room.connect(payload.serverUrl, payload.token);
+      refreshParticipants(room);
+
+      // Audio e video sono richiesti separatamente: il rifiuto di un permesso
+      // non impedisce di partecipare usando l'altro dispositivo.
+      const tracks = [];
+      const mediaErrors = [];
+      try { tracks.push(await sdk.createLocalAudioTrack()); }
+      catch { mediaErrors.push('microfono non disponibile'); }
+      try { tracks.push(await sdk.createLocalVideoTrack({ facingMode: 'user' })); }
+      catch { mediaErrors.push('videocamera non disponibile'); }
+      if (!tracks.length) {
+        throw new Error('Non riesco ad accedere né al microfono né alla videocamera. Controlla i permessi del dispositivo.');
+      }
+
+      localTracksRef.current = tracks;
+      for (const track of tracks) {
+        await room.localParticipant.publishTrack(track);
+        attachTrack(track, room.localParticipant);
+      }
+      setMicOn(tracks.some((track) => track.kind === 'audio'));
+      setCameraOn(tracks.some((track) => track.kind === 'video'));
+      setMediaNotice(mediaErrors.length ? 'Meeting avviato con ' + tracks.map((track) => track.kind === 'audio' ? 'audio' : 'video').join(' e ') + '. ' + mediaErrors.join(' e ') + '.' : '');
+      setConnected(true);
+    } catch (e) {
+      setError(e?.message || 'Non riesco ad avviare il meeting.');
+      await leave();
+    } finally { setJoining(false); }
+  }
+
+  async function removeMeetingParticipant(participant) {
+    if (!canModerate || !participant?.id || moderatingIdentity || !roomRef.current) return;
+    if (!window.confirm('Vuoi rimuovere ' + (participant.name || 'questo partecipante') + ' dal meeting?')) return;
+    setModeratingIdentity(participant.id);
+    setModerationNotice('');
+    try {
+      const { data } = await supabase.auth.getSession();
+      const accessToken = data?.session?.access_token;
+      if (!accessToken) throw new Error('Sessione non valida. Accedi di nuovo.');
+      const response = await fetch('/api/signals/group-meeting-moderation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ conversationId, participantIdentity: participant.id })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Rimozione non riuscita.');
+      setModerationNotice((participant.name || 'Partecipante') + ' è stato rimosso dal meeting.');
+      refreshParticipants(roomRef.current);
+    } catch (e) {
+      setModerationNotice(e?.message || 'Non riesco a rimuovere il partecipante.');
+    } finally { setModeratingIdentity(''); }
+  }
+
+  async function muteMeetingTrack(participant, mediaType) {
+    if (!canModerate || !participant?.id || trackControlKey || !roomRef.current) return;
+    if (!window.confirm('Vuoi disattivare ' + (mediaType === 'audio' ? 'il microfono' : 'la videocamera') + ' di ' + (participant.name || 'questo partecipante') + '?')) return;
+    const key = participant.id + ':' + mediaType;
+    setTrackControlKey(key);
+    setModerationNotice('');
+    try {
+      const { data } = await supabase.auth.getSession();
+      const accessToken = data?.session?.access_token;
+      if (!accessToken) throw new Error('Sessione non valida. Accedi di nuovo.');
+      const response = await fetch('/api/signals/group-meeting-track-control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ conversationId, participantIdentity: participant.id, mediaType })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Comando non riuscito.');
+      setModerationNotice(payload.alreadyMuted
+        ? (mediaType === 'audio' ? 'Il microfono' : 'La videocamera') + ' era già disattivato.'
+        : (mediaType === 'audio' ? 'Microfono' : 'Videocamera') + ' disattivato per ' + (participant.name || 'il partecipante') + '.');
+    } catch (e) {
+      setModerationNotice(e?.message || 'Non riesco a disattivare il dispositivo.');
+    } finally { setTrackControlKey(''); }
+  }
+
+  function toggleMic() {
+    const next = !micOn;
+    roomRef.current?.localParticipant?.audioTrackPublications?.forEach((publication) => {
+      if (next) publication.track?.unmute?.(); else publication.track?.mute?.();
+    });
+    setMicOn(next);
+  }
+  function toggleCamera() {
+    const next = !cameraOn;
+    roomRef.current?.localParticipant?.videoTrackPublications?.forEach((publication) => {
+      if (next) publication.track?.unmute?.(); else publication.track?.mute?.();
+    });
+    setCameraOn(next);
+  }
+
+  useEffect(() => () => { void leave(); }, []);
+
+  return <div className="fixed inset-0 z-[150] flex flex-col bg-[#041d28] p-3 text-white" role="dialog" aria-modal="true" aria-label="RiverMeet SpaceSignals">
+    <header className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+      <div><div className="text-xs font-bold uppercase tracking-widest text-cyan-300">RiverMeet · SpaceSignals</div><h2 className="text-lg font-black">{title || 'Meeting di gruppo'}</h2></div>
+      <button type="button" onClick={async () => { await leave(); onClose?.(); }} className="rounded-full border border-white/20 px-3 py-2 text-sm">Chiudi</button>
+    </header>
+    <div className="mt-3 flex items-center justify-between rounded-xl bg-white/10 px-3 py-2 text-xs"><strong>Partecipanti</strong><span>{participants.length} collegati</span></div>
+    {participants.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{participants.map(p => <span key={p.id} className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-xs"><span>{p.name}</span>{canModerate && p.id !== roomRef.current?.localParticipant?.identity && <><button type="button" disabled={Boolean(moderatingIdentity) || Boolean(trackControlKey)} onClick={() => muteMeetingTrack(p, 'audio')} className="rounded-full bg-amber-700/80 px-2 py-1 font-bold disabled:opacity-40">{trackControlKey === p.id + ':audio' ? 'Attendo…' : 'Spegni mic'}</button><button type="button" disabled={Boolean(moderatingIdentity) || Boolean(trackControlKey)} onClick={() => muteMeetingTrack(p, 'video')} className="rounded-full bg-amber-700/80 px-2 py-1 font-bold disabled:opacity-40">{trackControlKey === p.id + ':video' ? 'Attendo…' : 'Spegni video'}</button><button type="button" disabled={Boolean(moderatingIdentity) || Boolean(trackControlKey)} onClick={() => removeMeetingParticipant(p)} className="rounded-full bg-red-700/80 px-2 py-1 font-bold disabled:opacity-40">{moderatingIdentity === p.id ? 'Rimozione…' : 'Rimuovi'}</button></>}</span>)}</div>}
+    {moderationNotice && <p role="status" className="mt-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-100">{moderationNotice}</p>}
+    <div ref={mediaRef} className="mt-3 grid flex-1 content-start grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2" />
+    {mediaNotice && <p role="status" className="mt-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-100">{mediaNotice}</p>}
+    {screenNotice && <p role="status" className="mt-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-100">{screenNotice}</p>}
+    {error && <p role="alert" className="mt-2 rounded-xl bg-red-950 p-3 text-sm text-red-100">{error}</p>}
+    <footer className="mt-3 flex flex-wrap justify-center gap-2 border-t border-white/10 pt-3">
+      {!connected ? <button type="button" disabled={!sdkReady || joining} onClick={join} className="rounded-full bg-cyan-400 px-5 py-3 font-black text-slate-950 disabled:opacity-40">{joining ? 'Collegamento…' : sdkReady ? 'Entra nel meeting' : 'Caricamento motore…'}</button> : <>
+        {localTracksRef.current.some((track) => track.kind === 'audio') && <button type="button" onClick={toggleMic} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{micOn ? '🎙️ Microfono' : '🔇 Microfono spento'}</button>}
+        {localTracksRef.current.some((track) => track.kind === 'video') && <button type="button" onClick={toggleCamera} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{cameraOn ? '📷 Videocamera' : '🚫 Video spento'}</button>}
+        <button type="button" onClick={toggleScreenShare} className="rounded-full bg-cyan-700 px-4 py-3 text-sm font-bold">{screenSharing ? '🛑 Interrompi schermo' : '🖥️ Condividi schermo'}</button>
+        <button type="button" onClick={leave} className="rounded-full bg-red-600 px-5 py-3 text-sm font-black">☎ Esci dal meeting</button>
+      </>}
+    </footer>
+  </div>;
+}
