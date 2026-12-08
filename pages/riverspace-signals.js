@@ -70,6 +70,7 @@ export default function SpaceSignals() {
   const [resolvedTheme, setResolvedTheme] = useState('dark');
   const [customWallpaper, setCustomWallpaper] = useState('');
   const [wallpaperPreset, setWallpaperPreset] = useState('galaxy');
+  const [visualSettings, setVisualSettings] = useState({ accent: '#20c6d2', font: 'system', fontSize: 'normal', texture: 'none', brightness: 78 });
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupNameDraft, setGroupNameDraft] = useState('');
   const [groupInitialMessage, setGroupInitialMessage] = useState('');
@@ -158,6 +159,8 @@ export default function SpaceSignals() {
       setCustomWallpaper(window.localStorage.getItem('riverspace-signals-wallpaper') || '');
       const savedWallpaperPreset = window.localStorage.getItem('riverspace-signals-wallpaper-preset');
       if (['galaxy','stadium','dojo','ocean','forest','plain'].includes(savedWallpaperPreset)) setWallpaperPreset(savedWallpaperPreset);
+      const savedVisualSettings = window.localStorage.getItem('riverspace-signals-visual-settings');
+      if (savedVisualSettings) { try { setVisualSettings(v => ({ ...v, ...JSON.parse(savedVisualSettings) })); } catch {} }
     } catch {}
     setThemeMode(savedMode);
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -167,6 +170,20 @@ export default function SpaceSignals() {
     media.addEventListener?.('change', onSystemThemeChange);
     return () => media.removeEventListener?.('change', onSystemThemeChange);
   }, []);
+
+  function updateVisualSetting(key, value) {
+    setVisualSettings(current => {
+      const next = { ...current, [key]: value };
+      try { window.localStorage.setItem('riverspace-signals-visual-settings', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  }
+  function resetVisualSettings() {
+    const defaults = { accent: '#20c6d2', font: 'system', fontSize: 'normal', texture: 'none', brightness: 78 };
+    setVisualSettings(defaults);
+    try { window.localStorage.setItem('riverspace-signals-visual-settings', JSON.stringify(defaults)); } catch {}
+    setNotice('Aspetto ripristinato ai valori iniziali.');
+  }
 
   function chooseWallpaperPreset(preset) {
     if (!['galaxy','stadium','dojo','ocean','forest','plain'].includes(preset)) return;
@@ -2161,7 +2178,7 @@ export default function SpaceSignals() {
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
-    <main translate="no" data-theme={resolvedTheme} style={{ backgroundImage: customWallpaper ? `linear-gradient(rgba(2,8,14,.78), rgba(2,8,14,.88)), url("${customWallpaper}")` : wallpaperPreset === 'stadium' ? 'linear-gradient(145deg, rgba(2,8,14,.92), rgba(12,35,48,.84)), radial-gradient(ellipse at 50% 100%, #17634e, #06131b 68%)' : wallpaperPreset === 'dojo' ? 'linear-gradient(145deg, rgba(2,8,14,.9), rgba(30,12,8,.82)), repeating-linear-gradient(135deg, #392016 0 2px, #120d0b 2px 12px)' : wallpaperPreset === 'ocean' ? 'linear-gradient(145deg, rgba(2,8,14,.86), rgba(4,38,57,.8)), radial-gradient(ellipse at 30% 20%, #087e8b, #041a2b 75%)' : wallpaperPreset === 'forest' ? 'linear-gradient(145deg, rgba(2,8,14,.9), rgba(7,28,18,.84)), radial-gradient(ellipse at 70% 20%, #285c3c, #06140d 72%)' : wallpaperPreset === 'plain' ? 'linear-gradient(145deg, #05090d, #101820)' : 'radial-gradient(ellipse at 70% 15%, rgba(84,42,130,.34), transparent 45%), radial-gradient(ellipse at 15% 80%, rgba(0,116,140,.22), transparent 42%), linear-gradient(145deg, #05090d, #10101f)', backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'fixed' }} className="signals-app flex h-[100dvh] flex-col overflow-hidden bg-[#05090d] text-slate-100">
+    <main translate="no" data-theme={resolvedTheme} style={{ backgroundImage: customWallpaper ? `linear-gradient(rgba(2,8,14,.78), rgba(2,8,14,.88)), url("${customWallpaper}")` : wallpaperPreset === 'stadium' ? 'linear-gradient(145deg, rgba(2,8,14,.92), rgba(12,35,48,.84)), radial-gradient(ellipse at 50% 100%, #17634e, #06131b 68%)' : wallpaperPreset === 'dojo' ? 'linear-gradient(145deg, rgba(2,8,14,.9), rgba(30,12,8,.82)), repeating-linear-gradient(135deg, #392016 0 2px, #120d0b 2px 12px)' : wallpaperPreset === 'ocean' ? 'linear-gradient(145deg, rgba(2,8,14,.86), rgba(4,38,57,.8)), radial-gradient(ellipse at 30% 20%, #087e8b, #041a2b 75%)' : wallpaperPreset === 'forest' ? 'linear-gradient(145deg, rgba(2,8,14,.9), rgba(7,28,18,.84)), radial-gradient(ellipse at 70% 20%, #285c3c, #06140d 72%)' : wallpaperPreset === 'plain' ? 'linear-gradient(145deg, #05090d, #101820)' : 'radial-gradient(ellipse at 70% 15%, rgba(84,42,130,.34), transparent 45%), radial-gradient(ellipse at 15% 80%, rgba(0,116,140,.22), transparent 42%), linear-gradient(145deg, #05090d, #10101f)', backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'fixed', '--signals-accent': visualSettings.accent, filter: 'brightness(' + (visualSettings.brightness / 100) + ')' }} className="signals-app flex h-[100dvh] flex-col overflow-hidden bg-[#05090d] text-slate-100">
       <header className="shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -2413,7 +2430,15 @@ export default function SpaceSignals() {
                 {[{id:'galaxy',name:'Galassia',style:{backgroundImage:'radial-gradient(circle at 70% 20%,#8b5cf6,#10101f 65%)'}},{id:'stadium',name:'Stadio',style:{backgroundImage:'linear-gradient(160deg,#102d28,#07131a 70%)'}},{id:'dojo',name:'Dojo',style:{backgroundImage:'repeating-linear-gradient(135deg,#59331d 0 3px,#17100c 3px 12px)'}},{id:'ocean',name:'Oceano',style:{backgroundImage:'linear-gradient(145deg,#087e8b,#041a2b)'}},{id:'forest',name:'Foresta',style:{backgroundImage:'linear-gradient(145deg,#285c3c,#06140d)'}},{id:'plain',name:'Nero',style:{backgroundImage:'linear-gradient(145deg,#05090d,#101820)'}}].map(item => <button key={item.id} type="button" onClick={() => chooseWallpaperPreset(item.id)} aria-pressed={wallpaperPreset === item.id && !customWallpaper} className={'h-16 rounded-xl border p-2 text-left text-xs font-bold text-white shadow ' + (wallpaperPreset === item.id && !customWallpaper ? 'border-white ring-2 ring-cyan-300' : 'border-white/20')} style={item.style}>{item.name}</button>)}
               </div>
               <div className="my-3 border-t border-white/10 pt-3">
-              <div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Sfondo personale</div>
+              <div className="my-3 border-t border-white/10 pt-3">
+              <div className="mb-3 text-xs font-bold uppercase tracking-wider text-cyan-100">Colori, luce e caratteri</div>
+              <div className="mb-3"><div className="mb-2 text-xs text-cyan-100/80">Colore principale</div><div className="flex flex-wrap gap-2">{[{v:'#20c6d2',n:'Acqua'},{v:'#ffffff',n:'Bianco'},{v:'#f5c451',n:'Oro'},{v:'#e879f9',n:'Viola'},{v:'#fb7185',n:'Corallo'},{v:'#4ade80',n:'Verde'},{v:'#60a5fa',n:'Blu'}].map(x => <button key={x.v} type="button" onClick={() => updateVisualSetting('accent',x.v)} aria-label={x.n} aria-pressed={visualSettings.accent===x.v} className={'h-8 w-8 rounded-full border-2 '+(visualSettings.accent===x.v?'border-white ring-2 ring-cyan-300':'border-white/30')} style={{background:x.v}} />)}</div></div>
+              <label className="mb-3 block text-xs text-cyan-100/80">Intensità illuminazione · {visualSettings.brightness}%<input type="range" min="35" max="100" value={visualSettings.brightness} onChange={e => updateVisualSetting('brightness',Number(e.target.value))} className="mt-2 w-full" /></label>
+              <div className="mb-3"><div className="mb-2 text-xs text-cyan-100/80">Carattere</div><div className="grid grid-cols-2 gap-2">{[{v:'system',n:'Moderno'},{v:'serif',n:'Elegante'},{v:'mono',n:'Tecnologico'},{v:'rounded',n:'Morbido'}].map(x => <button key={x.v} type="button" onClick={() => updateVisualSetting('font',x.v)} className={'rounded-lg border px-3 py-2 text-xs '+(visualSettings.font===x.v?'border-white bg-white text-slate-950':'border-white/20 bg-white/5 text-white')}>{x.n}</button>)}</div></div>
+              <div className="mb-3"><div className="mb-2 text-xs text-cyan-100/80">Dimensione lettere</div><div className="grid grid-cols-3 gap-2">{[{v:'small',n:'Piccole'},{v:'normal',n:'Normali'},{v:'large',n:'Grandi'}].map(x => <button key={x.v} type="button" onClick={() => updateVisualSetting('fontSize',x.v)} className={'rounded-lg border px-2 py-2 text-xs '+(visualSettings.fontSize===x.v?'border-white bg-white text-slate-950':'border-white/20 bg-white/5 text-white')}>{x.n}</button>)}</div></div>
+              <div className="mb-2 text-xs text-cyan-100/80">Texture</div><div className="grid grid-cols-2 gap-2">{[{v:'none',n:'Pulita'},{v:'grid',n:'Griglia'},{v:'dots',n:'Punti'},{v:'lines',n:'Linee'}].map(x => <button key={x.v} type="button" onClick={() => updateVisualSetting('texture',x.v)} className={'rounded-lg border px-2 py-2 text-xs '+(visualSettings.texture===x.v?'border-white bg-white text-slate-950':'border-white/20 bg-white/5 text-white')}>{x.n}</button>)}</div>
+              <button type="button" onClick={resetVisualSettings} className="mt-3 text-xs text-cyan-100 underline">Ripristina impostazioni</button>
+            </div><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Sfondo personale</div>
               <p className="mb-3 text-xs text-cyan-100/70">Scegli lo stemma della tua squadra, un’immagine di arti marziali, un paesaggio o qualsiasi immagine che ti rappresenta.</p>
               {customWallpaper && <div className="mb-3 h-24 rounded-xl border border-white/20 bg-cover bg-center" style={{backgroundImage: 'url("' + customWallpaper + '")'}} />}
               <label className="block cursor-pointer rounded-xl border border-dashed border-cyan-200/50 bg-white/10 p-3 text-sm font-semibold">🖼️ Scegli immagine per lo sfondo<input type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-xs" onChange={e => saveCustomWallpaper(e.target.files?.[0] || null)} /></label>
