@@ -24,6 +24,10 @@ function getSignalsWallpaperBackground(customWallpaper, wallpaperPreset, brightn
   const background = customWallpaper ? 'linear-gradient(rgba(2,8,14,.78), rgba(2,8,14,.88)), url(' + JSON.stringify(customWallpaper) + ')' : (presets[wallpaperPreset] || presets.galaxy);
   return overlay + ', ' + background;
 }
+function SignalsAvatar({ appearance, fallback, label }) {
+  return <div className="signals-holo-avatar" title={label}>{appearance?.avatar_kind === 'photo' && appearance?.avatarUrl ? <img src={appearance.avatarUrl} alt={label} /> : <span>{appearance?.avatar_preset || fallback}</span>}</div>;
+}
+
 export default function SpaceSignals() {
   // TEMPORARY CEO/testing release: premium gates and checkout are disabled on this PR preview.
   const SIGNALS_TEMPORARY_FREE_ACCESS = true;
@@ -2467,14 +2471,13 @@ export default function SpaceSignals() {
                 const fromSelf = beamSignal?.senderId === user?.id;
                 const beamColor = fromSelf ? selfColor : peerColor;
                 const senderName = beamSignal ? (fromSelf ? 'Tu' : (otherProfile?.display_name || 'Contatto')) : 'Pronto';
-                const Avatar = ({ appearance, fallback, label }) => <div className="signals-holo-avatar" title={label}>{appearance?.avatar_kind === 'photo' && appearance?.avatarUrl ? <img src={appearance.avatarUrl} alt={label} /> : <span>{appearance?.avatar_preset || fallback}</span>}</div>;
                 return <div className="flex items-center gap-3">
-                  <div className="flex w-12 shrink-0 flex-col items-center gap-1"><Avatar appearance={myAppearance} fallback="🌊" label="Il tuo avatar" /><span className="text-[9px] text-cyan-100">TU</span></div>
+                  <div className="flex w-12 shrink-0 flex-col items-center gap-1"><SignalsAvatar appearance={myAppearance} fallback="🌊" label="Il tuo avatar" /><span className="text-[9px] text-cyan-100">TU</span></div>
                   <div className="relative flex h-12 min-w-0 flex-1 items-center">
                     <div className={`signals-energy-beam ${beamSignal ? (fromSelf ? 'is-forward' : 'is-reverse') : ''}`} style={{ '--beam-color': beamColor }} key={beamSignal?.id || 'idle'} />
                     <span className="relative z-10 mx-auto rounded-full border border-cyan-200/20 bg-[#061d31]/90 px-2 py-1 text-[9px] font-semibold tracking-widest text-cyan-100">{beamSignal ? `✦ ${senderName} ha inviato un segnale` : 'RIVER SIGNALS BEAM'}</span>
                   </div>
-                  <div className="flex w-12 shrink-0 flex-col items-center gap-1"><Avatar appearance={otherProfile?.appearance} fallback="✨" label={otherProfile?.display_name || 'Contatto'} /><span className="max-w-12 truncate text-[9px] text-cyan-100">CONTATTO</span></div>
+                  <div className="flex w-12 shrink-0 flex-col items-center gap-1"><SignalsAvatar appearance={otherProfile?.appearance} fallback="✨" label={otherProfile?.display_name || 'Contatto'} /><span className="max-w-12 truncate text-[9px] text-cyan-100">CONTATTO</span></div>
                 </div>;
               })()}
             </div>}
