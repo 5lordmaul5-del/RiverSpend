@@ -1234,14 +1234,27 @@ export default function SpaceSignals() {
 
   async function installApp() {
     if (!installPrompt) {
-      setInstallMessage('L’installazione diretta non è disponibile in questo browser o dispositivo. Puoi comunque usare Signals qui; su un browser compatibile apparirà automaticamente il pulsante di installazione.');
+      const isAndroid = /Android/i.test(navigator.userAgent);
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const isChrome = /Chrome|CriOS/i.test(navigator.userAgent);
+      if (isAndroid && isChrome) {
+        setInstallMessage('Per installare SpaceSignals su Android: apri il menu ⋮ di Chrome (in alto a destra), scegli “Installa app” oppure “Aggiungi a schermata Home”, poi conferma. Non viene scaricato un APK: l’app si installa direttamente dal sito.');
+      } else if (isIOS) {
+        setInstallMessage('Su iPhone/iPad: apri questa pagina in Safari, tocca Condividi e scegli “Aggiungi alla schermata Home”.');
+      } else {
+        setInstallMessage('L’installazione automatica non è disponibile in questo browser. Apri il menu del browser e cerca “Installa app” o “Aggiungi alla schermata Home”. SpaceSignals è una PWA: non viene scaricato un file APK.');
+      }
       return;
     }
-    installPrompt.prompt();
-    const choice = await installPrompt.userChoice;
-    setInstallMessage(choice?.outcome === 'accepted' ? 'Installazione avviata.' : 'Installazione non completata. Puoi riprovare.');
-    setInstallPrompt(null);
-    if (choice?.outcome === 'accepted') setInstallPanelOpen(false);
+    try {
+      installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      setInstallMessage(choice?.outcome === 'accepted' ? 'Installazione avviata. Attendi la conferma del dispositivo.' : 'Installazione non completata. Puoi riprovare.');
+      setInstallPrompt(null);
+      if (choice?.outcome === 'accepted') setInstallPanelOpen(false);
+    } catch (installError) {
+      setInstallMessage('Il browser non ha completato l’installazione. Usa il menu ⋮ di Chrome e scegli “Installa app” o “Aggiungi a schermata Home”.');
+    }
   }
 
   useEffect(() => {
@@ -2237,9 +2250,9 @@ export default function SpaceSignals() {
         <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-teal-50"><img src="/icons/space-signals-app.svg?v=20261208-shop-app" alt="SpaceSignals" className="h-full w-full object-contain" /></div>
         <h2 id="signals-install-title" className="text-2xl font-black text-[#073b4c]">Installa SpaceSignals</h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">Aggiungi Signals al telefono e aprilo dalla sua icona, come una normale app.</p>
-        <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-extrabold text-white shadow-lg">{installPrompt ? 'INSTALLA SPACESIGNALS' : 'VERIFICA INSTALLAZIONE'}</button>
+        <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-extrabold text-white shadow-lg">{installPrompt ? 'INSTALLA SPACESIGNALS' : 'COME INSTALLARE'}</button>
         {installMessage && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{installMessage}</p>}
-        {!installPrompt && <p className="mt-3 text-xs text-slate-500">Se il dispositivo non offre l’installazione automatica, potrai continuare a usare Signals dal sito. La disponibilità dipende dal browser e dal sistema operativo.</p>}
+        {!installPrompt && <p className="mt-3 text-xs text-slate-300">Su Android con Chrome: menu ⋮ → “Installa app” oppure “Aggiungi a schermata Home”. Su iPhone: Safari → Condividi → “Aggiungi alla schermata Home”. SpaceSignals è una web app installabile: questo pulsante non scarica un APK.</p>}
         <button type="button" onClick={() => setInstallPanelOpen(false)} className="mt-4 text-sm font-semibold text-slate-500 underline">Continua sul sito</button>
       </section>
     </div>}
