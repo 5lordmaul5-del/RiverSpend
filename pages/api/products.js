@@ -19,7 +19,7 @@ export default async function handler(req, res) {
     // declared foreign key to products, so PostgREST cannot reliably embed it.
     const { data: products, error: productsError } = await supabase
       .from('products')
-      .select('id, name, description, price, condition, category, image, created_at, origin_country, seller_country, seller_type, locality, province, region, stock, variants, delivery_options, promo, homepage_expires_at, sponsored_until, sponsored_label, status, sold_at')
+      .select('id, name, description, price, condition, category, image, created_at, origin_country, seller_country, seller_type, locality, province, region, stock, variants, delivery_options, event_days, promo, homepage_expires_at, sponsored_until, sponsored_label, status, sold_at')
       .in('status', ['published', 'sold'])
       .order('created_at', { ascending: false });
 
@@ -98,6 +98,7 @@ export default async function handler(req, res) {
         quantita: Number.isInteger(product.stock) ? product.stock : 1,
         varianti: Array.isArray(product.variants) ? product.variants : [],
         modalitaConsegna: Array.isArray(product.delivery_options) ? product.delivery_options : ['home_delivery', 'seller_pickup', 'rs_local'],
+        eventDays: Array.isArray(product.event_days) ? product.event_days : [],
         sponsorizzato: Boolean(product.promo) || Boolean(product.sponsored_until && new Date(product.sponsored_until) > new Date()),
         etichettaSponsorizzata: product.sponsored_label || null,
         scadenzaVetrina: product.homepage_expires_at || null,
