@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { riverSpendCategories } from '../../lib/riverSpendCategories';
+import { RIVERSPEND_EVENT_DAYS, normalizeRiverSpendEventDays } from '../../lib/marketplace/event-days.mjs';
 
 const MAX_PHOTOS = 20;
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
@@ -47,6 +48,7 @@ export default function Vendi() {
   const [province, setProvince] = useState('');
   const [region, setRegion] = useState('');
   const [deliveryOptions, setDeliveryOptions] = useState(['home_delivery', 'seller_pickup', 'rs_local']);
+  const [eventDays, setEventDays] = useState([]);
 
   const [foto, setFoto] = useState([]);
   const [session, setSession] = useState(null);
@@ -178,6 +180,7 @@ export default function Vendi() {
         origin_country: data.origin_country || '', locality: data.locality || '',
         province: data.province || '', region: data.region || '',
         delivery_options: Array.isArray(data.delivery_options) ? data.delivery_options : ['home_delivery','seller_pickup','rs_local'],
+        event_days: normalizeRiverSpendEventDays(data.event_days),
         variants: Array.isArray(data.variants) ? data.variants : [],
         media: (media || []).map((m) => ({ url: m.media_url, type: m.media_type || 'image' })),
         image: data.image || ''
@@ -239,6 +242,7 @@ export default function Vendi() {
         province: String(form.province || '').trim() || null,
         region: String(form.region || '').trim() || null,
         delivery_options: form.delivery_options,
+        event_days: normalizeRiverSpendEventDays(form.event_days),
         variants: Array.isArray(form.variants) ? form.variants : []
       };
       if (newMedia) {
@@ -520,6 +524,7 @@ export default function Vendi() {
           stock: quantitaNumero,
           variants: usaVarianti ? righeVarianti : [],
           delivery_options: deliveryOptions,
+          event_days: normalizeRiverSpendEventDays(eventDays),
           condition: condizione,
           category: categoria,
           description: descrizione.trim(),
@@ -751,6 +756,12 @@ export default function Vendi() {
                  {riverSpendCategories.map((item) => <option key={item}>{item}</option>)}
               </select>
 
+              <fieldset className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                <legend className="px-1 text-sm font-bold text-amber-950">🎉 Event Days · Collega il prodotto alle occasioni</legend>
+                <p className="mb-2 text-xs text-slate-600">Seleziona solo le ricorrenze pertinenti: il prodotto apparirà nel relativo percorso RiverSpendShop.</p>
+                <div className="grid gap-2 sm:grid-cols-2">{RIVERSPEND_EVENT_DAYS.map((event) => <label key={event.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={eventDays.includes(event.id)} onChange={(e) => setEventDays((current) => e.target.checked ? normalizeRiverSpendEventDays([...current, event.id]) : current.filter((id) => id !== event.id))} /><span>{event.label}</span></label>)}</div>
+              </fieldset>
+
               {categoria === '18🔞 Sex Toys' && (
                 <div className="mb-4 rounded-xl border border-red-300 bg-red-50 p-4" role="note">
                   <p className="font-bold text-red-800">🔞 Categoria riservata agli adulti</p>
@@ -945,6 +956,10 @@ export default function Vendi() {
                           <fieldset className="mb-3 rounded-lg border border-teal-200 bg-white p-3">
                             <legend className="px-1 text-sm font-bold">Consegna e ritiro</legend>
                             <div className="grid gap-2 sm:grid-cols-2">{DELIVERY_METHODS.map(([value,label]) => <label key={value} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={modificaAnnuncio.delivery_options.includes(value)} onChange={(e) => setModificaAnnuncio({...modificaAnnuncio, delivery_options:e.target.checked ? [...modificaAnnuncio.delivery_options,value] : modificaAnnuncio.delivery_options.filter((v) => v !== value)})} className="mt-1 accent-teal-600" /><span>{label}</span></label>)}</div>
+                          </fieldset>
+                          <fieldset className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                            <legend className="px-1 text-sm font-bold">🎉 Event Days</legend>
+                            <div className="grid gap-2 sm:grid-cols-2">{RIVERSPEND_EVENT_DAYS.map((event) => <label key={event.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={(modificaAnnuncio.event_days || []).includes(event.id)} onChange={(e) => setModificaAnnuncio({...modificaAnnuncio, event_days:e.target.checked ? normalizeRiverSpendEventDays([...(modificaAnnuncio.event_days || []),event.id]) : (modificaAnnuncio.event_days || []).filter((id) => id !== event.id)})} /><span>{event.label}</span></label>)}</div>
                           </fieldset>
                           <div className="mb-3 rounded-lg border border-slate-200 bg-white p-3">
                             <p className="text-sm font-bold">Foto/video attuali</p>
