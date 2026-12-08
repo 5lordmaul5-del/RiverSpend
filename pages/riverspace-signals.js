@@ -2157,9 +2157,24 @@ export default function SpaceSignals() {
               const id = c.conversation_type === 'group' ? '' : c.participant_one === user.id ? c.participant_two : c.participant_one;
               const person = profiles.find(p => p.id === id);
               const label = c.conversation_type === 'group' ? (c.group_name || 'Gruppo RiverSpace') : (person?.display_name || 'Membro RiverSpend');
+              const lastMessagePreview = c.last_message_deleted_at
+                ? 'Messaggio eliminato'
+                : c.last_message_type === 'image' ? '📷 Foto'
+                : c.last_message_type === 'video' ? '🎥 Video'
+                : c.last_message_type === 'audio' ? '🎙️ Messaggio vocale'
+                : c.last_message_type === 'file' ? ('📎 ' + (c.last_message_attachment_name || 'Documento'))
+                : c.last_message_type === 'sticker' ? '🎨 Sticker'
+                : (c.last_message_body || '').trim();
+              const previewText = lastMessagePreview
+                ? ((c.last_message_sender_id === user.id ? 'Tu: ' : '') + lastMessagePreview)
+                : (c.conversation_type === 'group' ? 'Gruppo RiverSpace' : 'Inizia una conversazione');
+              const lastMessageTime = c.last_message_at
+                ? new Date(c.last_message_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+                : '';
               return <button key={c.id} onClick={() => setActive(c.id)} className={`mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left ${active === c.id ? 'bg-teal-50 ring-1 ring-teal-200' : 'hover:bg-slate-50'}`}>
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? '👥' : '👤'}</span>
-                <span className="min-w-0"><span className="block truncate font-semibold">{label}</span><span className="text-xs text-slate-500">{c.conversation_type === 'group' ? 'Gruppo · apri conversazione' : 'Apri conversazione'}</span></span>{(unreadCounts[c.id] || 0) > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}
+                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{label}</span><span className="block truncate text-xs text-slate-500">{previewText}</span></span>
+                <span className="flex shrink-0 flex-col items-end gap-1">{lastMessageTime && <time className="text-[10px] text-slate-400">{lastMessageTime}</time>}{(unreadCounts[c.id] || 0) > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}</span>
               </button>;
             })}
             <div className="mb-2 mt-5 text-xs font-bold uppercase tracking-wider text-slate-400">Trova persone</div>
