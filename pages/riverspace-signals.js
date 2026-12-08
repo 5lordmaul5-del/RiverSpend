@@ -2433,7 +2433,7 @@ export default function SpaceSignals() {
                   <div className="text-2xl">{event.icon}</div><div className="text-sm font-bold">{event.name}</div><div className="text-[10px] text-amber-100">{event.date}</div><div className="mt-1 text-[10px] text-white/70">{event.theme}</div><div className="mt-2 text-[10px] font-bold text-cyan-200">Apri RiverSpendShop →</div>
                 </Link>)}
               </div>
-              <p className="px-3 pb-3 text-[10px] text-amber-100/60">Collegamento allo Shop tramite identificativo della ricorrenza; le vetrine filtrate per evento richiedono il relativo supporto nel catalogo Shop.</p>
+              <p className="px-3 pb-3 text-[10px] text-amber-100/60">Apri la vetrina della ricorrenza in RiverSpendShop: vedrai i prodotti che i venditori hanno contrassegnato per quell'evento.</p>
             </details>
             <div className="flex items-center justify-between"><h1 className="text-xl font-bold text-[#073b4c]">Messaggi</h1><span className="text-[11px] text-emerald-700">● Sessione salvata</span></div>
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cerca persone…" className="mt-3 w-full rounded-xl bg-slate-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal-500" />
