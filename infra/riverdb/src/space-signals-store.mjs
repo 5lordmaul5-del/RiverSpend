@@ -104,6 +104,11 @@ export function createRiverDbSignalsStore({ pool }) {
         `SELECT c.id, c.conversation_type, c.group_name, c.created_by,
                 c.created_at, c.updated_at, m.member_role,
                 last_message.created_at AS last_message_at,
+                last_message.body AS last_message_body,
+                last_message.message_type AS last_message_type,
+                last_message.attachment_name AS last_message_attachment_name,
+                last_message.deleted_at AS last_message_deleted_at,
+                last_message.sender_external_subject AS last_message_sender_id,
                 low_identity.subject AS participant_one,
                 high_identity.subject AS participant_two,
                 CASE WHEN c.direct_user_low = $1 THEN high_identity.subject
@@ -112,8 +117,16 @@ export function createRiverDbSignalsStore({ pool }) {
            FROM signals.conversations c
            JOIN signals.conversation_members m ON m.conversation_id = c.id
            LEFT JOIN LATERAL (
-             SELECT msg.created_at FROM signals.messages msg
-              WHERE msg.conversation_id = c.id AND msg.deleted_at IS NULL
+             SELECT msg.created_at,
+                    msg.body,
+                    msg.message_type,
+                    msg.attachment_name,
+                    msg.deleted_at,
+                    sender_identity.subject AS sender_external_subject
+               FROM signals.messages msg
+               LEFT JOIN identity.external_identities sender_identity
+                 ON sender_identity.user_id = msg.sender_id AND sender_identity.provider = 'supabase'
+              WHERE msg.conversation_id = c.id
               ORDER BY msg.created_at DESC, msg.id DESC LIMIT 1
            ) last_message ON true
            LEFT JOIN identity.external_identities low_identity
