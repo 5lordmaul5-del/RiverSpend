@@ -9,11 +9,20 @@ const alphabet = [
 const numbers = [['0','⊙'],['1','⟃'],['2','⟄'],['3','⟅'],['4','⟆'],['5','⟇'],['6','⟈'],['7','⟉'],['8','⟌'],['9','⟍']];
 const ligatures = [['CH','⋔⌁'],['GH','⌖⫷'],['SH','⧗⫷'],['TH','⟂⫷'],['PH','⟠⫷'],['QU','⧖⩔']];
 const punctuation = [['.','⦿'],[',','⦾'],['?','⍰'],['!','⍣'],[':','∷'],[';','∴'],['-','⌁̲'],['(','⦅'],[')','⦆'],["'",'ˈ'],['"','ˮ'],['/','⫽']];
+const vocabulary = [
+  ['SPAZIO','⟐◉⟐'],['TERRA','⟊⋔⟊'],['MARTE','⟊⫰⟂'],['LUNA','⌑⩔⫊'],['SOLE','⧗◉⌑'],
+  ['STELLA','⧗⟂⟡⌑'],['GALASSIA','⌖⟊⌑⟊⧗⧗⟟⟊'],['PIANETA','⟠⟟⟊⫯⟡⟂⟊'],
+  ['NAVICELLA','⫯⟊⋎⟟⌁⟡⌑⌑⟊'],['CONTATTO','⌁◉⫯⟂⟊⟂⟂◉'],['MESSAGGIO','⋏⟡⧗⧗⟊⌖⌖⟟◉'],
+  ['SALUTO','⧗⟊⌑⩔⟂◉'],['OSSERVO','◉⧗⧗⟡⫰⋎◉'],['ASCOLTO','⟊⧗⌁◉⌑⟂◉'],
+  ['AMICO','⟊⋏⟟⌁◉'],['VITA','⋎⟟⟂⟊'],['ENERGIA','⟡⫯⟡⫰⌖⟟⟊'],['ACQUA','⟊⌁⧖⩔⟊'],
+  ['ALiENO','⟊⌑⟟⟡⫯◉'],['GALASSIE','⌖⟊⌑⟊⧗⧗⟟⟡'],['PIANETI','⟠⟟⟊⫯⟡⟂⟟']
+].map(([plain,glyph]) => [plain.toUpperCase(),glyph]);
+const vocabularyLongestFirst = [...vocabulary].sort((a,b) => b[0].length-a[0].length);
 const grammarMarks = [['⍰','Domanda'],['⊘','Negazione'],['⟢','Futuro'],['⟣','Passato'],['✧','Enfasi']];
 const grammarDecode = Object.fromEntries(grammarMarks.map(([glyph,label]) => [glyph, '[' + label.toUpperCase() + ']']));
 const wordBreak = '⋮';
 const encodeMap = Object.fromEntries([...alphabet, ...numbers, ...ligatures, ...punctuation]);
-const decodeMap = Object.fromEntries([...alphabet, ...numbers, ...ligatures, ...punctuation].map(([plain,glyph]) => [glyph,plain]));
+const decodeMap = Object.fromEntries([...alphabet, ...numbers, ...ligatures, ...punctuation, ...vocabulary].map(([plain,glyph]) => [glyph,plain]));
 const longestFirst = [...ligatures].sort((a,b) => b[0].length-a[0].length);
 
 function encodeText(input) {
@@ -22,6 +31,9 @@ function encodeText(input) {
   for (let i=0; i<normalized.length;) {
     const ch = normalized[i];
     if (/\s/.test(ch)) { if (tokens.at(-1) !== wordBreak) tokens.push(wordBreak); i++; continue; }
+    const isWordStart = i === 0 || !/[A-Z]/.test(normalized[i-1]);
+    const word = isWordStart && vocabularyLongestFirst.find(([plain]) => normalized.startsWith(plain,i) && (i + plain.length === normalized.length || !/[A-Z]/.test(normalized[i + plain.length])));
+    if (word) { tokens.push(word[1]); i += word[0].length; continue; }
     const pair = longestFirst.find(([plain]) => normalized.startsWith(plain,i));
     if (pair) { tokens.push(pair[1]); i += pair[0].length; continue; }
     tokens.push(encodeMap[ch] || ch);
@@ -98,6 +110,11 @@ export default function RiverAlienCode() {
         <h2 className="mb-2 text-xl font-bold">Grammatica RAC · marcatori di significato</h2>
         <p className="mb-4 text-xs text-cyan-100/60">Aggiungi un segno al messaggio codificato per indicare il tono o il tempo della frase.</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">{grammarMarks.map(([glyph,label]) => <button type="button" key={glyph} aria-pressed={activeMarks.includes(glyph)} onClick={() => toggleMark(glyph)} className={"rounded-xl border p-3 text-center " + (activeMarks.includes(glyph) ? "border-amber-300 bg-amber-300/20" : "border-white/10 bg-[#0b2b3c]")}><span className="block text-2xl text-amber-300">{glyph}</span><span className="text-xs">{label}</span><span className="mt-1 block text-[10px]">{activeMarks.includes(glyph) ? "Aggiunto" : "Aggiungi"}</span></button>)}</div>
+      </section>
+      <section className="mt-6 rounded-2xl border border-amber-300/20 bg-white/5 p-4 md:p-6">
+        <h2 className="mb-2 text-xl font-bold text-amber-300">Vocabolario cosmico RAC</h2>
+        <p className="mb-4 text-xs text-cyan-100/60">Le parole qui sotto hanno un glifo dedicato. Il convertitore le riconosce anche dentro una frase.</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{vocabulary.map(([plain,glyph]) => <div key={plain} className="flex items-center justify-between rounded-xl bg-[#0b2b3c] p-3"><span className="text-xs font-semibold">{plain}</span><span className="text-xl text-amber-300">{glyph}</span></div>)}</div>
       </section>
       <section className="mt-6 rounded-2xl border border-cyan-300/20 bg-white/5 p-4 md:p-6">
         <h2 className="mb-4 text-xl font-bold">Alfabeto RAC · 26 glifi</h2>
