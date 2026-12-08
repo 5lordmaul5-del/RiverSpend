@@ -155,3 +155,16 @@ test('SpaceSignals zodiac calendar and Event Days link to explicit RiverSpendSho
   assert.match(shop, /params\.get\('event_day'\)/, 'Shop reads the selected event');
   assert.match(shop, /p\.event_day, p\.eventDay, p\.event_days, p\.eventDays, p\.campaign, p\.tags/, 'Shop filters only products explicitly tagged for the event');
 });
+
+
+test('RiverDB Signals feature flag is opt-in and never enabled by an unset or false value', () => {
+  const { isRiverDbSignalsEnabled } = require('../lib/riverdb/signals-mode.mjs');
+  assert.equal(isRiverDbSignalsEnabled(undefined), false);
+  assert.equal(isRiverDbSignalsEnabled(''), false);
+  assert.equal(isRiverDbSignalsEnabled('false'), false);
+  assert.equal(isRiverDbSignalsEnabled('TRUE'), false);
+  assert.equal(isRiverDbSignalsEnabled('true'), true);
+  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(ui, /isRiverDbSignalsEnabled\(process\.env\.NEXT_PUBLIC_RIVERDB_SIGNALS_ENABLED\)/);
+  assert.match(ui, /if \(riverDbSignalsEnabled && enigmaActive\)[\s\S]{0,180}ENIGMA resta temporaneamente disattivato/);
+});
