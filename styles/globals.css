@@ -343,3 +343,42 @@ body { background: #f7f3e9; color: #17343a; }
 .signals-app[data-theme="dark"] textarea::placeholder {
   color: #91aab2 !important;
 }
+
+
+/* SpaceSignals personal texture overlays and accent color */
+.signals-app[data-texture="grid"]::before,
+.signals-app[data-texture="dots"]::before,
+.signals-app[data-texture="lines"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: .14;
+}
+.signals-app[data-texture="grid"]::before {
+  background-image: linear-gradient(rgba(255,255,255,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.35) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.signals-app[data-texture="dots"]::before {
+  background-image: radial-gradient(rgba(255,255,255,.55) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.signals-app[data-texture="lines"]::before {
+  background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.22) 0 1px, transparent 1px 9px);
+}
+.signals-app {
+  position: relative;
+  isolation: isolate;
+}
+.signals-app > * {
+  position: relative;
+  z-index: 1;
+}
+.signals-app button:focus-visible,
+.signals-app input:focus-visible,
+.signals-app textarea:focus-visible,
+.signals-app select:focus-visible {
+  outline: 2px solid var(--signals-accent, #20c6d2);
+  outline-offset: 2px;
+}
