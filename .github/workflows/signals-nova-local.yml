@@ -75,6 +75,15 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
+      - name: Verify RiverSpend Event Days migration on isolated PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d signals_test -v ON_ERROR_STOP=1 -c "create table public.products (id bigint primary key)"
+          psql -h localhost -U postgres -d signals_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261208120000_riverspend_event_days_product_metadata.sql
+          psql -h localhost -U postgres -d signals_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261208120000_riverspend_event_days_product_metadata.sql
+          psql -h localhost -U postgres -d signals_test -v ON_ERROR_STOP=1 -c "insert into public.products (id, event_days) values (1, array['halloween']::text[])"
+          psql -h localhost -U postgres -d signals_test -v ON_ERROR_STOP=1 -c "do \\$\\$ begin if not exists (select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='event_days') then raise exception 'event_days column missing'; end if; if not exists (select 1 from pg_indexes where schemaname='public' and indexname='products_event_days_gin_idx') then raise exception 'event_days GIN index missing'; end if; end \\$\\$"
       - name: Execute message lifecycle migration against isolated PostgreSQL
         env:
           PGPASSWORD: postgres
