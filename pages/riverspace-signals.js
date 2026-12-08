@@ -70,6 +70,7 @@ export default function SpaceSignals() {
   const [resolvedTheme, setResolvedTheme] = useState('dark');
   const [customWallpaper, setCustomWallpaper] = useState('');
   const [wallpaperPreset, setWallpaperPreset] = useState('galaxy');
+  const [appIconFinish, setAppIconFinish] = useState('gold');
   const [visualSettings, setVisualSettings] = useState({ accent: '#20c6d2', font: 'system', fontSize: 'normal', texture: 'none', brightness: 78 });
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupNameDraft, setGroupNameDraft] = useState('');
@@ -159,6 +160,8 @@ export default function SpaceSignals() {
       setCustomWallpaper(window.localStorage.getItem('riverspace-signals-wallpaper') || '');
       const savedWallpaperPreset = window.localStorage.getItem('riverspace-signals-wallpaper-preset');
       if (['galaxy','stadium','dojo','ocean','forest','plain'].includes(savedWallpaperPreset)) setWallpaperPreset(savedWallpaperPreset);
+      const savedIconFinish = window.localStorage.getItem('riverspace-signals-app-icon');
+      if (['bronze','silver','gold','rose-gold','platinum','diamond','amethyst','ruby','sapphire','emerald','aqua','rainbow','obsidian'].includes(savedIconFinish)) setAppIconFinish(savedIconFinish);
       const savedVisualSettings = window.localStorage.getItem('riverspace-signals-visual-settings');
       if (savedVisualSettings) { try { setVisualSettings(v => ({ ...v, ...JSON.parse(savedVisualSettings) })); } catch {} }
     } catch {}
@@ -170,6 +173,41 @@ export default function SpaceSignals() {
     media.addEventListener?.('change', onSystemThemeChange);
     return () => media.removeEventListener?.('change', onSystemThemeChange);
   }, []);
+
+  const appIconFinishes = [
+    {id:'bronze',name:'Bronzo',base:'#8c4b24',light:'#f5bd83',dark:'#3b1d12'},
+    {id:'silver',name:'Argento',base:'#aebbc7',light:'#ffffff',dark:'#53616e'},
+    {id:'gold',name:'Oro',base:'#c58b22',light:'#fff0a8',dark:'#67420a'},
+    {id:'rose-gold',name:'Oro rosa',base:'#c77b78',light:'#ffe0d3',dark:'#713b45'},
+    {id:'platinum',name:'Platino',base:'#d8e1e8',light:'#ffffff',dark:'#71808d'},
+    {id:'diamond',name:'Diamante',base:'#8ce8f5',light:'#ffffff',dark:'#286b94'},
+    {id:'amethyst',name:'Ametista',base:'#8748d8',light:'#e6c6ff',dark:'#32105e'},
+    {id:'ruby',name:'Rubino',base:'#d62855',light:'#ffc0d0',dark:'#650d2a'},
+    {id:'sapphire',name:'Zaffiro',base:'#176bd1',light:'#a8dcff',dark:'#08265f'},
+    {id:'emerald',name:'Smeraldo',base:'#159b68',light:'#a8ffd6',dark:'#06452f'},
+    {id:'aqua',name:'Acquamarina',base:'#19b9c5',light:'#c5ffff',dark:'#07546b'},
+    {id:'rainbow',name:'Cristallo arcobaleno',base:'#b17cff',light:'#ffffff',dark:'#235cc4'},
+    {id:'obsidian',name:'Ossidiana',base:'#222832',light:'#cbd5e1',dark:'#05070b'}
+  ];
+  function appIconSvg(finishId) {
+    const f = appIconFinishes.find(item => item.id === finishId) || appIconFinishes[2];
+    const gradient = finishId === 'rainbow' ? '<stop offset="0" stop-color="#ff5c8a"/><stop offset=".33" stop-color="#f8d45c"/><stop offset=".66" stop-color="#55d6c2"/><stop offset="1" stop-color="#8d75ff"/>' : '<stop offset="0" stop-color="' + f.light + '"/><stop offset=".48" stop-color="' + f.base + '"/><stop offset="1" stop-color="' + f.dark + '"/>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' + gradient + '</linearGradient><radialGradient id="shine"><stop stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><filter id="s"><feGaussianBlur stdDeviation="7"/></filter></defs><rect width="512" height="512" rx="112" fill="#07111d"/><rect x="18" y="18" width="476" height="476" rx="100" fill="url(#g)" stroke="#fff" stroke-opacity=".7" stroke-width="8"/><circle cx="180" cy="130" r="180" fill="url(#shine)"/><path d="M105 295 C105 205 171 145 256 145 C341 145 407 205 407 295 C407 375 343 423 256 423 C222 423 192 414 165 396 L105 414 L124 354 C112 336 105 316 105 295Z" fill="#07111d" fill-opacity=".72" stroke="#fff" stroke-width="19" stroke-linejoin="round"/><path d="M169 305 C169 247 206 209 257 209 C307 209 344 247 344 305" fill="none" stroke="url(#g)" stroke-width="26" stroke-linecap="round"/><path d="M198 337 L314 221" stroke="#fff" stroke-width="20" stroke-linecap="round"/><path d="M256 221 L256 337" stroke="#fff" stroke-width="17" stroke-linecap="round" opacity=".92"/><path d="M220 280 L291 280" stroke="#fff" stroke-width="17" stroke-linecap="round" opacity=".92"/><path d="M375 78 L375 137 M346 107 L404 107" stroke="#fff" stroke-width="15" stroke-linecap="round"/><path d="M34 140 Q256 5 478 140" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="9"/></svg>';
+  }
+  function chooseAppIcon(finishId) {
+    setAppIconFinish(finishId);
+    try { window.localStorage.setItem('riverspace-signals-app-icon', finishId); } catch {}
+    setNotice('Finitura icona selezionata. Puoi scaricare l’icona per usarla come collegamento personalizzato.');
+  }
+  function downloadAppIcon() {
+    const svg = appIconSvg(appIconFinish);
+    const blob = new Blob([svg], {type:'image/svg+xml'});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = 'spacesignals-' + appIconFinish + '.svg';
+    document.body.appendChild(link); link.click(); link.remove();
+    URL.revokeObjectURL(url);
+  }
 
   function updateVisualSetting(key, value) {
     setVisualSettings(current => {
@@ -2424,7 +2462,14 @@ export default function SpaceSignals() {
       {avatarDialogOpen && user && <div className="fixed inset-0 z-[140] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-avatar-title">
         <section className="w-full max-w-md overflow-hidden rounded-3xl border border-cyan-300/60 bg-[#071f31] text-white shadow-2xl">
           <header className="flex items-center justify-between border-b border-cyan-200/20 px-5 py-4"><div><h2 id="signals-avatar-title" className="text-lg font-black">Il mio ologramma</h2><p className="text-xs text-cyan-100/70">La tua identità visiva in SpaceSignals</p></div><button type="button" onClick={() => setAvatarDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
-          <div className="space-y-4 p-5"><div className="rounded-2xl border border-cyan-200/30 bg-white/5 p-3">
+          <div className="rounded-2xl border border-amber-200/30 bg-black/20 p-3">
+              <div className="mb-2 text-xs font-bold uppercase tracking-wider text-amber-100">Collezione icone SpaceSignals</div>
+              <div className="mb-3 flex items-center gap-3"><div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl shadow-xl" style={{background:'linear-gradient(145deg,' + (appIconFinishes.find(x=>x.id===appIconFinish)?.light || '#fff') + ',' + (appIconFinishes.find(x=>x.id===appIconFinish)?.base || '#c58b22') + ',' + (appIconFinishes.find(x=>x.id===appIconFinish)?.dark || '#67420a') + ')'}}><span className="text-4xl font-black text-white drop-shadow-lg">SS</span></div><div><div className="font-bold">{appIconFinishes.find(x=>x.id===appIconFinish)?.name || 'Oro'}</div><p className="text-xs text-cyan-100/70">Seleziona una finitura e scarica la tua icona.</p></div></div>
+              <div className="grid grid-cols-3 gap-2">{appIconFinishes.map(item => <button key={item.id} type="button" onClick={() => chooseAppIcon(item.id)} aria-pressed={appIconFinish===item.id} className={'rounded-xl border p-2 text-left '+(appIconFinish===item.id?'border-white ring-2 ring-cyan-300':'border-white/15')}><span className="mx-auto mb-1 grid h-10 w-10 place-items-center rounded-xl text-lg font-black text-white shadow" style={{background:'linear-gradient(145deg,'+item.light+','+item.base+','+item.dark+')'}}>SS</span><span className="block text-[11px]">{item.name}</span></button>)}</div>
+              <button type="button" onClick={downloadAppIcon} className="mt-3 w-full rounded-xl bg-amber-300 px-3 py-2 text-sm font-black text-slate-950">Scarica icona {appIconFinishes.find(x=>x.id===appIconFinish)?.name}</button>
+              <p className="mt-2 text-[10px] leading-relaxed text-cyan-100/60">Nota: il download crea un’icona personalizzata. Android non permette a una normale pagina web di sostituire automaticamente l’icona dell’app già installata; per applicarla al launcher può servire creare un nuovo collegamento o aggiornare/reinstallare l’app.</p>
+            </div>
+            <div className="space-y-4 p-5"><div className="rounded-2xl border border-cyan-200/30 bg-white/5 p-3">
               <div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Scegli uno stile di sfondo</div>
               <div className="grid grid-cols-3 gap-2">
                 {[{id:'galaxy',name:'Galassia',style:{backgroundImage:'radial-gradient(circle at 70% 20%,#8b5cf6,#10101f 65%)'}},{id:'stadium',name:'Stadio',style:{backgroundImage:'linear-gradient(160deg,#102d28,#07131a 70%)'}},{id:'dojo',name:'Dojo',style:{backgroundImage:'repeating-linear-gradient(135deg,#59331d 0 3px,#17100c 3px 12px)'}},{id:'ocean',name:'Oceano',style:{backgroundImage:'linear-gradient(145deg,#087e8b,#041a2b)'}},{id:'forest',name:'Foresta',style:{backgroundImage:'linear-gradient(145deg,#285c3c,#06140d)'}},{id:'plain',name:'Nero',style:{backgroundImage:'linear-gradient(145deg,#05090d,#101820)'}}].map(item => <button key={item.id} type="button" onClick={() => chooseWallpaperPreset(item.id)} aria-pressed={wallpaperPreset === item.id && !customWallpaper} className={'h-16 rounded-xl border p-2 text-left text-xs font-bold text-white shadow ' + (wallpaperPreset === item.id && !customWallpaper ? 'border-white ring-2 ring-cyan-300' : 'border-white/20')} style={item.style}>{item.name}</button>)}
