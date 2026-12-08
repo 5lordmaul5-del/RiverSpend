@@ -94,6 +94,27 @@ export default function RiverAlienCode() {
       else setArchiveNotice('Condivisione non disponibile. Riprova con Copia o con un browser compatibile.');
     }
   }
+  function sendToSpaceSignals(items) {
+    const validItems = items.filter(item => item && item.text && item.text.trim()).slice(0, 20);
+    if (!validItems.length) { setArchiveNotice('Seleziona almeno un messaggio.'); return; }
+    const payload = {
+      version: 1,
+      createdAt: new Date().toISOString(),
+      messages: validItems.map(item => ({
+        title: item.title || 'Messaggio RAC',
+        original: item.text,
+        mode: item.mode || 'encode',
+        marks: item.marks || [],
+        rac: item.mode === 'decode' ? decodeText(item.text) : encodeText(item.text) + ((item.marks || []).length ? ' ' + item.marks.join(' ') : '')
+      }))
+    };
+    try {
+      window.localStorage.setItem('riverspace-rac-pending-share', JSON.stringify(payload));
+      window.location.assign('/riverspace-signals?racShare=1');
+    } catch {
+      setArchiveNotice('Impossibile preparare la condivisione su questo dispositivo.');
+    }
+  }
   function toggleArchiveSelection(id) {
     setSelectedArchiveIds(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
   }
@@ -170,7 +191,7 @@ export default function RiverAlienCode() {
         {archiveNotice && <p role="status" className="mt-2 text-xs text-cyan-200">{archiveNotice}</p>}
         <div className="mt-4 rounded-xl border border-cyan-200/20 bg-[#071d2c] p-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold">Seleziona più messaggi</span><button type="button" onClick={() => setSelectedArchiveIds(selectedArchiveIds.length === archiveItems.length ? [] : archiveItems.map(item => item.id))} className="text-xs text-cyan-200 underline">{selectedArchiveIds.length === archiveItems.length ? 'Deseleziona tutti' : 'Seleziona tutti'}</button></div>
-          <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs text-cyan-100/60">{selectedArchiveIds.length} selezionati · massimo 20 per invio</span><button type="button" disabled={!selectedArchiveIds.length} onClick={() => shareMessages(archiveItems.filter(item => selectedArchiveIds.includes(item.id)).slice(0,20))} className="rounded-lg bg-amber-300 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-40">Condividi selezionati</button></div>
+          <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs text-cyan-100/60">{selectedArchiveIds.length} selezionati · massimo 20 per invio</span><button type="button" disabled={!selectedArchiveIds.length} onClick={() => shareMessages(archiveItems.filter(item => selectedArchiveIds.includes(item.id)).slice(0,20))} className="rounded-lg bg-amber-300 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-40">Condividi selezionati</button><button type="button" disabled={!selectedArchiveIds.length} onClick={() => sendToSpaceSignals(archiveItems.filter(item => selectedArchiveIds.includes(item.id)))} className="rounded-lg border border-cyan-200/30 px-3 py-2 text-xs font-bold text-cyan-100 disabled:opacity-40">Invia a più utenti in SpaceSignals</button></div>
           <p className="mt-2 text-[11px] text-cyan-100/50">Nel menu Android scegli l’app e, se supportato, più destinatari o un gruppo. L’invio multiplo diretto dentro SpaceSignals sarà il passaggio successivo.</p>
         </div>
         <div className="mt-4 space-y-2">
