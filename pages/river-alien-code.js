@@ -17,7 +17,7 @@ const vocabulary = [
   ['AMICO','⟊⋏⟟⌁◉'],['VITA','⋎⟟⟂⟊'],['ENERGIA','⟡⫯⟡⫰⌖⟟⟊'],['ACQUA','⟊⌁⧖⩔⟊'],
   ['ALIENO','⟊⌑⟟⟡⫯◉'],['GALASSIE','⌖⟊⌑⟊⧗⧗⟟⟡'],['PIANETI','⟠⟟⟊⫯⟡⟂⟟'],
   ['CIVILTA','⌁⟟⋎⟟⌑⟂⟊'],['AVVISTAMENTO','⟊⋎⋎⟟⧗⟂⟊⋏⟡⫯⟂◉'],['UFO','⩔⫶◉'],['OVNI','◉⋎⫯⟟'],
-  ['ALieno GRIGIO','⟊⌑⟟⟡⫯◉ ⋖'],['EXTRATERRESTRE','⟡⨳⟂⫰⟊⟂⟡⫰⫰⟡'],['COSMO','⌁◉⧗⋏◉'],
+  ['GRIGIO','⋖⫰⟟⌖⟟◉'],['EXTRATERRESTRE','⟡⨳⟂⫰⟊⟂⟡⫰⫰⟡'],['COSMO','⌁◉⧗⋏◉'],
   ['ORBITA','◉⫰⋔⟟⟂⟊'],['SATELLITE','⧗⟊⟂⟡⌑⌑⟟⟂⟡'],['STAZIONE','⧗⟂⟊⧗⟟◉⫯⟡'],
   ['FREQUENZA','⫶⫰⟡⧖⩔⟡⫯⧗⟊'],['SEGNALE','⧗⟡⌖⫯⟊⌑⟡'],['RISPOSTA','⫰⟟⧗⟠◉⧗⟂⟊'],
   ['PACE','⟠⟊⌁⟡'],['PERICOLO','⟠⟡⫰⟟⌁◉⌑◉'],['AIUTO','⟊⟟⩔⟂◉'],['ARRIVEDERCI','⟊⫰⫰⟟⋎⟡⟐⟡⫰⌁⟟'],
