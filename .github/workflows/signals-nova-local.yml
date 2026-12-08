@@ -11,6 +11,11 @@ on:
       - "server/river-ssai-signals.mjs"
       - "pages/api/river-ai/signals-base.js"
       - "pages/riverspace-signals.js"
+      - "pages/index.js"
+      - "pages/vendi/**"
+      - "pages/api/products.js"
+      - "lib/marketplace/event-days.mjs"
+      - "tests/river-spend-event-days.test.mjs"
       - "tests/riverSSAI/signalsGateway.test.mjs"
       - "tests/signals-direct-provisioning.test.js"
       - "tests/signals-entitlements.test.js"
@@ -78,7 +83,7 @@ jobs:
           psql -h localhost -U postgres -d signals_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261207120000_signals_message_edit_delete_lifecycle.sql
           psql -h localhost -U postgres -d signals_test -v ON_ERROR_STOP=1 -f tests/fixtures/signals-message-lifecycle-integration.sql
       - name: Test Signals release contracts and migrations
-        run: node --test tests/signals-direct-provisioning.test.js tests/signals-entitlements.test.js tests/signals-freemium-migration.test.js tests/signals-pwa-update.test.js tests/signals-webrtc-contract.test.js tests/signals-web-push.test.js tests/signals-message-lifecycle-migration.test.js
+        run: node --test tests/signals-direct-provisioning.test.js tests/signals-entitlements.test.js tests/signals-freemium-migration.test.js tests/signals-pwa-update.test.js tests/signals-webrtc-contract.test.js tests/signals-web-push.test.js tests/signals-message-lifecycle-migration.test.js tests/river-spend-event-days.test.mjs
       - name: Install application dependencies
         run: npm install --no-audit --no-fund
       - name: Build RiverSignals with placeholder-only configuration
