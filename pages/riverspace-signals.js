@@ -66,6 +66,8 @@ export default function SpaceSignals() {
   const [moneyReason, setMoneyReason] = useState('');
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [signalsMenuOpen, setSignalsMenuOpen] = useState(false);
+  const [themeMode, setThemeMode] = useState('system');
+  const [resolvedTheme, setResolvedTheme] = useState('light');
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupNameDraft, setGroupNameDraft] = useState('');
   const [groupMemberSearch, setGroupMemberSearch] = useState('');
@@ -120,6 +122,29 @@ export default function SpaceSignals() {
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const remoteAudioRef = useRef(null);
+
+  useEffect(() => {
+    let savedMode = 'system';
+    try {
+      const stored = window.localStorage.getItem('riverspace-signals-theme');
+      if (['light', 'dark', 'system'].includes(stored)) savedMode = stored;
+    } catch {}
+    setThemeMode(savedMode);
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const applyTheme = () => setResolvedTheme(savedMode === 'system' ? (media.matches ? 'dark' : 'light') : savedMode);
+    applyTheme();
+    const onSystemThemeChange = () => { if (savedMode === 'system') applyTheme(); };
+    media.addEventListener?.('change', onSystemThemeChange);
+    return () => media.removeEventListener?.('change', onSystemThemeChange);
+  }, []);
+
+  const chooseTheme = (mode) => {
+    if (!['light', 'dark', 'system'].includes(mode)) return;
+    setThemeMode(mode);
+    try { window.localStorage.setItem('riverspace-signals-theme', mode); } catch {}
+    if (mode === 'system') setResolvedTheme(window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    else setResolvedTheme(mode);
+  };
 
   const activeConversation = conversations.find(c => c.id === active);
   const otherId = activeConversation && activeConversation.conversation_type !== 'group'
@@ -2056,7 +2081,7 @@ export default function SpaceSignals() {
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
-    <main translate="no" className="signals-app flex h-[100dvh] flex-col overflow-hidden bg-[#eaf7f7] text-slate-800">
+    <main translate="no" data-theme={resolvedTheme} className="signals-app flex h-[100dvh] flex-col overflow-hidden bg-[#eaf7f7] text-slate-800">
       <header className="shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -2065,6 +2090,14 @@ export default function SpaceSignals() {
           </div>
           <button type="button" onClick={() => setSignalsMenuOpen(v => !v)} aria-label="Apri il menu SpaceSignals" aria-expanded={signalsMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">☰</button>
           {signalsMenuOpen && <nav aria-label="Menu SpaceSignals" className="absolute right-0 top-12 z-50 grid w-[min(88vw,340px)] grid-cols-2 gap-2 rounded-2xl border border-cyan-200/30 bg-[#06283b] p-3 text-sm text-white shadow-2xl">
+            <div className="col-span-2 rounded-xl border border-white/15 bg-white/5 p-2">
+              <div className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-cyan-100">Aspetto SpaceSignals</div>
+              <div className="grid grid-cols-3 gap-1">
+                <button type="button" aria-pressed={themeMode === 'light'} onClick={() => chooseTheme('light')} className={`rounded-lg px-2 py-2 text-xs font-semibold ${themeMode === 'light' ? 'bg-amber-300 text-slate-900' : 'bg-white/10 text-white'}`}>☀️ Giorno</button>
+                <button type="button" aria-pressed={themeMode === 'dark'} onClick={() => chooseTheme('dark')} className={`rounded-lg px-2 py-2 text-xs font-semibold ${themeMode === 'dark' ? 'bg-cyan-300 text-slate-900' : 'bg-white/10 text-white'}`}>🌙 Notte</button>
+                <button type="button" aria-pressed={themeMode === 'system'} onClick={() => chooseTheme('system')} className={`rounded-lg px-2 py-2 text-xs font-semibold ${themeMode === 'system' ? 'bg-cyan-300 text-slate-900' : 'bg-white/10 text-white'}`}>🔄 Auto</button>
+              </div>
+            </div>
             {user && !pushSubscriptionReady && <button type="button" onClick={() => { enableSignalsNotifications(); setSignalsMenuOpen(false); }} className="col-span-2 rounded-xl border border-red-200/40 bg-red-950/40 px-3 py-3 text-left font-semibold">🔔 {notificationPermission === 'granted' ? 'Completa gli avvisi' : 'Attiva avvisi'}</button>}
             <button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-[#263b2a] px-3 py-3 text-left font-bold text-amber-100">🚨 AREA51 · TOP SECRET {lifetimeUnlocked ? '' : '🔒'}</button>
             <button type="button" onClick={() => { if (lifetimeUnlocked) setNotice('Signals Premium è già attivo su questo account.'); else openLifetimeUpgrade(); setSignalsMenuOpen(false); }} className="rounded-xl bg-amber-300 px-3 py-3 text-left font-bold text-slate-900">{lifetimeUnlocked ? '✓ Premium attivo' : '⭐ Signals Premium · 2 €'}</button>
