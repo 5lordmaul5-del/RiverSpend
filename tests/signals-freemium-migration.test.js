@@ -83,3 +83,55 @@ test('direct chat creation guards duplicate taps and opens server-confirmed chat
   assert.ok(fn.indexOf('setActive(conversationId)') < fn.indexOf('await loadConversations(user.id)'));
   assert.match(fn, /Chat creata e aperta; elenco chat da aggiornare/);
 });
+
+
+test('message history loads the newest window in chronological order and ignores stale refreshes', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const start = ui.indexOf('const loadMessages = useCallback');
+  const end = ui.indexOf('\n  useEffect(() => {\n    function beforeInstall', start);
+  const loader = ui.slice(start, end);
+  assert.match(loader, /order\('created_at', \{ ascending: false \}\)/);
+  assert.match(loader, /order\('id', \{ ascending: false \}\)/);
+  assert.match(loader, /\.limit\(300\)/);
+  assert.match(loader, /\[\.\.\.\(data \|\| \[\]\)\]\.reverse\(\)/);
+  assert.match(loader, /messageLoadSequenceRef/);
+  assert.match(loader, /requestId !== messageLoadSequenceRef\.current/);
+});
+
+test('active conversation is rehydrated after realtime subscription reconnects', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const start = ui.indexOf("const channel = supabase.channel('signals-messages-' + active)");
+  const end = ui.indexOf("supabase.removeChannel(consentChannel)", start);
+  const realtime = ui.slice(start, end);
+  assert.match(realtime, /status === 'SUBSCRIBED'/);
+  assert.match(realtime, /loadMessages\(active\)/);
+  assert.match(realtime, /status === 'CHANNEL_ERROR' \|\| status === 'TIMED_OUT'/);
+});
+
+
+test('message retry reuses a stable ID only for the same composer payload', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const start = ui.indexOf('async function sendMessage(e)');
+  const end = ui.indexOf('async function removeFailedAttachmentMessage(message)', start);
+  const send = ui.slice(start, end);
+  assert.match(ui, /pendingMessageIdRef = useRef\(null\)/);
+  assert.match(ui, /pendingMessageFingerprintRef = useRef\(null\)/);
+  assert.match(send, /JSON\.stringify\(\[body, file\?\.name \|\| null, file\?\.size \|\| null, file\?\.lastModified \|\| null, file\?\.type \|\| null\]\)/);
+  assert.match(send, /pendingMessageIdRef\.current = createCallId\(\)/);
+  assert.match(send, /pendingMessageIdRef\.current = null/);
+  assert.match(send, /maybeSingle\(\)/);
+  assert.match(send, /Esito del salvataggio non verificabile/);
+  assert.match(send, /existingMessage\.attachment_path !== uploadedPath/);
+});
+
+test('a confirmed message is never orphaned by a later chat refresh failure', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const start = ui.indexOf('async function sendMessage(e)');
+  const end = ui.indexOf('async function removeFailedAttachmentMessage(message)', start);
+  const send = ui.slice(start, end);
+  assert.match(send, /let messagePersisted = false/);
+  assert.match(send, /messagePersisted = true/);
+  assert.match(send, /if \(!messagePersisted && uploadedPath/);
+  assert.match(send, /Messaggio inviato e salvato\. Aggiornamento della chat in corso/);
+  assert.match(send, /if \(messagePersisted\) \{[\s\S]*Messaggio inviato e salvato/);
+});

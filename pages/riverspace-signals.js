@@ -90,6 +90,9 @@ export default function SpaceSignals() {
   const recorderRef = useRef(null);
   const messagesEndRef = useRef(null);
   const mediaUrlsRef = useRef({});
+  const messageLoadSequenceRef = useRef(0);
+  const pendingMessageIdRef = useRef(null);
+  const pendingMessageFingerprintRef = useRef(null);
   const [incomingCall, setIncomingCall] = useState(null);
   const [callInfo, setCallInfo] = useState(null);
   const [callStatus, setCallStatus] = useState('');
@@ -844,11 +847,13 @@ export default function SpaceSignals() {
   }, [conversations]);
 
   const loadMessages = useCallback(async (conversationId) => {
-    if (!conversationId) return setMessages([]);
+    const requestId = ++messageLoadSequenceRef.current;
+    if (!conversationId) { setMessages([]); setMediaUrls({}); return; }
     const { data, error: e } = await supabase.from('rs_chat_messages')
       .select('id,conversation_id,sender_id,body,created_at,read_at,message_type,attachment_path,attachment_name,attachment_mime,attachment_size,metadata')
       .eq('conversation_id', conversationId)
-      .order('created_at', { ascending: true })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .limit(300);
     if (e) throw e;
     // Mark incoming messages as read as soon as the active conversation is loaded.
@@ -862,7 +867,7 @@ export default function SpaceSignals() {
       }
     }
     const media = {};
-    const decoded = await Promise.all((data || []).map(async message => {
+    const decoded = await Promise.all([...(data || [])].reverse().map(async message => {
       const row = { ...message, displayBody: message.body };
       if (isEnigmaCiphertext(message.body)) {
         if (conversations.find(c => c.id === conversationId)?.conversation_type === 'group') {
@@ -894,13 +899,17 @@ export default function SpaceSignals() {
       }
       return row;
     }));
+    if (requestId !== messageLoadSequenceRef.current) {
+      Object.values(media).forEach(url => { if (typeof url === 'string' && url.startsWith('blob:')) URL.revokeObjectURL(url); });
+      return;
+    }
     const nextMediaValues = Object.values(media);
     Object.values(mediaUrlsRef.current).forEach(url => {
       if (typeof url === 'string' && url.startsWith('blob:') && !nextMediaValues.includes(url)) URL.revokeObjectURL(url);
     });
     mediaUrlsRef.current = media;
     setMessages(decoded); setMediaUrls(media);
-  }, [user, otherId, refreshUnreadCounts]);
+  }, [user, otherId, conversations, refreshUnreadCounts]);
 
   useEffect(() => {
     function beforeInstall(event) {
@@ -1124,7 +1133,13 @@ export default function SpaceSignals() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_chat_messages', filter: 'conversation_id=eq.' + active }, payload => {
         if (payload.eventType === 'INSERT' && payload.new?.id) setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
         loadMessages(active).catch(e => setError(e.message));
-      }).subscribe();
+      }).subscribe(status => {
+        if (status === 'SUBSCRIBED') {
+          loadMessages(active).catch(e => setError(e.message || 'Ripristino messaggi non riuscito.'));
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setError('Connessione in tempo reale interrotta. Signals riproverà e riallineerà i messaggi.');
+        }
+      });
     return () => { supabase.removeChannel(channel); supabase.removeChannel(consentChannel); };
   }, [active, loadMessages]);
 
@@ -1207,7 +1222,7 @@ export default function SpaceSignals() {
         setNotice('Codice di attivazione inviato via email. Inseriscilo qui sotto per entrare in Signals.');
       } else {
         const token = emailOtp.replace(/\s/g, '');
-        if (!/^\d{8}$/.test(token)) throw new Error('Inserisci il codice numerico di 8 cifre ricevuto via email.');
+        if (!/^(?:\d{6}|\d{8})$/.test(token)) throw new Error('Inserisci il codice numerico di 6 oppure 8 cifre ricevuto via email.');
         const { data, error: verifyError } = await supabase.auth.verifyOtp({
           email: cleanEmail,
           token,
@@ -1408,6 +1423,7 @@ export default function SpaceSignals() {
     let messageMetadata = file ? { upload_status: 'uploading' } : {};
     let storedName = file?.name || null, storedMime = file?.type || null, storedSize = file?.size || null;
     let uploadedPath = null;
+    let messagePersisted = false;
     const safeName = file ? file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) : null;
     const attachmentPath = file ? conversationId + '/' + user.id + '/' + crypto.randomUUID() + '-' + safeName : null;
     try {
@@ -1430,25 +1446,57 @@ export default function SpaceSignals() {
         if (uploadError) throw uploadError;
         uploadedPath = attachmentPath;
       }
-      const messageId = createCallId();
-      const { error: insertError } = await supabase.from('rs_chat_messages').insert({
+      const sendFingerprint = JSON.stringify([body, file?.name || null, file?.size || null, file?.lastModified || null, file?.type || null]);
+      if (pendingMessageFingerprintRef.current !== sendFingerprint) {
+        pendingMessageIdRef.current = createCallId();
+        pendingMessageFingerprintRef.current = sendFingerprint;
+      }
+      const messageId = pendingMessageIdRef.current;
+      const messagePayload = {
         id: messageId,
         conversation_id: conversationId, sender_id: user.id, body: storedBody,
         message_type: messageType, attachment_path: uploadedPath,
         attachment_name: storedName, attachment_mime: storedMime,
         attachment_size: storedSize, metadata: file ? { ...messageMetadata, upload_status: 'sent' } : messageMetadata
-      });
-      if (insertError) throw insertError;
+      };
+      const { error: insertError } = await supabase.from('rs_chat_messages').insert(messagePayload);
+      if (insertError) {
+        // A timeout can hide a successful database commit. Confirm by the stable
+        // client message ID before retrying or deleting the uploaded object.
+        const { data: existingMessage, error: confirmError } = await supabase.from('rs_chat_messages')
+          .select('id,conversation_id,sender_id,attachment_path').eq('id', messageId).maybeSingle();
+        if (confirmError) throw new Error('Esito del salvataggio non verificabile: ' + confirmError.message);
+        if (!existingMessage || existingMessage.sender_id !== user.id || existingMessage.conversation_id !== conversationId) throw insertError;
+        messagePersisted = true;
+        if (uploadedPath && existingMessage.attachment_path !== uploadedPath) {
+          const { error: duplicateUploadCleanupError } = await supabase.storage.from('signals-private-media').remove([uploadedPath]);
+          if (duplicateUploadCleanupError) console.warn('Signals duplicate retry upload cleanup:', duplicateUploadCleanupError.message);
+          uploadedPath = null;
+        }
+      }
+      messagePersisted = true;
+      pendingMessageIdRef.current = null;
+      pendingMessageFingerprintRef.current = null;
       void dispatchSignalsPush('message', messageId);
       setBeamSignal({ id: messageId, senderId: user.id });
       setDraft(''); setAttachment(null);
-      await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
+      try {
+        await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
+      } catch (refreshError) {
+        setNotice('Messaggio inviato e salvato. Aggiornamento della chat in corso: ' + (refreshError?.message || 'connessione temporaneamente non disponibile.'));
+      }
     } catch (sendError) {
-      if (uploadedPath) {
+      // Never delete an attachment after the message row has been persisted.
+      // An ambiguous database outcome also keeps the object for safe recovery.
+      if (!messagePersisted && uploadedPath && !String(sendError?.message || '').startsWith('Esito del salvataggio non verificabile:')) {
         const { error: cleanupError } = await supabase.storage.from('signals-private-media').remove([uploadedPath]);
         if (cleanupError) console.warn('Signals orphan media cleanup:', cleanupError.message);
       }
-      setError('Invio non riuscito. Testo e allegato restano nel composer: ' + (sendError?.message || 'errore'));
+      if (messagePersisted) {
+        setNotice('Messaggio inviato e salvato. La chat verrà riallineata appena la connessione sarà disponibile.');
+      } else {
+        setError('Invio non riuscito. Testo e allegato restano nel composer: ' + (sendError?.message || 'errore'));
+      }
     } finally { setBusy(false); setUploading(false); }
   }
 
@@ -1631,7 +1679,7 @@ export default function SpaceSignals() {
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
-    <main translate="no" className="flex h-[100dvh] flex-col overflow-hidden bg-[#eaf7f7] text-slate-800">
+    <main translate="no" className="signals-app flex h-[100dvh] flex-col overflow-hidden bg-[#eaf7f7] text-slate-800">
       <header className="shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -1685,7 +1733,7 @@ export default function SpaceSignals() {
         <form onSubmit={sendLogin} className="mt-6 space-y-3">
           <label className="block text-sm font-semibold">La tua email</label>
           <input type="email" required value={email} onChange={e => setEmail(e.target.value)} disabled={otpSent} placeholder="nome@email.com" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600 disabled:bg-slate-50" />
-          {otpSent && <><label className="block text-sm font-semibold">Codice di attivazione</label><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\D/g,'').slice(0,8))} placeholder="12345678" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-center text-2xl tracking-[0.4em] outline-none focus:border-teal-600" /></>}
+          {otpSent && <><label className="block text-sm font-semibold">Codice di attivazione</label><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}|[0-9]{8}" maxLength={8} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\D/g,'').slice(0,8))} placeholder="12345678" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-center text-2xl tracking-[0.4em] outline-none focus:border-teal-600" /></>}
           <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Attendi…' : otpSent ? 'Attiva e accedi' : 'Invia codice di attivazione'}</button>
           {otpSent && <button type="button" disabled={busy} onClick={() => { setOtpSent(false); setEmailOtp(''); setNotice('Puoi correggere l’indirizzo email e richiedere un nuovo codice.'); }} className="w-full py-2 text-sm text-teal-800 underline">Cambia email</button>}
         </form>
