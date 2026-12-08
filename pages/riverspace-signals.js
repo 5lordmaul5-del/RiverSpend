@@ -7,6 +7,7 @@ import SignalsArea51 from '../components/SignalsArea51';
 import SignalsGroupMeeting from '../components/SignalsGroupMeeting';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
+import { SIGNALS_LANGUAGES, getSignalsLocale, normalizeSignalsLanguage } from '../lib/signals-i18n';
 import { createRiverDbSignalsClient } from '../lib/riverdb/signals-client.mjs';
 import { mapRiverDbConversation, mapRiverDbMessage, mapRiverDbMember, mapRiverDbUnreadCounts } from '../lib/riverdb/signals-view-model.mjs';
 
@@ -26,6 +27,10 @@ function getSignalsWallpaperBackground(customWallpaper, wallpaperPreset, brightn
 }
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
+  const [language, setLanguage] = useState('en');
+  const locale = getSignalsLocale(language);
+  const t = locale.messages;
+  const changeLanguage = (nextLanguage) => setLanguage(normalizeSignalsLanguage(nextLanguage));
   const riverDbSignalsEnabled = process.env.NEXT_PUBLIC_RIVERDB_SIGNALS_ENABLED === 'true';
   const riverDbSignals = useMemo(() => createRiverDbSignalsClient({ getAccessToken: async () => {
     const { data, error: sessionError } = await supabase.auth.getSession();
@@ -167,6 +172,26 @@ export default function SpaceSignals() {
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const remoteAudioRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      const savedLanguage = window.localStorage.getItem('riverspace-signals-language');
+      const deviceLanguage = window.navigator.languages?.[0] || window.navigator.language || 'en';
+      const selectedLanguage = savedLanguage ? normalizeSignalsLanguage(savedLanguage) : normalizeSignalsLanguage(deviceLanguage);
+      setLanguage(selectedLanguage);
+      window.localStorage.setItem('riverspace-signals-language', selectedLanguage);
+      document.documentElement.lang = selectedLanguage;
+      document.documentElement.dir = getSignalsLocale(selectedLanguage).dir;
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('riverspace-signals-language', language);
+      document.documentElement.lang = language;
+      document.documentElement.dir = locale.dir;
+    } catch {}
+  }, [language, locale.dir]);
 
   useEffect(() => {
     try {
@@ -1590,7 +1615,7 @@ export default function SpaceSignals() {
     e.preventDefault();
     if (busy) return;
     const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail) { setError('Inserisci la tua email.'); return; }
+    if (!cleanEmail) { setError(t.emailRequired); return; }
     setBusy(true); setError(''); setNotice('');
     try {
       if (!otpSent) {
@@ -1600,18 +1625,18 @@ export default function SpaceSignals() {
         });
         if (authError) throw authError;
         setOtpSent(true);
-        setNotice('Codice di attivazione inviato via email. Inseriscilo qui sotto per entrare in Signals.');
+        setNotice(t.codeSent);
       } else {
         const token = emailOtp.replace(/\s/g, '');
-        if (!/^(?:\d{6}|\d{8})$/.test(token)) throw new Error('Inserisci il codice numerico di 6 oppure 8 cifre ricevuto via email.');
+        if (!/^(?:\d{6}|\d{8})$/.test(token)) throw new Error(t.codeInvalid);
         const { data, error: verifyError } = await supabase.auth.verifyOtp({
           email: cleanEmail,
           token,
           type: 'email'
         });
         if (verifyError) throw verifyError;
-        if (!data?.session || !data?.user) throw new Error('Il codice non ha attivato una sessione valida. Richiedi un nuovo codice.');
-        setNotice('Account attivato. Benvenuto in SpaceSignals.');
+        if (!data?.session || !data?.user) throw new Error(t.sessionInvalid);
+        setNotice(t.accountReady);
       }
     } catch (authError) {
       setError(String(authError?.message || 'Attivazione non riuscita.'));
@@ -2242,12 +2267,13 @@ export default function SpaceSignals() {
     {installPanelOpen && !isInstalled && <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-install-title">
       <section className="w-full max-w-sm rounded-3xl border border-amber-300/70 bg-white p-6 text-center shadow-2xl">
         <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-teal-50"><img src="/icons/space-signals-app.svg" alt="SpaceSignals" className="h-full w-full object-contain" /></div>
-        <h2 id="signals-install-title" className="text-2xl font-black text-[#073b4c]">Installa SpaceSignals</h2>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600">Aggiungi Signals al telefono e aprilo dalla sua icona, come una normale app.</p>
-        <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-extrabold text-white shadow-lg">{installPrompt ? 'INSTALLA SPACESIGNALS' : 'VERIFICA INSTALLAZIONE'}</button>
+        <div className="mb-4 text-left"><label htmlFor="signals-language-install" className="mb-1 block text-xs font-bold text-slate-600">{t.chooseLanguage}</label><select id="signals-language-install" value={language} onChange={e => changeLanguage(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm text-slate-800">{SIGNALS_LANGUAGES.map(item => <option key={item.code} value={item.code}>{item.native} · {item.label}</option>)}</select></div>
+         <h2 id="signals-install-title" className="text-2xl font-black text-[#073b4c]">{t.installTitle}</h2>
+        <p className="mt-2 text-sm leading-relaxed text-slate-600">{t.installIntro}</p>
+        <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-extrabold text-white shadow-lg">{installPrompt ? t.installButton : t.checkInstall}</button>
         {installMessage && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{installMessage}</p>}
-        {!installPrompt && <p className="mt-3 text-xs text-slate-500">Se il dispositivo non offre l’installazione automatica, potrai continuare a usare Signals dal sito. La disponibilità dipende dal browser e dal sistema operativo.</p>}
-        <button type="button" onClick={() => setInstallPanelOpen(false)} className="mt-4 text-sm font-semibold text-slate-500 underline">Continua sul sito</button>
+        {!installPrompt && <p className="mt-3 text-xs text-slate-500">{t.installFallback}</p>}
+        <button type="button" onClick={() => setInstallPanelOpen(false)} className="mt-4 text-sm font-semibold text-slate-500 underline">{t.continueWeb}</button>
       </section>
     </div>}
     <SignalsArea51 open={area51Open && lifetimeUnlocked} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA con il consenso di entrambi.'); }} />
@@ -2312,18 +2338,19 @@ export default function SpaceSignals() {
       {error && <div role="alert" className="mx-auto mt-3 max-w-6xl rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
       {notice && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
 
-      {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Ripristino della sessione…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 shadow-lg">
+      {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">{t.restore}</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 shadow-lg">
         <div className="mb-5 text-center text-5xl">💬</div>
-        <h1 className="text-center text-2xl font-bold text-[#073b4c]">Entra in Signals</h1>
-        <p className="mt-2 text-center text-sm text-slate-600">Accedi con la tua email per inviare e ricevere messaggi privati.</p>
-        <form onSubmit={sendLogin} className="mt-6 space-y-3">
-          <label className="block text-sm font-semibold">La tua email</label>
+        <h1 className="text-center text-2xl font-bold text-[#073b4c]">{t.authTitle}</h1>
+        <p className="mt-2 text-center text-sm text-slate-600">{t.authIntro}</p>
+        <div className="mt-5 text-left"><label htmlFor="signals-language-auth" className="mb-1 block text-xs font-bold text-slate-600">{t.chooseLanguage}</label><select id="signals-language-auth" value={language} onChange={e => changeLanguage(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm text-slate-800">{SIGNALS_LANGUAGES.map(item => <option key={item.code} value={item.code}>{item.native} · {item.label}</option>)}</select></div>
+         <form onSubmit={sendLogin} className="mt-4 space-y-3">
+          <label className="block text-sm font-semibold">{t.email}</label>
           <input type="email" required value={email} onChange={e => setEmail(e.target.value)} disabled={otpSent} placeholder="nome@email.com" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600 disabled:bg-slate-50" />
-          {otpSent && <><label className="block text-sm font-semibold">Codice di attivazione</label><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}|[0-9]{8}" maxLength={8} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\D/g,'').slice(0,8))} placeholder="12345678" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-center text-2xl tracking-[0.4em] outline-none focus:border-teal-600" /></>}
-          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Attendi…' : otpSent ? 'Attiva e accedi' : 'Invia codice di attivazione'}</button>
-          {otpSent && <button type="button" disabled={busy} onClick={() => { setOtpSent(false); setEmailOtp(''); setNotice('Puoi correggere l’indirizzo email e richiedere un nuovo codice.'); }} className="w-full py-2 text-sm text-teal-800 underline">Cambia email</button>}
+          {otpSent && <><label className="block text-sm font-semibold">{t.otp}</label><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}|[0-9]{8}" maxLength={8} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\D/g,'').slice(0,8))} placeholder="12345678" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-center text-2xl tracking-[0.4em] outline-none focus:border-teal-600" /></>}
+          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? t.wait : otpSent ? t.verify : t.sendCode}</button>
+          {otpSent && <button type="button" disabled={busy} onClick={() => { setOtpSent(false); setEmailOtp(''); setNotice('Puoi correggere l’indirizzo email e richiedere un nuovo codice.'); }} className="w-full py-2 text-sm text-teal-800 underline">{t.changeEmail}</button>}
         </form>
-        <p className="mt-4 text-center text-xs text-slate-500">Il codice viene inviato all’indirizzo email. Dopo l’attivazione, la sessione resta salvata sul dispositivo.</p>
+        <p className="mt-4 text-center text-xs text-slate-500">{t.emailHelp}</p>
       </section> : <section className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 overflow-hidden bg-white shadow-xl md:grid-cols-[320px_1fr] md:rounded-3xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden md:block' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
