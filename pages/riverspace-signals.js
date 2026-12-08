@@ -11,6 +11,32 @@ import { SIGNALS_LANGUAGES, getSignalsLocale, normalizeSignalsLanguage } from '.
 import { createRiverDbSignalsClient } from '../lib/riverdb/signals-client.mjs';
 import { mapRiverDbConversation, mapRiverDbMessage, mapRiverDbMember, mapRiverDbUnreadCounts } from '../lib/riverdb/signals-view-model.mjs';
 
+const SIGNALS_ZODIAC_SIGNS = [
+  { id: 'aries', name: 'Ariete', symbol: '♈', start: '21 marzo', end: '19 aprile', startKey: '03-21', endKey: '04-19', tone: 'from-red-500/25 to-orange-500/10' },
+  { id: 'taurus', name: 'Toro', symbol: '♉', start: '20 aprile', end: '20 maggio', startKey: '04-20', endKey: '05-20', tone: 'from-emerald-500/25 to-lime-500/10' },
+  { id: 'gemini', name: 'Gemelli', symbol: '♊', start: '21 maggio', end: '20 giugno', startKey: '05-21', endKey: '06-20', tone: 'from-yellow-400/25 to-cyan-400/10' },
+  { id: 'cancer', name: 'Cancro', symbol: '♋', start: '21 giugno', end: '22 luglio', startKey: '06-21', endKey: '07-22', tone: 'from-sky-400/25 to-blue-500/10' },
+  { id: 'leo', name: 'Leone', symbol: '♌', start: '23 luglio', end: '22 agosto', startKey: '07-23', endKey: '08-22', tone: 'from-amber-400/25 to-orange-500/10' },
+  { id: 'virgo', name: 'Vergine', symbol: '♍', start: '23 agosto', end: '22 settembre', startKey: '08-23', endKey: '09-22', tone: 'from-lime-500/25 to-emerald-500/10' },
+  { id: 'libra', name: 'Bilancia', symbol: '♎', start: '23 settembre', end: '22 ottobre', startKey: '09-23', endKey: '10-22', tone: 'from-pink-400/25 to-violet-500/10' },
+  { id: 'scorpio', name: 'Scorpione', symbol: '♏', start: '23 ottobre', end: '21 novembre', startKey: '10-23', endKey: '11-21', tone: 'from-violet-500/25 to-fuchsia-500/10' },
+  { id: 'sagittarius', name: 'Sagittario', symbol: '♐', start: '22 novembre', end: '21 dicembre', startKey: '11-22', endKey: '12-21', tone: 'from-indigo-500/25 to-blue-500/10' },
+  { id: 'capricorn', name: 'Capricorno', symbol: '♑', start: '22 dicembre', end: '19 gennaio', startKey: '12-22', endKey: '01-19', tone: 'from-stone-400/25 to-slate-500/10' },
+  { id: 'aquarius', name: 'Acquario', symbol: '♒', start: '20 gennaio', end: '18 febbraio', startKey: '01-20', endKey: '02-18', tone: 'from-cyan-400/25 to-blue-500/10' },
+  { id: 'pisces', name: 'Pesci', symbol: '♓', start: '19 febbraio', end: '20 marzo', startKey: '02-19', endKey: '03-20', tone: 'from-teal-400/25 to-indigo-500/10' }
+];
+
+const SIGNALS_EVENT_DAYS = [
+  { id: 'valentines', name: 'San Valentino', date: '14 febbraio', icon: '💝', theme: 'Amore e regali' },
+  { id: 'womens-day', name: 'Festa della Donna', date: '8 marzo', icon: '🌼', theme: 'Fiori e pensieri' },
+  { id: 'easter', name: 'Pasqua', date: 'Data variabile', icon: '🐣', theme: 'Idee regalo di primavera' },
+  { id: 'mothers-day', name: 'Festa della Mamma', date: 'Seconda domenica di maggio', icon: '💐', theme: 'Regali per la mamma' },
+  { id: 'fathers-day', name: 'Festa del Papà', date: '19 marzo · Italia', icon: '👔', theme: 'Idee regalo per lui' },
+  { id: 'halloween', name: 'Halloween', date: '31 ottobre', icon: '🎃', theme: 'Costumi e decorazioni' },
+  { id: 'christmas', name: 'Natale', date: '25 dicembre', icon: '🎄', theme: 'Regali e atmosfera' },
+  { id: 'new-year', name: 'Capodanno', date: '31 dicembre', icon: '✨', theme: 'Festa e nuovi inizi' }
+];
+
 function getSignalsWallpaperBackground(customWallpaper, wallpaperPreset, brightness) {
   const dim = Math.max(0, Math.min(1, (100 - Number(brightness || 78)) / 100));
   const overlay = 'linear-gradient(rgba(0,0,0,' + dim + '), rgba(0,0,0,' + dim + '))';
@@ -2384,6 +2410,30 @@ export default function SpaceSignals() {
               </div>}
             </div>
             ) : null}
+            <details className="mb-3 overflow-hidden rounded-2xl border border-violet-200 bg-gradient-to-br from-[#10172f] to-[#173c50] text-white">
+              <summary className="cursor-pointer list-none p-3">
+                <div className="flex items-center justify-between"><span className="font-bold">✨ Oroscopo · 12 segni</span><span className="text-xs text-cyan-100">Date e segni zodiacali ▾</span></div>
+                <p className="mt-1 text-xs text-cyan-100/80">Scegli il tuo segno e scopri il suo periodo</p>
+              </summary>
+              <div className="grid grid-cols-2 gap-2 p-3 pt-0 sm:grid-cols-3">
+                {SIGNALS_ZODIAC_SIGNS.map(sign => <div key={sign.id} className={'rounded-xl border border-white/10 bg-gradient-to-br '+sign.tone+' p-2 text-center'}>
+                  <div className="text-3xl">{sign.symbol}</div><div className="text-sm font-bold">{sign.name}</div><div className="text-[10px] text-cyan-50/80">{sign.start} – {sign.end}</div>
+                </div>)}
+              </div>
+              <p className="px-3 pb-3 text-[10px] text-cyan-100/60">Le date sono intervalli astrologici tradizionali e possono variare leggermente secondo l'anno e il fuso orario.</p>
+            </details>
+            <details className="mb-4 overflow-hidden rounded-2xl border border-amber-200/30 bg-gradient-to-br from-[#34234b] to-[#173c50] text-white">
+              <summary className="cursor-pointer list-none p-3">
+                <div className="flex items-center justify-between"><span className="font-bold">🛍️ Event Days · RiverSpendShop</span><span className="text-xs text-amber-100">Apri ▾</span></div>
+                <p className="mt-1 text-xs text-amber-100/80">Ricorrenze, idee regalo e vetrine a tema</p>
+              </summary>
+              <div className="grid grid-cols-2 gap-2 p-3 pt-0">
+                {SIGNALS_EVENT_DAYS.map(event => <Link key={event.id} href={'/?event_day='+encodeURIComponent(event.id)} className="rounded-xl border border-white/10 bg-white/10 p-2 hover:bg-white/15">
+                  <div className="text-2xl">{event.icon}</div><div className="text-sm font-bold">{event.name}</div><div className="text-[10px] text-amber-100">{event.date}</div><div className="mt-1 text-[10px] text-white/70">{event.theme}</div><div className="mt-2 text-[10px] font-bold text-cyan-200">Apri RiverSpendShop →</div>
+                </Link>)}
+              </div>
+              <p className="px-3 pb-3 text-[10px] text-amber-100/60">Collegamento allo Shop tramite identificativo della ricorrenza; le vetrine filtrate per evento richiedono il relativo supporto nel catalogo Shop.</p>
+            </details>
             <div className="flex items-center justify-between"><h1 className="text-xl font-bold text-[#073b4c]">Messaggi</h1><span className="text-[11px] text-emerald-700">● Sessione salvata</span></div>
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cerca persone…" className="mt-3 w-full rounded-xl bg-slate-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
