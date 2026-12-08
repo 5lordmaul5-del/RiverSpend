@@ -64,6 +64,16 @@ export default function SpaceSignals() {
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
   const [stickerCategory, setStickerCategory] = useState('siamesi');
+  const stickerSets = {
+    siamesi:['🐱','😻','😽','😹','😿','😾','🐾','🐈'],
+    felini:['🐈','🐈‍⬛','🦁','🐯','🐅','🐆','😺','😸'],
+    cani:['🐶','🐕','🐩','🦮','🐕‍🦺','🐾','🦴','🐶'],
+    selvatici:['🦁','🐯','🐘','🐼','🦒','🦓','🐻','🦍','🦊','🦝','🦛','🦏'],
+    volatili:['🦅','🦉','🦜','🦚','🦩','🦆','🐧','🐦','🦢','🐤','🪶','🦃'],
+    dinosauri:['🦖','🦕','🥚','🌋','🦴','🦖','🦕','🔥'],
+    fantasy:['🐉','🐲','👹','👺','👾','👻','🧌','🦄','🐉','✨','🔥','💜'],
+    spazio:['🤖','👽','🛸','🚀','🪐','🌌','👾','🛰️','🤖','💫','⭐','🌠']
+  };
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [pwaUpdateAvailable, setPwaUpdateAvailable] = useState(false);
@@ -2474,16 +2484,7 @@ export default function SpaceSignals() {
                   {id:'fantasy',label:'Draghi & mostri',icon:'🐉'},
                   {id:'spazio',label:'Robot & spazio',icon:'🤖'}
                 ].map(pack => <button key={pack.id} type="button" onClick={() => setStickerCategory(pack.id)} aria-pressed={stickerCategory===pack.id} className={'shrink-0 rounded-full border px-3 py-2 text-xs font-bold '+(stickerCategory===pack.id?'border-teal-700 bg-teal-700 text-white':'border-slate-200 bg-slate-50 text-slate-700')}>{pack.icon} {pack.label}</button>)}</div>
-                <div className="grid max-h-56 grid-cols-4 gap-2 overflow-y-auto">{({
-                  siamesi:['🐱','😻','😽','😹','😿','😾','🐾','🐈'],
-                  felini:['🐈','🐈‍⬛','🦁','🐯','🐅','🐆','😺','😸'],
-                  cani:['🐶','🐕','🐩','🦮','🐕‍🦺','🐾','🦴','🐶'],
-                  selvatici:['🦁','🐯','🐘','🐼','🦒','🦓','🐻','🦍','🦊','🦝','🦛','🦏'],
-                  volatili:['🦅','🦉','🦜','🦚','🦩','🦆','🐧','🐦','🦢','🐤','🪶','🦃'],
-                  dinosauri:['🦖','🦕','🥚','🌋','🦴','🦖','🦕','🔥'],
-                  fantasy:['🐉','🐲','👹','👺','👾','👻','🧌','🦄','🐉','✨','🔥','💜'],
-                  spazio:['🤖','👽','🛸','🚀','🪐','🌌','👾','🛰️','🤖','💫','⭐','🌠']
-                })[stickerCategory] || []}.map((x,i) => <button key={stickerCategory+'-'+i} type="button" onClick={() => sendSticker(x)} aria-label={'Invia sticker '+x} className="grid aspect-square place-items-center rounded-xl border border-teal-100 bg-gradient-to-br from-cyan-50 to-white text-4xl shadow-sm transition hover:scale-105 hover:border-teal-400">{x}</button>)}</div>
+                <div className="grid max-h-56 grid-cols-4 gap-2 overflow-y-auto">{(stickerSets[stickerCategory] || []).map((x,i) => <button key={stickerCategory+'-'+i} type="button" onClick={() => sendSticker(x)} aria-label={'Invia sticker '+x} className="grid aspect-square place-items-center rounded-xl border border-teal-100 bg-gradient-to-br from-cyan-50 to-white text-4xl shadow-sm transition hover:scale-105 hover:border-teal-400">{x}</button>)}</div>
                 <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[10px] leading-relaxed text-amber-900">Catalogo iniziale RiverSpend™: questi sono sticker emoji già inviabili. Le illustrazioni originali dei personaggi e i pacchetti grafici scaricabili saranno aggiunti come contenuti separati.</div>
               </div>}
               {emojiOpen && <div className="absolute bottom-16 left-3 z-10 grid max-h-64 grid-cols-5 gap-1 overflow-y-auto rounded-2xl border bg-white p-3 shadow-xl">{['😀','😃','😄','😁','😆','😅','😂','🤣','🥹','😊','😇','🙂','😉','😍','🥰','😘','😋','😎','🤩','🥳','🤗','🤔','🙄','😴','😭','😡','🤯','😱','😌','🤝','🙏','👏','👍','👎','👌','✌️','🤞','💪','👋','❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','💕','💞','💖','💘','💝','🔥','✨','⭐','🌟','🎉','🎊','🎁','🌈','☀️','🌙','🌊','🪷','🌺','🌸','🌻','🍀','🐠','🐬','🦋','🚀','💎','💬','📍','🎵'].map(x => <button key={x} type="button" onClick={() => addEmoji(x)} className="rounded-lg p-1.5 text-3xl hover:bg-slate-100">{x}</button>)}</div>}
