@@ -140,3 +140,18 @@ test('SpaceSignals language picker covers onboarding languages, remembers choice
   assert.match(ui, /supabase\.auth\.signInWithOtp/);
   assert.match(ui, /supabase\.auth\.verifyOtp/);
 });
+
+
+test('SpaceSignals zodiac calendar and Event Days link to explicit RiverSpendShop catalog tags', () => {
+  const signals = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const shop = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'index.js'), 'utf8');
+  const zodiac = signals.match(/const SIGNALS_ZODIAC_SIGNS = \[([\s\S]*?)\n\];/);
+  const events = signals.match(/const SIGNALS_EVENT_DAYS = \[([\s\S]*?)\n\];/);
+  assert.ok(zodiac, 'zodiac calendar exists');
+  assert.ok(events, 'Event Days catalog exists');
+  assert.equal((zodiac[1].match(/id: '/g) || []).length, 12, 'all twelve zodiac signs are listed');
+  assert.equal((events[1].match(/id: '/g) || []).length, 8, 'Event Days has eight initial occasions');
+  assert.match(signals, /\?event_day=/, 'event cards pass their identifier to RiverSpendShop');
+  assert.match(shop, /params\.get\('event_day'\)/, 'Shop reads the selected event');
+  assert.match(shop, /p\.event_day, p\.eventDay, p\.event_days, p\.eventDays, p\.campaign, p\.tags/, 'Shop filters only products explicitly tagged for the event');
+});
