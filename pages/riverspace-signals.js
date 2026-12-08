@@ -9,6 +9,7 @@ import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigma
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 import { SIGNALS_LANGUAGES, getSignalsLocale, normalizeSignalsLanguage } from '../lib/signals-i18n';
 import { createRiverDbSignalsClient } from '../lib/riverdb/signals-client.mjs';
+import { isRiverDbSignalsEnabled } from '../lib/riverdb/signals-mode.mjs';
 import { mapRiverDbConversation, mapRiverDbMessage, mapRiverDbMember, mapRiverDbUnreadCounts } from '../lib/riverdb/signals-view-model.mjs';
 
 const SIGNALS_ZODIAC_SIGNS = [
@@ -57,7 +58,7 @@ export default function SpaceSignals() {
   const locale = getSignalsLocale(language);
   const t = locale.messages;
   const changeLanguage = (nextLanguage) => setLanguage(normalizeSignalsLanguage(nextLanguage));
-  const riverDbSignalsEnabled = process.env.NEXT_PUBLIC_RIVERDB_SIGNALS_ENABLED === 'true';
+  const riverDbSignalsEnabled = isRiverDbSignalsEnabled(process.env.NEXT_PUBLIC_RIVERDB_SIGNALS_ENABLED);
   const riverDbSignals = useMemo(() => createRiverDbSignalsClient({ getAccessToken: async () => {
     const { data, error: sessionError } = await supabase.auth.getSession();
     if (sessionError) throw sessionError;
