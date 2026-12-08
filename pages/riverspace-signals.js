@@ -1297,15 +1297,26 @@ export default function SpaceSignals() {
       loadInitialConversation();
       const listTimer = window.setInterval(syncRiverDb, 5000);
       const messageTimer = window.setInterval(syncActiveMessages, 1500);
-      const onResume = () => { syncRiverDb(); syncActiveMessages(); };
+      const onResume = () => {
+        if (document.visibilityState === 'hidden') return;
+        syncRiverDb();
+        // Retry immediately after the app returns to the foreground or the
+        // browser reports connectivity again. The regular timer remains the
+        // fallback if Android suppresses one of these lifecycle events.
+        syncActiveMessages();
+      };
       document.addEventListener('visibilitychange', onResume);
       window.addEventListener('online', onResume);
+      window.addEventListener('pageshow', onResume);
+      window.addEventListener('focus', onResume);
       return () => {
         stopped = true;
         window.clearInterval(listTimer);
         window.clearInterval(messageTimer);
         document.removeEventListener('visibilitychange', onResume);
         window.removeEventListener('online', onResume);
+        window.removeEventListener('pageshow', onResume);
+        window.removeEventListener('focus', onResume);
       };
     }
     if (!active) { setMessages([]); setEnigmaConsents([]); return; }
