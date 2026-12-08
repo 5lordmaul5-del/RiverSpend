@@ -10,6 +10,20 @@ import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 import { createRiverDbSignalsClient } from '../lib/riverdb/signals-client.mjs';
 import { mapRiverDbConversation, mapRiverDbMessage, mapRiverDbMember, mapRiverDbUnreadCounts } from '../lib/riverdb/signals-view-model.mjs';
 
+function getSignalsWallpaperBackground(customWallpaper, wallpaperPreset, brightness) {
+  const dim = Math.max(0, Math.min(1, (100 - Number(brightness || 78)) / 100));
+  const overlay = 'linear-gradient(rgba(0,0,0,' + dim + '), rgba(0,0,0,' + dim + '))';
+  const presets = {
+    stadium: 'linear-gradient(145deg, rgba(2,8,14,.92), rgba(12,35,48,.84)), radial-gradient(ellipse at 50% 100%, #17634e, #06131b 68%)',
+    dojo: 'linear-gradient(145deg, rgba(2,8,14,.9), rgba(30,12,8,.82)), repeating-linear-gradient(135deg, #392016 0 2px, #120d0b 2px 12px)',
+    ocean: 'linear-gradient(145deg, rgba(2,8,14,.86), rgba(4,38,57,.8)), radial-gradient(ellipse at 30% 20%, #087e8b, #041a2b 75%)',
+    forest: 'linear-gradient(145deg, rgba(2,8,14,.9), rgba(7,28,18,.84)), radial-gradient(ellipse at 70% 20%, #285c3c, #06140d 72%)',
+    plain: 'linear-gradient(145deg, #05090d, #101820)',
+    galaxy: 'radial-gradient(ellipse at 70% 15%, rgba(84,42,130,.34), transparent 45%), radial-gradient(ellipse at 15% 80%, rgba(0,116,140,.22), transparent 42%), linear-gradient(145deg, #05090d, #10101f)'
+  };
+  const background = customWallpaper ? 'linear-gradient(rgba(2,8,14,.78), rgba(2,8,14,.88)), url(' + JSON.stringify(customWallpaper) + ')' : (presets[wallpaperPreset] || presets.galaxy);
+  return overlay + ', ' + background;
+}
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const riverDbSignalsEnabled = process.env.NEXT_PUBLIC_RIVERDB_SIGNALS_ENABLED === 'true';
@@ -2217,7 +2231,7 @@ export default function SpaceSignals() {
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
-    <main translate="no" data-theme={resolvedTheme} data-texture={visualSettings.texture} style={{ fontFamily: visualSettings.font === 'serif' ? 'Georgia, serif' : visualSettings.font === 'mono' ? 'ui-monospace, monospace' : visualSettings.font === 'rounded' ? 'Trebuchet MS, sans-serif' : 'system-ui, sans-serif', fontSize: visualSettings.fontSize === 'large' ? '17px' : visualSettings.fontSize === 'small' ? '14px' : '16px', backgroundImage: `linear-gradient(rgba(0,0,0,${(100 - visualSettings.brightness) / 100}), rgba(0,0,0,${(100 - visualSettings.brightness) / 100})), ` + (customWallpaper ? `linear-gradient(rgba(2,8,14,.78), rgba(2,8,14,.88)), url("${customWallpaper}")` : wallpaperPreset === 'stadium' ? 'linear-gradient(145deg, rgba(2,8,14,.92), rgba(12,35,48,.84)), radial-gradient(ellipse at 50% 100%, #17634e, #06131b 68%)' : wallpaperPreset === 'dojo' ? 'linear-gradient(145deg, rgba(2,8,14,.9), rgba(30,12,8,.82)), repeating-linear-gradient(135deg, #392016 0 2px, #120d0b 2px 12px)' : wallpaperPreset === 'ocean' ? 'linear-gradient(145deg, rgba(2,8,14,.86), rgba(4,38,57,.8)), radial-gradient(ellipse at 30% 20%, #087e8b, #041a2b 75%)' : wallpaperPreset === 'forest' ? 'linear-gradient(145deg, rgba(2,8,14,.9), rgba(7,28,18,.84)), radial-gradient(ellipse at 70% 20%, #285c3c, #06140d 72%)' : wallpaperPreset === 'plain' ? 'linear-gradient(145deg, #05090d, #101820)' : 'radial-gradient(ellipse at 70% 15%, rgba(84,42,130,.34), transparent 45%), radial-gradient(ellipse at 15% 80%, rgba(0,116,140,.22), transparent 42%), linear-gradient(145deg, #05090d, #10101f)', backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'fixed', '--signals-accent': visualSettings.accent }} className="signals-app flex h-[100dvh] flex-col overflow-hidden bg-[#05090d] text-slate-100">
+    <main translate="no" data-theme={resolvedTheme} data-texture={visualSettings.texture} style={{ fontFamily: visualSettings.font === 'serif' ? 'Georgia, serif' : visualSettings.font === 'mono' ? 'ui-monospace, monospace' : visualSettings.font === 'rounded' ? 'Trebuchet MS, sans-serif' : 'system-ui, sans-serif', fontSize: visualSettings.fontSize === 'large' ? '17px' : visualSettings.fontSize === 'small' ? '14px' : '16px', backgroundImage: getSignalsWallpaperBackground(customWallpaper, wallpaperPreset, visualSettings.brightness), backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'fixed', '--signals-accent': visualSettings.accent }} className="signals-app flex h-[100dvh] flex-col overflow-hidden bg-[#05090d] text-slate-100">
       <header className="shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
