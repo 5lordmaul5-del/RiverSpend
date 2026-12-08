@@ -3,7 +3,7 @@
   "name": "SpaceSignals",
   "short_name": "SpaceSignals",
   "description": "SpaceSignals: chat, chiamate, media, strumenti Morse, ENIGMA e Karma Zen Relax.",
-  "start_url": "/riverspace-signals?app_version=20261208",
+  "start_url": "/riverspace-signals?app_version=20261208-gold-ss",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
@@ -12,7 +12,7 @@
   "lang": "it",
   "icons": [
     {
-      "src": "/icons/space-signals-app.svg?v=20261208",
+      "src": "/icons/space-signals-app.svg?v=20261208-gold-ss",
       "sizes": "512x512",
       "type": "image/svg+xml",
       "purpose": "any"
