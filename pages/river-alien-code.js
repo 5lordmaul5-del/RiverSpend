@@ -39,6 +39,11 @@ export default function RiverAlienCode() {
   const output = useMemo(() => mode === 'encode' ? encodeText(value) : decodeText(value), [mode,value]);
   const [copyMessage,setCopyMessage] = useState('');
   const [activeMarks,setActiveMarks] = useState([]);
+  const [subject,setSubject] = useState('IO');
+  const [action,setAction] = useState('SALUTO');
+  const [recipient,setRecipient] = useState('TE');
+  const [place,setPlace] = useState('NELLO SPAZIO');
+  function buildPhrase() { const phrase = [subject, action, recipient, place].filter(Boolean).join(' '); setMode('encode'); setValue(phrase); setCopyMessage(''); }
   const finalOutput = mode === 'encode' ? [output, ...activeMarks].filter(Boolean).join(' ') : output;
   function toggleMark(glyph) { setActiveMarks(current => current.includes(glyph) ? current.filter(mark => mark !== glyph) : [...current, glyph]); setCopyMessage(''); }
   async function copyOutput() {
@@ -54,6 +59,26 @@ export default function RiverAlienCode() {
         <p className="mt-2 text-sm tracking-[.25em] text-cyan-200">RAC · VERSIONE 2.0</p>
         <p className="mx-auto mt-4 max-w-2xl text-sm text-cyan-50/80">Il nostro alfabeto simbolico si amplia: lettere, numeri e legature speciali per comporre messaggi in codice River Alien.</p>
       </header>
+      <section className="mb-6 rounded-2xl border border-amber-300/30 bg-gradient-to-br from-[#102d3c] to-[#171d35] p-4 md:p-6">
+        <h2 className="text-xl font-bold text-amber-300">Compositore di frasi RAC</h2>
+        <p className="mb-4 mt-1 text-xs text-cyan-100/70">Costruisci un messaggio scegliendo i suoi elementi. La frase verrà trasferita al convertitore RAC.</p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="text-sm">Soggetto
+            <select value={subject} onChange={e=>setSubject(e.target.value)} className="mt-1 w-full rounded-lg border border-cyan-200/20 bg-[#031321] p-3 text-white"><option>IO</option><option>NOI</option><option>TU</option><option>VOI</option><option>IL MESSAGGIO</option><option>LA NAVICELLA</option></select>
+          </label>
+          <label className="text-sm">Azione
+            <select value={action} onChange={e=>setAction(e.target.value)} className="mt-1 w-full rounded-lg border border-cyan-200/20 bg-[#031321] p-3 text-white"><option>SALUTO</option><option>OSSERVO</option><option>ASCOLTO</option><option>ARRIVO</option><option>PARTO</option><option>CERCO</option><option>COMUNICO</option><option>PROTEGGO</option></select>
+          </label>
+          <label className="text-sm">Destinatario
+            <select value={recipient} onChange={e=>setRecipient(e.target.value)} className="mt-1 w-full rounded-lg border border-cyan-200/20 bg-[#031321] p-3 text-white"><option>TE</option><option>VOI</option><option>LA TERRA</option><option>GLI AMICI</option><option>NESSUNO</option></select>
+          </label>
+          <label className="text-sm">Luogo
+            <select value={place} onChange={e=>setPlace(e.target.value)} className="mt-1 w-full rounded-lg border border-cyan-200/20 bg-[#031321] p-3 text-white"><option>NELLO SPAZIO</option><option>SULLA TERRA</option><option>SU MARTE</option><option>NELLA GALASSIA</option><option>QUI</option><option>OLTRE LE STELLE</option></select>
+          </label>
+        </div>
+        <button type="button" onClick={buildPhrase} className="mt-4 w-full rounded-xl bg-amber-300 px-4 py-3 font-bold text-slate-950">Crea frase e converti in RAC</button>
+        <p className="mt-2 text-[11px] text-cyan-100/50">Le frasi sono modelli creativi: questa grammatica è in fase di sviluppo, non una lingua tradotta o scientificamente attestata.</p>
+      </section>
       <section className="rounded-2xl border border-cyan-300/20 bg-white/5 p-4 md:p-6">
         <div className="mb-4 grid grid-cols-2 gap-2">
           <button onClick={()=>{setMode('encode');setCopyMessage('');}} className={`rounded-xl px-3 py-3 font-bold ${mode==='encode'?'bg-cyan-300 text-slate-950':'bg-white/10'}`}>✦ Italiano → RAC</button>
