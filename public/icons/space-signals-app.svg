@@ -1,26 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
 <defs>
- <linearGradient id="gold" x1="0" y1="0" x2="0.9" y2="1"><stop stop-color="#fff8a8"/><stop offset=".18" stop-color="#ffd52e"/><stop offset=".42" stop-color="#fff06a"/><stop offset=".68" stop-color="#d88700"/><stop offset=".86" stop-color="#ffbf08"/><stop offset="1" stop-color="#fff4a0"/></linearGradient>
- <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5a2"/><stop offset=".25" stop-color="#f6a900"/><stop offset=".55" stop-color="#fff06b"/><stop offset="1" stop-color="#a95b00"/></linearGradient>
- <linearGradient id="wave" x1="0" y1="0" x2="0.9" y2="1"><stop stop-color="#eaffff"/><stop offset=".25" stop-color="#00eaff"/><stop offset=".58" stop-color="#00a8ff"/><stop offset="1" stop-color="#e5ffff"/></linearGradient>
- <radialGradient id="bg"><stop stop-color="#062a48"/><stop offset=".72" stop-color="#020b1a"/><stop offset="1" stop-color="#00040d"/></radialGradient>
- <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
- <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffde0"/><stop offset=".18" stop-color="#fff06a"/><stop offset=".38" stop-color="#ffb900"/><stop offset=".55" stop-color="#fff9a6"/><stop offset=".76" stop-color="#e58a00"/><stop offset="1" stop-color="#fff4a0"/></linearGradient>
+ <linearGradient id="frame" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffbd0"/><stop offset=".22" stop-color="#ffb900"/><stop offset=".5" stop-color="#fff36a"/><stop offset=".78" stop-color="#d97900"/><stop offset="1" stop-color="#fff2a0"/></linearGradient>
+ <radialGradient id="black"><stop stop-color="#080808"/><stop offset="1" stop-color="#000"/></radialGradient>
+ <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3"/></filter>
 </defs>
-<rect width="512" height="512" rx="76" fill="#75eff4"/>
-<rect x="14" y="14" width="484" height="484" rx="70" fill="url(#bg)" stroke="#00d9f5" stroke-width="8" filter="url(#glow)"/>
-<rect x="23" y="23" width="466" height="466" rx="62" fill="none" stroke="url(#edge)" stroke-width="13"/>
-<rect x="34" y="34" width="444" height="444" rx="54" fill="none" stroke="#ffe46b" stroke-width="2"/>
+<rect width="512" height="512" rx="68" fill="url(#black)"/>
+<rect x="7" y="7" width="498" height="498" rx="65" fill="none" stroke="#ffb900" stroke-width="17" filter="url(#soft)" opacity=".8"/>
+<rect x="9" y="9" width="494" height="494" rx="65" fill="none" stroke="url(#frame)" stroke-width="13" filter="url(#glow)"/>
+<rect x="22" y="22" width="468" height="468" rx="54" fill="none" stroke="#fff1a0" stroke-width="2"/>
 <g fill="none" stroke="url(#gold)" stroke-linecap="round" filter="url(#glow)">
- <path d="M170 112 Q256 31 342 112" stroke-width="18"/>
- <path d="M196 139 Q256 82 316 139" stroke-width="17"/>
- <path d="M222 164 Q256 132 290 164" stroke-width="15"/>
-</g><circle cx="256" cy="183" r="10" fill="url(#gold)" filter="url(#glow)"/>
-<text x="256" y="365" text-anchor="middle" font-family="Georgia,serif" font-size="206" font-weight="900" font-style="italic" letter-spacing="-24" fill="#5b2b00" opacity=".8" transform="translate(0 10)" filter="url(#shadow)">SS</text>
-<text x="256" y="360" text-anchor="middle" font-family="Georgia,serif" font-size="206" font-weight="900" font-style="italic" letter-spacing="-24" fill="url(#gold)" stroke="#a75b00" stroke-width="5" paint-order="stroke fill">SS</text>
-<text x="256" y="355" text-anchor="middle" font-family="Georgia,serif" font-size="206" font-weight="900" font-style="italic" letter-spacing="-24" fill="none" stroke="#fff4a0" stroke-width="1.5">SS</text>
-<path d="M42 390 C128 326 184 431 270 422 S402 449 470 365" fill="none" stroke="#0068ba" stroke-width="40" opacity=".65" filter="url(#glow)"/>
-<path d="M40 383 C126 322 184 420 268 411 S402 438 472 357" fill="none" stroke="url(#wave)" stroke-width="23" stroke-linecap="round" filter="url(#glow)"/>
-<path d="M53 389 C132 343 185 431 272 420 S404 440 461 370" fill="none" stroke="#eaffff" stroke-width="3" opacity=".9"/>
-<g fill="#fff7b2" filter="url(#glow)"><circle cx="46" cy="49" r="5"/><circle cx="465" cy="49" r="5"/><circle cx="46" cy="463" r="5"/><circle cx="465" cy="463" r="5"/></g>
+ <path d="M157 111 Q256 15 355 111" stroke-width="17"/>
+ <path d="M187 145 Q256 79 325 145" stroke-width="17"/>
+ <path d="M218 178 Q256 141 294 178" stroke-width="16"/>
+</g>
+<circle cx="256" cy="191" r="8" fill="#fff3a0" filter="url(#glow)"/>
+<text x="256" y="373" text-anchor="middle" font-family="Georgia,serif" font-size="236" font-weight="900" font-style="italic" letter-spacing="-25" fill="#9b4e00" opacity=".8" transform="translate(0 8)">SS</text>
+<text x="256" y="365" text-anchor="middle" font-family="Georgia,serif" font-size="236" font-weight="900" font-style="italic" letter-spacing="-25" fill="url(#gold)" stroke="#b96800" stroke-width="5" paint-order="stroke fill" filter="url(#glow)">SS</text>
+<text x="256" y="360" text-anchor="middle" font-family="Georgia,serif" font-size="236" font-weight="900" font-style="italic" letter-spacing="-25" fill="none" stroke="#fffbd0" stroke-width="1.5">SS</text>
+<g fill="#fff7c0" filter="url(#glow)">
+ <path d="M31 55h3v22h-3zM21 65h23v3H21zM24 58l17 17-2 2-17-17zM39 58L23 75l-2-2 16-17z"/>
+ <path d="M478 55h3v22h-3zM468 65h23v3h-23zM471 58l17 17-2 2-17-17zM486 58l-16 17-2-2 16-17z"/>
+ <path d="M255 0h3v28h-3zM243 12h27v3h-27z"/>
+ <path d="M255 484h3v28h-3zM243 496h27v3h-27z"/>
+ <path d="M12 254h28v3H12zM24 242h3v28h-3z"/>
+ <path d="M472 254h28v3h-28zM485 242h3v28h-3z"/>
+</g>
 </svg>
