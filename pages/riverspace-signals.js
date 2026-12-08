@@ -66,8 +66,9 @@ export default function SpaceSignals() {
   const [moneyReason, setMoneyReason] = useState('');
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [signalsMenuOpen, setSignalsMenuOpen] = useState(false);
-  const [themeMode, setThemeMode] = useState('system');
-  const [resolvedTheme, setResolvedTheme] = useState('light');
+  const [themeMode, setThemeMode] = useState('dark');
+  const [resolvedTheme, setResolvedTheme] = useState('dark');
+  const [customWallpaper, setCustomWallpaper] = useState('');
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupNameDraft, setGroupNameDraft] = useState('');
   const [groupInitialMessage, setGroupInitialMessage] = useState('');
@@ -149,10 +150,11 @@ export default function SpaceSignals() {
   }, []);
 
   useEffect(() => {
-    let savedMode = 'system';
+    let savedMode = 'dark';
     try {
       const stored = window.localStorage.getItem('riverspace-signals-theme');
       if (['light', 'dark', 'system'].includes(stored)) savedMode = stored;
+      setCustomWallpaper(window.localStorage.getItem('riverspace-signals-wallpaper') || '');
     } catch {}
     setThemeMode(savedMode);
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -162,6 +164,30 @@ export default function SpaceSignals() {
     media.addEventListener?.('change', onSystemThemeChange);
     return () => media.removeEventListener?.('change', onSystemThemeChange);
   }, []);
+
+  function saveCustomWallpaper(file) {
+    if (!file) return;
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) { setError('Scegli un’immagine JPG, PNG o WebP.'); return; }
+    if (file.size > 3 * 1024 * 1024) { setError('Per lo sfondo scegli un’immagine fino a 3 MB.'); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const dataUrl = String(reader.result || '');
+        window.localStorage.setItem('riverspace-signals-wallpaper', dataUrl);
+        setCustomWallpaper(dataUrl);
+        setNotice('Il tuo sfondo personale è stato applicato su questo dispositivo.');
+      } catch {
+        setError('Immagine troppo grande per la memoria disponibile del dispositivo.');
+      }
+    };
+    reader.onerror = () => setError('Non è stato possibile leggere questa immagine.');
+    reader.readAsDataURL(file);
+  }
+  function clearCustomWallpaper() {
+    try { window.localStorage.removeItem('riverspace-signals-wallpaper'); } catch {}
+    setCustomWallpaper('');
+    setNotice('Sfondo predefinito ripristinato.');
+  }
 
   const chooseTheme = (mode) => {
     if (!['light', 'dark', 'system'].includes(mode)) return;
@@ -2125,7 +2151,7 @@ export default function SpaceSignals() {
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
-    <main translate="no" data-theme={resolvedTheme} className="signals-app flex h-[100dvh] flex-col overflow-hidden bg-[#eaf7f7] text-slate-800">
+    <main translate="no" data-theme={resolvedTheme} style={customWallpaper ? { backgroundImage: \`linear-gradient(rgba(2,8,14,.78), rgba(2,8,14,.88)), url("\${customWallpaper}")\`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'fixed' } : undefined} className="signals-app flex h-[100dvh] flex-col overflow-hidden bg-[#05090d] text-slate-100">
       <header className="shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -2371,7 +2397,14 @@ export default function SpaceSignals() {
       {avatarDialogOpen && user && <div className="fixed inset-0 z-[140] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-avatar-title">
         <section className="w-full max-w-md overflow-hidden rounded-3xl border border-cyan-300/60 bg-[#071f31] text-white shadow-2xl">
           <header className="flex items-center justify-between border-b border-cyan-200/20 px-5 py-4"><div><h2 id="signals-avatar-title" className="text-lg font-black">Il mio ologramma</h2><p className="text-xs text-cyan-100/70">La tua identità visiva in SpaceSignals</p></div><button type="button" onClick={() => setAvatarDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
-          <div className="space-y-4 p-5">
+          <div className="space-y-4 p-5"><div className="rounded-2xl border border-cyan-200/30 bg-white/5 p-3">
+              <div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Sfondo personale</div>
+              <p className="mb-3 text-xs text-cyan-100/70">Scegli lo stemma della tua squadra, un’immagine di arti marziali, un paesaggio o qualsiasi immagine che ti rappresenta.</p>
+              {customWallpaper && <div className="mb-3 h-24 rounded-xl border border-white/20 bg-cover bg-center" style={{backgroundImage: 'url("' + customWallpaper + '")'}} />}
+              <label className="block cursor-pointer rounded-xl border border-dashed border-cyan-200/50 bg-white/10 p-3 text-sm font-semibold">🖼️ Scegli immagine per lo sfondo<input type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-xs" onChange={e => saveCustomWallpaper(e.target.files?.[0] || null)} /></label>
+              <div className="mt-2 text-[11px] text-cyan-100/60">JPG, PNG o WebP · massimo 3 MB · salvato solo su questo dispositivo</div>
+              {customWallpaper && <button type="button" onClick={clearCustomWallpaper} className="mt-2 rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold text-white">Rimuovi sfondo personale</button>}
+            </div>
             <div><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Scegli un avatar</div><div className="grid grid-cols-6 gap-2">{['🌊','🦊','🐺','🦁','🐉','🦅','🤖','👩‍🚀','🧑‍🚀','🧙','🦋','🐬'].map(icon => <button key={icon} type="button" onClick={() => { setMyAppearance(v => ({ ...v, avatar_kind: 'preset', avatar_preset: icon })); setAvatarFile(null); }} aria-pressed={myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon} className={'grid aspect-square place-items-center rounded-xl border text-3xl ' + (myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon ? 'border-cyan-300 bg-cyan-300/20' : 'border-white/15 bg-white/5')}>{icon}</button>)}</div></div>
             <label className="block rounded-xl border border-dashed border-cyan-200/40 bg-white/5 p-3 text-sm"><span className="font-semibold">📷 Usa una tua foto</span><span className="mt-1 block text-xs text-cyan-100/70">JPG, PNG o WebP · massimo 5 MB</span><input type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-xs" onChange={e => { const file = e.target.files?.[0] || null; setAvatarFile(file); if (file) setMyAppearance(v => ({ ...v, avatar_kind: 'photo' })); }} /></label>
             {avatarFile && <p className="text-xs text-cyan-100">Foto selezionata: {avatarFile.name}</p>}
