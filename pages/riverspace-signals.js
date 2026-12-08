@@ -2163,9 +2163,9 @@ export default function SpaceSignals() {
             <div className="col-span-2 rounded-xl border border-white/15 bg-white/5 p-2">
               <div className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-cyan-100">Aspetto SpaceSignals</div>
               <div className="grid grid-cols-3 gap-1">
-                <button type="button" aria-pressed={themeMode === 'light'} onClick={() => chooseTheme('light')} className={`rounded-lg px-2 py-2 text-xs font-semibold ${themeMode === 'light' ? 'bg-amber-300 text-slate-900' : 'bg-white/10 text-white'}`}>☀️ Giorno</button>
-                <button type="button" aria-pressed={themeMode === 'dark'} onClick={() => chooseTheme('dark')} className={`rounded-lg px-2 py-2 text-xs font-semibold ${themeMode === 'dark' ? 'bg-cyan-300 text-slate-900' : 'bg-white/10 text-white'}`}>🌙 Notte</button>
-                <button type="button" aria-pressed={themeMode === 'system'} onClick={() => chooseTheme('system')} className={`rounded-lg px-2 py-2 text-xs font-semibold ${themeMode === 'system' ? 'bg-cyan-300 text-slate-900' : 'bg-white/10 text-white'}`}>🔄 Auto</button>
+                <button type="button" aria-pressed={themeMode === 'light'} onClick={() => chooseTheme('light')} className={`rounded-lg px-2 py-2 text-xs font-semibold ${themeMode === 'light' ? 'bg-white text-slate-950' : 'bg-slate-950/60 text-white'}`}>☀️ Giorno</button>
+                <button type="button" aria-pressed={themeMode === 'dark'} onClick={() => chooseTheme('dark')} className={`rounded-lg px-2 py-2 text-xs font-semibold ${themeMode === 'dark' ? 'bg-white text-slate-950' : 'bg-slate-950/60 text-white'}`}>🌙 Notte</button>
+                <button type="button" aria-pressed={themeMode === 'system'} onClick={() => chooseTheme('system')} className={`rounded-lg px-2 py-2 text-xs font-semibold ${themeMode === 'system' ? 'bg-white text-slate-950' : 'bg-slate-950/60 text-white'}`}>🔄 Auto</button>
               </div>
             </div>
             {user && !pushSubscriptionReady && <button type="button" onClick={() => { enableSignalsNotifications(); setSignalsMenuOpen(false); }} className="col-span-2 rounded-xl border border-red-200/40 bg-red-950/40 px-3 py-3 text-left font-semibold">🔔 {notificationPermission === 'granted' ? 'Completa gli avvisi' : 'Attiva avvisi'}</button>}
