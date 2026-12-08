@@ -63,6 +63,7 @@ export default function SpaceSignals() {
   const [busy, setBusy] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
+  const [stickerCategory, setStickerCategory] = useState('siamesi');
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [pwaUpdateAvailable, setPwaUpdateAvailable] = useState(false);
@@ -2461,7 +2462,30 @@ export default function SpaceSignals() {
                 <button type="button" onClick={() => { setAttachMenuOpen(false); setEmojiOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">😊 Emoji</button>
                 <button type="button" onClick={() => startMediaRecording("video")} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎥 Registra video</button>
               </div>}
-              {stickerOpen && lifetimeUnlocked && <div className="absolute bottom-16 left-2 z-20 grid w-[min(320px,calc(100vw-24px))] grid-cols-3 gap-2 rounded-2xl border bg-white p-3 shadow-xl"><div className="col-span-3 flex items-center justify-between text-sm font-semibold"><span>Sticker RiverSpace</span><button type="button" onClick={() => setStickerOpen(false)}>✕</button></div>{['🌊','🐠','🪷','💎','🚀','💚','🌟','🎁','🤗','❤️','🔥','👏','🥳','🦋','🐬'].map((x,i) => <button key={i} type="button" onClick={() => sendSticker(x)} className="grid aspect-square place-items-center rounded-xl bg-teal-50 text-5xl">{x}</button>)}</div>}
+              {stickerOpen && lifetimeUnlocked && <div className="absolute bottom-16 left-2 z-30 w-[min(360px,calc(100vw-24px))] rounded-2xl border border-teal-200 bg-white p-3 shadow-2xl">
+                <div className="mb-3 flex items-center justify-between"><div><div className="text-sm font-black text-[#073b4c]">RiverSpend™ Sticker Store</div><div className="text-[11px] text-slate-500">Scegli una collezione e invia il personaggio</div></div><button type="button" onClick={() => setStickerOpen(false)} aria-label="Chiudi sticker" className="rounded-full px-2 py-1 text-lg text-slate-500 hover:bg-slate-100">✕</button></div>
+                <div className="mb-3 flex gap-2 overflow-x-auto pb-1">{[
+                  {id:'siamesi',label:'Siamese',icon:'🐱'},
+                  {id:'felini',label:'Gatti',icon:'🐈'},
+                  {id:'cani',label:'Cani',icon:'🐶'},
+                  {id:'selvatici',label:'Selvatici',icon:'🦁'},
+                  {id:'volatili',label:'Volatili',icon:'🦜'},
+                  {id:'dinosauri',label:'Dinosauri',icon:'🦖'},
+                  {id:'fantasy',label:'Draghi & mostri',icon:'🐉'},
+                  {id:'spazio',label:'Robot & spazio',icon:'🤖'}
+                ].map(pack => <button key={pack.id} type="button" onClick={() => setStickerCategory(pack.id)} aria-pressed={stickerCategory===pack.id} className={'shrink-0 rounded-full border px-3 py-2 text-xs font-bold '+(stickerCategory===pack.id?'border-teal-700 bg-teal-700 text-white':'border-slate-200 bg-slate-50 text-slate-700')}>{pack.icon} {pack.label}</button>)}</div>
+                <div className="grid max-h-56 grid-cols-4 gap-2 overflow-y-auto">{({
+                  siamesi:['🐱','😻','😽','😹','😿','😾','🐾','🐈'],
+                  felini:['🐈','🐈‍⬛','🦁','🐯','🐅','🐆','😺','😸'],
+                  cani:['🐶','🐕','🐩','🦮','🐕‍🦺','🐾','🦴','🐶'],
+                  selvatici:['🦁','🐯','🐘','🐼','🦒','🦓','🐻','🦍','🦊','🦝','🦛','🦏'],
+                  volatili:['🦅','🦉','🦜','🦚','🦩','🦆','🐧','🐦','🦢','🐤','🪶','🦃'],
+                  dinosauri:['🦖','🦕','🥚','🌋','🦴','🦖','🦕','🔥'],
+                  fantasy:['🐉','🐲','👹','👺','👾','👻','🧌','🦄','🐉','✨','🔥','💜'],
+                  spazio:['🤖','👽','🛸','🚀','🪐','🌌','👾','🛰️','🤖','💫','⭐','🌠']
+                })[stickerCategory] || []}.map((x,i) => <button key={stickerCategory+'-'+i} type="button" onClick={() => sendSticker(x)} aria-label={'Invia sticker '+x} className="grid aspect-square place-items-center rounded-xl border border-teal-100 bg-gradient-to-br from-cyan-50 to-white text-4xl shadow-sm transition hover:scale-105 hover:border-teal-400">{x}</button>)}</div>
+                <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[10px] leading-relaxed text-amber-900">Catalogo iniziale RiverSpend™: questi sono sticker emoji già inviabili. Le illustrazioni originali dei personaggi e i pacchetti grafici scaricabili saranno aggiunti come contenuti separati.</div>
+              </div>}
               {emojiOpen && <div className="absolute bottom-16 left-3 z-10 grid max-h-64 grid-cols-5 gap-1 overflow-y-auto rounded-2xl border bg-white p-3 shadow-xl">{['😀','😃','😄','😁','😆','😅','😂','🤣','🥹','😊','😇','🙂','😉','😍','🥰','😘','😋','😎','🤩','🥳','🤗','🤔','🙄','😴','😭','😡','🤯','😱','😌','🤝','🙏','👏','👍','👎','👌','✌️','🤞','💪','👋','❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','💕','💞','💖','💘','💝','🔥','✨','⭐','🌟','🎉','🎊','🎁','🌈','☀️','🌙','🌊','🪷','🌺','🌸','🌻','🍀','🐠','🐬','🦋','🚀','💎','💬','📍','🎵'].map(x => <button key={x} type="button" onClick={() => addEmoji(x)} className="rounded-lg p-1.5 text-3xl hover:bg-slate-100">{x}</button>)}</div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
