@@ -1,6 +1,20 @@
-# RiverSSAI Independent Runtime
+# RiverSpend Self-Hosted Core — RiverCloud + RiverSSAI + RiverCommander
 
-Runtime persistente locale composto da RiverDB (PostgreSQL), Ollama, API e worker RiverSSAI e worker RiverCommander. Database, modelli e ledger vivono in volumi Docker nominati.
+This unified local stack reuses **one RiverDB PostgreSQL instance** and adds RiverGit (Forgejo) and RiverCloud object storage (MinIO) alongside the existing RiverSSAI API, Ollama inference, and RiverCommander worker. It avoids starting a second PostgreSQL server for the cloud layer.
+
+## Local services
+
+- RiverDB PostgreSQL: private Docker network; persistent named volume.
+- RiverSSAI API: `http://127.0.0.1:8787` (owner-token protected `/v1` API).
+- Ollama: private; no host port published; model download uses its separate outbound network.
+- RiverCommander worker: private; persists its ledger in a named volume.
+- RiverGit Forgejo: `http://127.0.0.1:3001` and SSH `127.0.0.1:2222`; uses its own `forgejo` database inside RiverDB.
+- RiverCloud MinIO: S3 API `http://127.0.0.1:9000`, console `http://127.0.0.1:9001`.
+
+All published ports bind to loopback only. These endpoints are accessible from the same PC, not from the public Internet. Forgejo and MinIO credentials are generated/stored in the private `infra/river-ai/.env`; never commit that file. PostgreSQL init scripts run only when the database volume is first created. On an existing volume, the `forgejo` database must be created with a deliberate, backed-up migration before starting Forgejo; do not delete the volume to force initialization.
+
+
+Runtime persistente locale: RiverDB, Ollama, API/worker RiverSSAI, RiverCommander, RiverGit e RiverCloud. Database, repository Forgejo, oggetti MinIO, modelli e ledger vivono in volumi Docker nominati.
 
 ## Requisiti e avvio
 
@@ -16,7 +30,7 @@ bash infra/river-ai/start.sh
 bash infra/river-ai/status.sh
 ```
 
-Al primo avvio viene creato `infra/river-ai/.env` con credenziali casuali. Non condividerlo e non inserirlo in Git. L'API è pubblicata solo su `127.0.0.1:8787`; Ollama non espone porte sull'host.
+Al primo avvio viene creato `infra/river-ai/.env` con credenziali casuali. Non condividerlo e non inserirlo in Git. L'API è pubblicata solo su `127.0.0.1:8787`; RiverGit usa `127.0.0.1:3001`/`2222`, MinIO `127.0.0.1:9000`/`9001`; Ollama non espone porte sull'host.
 
 ## Backup cifrato
 

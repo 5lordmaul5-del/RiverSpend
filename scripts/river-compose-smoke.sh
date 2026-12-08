@@ -22,6 +22,9 @@ RIVER_AI_MAX_REQUESTS_PER_MINUTE=100
 RIVER_AI_MAX_PARALLEL=1
 RIVER_WORKER_IDLE_MS=100
 RIVER_WORKER_LOCK_TIMEOUT_MS=300000
+# Ephemeral CI-only MinIO credentials; never reused outside this disposable runner.
+RIVERCLOUD_ROOT_USER=rivercloud-ci
+RIVERCLOUD_ROOT_PASSWORD=ci-only-minio-password-1234567890
 EOF
 chmod 600 infra/river-ai/.env
 
@@ -40,7 +43,7 @@ if [[ "$ready" != "1" ]]; then
 fi
 
 echo "Enqueueing task through the persistent Commander ledger..."
-"${COMPOSE[@]}" run --rm --no-deps --entrypoint node rivercommander-worker scripts/rivercommander-enqueue.mjs "{\"id\":\"$TASK_ID\",\"title\":\"Compose runtime smoke test\",\"description\":\"Verify the persistent container stack\",\"task\":\"Reply in Italian with a concise runtime verification report.\",\"agentKey\":\"nova\",\"priority\":1}"
+"${COMPOSE[@]}" run --rm --no-deps --entrypoint node rivercommander-worker scripts/rivercommander-enqueue.mjs "{\\"id\\":\\"$TASK_ID\\",\\"title\\":\\"Compose runtime smoke test\\",\\"description\\":\\"Verify the persistent container stack\\",\\"task\\":\\"Reply in Italian with a concise runtime verification report.\\",\\"agentKey\\":\\"nova\\",\\"priority\\":1}"
 
 echo "Waiting for real local inference and Commander ledger completion..."
 EVENT_JSON=""
