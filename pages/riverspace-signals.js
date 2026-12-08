@@ -70,6 +70,7 @@ export default function SpaceSignals() {
   const [resolvedTheme, setResolvedTheme] = useState('light');
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupNameDraft, setGroupNameDraft] = useState('');
+  const [groupInitialMessage, setGroupInitialMessage] = useState('');
   const [groupMemberSearch, setGroupMemberSearch] = useState('');
   const [groupSearchResults, setGroupSearchResults] = useState([]);
   const [groupSelectedIds, setGroupSelectedIds] = useState([]);
@@ -122,6 +123,30 @@ export default function SpaceSignals() {
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const remoteAudioRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('racShare') !== '1') return;
+      const raw = window.localStorage.getItem('riverspace-rac-pending-share');
+      if (!raw) return;
+      const payload = JSON.parse(raw);
+      const messages = Array.isArray(payload?.messages) ? payload.messages.slice(0, 20) : [];
+      if (!messages.length) return;
+      const bundle = messages.map((item, index) => {
+        const heading = item.title || 'Messaggio RAC ' + (index + 1);
+        return '👽 ' + heading + '\n' + (item.original || '') + '\nRAC: ' + (item.rac || '');
+      }).join('\n\n');
+      setGroupInitialMessage('MESSAGGI CONDIVISI · RIVER ALIEN CODE\n\n' + bundle);
+      setGroupNameDraft('Condivisione RAC');
+      setGroupDialogOpen(true);
+      setNotice(messages.length + ' messaggi RAC pronti per l’invio a più utenti. Seleziona i destinatari.');
+      window.localStorage.removeItem('riverspace-rac-pending-share');
+      window.history.replaceState({}, '', window.location.pathname);
+    } catch (shareError) {
+      setError('Non è stato possibile recuperare il pacchetto RAC da condividere.');
+    }
+  }, []);
 
   useEffect(() => {
     let savedMode = 'system';
@@ -1609,10 +1634,27 @@ export default function SpaceSignals() {
         groupId = data;
       }
       if (!groupId) throw new Error('Il server non ha restituito l’identificativo del gruppo.');
+      if (groupInitialMessage.trim()) {
+        const messageBody = groupInitialMessage.trim();
+        if (riverDbSignalsEnabled) {
+          await riverDbSignals.sendMessage({ conversationId: groupId, body: messageBody, messageType: 'text', metadata: { rac_bundle: true } });
+        } else {
+          const { error: sendError } = await supabase.from('signals_messages').insert({
+            conversation_id: groupId, sender_id: user.id, body: messageBody, message_type: 'text',
+            metadata: { rac_bundle: true }
+          });
+          if (sendError) throw sendError;
+        }
+      }
       await loadConversations(user.id);
       setActive(groupId);
-      setNotice('Gruppo creato con ' + (groupSelectedIds.length + 1) + ' membri.');
-      setGroupDialogOpen(false); setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]);
+      if (groupInitialMessage.trim()) {
+        await loadMessages(groupId);
+        setNotice('Gruppo creato e messaggi RAC inviati a ' + groupSelectedIds.length + ' destinatari.');
+      } else {
+        setNotice('Gruppo creato con ' + (groupSelectedIds.length + 1) + ' membri.');
+      }
+      setGroupDialogOpen(false); setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupInitialMessage('');
     } catch (e) { setError('Creazione gruppo non riuscita: ' + (e.message || 'errore')); }
     finally { setBusy(false); }
   }
@@ -2426,7 +2468,7 @@ export default function SpaceSignals() {
       {groupDialogOpen && lifetimeUnlocked && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-title">
         <section className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
           <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-title" className="font-bold">Crea gruppo RiverSpace</h2><button type="button" onClick={() => setGroupDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
-          <div className="space-y-3 overflow-y-auto p-4">
+          <div className="space-y-3 overflow-y-auto p-4">{groupInitialMessage && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950"><strong>Pacchetto RAC pronto</strong><p className="mt-1 whitespace-pre-wrap break-words">{groupInitialMessage}</p><button type="button" onClick={() => setGroupInitialMessage('')} className="mt-2 underline">Rimuovi messaggi RAC</button></div>}
             <input value={groupNameDraft} onChange={e => setGroupNameDraft(e.target.value)} maxLength={80} placeholder="Nome gruppo (max 80 caratteri)" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
             <input value={groupMemberSearch} onChange={e => setGroupMemberSearch(e.target.value)} placeholder="Cerca membri per nome…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
             <div className="text-xs font-semibold text-teal-800">Selezionati: {groupSelectedIds.length} · totale gruppo: {groupSelectedIds.length+1}</div>
@@ -2440,7 +2482,7 @@ export default function SpaceSignals() {
             </div>
             <p className="text-xs text-slate-500">La ricerca mostra fino a 100 risultati per volta. Puoi cambiare ricerca e mantenere le selezioni; il provisioning non impone un limite numerico artificiale ai membri.</p>
           </div>
-          <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : 'Crea gruppo'}</button></footer>
+          <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : groupInitialMessage.trim() ? 'Crea gruppo e invia RAC' : 'Crea gruppo'}</button></footer>
         </section>
       </div>}
       {upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
