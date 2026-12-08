@@ -69,6 +69,7 @@ export default function SpaceSignals() {
   const [themeMode, setThemeMode] = useState('dark');
   const [resolvedTheme, setResolvedTheme] = useState('dark');
   const [customWallpaper, setCustomWallpaper] = useState('');
+  const [wallpaperPreset, setWallpaperPreset] = useState('galaxy');
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupNameDraft, setGroupNameDraft] = useState('');
   const [groupInitialMessage, setGroupInitialMessage] = useState('');
@@ -155,6 +156,8 @@ export default function SpaceSignals() {
       const stored = window.localStorage.getItem('riverspace-signals-theme');
       if (['light', 'dark', 'system'].includes(stored)) savedMode = stored;
       setCustomWallpaper(window.localStorage.getItem('riverspace-signals-wallpaper') || '');
+      const savedWallpaperPreset = window.localStorage.getItem('riverspace-signals-wallpaper-preset');
+      if (['galaxy','stadium','dojo','ocean','forest','plain'].includes(savedWallpaperPreset)) setWallpaperPreset(savedWallpaperPreset);
     } catch {}
     setThemeMode(savedMode);
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -164,6 +167,13 @@ export default function SpaceSignals() {
     media.addEventListener?.('change', onSystemThemeChange);
     return () => media.removeEventListener?.('change', onSystemThemeChange);
   }, []);
+
+  function chooseWallpaperPreset(preset) {
+    if (!['galaxy','stadium','dojo','ocean','forest','plain'].includes(preset)) return;
+    setWallpaperPreset(preset);
+    try { window.localStorage.setItem('riverspace-signals-wallpaper-preset', preset); } catch {}
+    setNotice('Stile dello sfondo aggiornato.');
+  }
 
   function saveCustomWallpaper(file) {
     if (!file) return;
@@ -2151,7 +2161,7 @@ export default function SpaceSignals() {
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
-    <main translate="no" data-theme={resolvedTheme} style={customWallpaper ? { backgroundImage: \`linear-gradient(rgba(2,8,14,.78), rgba(2,8,14,.88)), url("\${customWallpaper}")\`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'fixed' } : undefined} className="signals-app flex h-[100dvh] flex-col overflow-hidden bg-[#05090d] text-slate-100">
+    <main translate="no" data-theme={resolvedTheme} style={{ backgroundImage: customWallpaper ? \`linear-gradient(rgba(2,8,14,.78), rgba(2,8,14,.88)), url("\${customWallpaper}")\` : wallpaperPreset === 'stadium' ? 'linear-gradient(145deg, rgba(2,8,14,.92), rgba(12,35,48,.84)), radial-gradient(ellipse at 50% 100%, #17634e, #06131b 68%)' : wallpaperPreset === 'dojo' ? 'linear-gradient(145deg, rgba(2,8,14,.9), rgba(30,12,8,.82)), repeating-linear-gradient(135deg, #392016 0 2px, #120d0b 2px 12px)' : wallpaperPreset === 'ocean' ? 'linear-gradient(145deg, rgba(2,8,14,.86), rgba(4,38,57,.8)), radial-gradient(ellipse at 30% 20%, #087e8b, #041a2b 75%)' : wallpaperPreset === 'forest' ? 'linear-gradient(145deg, rgba(2,8,14,.9), rgba(7,28,18,.84)), radial-gradient(ellipse at 70% 20%, #285c3c, #06140d 72%)' : wallpaperPreset === 'plain' ? 'linear-gradient(145deg, #05090d, #101820)' : 'radial-gradient(ellipse at 70% 15%, rgba(84,42,130,.34), transparent 45%), radial-gradient(ellipse at 15% 80%, rgba(0,116,140,.22), transparent 42%), linear-gradient(145deg, #05090d, #10101f)', backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'fixed' }} className="signals-app flex h-[100dvh] flex-col overflow-hidden bg-[#05090d] text-slate-100">
       <header className="shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -2398,6 +2408,11 @@ export default function SpaceSignals() {
         <section className="w-full max-w-md overflow-hidden rounded-3xl border border-cyan-300/60 bg-[#071f31] text-white shadow-2xl">
           <header className="flex items-center justify-between border-b border-cyan-200/20 px-5 py-4"><div><h2 id="signals-avatar-title" className="text-lg font-black">Il mio ologramma</h2><p className="text-xs text-cyan-100/70">La tua identità visiva in SpaceSignals</p></div><button type="button" onClick={() => setAvatarDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
           <div className="space-y-4 p-5"><div className="rounded-2xl border border-cyan-200/30 bg-white/5 p-3">
+              <div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Scegli uno stile di sfondo</div>
+              <div className="grid grid-cols-3 gap-2">
+                {[{id:'galaxy',name:'Galassia',style:{backgroundImage:'radial-gradient(circle at 70% 20%,#8b5cf6,#10101f 65%)'}},{id:'stadium',name:'Stadio',style:{backgroundImage:'linear-gradient(160deg,#102d28,#07131a 70%)'}},{id:'dojo',name:'Dojo',style:{backgroundImage:'repeating-linear-gradient(135deg,#59331d 0 3px,#17100c 3px 12px)'}},{id:'ocean',name:'Oceano',style:{backgroundImage:'linear-gradient(145deg,#087e8b,#041a2b)'}},{id:'forest',name:'Foresta',style:{backgroundImage:'linear-gradient(145deg,#285c3c,#06140d)'}},{id:'plain',name:'Nero',style:{backgroundImage:'linear-gradient(145deg,#05090d,#101820)'}}].map(item => <button key={item.id} type="button" onClick={() => chooseWallpaperPreset(item.id)} aria-pressed={wallpaperPreset === item.id && !customWallpaper} className={'h-16 rounded-xl border p-2 text-left text-xs font-bold text-white shadow ' + (wallpaperPreset === item.id && !customWallpaper ? 'border-white ring-2 ring-cyan-300' : 'border-white/20')} style={item.style}>{item.name}</button>)}
+              </div>
+              <div className="my-3 border-t border-white/10 pt-3">
               <div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Sfondo personale</div>
               <p className="mb-3 text-xs text-cyan-100/70">Scegli lo stemma della tua squadra, un’immagine di arti marziali, un paesaggio o qualsiasi immagine che ti rappresenta.</p>
               {customWallpaper && <div className="mb-3 h-24 rounded-xl border border-white/20 bg-cover bg-center" style={{backgroundImage: 'url("' + customWallpaper + '")'}} />}
