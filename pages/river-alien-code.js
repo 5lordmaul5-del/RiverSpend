@@ -68,7 +68,7 @@ export default function RiverAlienCode() {
   function racShareText(item) {
     const source = item.text || '';
     const encoded = item.mode === 'decode' ? decodeText(source) : encodeText(source) + ((item.marks || []).length ? ' ' + item.marks.join(' ') : '');
-    return '• ' + (item.title || 'Messaggio RAC') + '\\n' + source + '\\nRAC: ' + encoded;
+    return '• ' + (item.title || 'Messaggio RAC') + '\n' + source + '\nRAC: ' + encoded;
   }
   async function shareMessage(item) {
     const entry = item || { title: archiveName.trim() || 'Messaggio RAC', text: value, mode, marks: activeMarks };
@@ -79,14 +79,14 @@ export default function RiverAlienCode() {
     const validItems = items.filter(item => item && item.text && item.text.trim()).slice(0, 20);
     if (!validItems.length) { setArchiveNotice('Seleziona almeno un messaggio.'); return; }
     const title = validItems.length === 1 ? 'SpaceSignals · ' + (validItems[0].title || 'Messaggio RAC') : 'SpaceSignals · ' + validItems.length + ' messaggi RAC';
-    const shareData = { title, text: validItems.map(racShareText).join('\\n\\n') };
+    const shareData = { title, text: validItems.map(racShareText).join('\n\n') };
     try {
       if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
         await navigator.share(shareData);
         setArchiveNotice(validItems.length + ' messaggi pronti per la condivisione. Scegli una chat o più destinatari nell’app che aprirai.');
         setSelectedArchiveIds([]);
       } else {
-        await navigator.clipboard.writeText(title + '\\n\\n' + shareData.text);
+        await navigator.clipboard.writeText(title + '\n\n' + shareData.text);
         setArchiveNotice(validItems.length + ' messaggi copiati. Incollali in una chat o in una conversazione di gruppo.');
       }
     } catch (error) {
