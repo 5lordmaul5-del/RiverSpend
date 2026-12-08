@@ -15,7 +15,13 @@ const vocabulary = [
   ['NAVICELLA','⫯⟊⋎⟟⌁⟡⌑⌑⟊'],['CONTATTO','⌁◉⫯⟂⟊⟂⟂◉'],['MESSAGGIO','⋏⟡⧗⧗⟊⌖⌖⟟◉'],
   ['SALUTO','⧗⟊⌑⩔⟂◉'],['OSSERVO','◉⧗⧗⟡⫰⋎◉'],['ASCOLTO','⟊⧗⌁◉⌑⟂◉'],
   ['AMICO','⟊⋏⟟⌁◉'],['VITA','⋎⟟⟂⟊'],['ENERGIA','⟡⫯⟡⫰⌖⟟⟊'],['ACQUA','⟊⌁⧖⩔⟊'],
-  ['ALiENO','⟊⌑⟟⟡⫯◉'],['GALASSIE','⌖⟊⌑⟊⧗⧗⟟⟡'],['PIANETI','⟠⟟⟊⫯⟡⟂⟟']
+  ['ALIENO','⟊⌑⟟⟡⫯◉'],['GALASSIE','⌖⟊⌑⟊⧗⧗⟟⟡'],['PIANETI','⟠⟟⟊⫯⟡⟂⟟'],
+  ['CIVILTA','⌁⟟⋎⟟⌑⟂⟊'],['AVVISTAMENTO','⟊⋎⋎⟟⧗⟂⟊⋏⟡⫯⟂◉'],['UFO','⩔⫶◉'],['OVNI','◉⋎⫯⟟'],
+  ['ALieno GRIGIO','⟊⌑⟟⟡⫯◉ ⋖'],['EXTRATERRESTRE','⟡⨳⟂⫰⟊⟂⟡⫰⫰⟡'],['COSMO','⌁◉⧗⋏◉'],
+  ['ORBITA','◉⫰⋔⟟⟂⟊'],['SATELLITE','⧗⟊⟂⟡⌑⌑⟟⟂⟡'],['STAZIONE','⧗⟂⟊⧗⟟◉⫯⟡'],
+  ['FREQUENZA','⫶⫰⟡⧖⩔⟡⫯⧗⟊'],['SEGNALE','⧗⟡⌖⫯⟊⌑⟡'],['RISPOSTA','⫰⟟⧗⟠◉⧗⟂⟊'],
+  ['PACE','⟠⟊⌁⟡'],['PERICOLO','⟠⟡⫰⟟⌁◉⌑◉'],['AIUTO','⟊⟟⩔⟂◉'],['ARRIVEDERCI','⟊⫰⫰⟟⋎⟡⟐⟡⫰⌁⟟'],
+  ['ESPLORAZIONE','⟡⧗⟠⌑◉⫰⟊⧗⟟◉⫯⟡'],['UNIVERSO','⩔⫯⟟⋎⟡⫰⧗◉'],['PORTALE','⟠◉⫰⟂⟊⌑⟡'],['DIMENSIONE','⟐⟟⋏⟡⫯⧗⟟◉⫯⟡']
 ].map(([plain,glyph]) => [plain.toUpperCase(),glyph]);
 const vocabularyLongestFirst = [...vocabulary].sort((a,b) => b[0].length-a[0].length);
 const grammarMarks = [['⍰','Domanda'],['⊘','Negazione'],['⟢','Futuro'],['⟣','Passato'],['✧','Enfasi']];
