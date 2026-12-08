@@ -194,6 +194,7 @@ export default function Home() {
   const [riverVoiceActive, setRiverVoiceActive] = useState(false);
   const [novaOpen, setNovaOpen] = useState(false);
   const [categoriaAttiva, setCategoriaAttiva] = useState('');
+  const [eventDayAttivo, setEventDayAttivo] = useState('');
   const [reteIds, setReteIds] = useState([]);
   const [carrelloIds, setCarrelloIds] = useState([]);
   const [desideriIds, setDesideriIds] = useState([]);
@@ -896,6 +897,8 @@ export default function Home() {
     const params = new URLSearchParams(window.location.search);
     const cat = params.get('category') || '';
     const query = params.get('q') || '';
+    const eventDay = params.get('event_day') || '';
+    setEventDayAttivo(eventDay);
     try {
       const saved = JSON.parse(localStorage.getItem('riverspend-wishlist') || '[]');
       setDesideriIds(Array.isArray(saved) ? saved.map((item) => String(item.id)) : []);
@@ -982,6 +985,12 @@ export default function Home() {
         const condizione = String(p.condizione || '').toLowerCase();
         const categoria = String(p.categoria || '').toLowerCase();
         const testo = [titolo, descrizione, condizione, categoria].join(' ');
+        if (eventDayAttivo) {
+          const productEvents = [p.event_day, p.eventDay, p.event_days, p.eventDays, p.campaign, p.tags]
+            .flatMap(value => Array.isArray(value) ? value : [value])
+            .filter(Boolean).map(value => String(value).trim().toLowerCase());
+          if (!productEvents.includes(eventDayAttivo.toLowerCase())) return null;
+        }
         const categoriaQuery = categoriaAttiva.trim().toLowerCase();
         const categoriaOk = !categoriaQuery || categoria === categoriaQuery || testo.includes(categoriaQuery);
         if (!categoriaOk) return null;
@@ -1000,7 +1009,7 @@ export default function Home() {
       .filter(Boolean)
       .sort((a, b) => b.score - a.score || a.index - b.index)
       .map(({ p }) => p);
-  }, [prodotti, ricerca, categoriaAttiva]);
+  }, [prodotti, ricerca, categoriaAttiva, eventDayAttivo]);
 
   // RS FORCE: mostra sempre fino a 8 prodotti con foto e li rinnova periodicamente.
   useEffect(() => {
