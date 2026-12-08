@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 
 const alphabet = [
@@ -56,6 +56,15 @@ export default function RiverAlienCode() {
   const [value,setValue] = useState('');
   const output = useMemo(() => mode === 'encode' ? encodeText(value) : decodeText(value), [mode,value]);
   const [copyMessage,setCopyMessage] = useState('');
+  const [archiveName,setArchiveName] = useState('');
+  const [archiveItems,setArchiveItems] = useState([]);
+  const [archiveNotice,setArchiveNotice] = useState('');
+  useEffect(() => { try { const saved = JSON.parse(window.localStorage.getItem('riverspace-rac-archive') || '[]'); if (Array.isArray(saved)) setArchiveItems(saved); } catch { setArchiveItems([]); } }, []);
+  function persistArchive(items) { setArchiveItems(items); try { window.localStorage.setItem('riverspace-rac-archive', JSON.stringify(items)); setArchiveNotice('Archivio aggiornato su questo dispositivo.'); } catch { setArchiveNotice('Spazio di archiviazione non disponibile.'); } }
+  function saveToArchive() { if (!value.trim()) { setArchiveNotice('Scrivi o crea prima un messaggio.'); return; } const item = { id: Date.now(), title: archiveName.trim() || 'Messaggio RAC', mode, text: value, marks: mode === 'encode' ? activeMarks : [], savedAt: new Date().toISOString() }; persistArchive([item, ...archiveItems].slice(0,100)); setArchiveName(''); }
+  function loadFromArchive(item) { setMode(item.mode || 'encode'); setValue(item.text || ''); setActiveMarks(item.marks || []); setCopyMessage(''); setArchiveNotice('Messaggio caricato nel convertitore.'); }
+  function deleteFromArchive(id) { persistArchive(archiveItems.filter(item => item.id !== id)); }
+
   const [activeMarks,setActiveMarks] = useState([]);
   const [subject,setSubject] = useState('IO');
   const [action,setAction] = useState('SALUTO');
@@ -116,6 +125,22 @@ export default function RiverAlienCode() {
         <h2 className="mb-2 text-xl font-bold">Grammatica RAC · marcatori di significato</h2>
         <p className="mb-4 text-xs text-cyan-100/60">Aggiungi un segno al messaggio codificato per indicare il tono o il tempo della frase.</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">{grammarMarks.map(([glyph,label]) => <button type="button" key={glyph} aria-pressed={activeMarks.includes(glyph)} onClick={() => toggleMark(glyph)} className={"rounded-xl border p-3 text-center " + (activeMarks.includes(glyph) ? "border-amber-300 bg-amber-300/20" : "border-white/10 bg-[#0b2b3c]")}><span className="block text-2xl text-amber-300">{glyph}</span><span className="text-xs">{label}</span><span className="mt-1 block text-[10px]">{activeMarks.includes(glyph) ? "Aggiunto" : "Aggiungi"}</span></button>)}</div>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-amber-300/30 bg-gradient-to-br from-[#102d3c] to-[#171d35] p-4 md:p-6">
+        <h2 className="mb-2 text-xl font-bold text-amber-300">Archivio messaggi RAC</h2>
+        <p className="mb-4 text-xs text-cyan-100/60">Conserva i messaggi su questo dispositivo e riaprili quando vuoi. Non sono sincronizzati tra telefoni.</p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input value={archiveName} onChange={e=>setArchiveName(e.target.value)} placeholder="Nome del messaggio (facoltativo)" maxLength={60} className="min-w-0 flex-1 rounded-lg border border-cyan-200/20 bg-[#031321] p-3 text-white" />
+          <button type="button" onClick={saveToArchive} disabled={!value.trim()} className="rounded-lg bg-amber-300 px-4 py-3 font-bold text-slate-950 disabled:opacity-40">Salva messaggio</button>
+        </div>
+        {archiveNotice && <p role="status" className="mt-2 text-xs text-cyan-200">{archiveNotice}</p>}
+        <div className="mt-4 space-y-2">
+          {archiveItems.length === 0 ? <p className="rounded-lg bg-black/20 p-3 text-sm text-cyan-100/60">Nessun messaggio salvato per ora.</p> : archiveItems.map(item => <div key={item.id} className="flex flex-col gap-2 rounded-xl border border-white/10 bg-[#0b2b3c] p-3 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{item.title}</div><div className="truncate text-xs text-cyan-100/60">{item.text}</div><div className="mt-1 text-[10px] text-cyan-100/40">{item.savedAt ? new Date(item.savedAt).toLocaleString('it-IT') : ''}</div></div>
+            <div className="flex shrink-0 gap-2"><button type="button" onClick={()=>loadFromArchive(item)} className="rounded-lg bg-cyan-300 px-3 py-2 text-xs font-bold text-slate-950">Apri</button><button type="button" onClick={()=>deleteFromArchive(item.id)} className="rounded-lg border border-red-300/30 px-3 py-2 text-xs text-red-200">Elimina</button></div>
+          </div>)}
+        </div>
       </section>
       <section className="mt-6 rounded-2xl border border-amber-300/20 bg-white/5 p-4 md:p-6">
         <h2 className="mb-2 text-xl font-bold text-amber-300">Vocabolario cosmico RAC</h2>
