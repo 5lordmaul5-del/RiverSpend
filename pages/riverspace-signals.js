@@ -391,8 +391,8 @@ export default function SpaceSignals() {
       setNotice('Notifiche push Signals attivate su questo dispositivo.');
       await registration.showNotification('SpaceSignals', {
         body: 'Questo dispositivo è pronto a ricevere messaggi e chiamate.',
-        icon: '/icons/space-signals-app.svg',
-        badge: '/icons/space-signals-app.svg',
+        icon: '/icons/space-signals-app.svg?v=20261208-shop-app',
+        badge: '/icons/space-signals-app.svg?v=20261208-shop-app',
         tag: 'signals-notifications-enabled'
       });
     } catch (error) {
@@ -791,8 +791,8 @@ export default function SpaceSignals() {
             incoming.kind === 'video' ? 'Videochiamata SpaceSignals' : 'Chiamata SpaceSignals',
             {
               body: incoming.callerName + ' ti sta chiamando',
-              icon: '/icons/space-signals-app.svg',
-              badge: '/icons/space-signals-app.svg',
+              icon: '/icons/space-signals-app.svg?v=20261208-shop-app',
+              badge: '/icons/space-signals-app.svg?v=20261208-shop-app',
               tag: 'signals-call-' + incoming.callId,
               renotify: true,
               requireInteraction: true,
@@ -1560,8 +1560,8 @@ export default function SpaceSignals() {
         if (typeof document !== 'undefined' && document.visibilityState !== 'visible' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           navigator.serviceWorker?.ready.then(registration => registration.showNotification('SpaceSignals', {
             body: 'Hai ricevuto un nuovo messaggio',
-            icon: '/icons/space-signals-app.svg',
-            badge: '/icons/space-signals-app.svg',
+            icon: '/icons/space-signals-app.svg?v=20261208-shop-app',
+            badge: '/icons/space-signals-app.svg?v=20261208-shop-app',
             tag: 'signals-message-' + msg.id,
             data: { url: '/riverspace-signals' }
           })).catch(() => {});
@@ -2222,12 +2222,12 @@ export default function SpaceSignals() {
       <meta name="description" content="Messaggi privati SpaceSignals" />
       <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
       <meta name="theme-color" content="#063b4b" />
-      <link rel="icon" href="/icons/space-signals-app.svg" type="image/svg+xml" />
-      <link rel="apple-touch-icon" href="/icons/space-signals-app.svg" />
+      <link rel="icon" href="/icons/space-signals-app.svg?v=20261208-shop-app" type="image/svg+xml" />
+      <link rel="apple-touch-icon" href="/icons/space-signals-app.svg?v=20261208-shop-app" />
     </Head>
     {installPanelOpen && !isInstalled && <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-install-title">
       <section className="w-full max-w-sm rounded-3xl border border-amber-300/70 bg-white p-6 text-center shadow-2xl">
-        <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-teal-50"><img src="/icons/space-signals-app.svg" alt="SpaceSignals" className="h-full w-full object-contain" /></div>
+        <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-teal-50"><img src="/icons/space-signals-app.svg?v=20261208-shop-app" alt="SpaceSignals" className="h-full w-full object-contain" /></div>
         <h2 id="signals-install-title" className="text-2xl font-black text-[#073b4c]">Installa SpaceSignals</h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">Aggiungi Signals al telefono e aprilo dalla sua icona, come una normale app.</p>
         <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-extrabold text-white shadow-lg">{installPrompt ? 'INSTALLA SPACESIGNALS' : 'VERIFICA INSTALLAZIONE'}</button>
@@ -2246,7 +2246,7 @@ export default function SpaceSignals() {
       <header className="shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <img src="/icons/space-signals-app.svg" alt="SpaceSignals" className="h-8 w-8 shrink-0 rounded-full bg-white p-1 md:h-10 md:w-10" />
+            <img src="/icons/space-signals-app.svg?v=20261208-shop-app" alt="SpaceSignals" className="h-8 w-8 shrink-0 rounded-full bg-white p-1 md:h-10 md:w-10" />
             <div className="min-w-0"><div className="truncate text-base font-bold tracking-wide md:text-lg">SpaceSignals by RiverSpend</div><div className="truncate text-[10px] text-teal-100 md:text-xs">YOUR SPACE · YOUR SIGNAL</div></div>
           </div>
           <button type="button" onClick={() => setSignalsMenuOpen(v => !v)} aria-label="Apri il menu SpaceSignals" aria-expanded={signalsMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">☰</button>
