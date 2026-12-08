@@ -102,3 +102,19 @@ test('Morse and ENIGMA have visible, mobile-wrapping entry points', () => {
   assert.match(ui, /Apri una chat privata per attivare ENIGMA/);
   assert.match(ui, /requireLifetimeUnlock\('Morse e Walkie'\)/);
 });
+
+
+test('Sticker Store includes the complete 22-category emoji catalog and remains Premium-gated', () => {
+  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const categories = [
+    'siamesi','felini','cani','selvatici','volatili','dinosauri','fantasy','spazio',
+    'emozioni','amore','feste','gesti','natura','cibo','sport','musica','gaming',
+    'viaggi','veicoli','mare','lavoro','simboli'
+  ];
+  for (const category of categories) {
+    assert.match(ui, new RegExp('^\\s*' + category + ':\\[', 'm'), category + ' sticker pack exists');
+  }
+  assert.match(ui, /stickerOpen && lifetimeUnlocked/);
+  assert.match(ui, /requireLifetimeUnlock\\('Sticker'\\)/);
+  assert.match(ui, /22 collezioni di sticker emoji già inviabili/);
+});
