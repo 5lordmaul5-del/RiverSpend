@@ -1639,11 +1639,13 @@ export default function SpaceSignals() {
         if (riverDbSignalsEnabled) {
           await riverDbSignals.sendMessage({ conversationId: groupId, body: messageBody, messageType: 'text', metadata: { rac_bundle: true } });
         } else {
-          const { error: sendError } = await supabase.from('signals_messages').insert({
-            conversation_id: groupId, sender_id: user.id, body: messageBody, message_type: 'text',
-            metadata: { rac_bundle: true }
+          const racMessageId = createCallId();
+          const { error: sendError } = await supabase.from('rs_chat_messages').insert({
+            id: racMessageId, conversation_id: groupId, sender_id: user.id, body: messageBody,
+            message_type: 'text', metadata: { rac_bundle: true }
           });
           if (sendError) throw sendError;
+          void dispatchSignalsPush('message', racMessageId);
         }
       }
       await loadConversations(user.id);
