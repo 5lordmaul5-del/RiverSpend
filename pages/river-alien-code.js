@@ -59,33 +59,44 @@ export default function RiverAlienCode() {
   const [archiveName,setArchiveName] = useState('');
   const [archiveItems,setArchiveItems] = useState([]);
   const [archiveNotice,setArchiveNotice] = useState('');
+  const [selectedArchiveIds,setSelectedArchiveIds] = useState([]);
   useEffect(() => { try { const saved = JSON.parse(window.localStorage.getItem('riverspace-rac-archive') || '[]'); if (Array.isArray(saved)) setArchiveItems(saved); } catch { setArchiveItems([]); } }, []);
   function persistArchive(items) { setArchiveItems(items); try { window.localStorage.setItem('riverspace-rac-archive', JSON.stringify(items)); setArchiveNotice('Archivio aggiornato su questo dispositivo.'); } catch { setArchiveNotice('Spazio di archiviazione non disponibile.'); } }
   function saveToArchive() { if (!value.trim()) { setArchiveNotice('Scrivi o crea prima un messaggio.'); return; } const item = { id: Date.now(), title: archiveName.trim() || 'Messaggio RAC', mode, text: value, marks: mode === 'encode' ? activeMarks : [], savedAt: new Date().toISOString() }; persistArchive([item, ...archiveItems].slice(0,100)); setArchiveName(''); }
   function loadFromArchive(item) { setMode(item.mode || 'encode'); setValue(item.text || ''); setActiveMarks(item.marks || []); setCopyMessage(''); setArchiveNotice('Messaggio caricato nel convertitore.'); }
   function deleteFromArchive(id) { persistArchive(archiveItems.filter(item => item.id !== id)); }
+  function racShareText(item) {
+    const source = item.text || '';
+    const encoded = item.mode === 'decode' ? decodeText(source) : encodeText(source) + ((item.marks || []).length ? ' ' + item.marks.join(' ') : '');
+    return '• ' + (item.title || 'Messaggio RAC') + '\\n' + source + '\\nRAC: ' + encoded;
+  }
   async function shareMessage(item) {
-    const source = item ? item.text : value;
-    if (!source.trim()) { setArchiveNotice('Non c’è un messaggio da condividere.'); return; }
-    const encoded = item
-      ? (item.mode === 'decode' ? decodeText(item.text) : encodeText(item.text)) + ((item.marks || []).length ? ' ' + item.marks.join(' ') : '')
-      : finalOutput;
-    const title = item ? item.title : (archiveName.trim() || 'Messaggio RAC');
-    const shareData = { title: 'SpaceSignals · ' + title, text: source + '\\n\\nRIVER ALIEN CODE (RAC):\\n' + encoded };
+    const entry = item || { title: archiveName.trim() || 'Messaggio RAC', text: value, mode, marks: activeMarks };
+    if (!entry.text.trim()) { setArchiveNotice('Non c’è un messaggio da condividere.'); return; }
+    await shareMessages([entry]);
+  }
+  async function shareMessages(items) {
+    const validItems = items.filter(item => item && item.text && item.text.trim()).slice(0, 20);
+    if (!validItems.length) { setArchiveNotice('Seleziona almeno un messaggio.'); return; }
+    const title = validItems.length === 1 ? 'SpaceSignals · ' + (validItems[0].title || 'Messaggio RAC') : 'SpaceSignals · ' + validItems.length + ' messaggi RAC';
+    const shareData = { title, text: validItems.map(racShareText).join('\\n\\n') };
     try {
       if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
         await navigator.share(shareData);
-        setArchiveNotice('Condivisione completata tramite il menu del dispositivo.');
+        setArchiveNotice(validItems.length + ' messaggi pronti per la condivisione. Scegli una chat o più destinatari nell’app che aprirai.');
+        setSelectedArchiveIds([]);
       } else {
-        await navigator.clipboard.writeText(shareData.title + '\\n' + shareData.text);
-        setArchiveNotice('Messaggio copiato: ora puoi incollarlo nella chat SpaceSignals.');
+        await navigator.clipboard.writeText(title + '\\n\\n' + shareData.text);
+        setArchiveNotice(validItems.length + ' messaggi copiati. Incollali in una chat o in una conversazione di gruppo.');
       }
     } catch (error) {
       if (error && error.name === 'AbortError') setArchiveNotice('Condivisione annullata.');
-      else setArchiveNotice('Condivisione non disponibile in questo browser. Puoi copiare il risultato RAC.');
+      else setArchiveNotice('Condivisione non disponibile. Riprova con Copia o con un browser compatibile.');
     }
   }
-
+  function toggleArchiveSelection(id) {
+    setSelectedArchiveIds(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
+  }
 
   const [activeMarks,setActiveMarks] = useState([]);
   const [subject,setSubject] = useState('IO');
@@ -157,8 +168,13 @@ export default function RiverAlienCode() {
           <button type="button" onClick={saveToArchive} disabled={!value.trim()} className="rounded-lg bg-amber-300 px-4 py-3 font-bold text-slate-950 disabled:opacity-40">Salva messaggio</button>
         </div>
         {archiveNotice && <p role="status" className="mt-2 text-xs text-cyan-200">{archiveNotice}</p>}
+        <div className="mt-4 rounded-xl border border-cyan-200/20 bg-[#071d2c] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold">Seleziona più messaggi</span><button type="button" onClick={() => setSelectedArchiveIds(selectedArchiveIds.length === archiveItems.length ? [] : archiveItems.map(item => item.id))} className="text-xs text-cyan-200 underline">{selectedArchiveIds.length === archiveItems.length ? 'Deseleziona tutti' : 'Seleziona tutti'}</button></div>
+          <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs text-cyan-100/60">{selectedArchiveIds.length} selezionati · massimo 20 per invio</span><button type="button" disabled={!selectedArchiveIds.length} onClick={() => shareMessages(archiveItems.filter(item => selectedArchiveIds.includes(item.id)).slice(0,20))} className="rounded-lg bg-amber-300 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-40">Condividi selezionati</button></div>
+          <p className="mt-2 text-[11px] text-cyan-100/50">Nel menu Android scegli l’app e, se supportato, più destinatari o un gruppo. L’invio multiplo diretto dentro SpaceSignals sarà il passaggio successivo.</p>
+        </div>
         <div className="mt-4 space-y-2">
-          {archiveItems.length === 0 ? <p className="rounded-lg bg-black/20 p-3 text-sm text-cyan-100/60">Nessun messaggio salvato per ora.</p> : archiveItems.map(item => <div key={item.id} className="flex flex-col gap-2 rounded-xl border border-white/10 bg-[#0b2b3c] p-3 sm:flex-row sm:items-center">
+          {archiveItems.length === 0 ? <p className="rounded-lg bg-black/20 p-3 text-sm text-cyan-100/60">Nessun messaggio salvato per ora.</p> : archiveItems.map(item => <div key={item.id} className="flex flex-col gap-2 rounded-xl border border-white/10 bg-[#0b2b3c] p-3 sm:flex-row sm:items-center"><label className="flex items-center gap-2 text-xs text-cyan-100"><input type="checkbox" checked={selectedArchiveIds.includes(item.id)} onChange={() => toggleArchiveSelection(item.id)} /> Seleziona</label>
             <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{item.title}</div><div className="truncate text-xs text-cyan-100/60">{item.text}</div><div className="mt-1 text-[10px] text-cyan-100/40">{item.savedAt ? new Date(item.savedAt).toLocaleString('it-IT') : ''}</div></div>
             <div className="flex shrink-0 gap-2"><button type="button" onClick={()=>shareMessage(item)} className="rounded-lg border border-cyan-200/30 px-3 py-2 text-xs text-cyan-100">Condividi</button><button type="button" onClick={()=>loadFromArchive(item)} className="rounded-lg bg-cyan-300 px-3 py-2 text-xs font-bold text-slate-950">Apri</button><button type="button" onClick={()=>deleteFromArchive(item.id)} className="rounded-lg border border-red-300/30 px-3 py-2 text-xs text-red-200">Elimina</button></div>
           </div>)}
