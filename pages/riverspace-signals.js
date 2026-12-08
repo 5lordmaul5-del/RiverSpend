@@ -25,6 +25,8 @@ function getSignalsWallpaperBackground(customWallpaper, wallpaperPreset, brightn
   return overlay + ', ' + background;
 }
 export default function SpaceSignals() {
+  // TEMPORARY CEO/testing release: premium gates and checkout are disabled on this PR preview.
+  const SIGNALS_TEMPORARY_FREE_ACCESS = true;
   const [user, setUser] = useState(null);
   const riverDbSignalsEnabled = process.env.NEXT_PUBLIC_RIVERDB_SIGNALS_ENABLED === 'true';
   const riverDbSignals = useMemo(() => createRiverDbSignalsClient({ getAccessToken: async () => {
@@ -466,6 +468,10 @@ export default function SpaceSignals() {
   }
 
   function openLifetimeUpgrade(feature) {
+    if (SIGNALS_TEMPORARY_FREE_ACCESS) {
+      setNotice((feature ? feature + ': ' : '') + 'Accesso di collaudo temporaneo attivo. Tutte le funzioni sono disponibili senza pagamento.');
+      return;
+    }
     setUpgradeMessage(feature
       ? feature + ' è una funzione Signals Premium. Con 2 € una sola volta sblocchi tutto per sempre.'
       : 'Sblocca per sempre tutte le funzioni avanzate di SpaceSignals con un unico pagamento di 2 €.');
@@ -473,7 +479,7 @@ export default function SpaceSignals() {
   }
 
   function requireLifetimeUnlock(feature) {
-    if (lifetimeUnlocked) return true;
+    if (SIGNALS_TEMPORARY_FREE_ACCESS || lifetimeUnlocked) return true;
     openLifetimeUpgrade(feature);
     return false;
   }
@@ -1301,6 +1307,15 @@ export default function SpaceSignals() {
   }, []);
 
   useEffect(() => {
+    if (SIGNALS_TEMPORARY_FREE_ACCESS && user) {
+      setLifetimeUnlocked(true);
+      setEntitlementReady(true);
+      setEntitlementLoading(false);
+      setPaymentsAvailable(false);
+      setPaymentMessage('Pagamenti temporaneamente disattivati per il collaudo CEO di SpaceSignals.');
+      setUpgradeOpen(false);
+      return;
+    }
     if (!user) {
       stopActiveCall(false);
       incomingCallRef.current = null;
@@ -2672,7 +2687,7 @@ export default function SpaceSignals() {
           <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : groupInitialMessage.trim() ? 'Crea gruppo e invia RAC' : 'Crea gruppo'}</button></footer>
         </section>
       </div>}
-      {upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
+      {!SIGNALS_TEMPORARY_FREE_ACCESS && upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
         <section className="w-full max-w-md rounded-3xl border border-amber-300 bg-white p-6 shadow-2xl">
           <div className="text-4xl">🌊</div>
           <h2 id="signals-upgrade-title" className="mt-2 text-2xl font-black text-[#073b4c]">Scegli il tuo piano RiverSignals</h2>
