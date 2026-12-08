@@ -8,9 +8,10 @@ const alphabet = [
 ];
 const numbers = [['0','⊙'],['1','⟃'],['2','⟄'],['3','⟅'],['4','⟆'],['5','⟇'],['6','⟈'],['7','⟉'],['8','⟌'],['9','⟍']];
 const ligatures = [['CH','⋔⌁'],['GH','⌖⫷'],['SH','⧗⫷'],['TH','⟂⫷'],['PH','⟠⫷'],['QU','⧖⩔']];
+const punctuation = [['.','⦿'],[',','⦾'],['?','⍰'],['!','⍣'],[':','∷'],[';','∴'],['-','⌁̲'],['(','⦅'],[')','⦆'],["'",'ˈ'],['"','ˮ'],['/','⫽']];
 const wordBreak = '⋮';
-const encodeMap = Object.fromEntries([...alphabet, ...numbers, ...ligatures]);
-const decodeMap = Object.fromEntries([...alphabet, ...numbers, ...ligatures].map(([plain,glyph]) => [glyph,plain]));
+const encodeMap = Object.fromEntries([...alphabet, ...numbers, ...ligatures, ...punctuation]);
+const decodeMap = Object.fromEntries([...alphabet, ...numbers, ...ligatures, ...punctuation].map(([plain,glyph]) => [glyph,plain]));
 const longestFirst = [...ligatures].sort((a,b) => b[0].length-a[0].length);
 
 function encodeText(input) {
@@ -61,7 +62,7 @@ export default function RiverAlienCode() {
           <button onClick={copyOutput} disabled={!output} className="mt-3 rounded-lg bg-amber-300 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-40">Copia risultato</button>
           {copyMessage && <span role="status" className="ml-3 text-sm text-cyan-200">{copyMessage}</span>}
         </div>
-        <p className="mt-3 text-xs text-cyan-100/60">Il separatore ⋮ indica uno spazio tra le parole. Gli accenti vengono convertiti nella lettera base; la punteggiatura resta leggibile.</p>
+        <p className="mt-3 text-xs text-cyan-100/60">Il separatore ⋮ indica uno spazio tra le parole. Gli accenti vengono convertiti nella lettera base; anche la punteggiatura comune ha ora glifi dedicati.</p>
       </section>
       <section className="mt-6 rounded-2xl border border-cyan-300/20 bg-white/5 p-4 md:p-6">
         <h2 className="mb-4 text-xl font-bold">Alfabeto RAC · 26 glifi</h2>
@@ -80,6 +81,7 @@ export default function RiverAlienCode() {
           <div className="grid grid-cols-2 gap-2">{ligatures.map(([plain,glyph])=><div key={plain} className="flex items-center justify-between rounded-xl bg-[#0b2b3c] p-3"><span className="text-sm font-bold">{plain}</span><span className="text-2xl text-amber-300">{glyph}</span></div>)}</div>
         </div>
       </section>
+      <section className="mt-6 rounded-2xl border border-cyan-300/20 bg-white/5 p-4 md:p-6"><h2 className="mb-3 text-xl font-bold">Segni di punteggiatura RAC</h2><div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">{punctuation.map(([plain,glyph])=><div key={plain} className="flex items-center justify-between rounded-xl bg-[#0b2b3c] p-3"><span className="font-bold">{plain}</span><span className="text-xl text-amber-300">{glyph}</span></div>)}</div></section>
       <p className="mt-6 text-center text-xs leading-relaxed text-cyan-100/50">RAC è un alfabeto creativo originale per SpaceSignals. Non rappresenta una lingua extraterrestre verificata e non è una cifratura adatta a proteggere informazioni riservate.</p>
     </div>
   </main>;
