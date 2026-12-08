@@ -7,8 +7,8 @@ self.addEventListener('push', (event) => {
   const isSignalsCall = data.kind === 'signals-call';
   const options = {
     body: data.body || 'Scopri le novità su RiverSpendShop.',
-    icon: data.icon || (data.kind?.startsWith('signals-') ? '/icons/riverspace-signals-app.jpg' : '/icons/icon-192.png'),
-    badge: data.badge || '/icons/riverspace-signals-app.jpg',
+    icon: data.icon || (data.kind?.startsWith('signals-') ? '/icons/riverspace-signals-192.svg?v=20261208-cyan-ss' : '/icons/icon-192.png'),
+    badge: data.badge || '/icons/riverspace-signals-192.svg?v=20261208-cyan-ss',
     data: { url: data.url || '/', kind: data.kind || '', callId: data.callId || '' },
     tag: data.tag || 'riverspend-notification',
     renotify: isSignalsCall,
@@ -57,4 +57,4 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-// Signals PWA release update: 2026-12-03
+// Signals PWA release update: 2026-12-08 — unified cyan SS app icon
