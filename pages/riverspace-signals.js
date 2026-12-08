@@ -1273,6 +1273,7 @@ export default function SpaceSignals() {
             const incoming = rows.find(message => message.sender_id !== user.id && !message.deleted_at);
             if (incoming) {
               setBeamSignal({ id: incoming.id, senderId: incoming.sender_id });
+              setIncomingToast('Nuovo messaggio ricevuto');
               await riverDbSignals.markConversationRead(active);
               refreshUnreadCounts(user.id).catch(() => {});
             }
@@ -2245,6 +2246,7 @@ export default function SpaceSignals() {
                   <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{m.edited_at ? 'Modificato · ' : ''}{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}{m.sender_id === user.id && !m.deleted_at && m.message_type === 'text' && !m.metadata?.enigma && <><button type="button" onClick={() => { setEditingMessage(m); setDraft(m.body || ''); }} className="ml-2 underline">Modifica</button><button type="button" onClick={() => deleteOwnMessage(m)} className="ml-2 underline">Elimina</button></>}</div>
                 </div>
               </div>)}
+              <div ref={messagesEndRef} aria-hidden="true" />
             </div>
             {editingMessage && <div className="flex items-center justify-between border-t border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950"><span>Modifica messaggio</span><button type="button" onClick={() => { setEditingMessage(null); setDraft(''); }} className="font-semibold underline">Annulla</button></div>}
             <form onSubmit={sendMessage} className="relative flex items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
