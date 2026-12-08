@@ -584,6 +584,7 @@ export default function Vendi() {
       setLocality('');
       setProvince('');
       setRegion('');
+      setEventDays([]);
 
       foto.forEach((item) => URL.revokeObjectURL(item.url));
       setFoto([]);
