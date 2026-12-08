@@ -9,6 +9,8 @@ const alphabet = [
 const numbers = [['0','⊙'],['1','⟃'],['2','⟄'],['3','⟅'],['4','⟆'],['5','⟇'],['6','⟈'],['7','⟉'],['8','⟌'],['9','⟍']];
 const ligatures = [['CH','⋔⌁'],['GH','⌖⫷'],['SH','⧗⫷'],['TH','⟂⫷'],['PH','⟠⫷'],['QU','⧖⩔']];
 const punctuation = [['.','⦿'],[',','⦾'],['?','⍰'],['!','⍣'],[':','∷'],[';','∴'],['-','⌁̲'],['(','⦅'],[')','⦆'],["'",'ˈ'],['"','ˮ'],['/','⫽']];
+const grammarMarks = [['⍰','Domanda'],['⊘','Negazione'],['⟢','Futuro'],['⟣','Passato'],['✧','Enfasi']];
+const grammarDecode = Object.fromEntries(grammarMarks.map(([glyph,label]) => [glyph, '[' + label.toUpperCase() + ']']));
 const wordBreak = '⋮';
 const encodeMap = Object.fromEntries([...alphabet, ...numbers, ...ligatures, ...punctuation]);
 const decodeMap = Object.fromEntries([...alphabet, ...numbers, ...ligatures, ...punctuation].map(([plain,glyph]) => [glyph,plain]));
@@ -28,7 +30,7 @@ function encodeText(input) {
   return tokens.filter((token,index) => token !== wordBreak || index === 0 || tokens[index-1] !== wordBreak).join(' ');
 }
 function decodeText(input) {
-  return input.trim().split(/\s+/).filter(Boolean).map(token => token === wordBreak ? ' ' : (decodeMap[token] || token)).join('').replace(/\s+/g,' ');
+  return input.trim().split(/\s+/).filter(Boolean).map(token => token === wordBreak ? ' ' : (grammarDecode[token] || decodeMap[token] || token)).join('').replace(/\s+/g,' ');
 }
 
 export default function RiverAlienCode() {
@@ -36,8 +38,11 @@ export default function RiverAlienCode() {
   const [value,setValue] = useState('');
   const output = useMemo(() => mode === 'encode' ? encodeText(value) : decodeText(value), [mode,value]);
   const [copyMessage,setCopyMessage] = useState('');
+  const [activeMarks,setActiveMarks] = useState([]);
+  const finalOutput = mode === 'encode' ? [output, ...activeMarks].filter(Boolean).join(' ') : output;
+  function toggleMark(glyph) { setActiveMarks(current => current.includes(glyph) ? current.filter(mark => mark !== glyph) : [...current, glyph]); setCopyMessage(''); }
   async function copyOutput() {
-    try { await navigator.clipboard.writeText(output); setCopyMessage('Copiato!'); }
+    try { await navigator.clipboard.writeText(finalOutput); setCopyMessage('Copiato!'); }
     catch { setCopyMessage('Copia non disponibile su questo browser.'); }
   }
   return <main className="min-h-screen bg-[#061b2b] px-4 py-8 text-cyan-50">
@@ -58,11 +63,16 @@ export default function RiverAlienCode() {
         <textarea value={value} onChange={e=>{setValue(e.target.value);setCopyMessage('');}} rows={4} placeholder={mode==='encode'?'NON SIAMO SOLI 2026…':'⫯ ◉ ⫯ ⋮ ⧗ ◉ ⌑ ⟟'} className="w-full rounded-xl border border-cyan-200/20 bg-[#031321] p-4 text-lg text-white outline-none focus:border-cyan-300" />
         <div className="mt-4 rounded-xl border border-amber-300/20 bg-black/20 p-4">
           <div className="mb-2 text-xs font-bold uppercase tracking-widest text-amber-300">Risultato RAC</div>
-          <div className="min-h-12 break-words text-2xl leading-relaxed text-cyan-100">{output || 'Il tuo messaggio apparirà qui'}</div>
-          <button onClick={copyOutput} disabled={!output} className="mt-3 rounded-lg bg-amber-300 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-40">Copia risultato</button>
+          <div className="min-h-12 break-words text-2xl leading-relaxed text-cyan-100">{finalOutput || 'Il tuo messaggio apparirà qui'}</div>
+          <button onClick={copyOutput} disabled={!finalOutput} className="mt-3 rounded-lg bg-amber-300 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-40">Copia risultato</button>
           {copyMessage && <span role="status" className="ml-3 text-sm text-cyan-200">{copyMessage}</span>}
         </div>
         <p className="mt-3 text-xs text-cyan-100/60">Il separatore ⋮ indica uno spazio tra le parole. Gli accenti vengono convertiti nella lettera base; anche la punteggiatura comune ha ora glifi dedicati.</p>
+      </section>
+<section className="mt-6 rounded-2xl border border-amber-300/20 bg-white/5 p-4 md:p-6">
+        <h2 className="mb-2 text-xl font-bold">Grammatica RAC · marcatori di significato</h2>
+        <p className="mb-4 text-xs text-cyan-100/60">Aggiungi un segno al messaggio codificato per indicare il tono o il tempo della frase.</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">{grammarMarks.map(([glyph,label]) => <button type="button" key={glyph} aria-pressed={activeMarks.includes(glyph)} onClick={() => toggleMark(glyph)} className={"rounded-xl border p-3 text-center " + (activeMarks.includes(glyph) ? "border-amber-300 bg-amber-300/20" : "border-white/10 bg-[#0b2b3c]")}><span className="block text-2xl text-amber-300">{glyph}</span><span className="text-xs">{label}</span><span className="mt-1 block text-[10px]">{activeMarks.includes(glyph) ? "Aggiunto" : "Aggiungi"}</span></button>)}</div>
       </section>
       <section className="mt-6 rounded-2xl border border-cyan-300/20 bg-white/5 p-4 md:p-6">
         <h2 className="mb-4 text-xl font-bold">Alfabeto RAC · 26 glifi</h2>
