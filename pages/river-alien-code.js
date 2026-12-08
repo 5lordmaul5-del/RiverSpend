@@ -64,6 +64,28 @@ export default function RiverAlienCode() {
   function saveToArchive() { if (!value.trim()) { setArchiveNotice('Scrivi o crea prima un messaggio.'); return; } const item = { id: Date.now(), title: archiveName.trim() || 'Messaggio RAC', mode, text: value, marks: mode === 'encode' ? activeMarks : [], savedAt: new Date().toISOString() }; persistArchive([item, ...archiveItems].slice(0,100)); setArchiveName(''); }
   function loadFromArchive(item) { setMode(item.mode || 'encode'); setValue(item.text || ''); setActiveMarks(item.marks || []); setCopyMessage(''); setArchiveNotice('Messaggio caricato nel convertitore.'); }
   function deleteFromArchive(id) { persistArchive(archiveItems.filter(item => item.id !== id)); }
+  async function shareMessage(item) {
+    const source = item ? item.text : value;
+    if (!source.trim()) { setArchiveNotice('Non c’è un messaggio da condividere.'); return; }
+    const encoded = item
+      ? (item.mode === 'decode' ? decodeText(item.text) : encodeText(item.text)) + ((item.marks || []).length ? ' ' + item.marks.join(' ') : '')
+      : finalOutput;
+    const title = item ? item.title : (archiveName.trim() || 'Messaggio RAC');
+    const shareData = { title: 'SpaceSignals · ' + title, text: source + '\\n\\nRIVER ALIEN CODE (RAC):\\n' + encoded };
+    try {
+      if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
+        await navigator.share(shareData);
+        setArchiveNotice('Condivisione completata tramite il menu del dispositivo.');
+      } else {
+        await navigator.clipboard.writeText(shareData.title + '\\n' + shareData.text);
+        setArchiveNotice('Messaggio copiato: ora puoi incollarlo nella chat SpaceSignals.');
+      }
+    } catch (error) {
+      if (error && error.name === 'AbortError') setArchiveNotice('Condivisione annullata.');
+      else setArchiveNotice('Condivisione non disponibile in questo browser. Puoi copiare il risultato RAC.');
+    }
+  }
+
 
   const [activeMarks,setActiveMarks] = useState([]);
   const [subject,setSubject] = useState('IO');
@@ -116,7 +138,7 @@ export default function RiverAlienCode() {
         <div className="mt-4 rounded-xl border border-amber-300/20 bg-black/20 p-4">
           <div className="mb-2 text-xs font-bold uppercase tracking-widest text-amber-300">Risultato RAC</div>
           <div className="min-h-12 break-words text-2xl leading-relaxed text-cyan-100">{finalOutput || 'Il tuo messaggio apparirà qui'}</div>
-          <button onClick={copyOutput} disabled={!finalOutput} className="mt-3 rounded-lg bg-amber-300 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-40">Copia risultato</button>
+          <button onClick={()=>shareMessage()} disabled={!value.trim()} className="mt-3 mr-2 rounded-lg border border-cyan-200/30 px-4 py-2 text-sm font-bold text-cyan-100 disabled:opacity-40">Condividi</button>\n          <button onClick={copyOutput} disabled={!finalOutput} className="mt-3 rounded-lg bg-amber-300 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-40">Copia risultato</button>
           {copyMessage && <span role="status" className="ml-3 text-sm text-cyan-200">{copyMessage}</span>}
         </div>
         <p className="mt-3 text-xs text-cyan-100/60">Il separatore ⋮ indica uno spazio tra le parole. Gli accenti vengono convertiti nella lettera base; anche la punteggiatura comune ha ora glifi dedicati.</p>
@@ -138,7 +160,7 @@ export default function RiverAlienCode() {
         <div className="mt-4 space-y-2">
           {archiveItems.length === 0 ? <p className="rounded-lg bg-black/20 p-3 text-sm text-cyan-100/60">Nessun messaggio salvato per ora.</p> : archiveItems.map(item => <div key={item.id} className="flex flex-col gap-2 rounded-xl border border-white/10 bg-[#0b2b3c] p-3 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{item.title}</div><div className="truncate text-xs text-cyan-100/60">{item.text}</div><div className="mt-1 text-[10px] text-cyan-100/40">{item.savedAt ? new Date(item.savedAt).toLocaleString('it-IT') : ''}</div></div>
-            <div className="flex shrink-0 gap-2"><button type="button" onClick={()=>loadFromArchive(item)} className="rounded-lg bg-cyan-300 px-3 py-2 text-xs font-bold text-slate-950">Apri</button><button type="button" onClick={()=>deleteFromArchive(item.id)} className="rounded-lg border border-red-300/30 px-3 py-2 text-xs text-red-200">Elimina</button></div>
+            <div className="flex shrink-0 gap-2"><button type="button" onClick={()=>shareMessage(item)} className="rounded-lg border border-cyan-200/30 px-3 py-2 text-xs text-cyan-100">Condividi</button><button type="button" onClick={()=>loadFromArchive(item)} className="rounded-lg bg-cyan-300 px-3 py-2 text-xs font-bold text-slate-950">Apri</button><button type="button" onClick={()=>deleteFromArchive(item.id)} className="rounded-lg border border-red-300/30 px-3 py-2 text-xs text-red-200">Elimina</button></div>
           </div>)}
         </div>
       </section>
