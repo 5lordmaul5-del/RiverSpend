@@ -71,9 +71,9 @@ test('Signals account activation accepts six- or eight-digit email OTP', () => {
   assert.match(ui, /\^\(\?:\\d\{6\}\|\\d\{8\}\)\$/);
   const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', '_app.js'), 'utf8');
   const manifest = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'manifest-signals.json'), 'utf8');
-  assert.match(app, /manifest-signals\.json\?v=20261205/);
-  assert.match(manifest, /riverspace-signals\?app_version=20261205/);
-  assert.match(manifest, /space-signals-app\.svg\?v=20261205/);
+  assert.match(app, /manifest-signals\.json\?v=20261208/);
+  assert.match(manifest, /riverspace-signals\?app_version=20261208/);
+  assert.match(manifest, /space-signals-app\.svg\?v=20261208/);
 });
 
 
