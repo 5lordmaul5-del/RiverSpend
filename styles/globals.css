@@ -297,3 +297,49 @@ body { background: #f7f3e9; color: #17343a; }
   transition: none !important;
   scroll-behavior: auto !important;
 }
+
+
+/* SpaceSignals per-device day/night appearance */
+.signals-app[data-theme="dark"] {
+  color-scheme: dark;
+  background: #071923 !important;
+  color: #e8f3f5 !important;
+}
+.signals-app[data-theme="dark"] > section,
+.signals-app[data-theme="dark"] aside,
+.signals-app[data-theme="dark"] aside > div,
+.signals-app[data-theme="dark"] .bg-white {
+  background-color: #102b38 !important;
+  color: #e8f3f5 !important;
+}
+.signals-app[data-theme="dark"] [class*="bg-slate-50"],
+.signals-app[data-theme="dark"] [class*="bg-slate-100"],
+.signals-app[data-theme="dark"] [class*="bg-teal-50"],
+.signals-app[data-theme="dark"] [class*="bg-cyan-50"] {
+  background-color: #173744 !important;
+}
+.signals-app[data-theme="dark"] [class*="text-slate-800"],
+.signals-app[data-theme="dark"] [class*="text-slate-700"],
+.signals-app[data-theme="dark"] [class*="text-slate-600"],
+.signals-app[data-theme="dark"] [class*="text-slate-500"],
+.signals-app[data-theme="dark"] [class*="text-slate-400"],
+.signals-app[data-theme="dark"] [class*="text-teal-900"],
+.signals-app[data-theme="dark"] [class*="text-teal-800"] {
+  color: #d3e4e9 !important;
+}
+.signals-app[data-theme="dark"] [class*="border-slate-100"],
+.signals-app[data-theme="dark"] [class*="border-slate-200"],
+.signals-app[data-theme="dark"] [class*="border-slate-300"] {
+  border-color: #294957 !important;
+}
+.signals-app[data-theme="dark"] input,
+.signals-app[data-theme="dark"] textarea,
+.signals-app[data-theme="dark"] select {
+  color: #edf7f8 !important;
+  background-color: #0b202b !important;
+  border-color: #365664 !important;
+}
+.signals-app[data-theme="dark"] input::placeholder,
+.signals-app[data-theme="dark"] textarea::placeholder {
+  color: #91aab2 !important;
+}
