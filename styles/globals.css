@@ -302,14 +302,14 @@ body { background: #f7f3e9; color: #17343a; }
 /* SpaceSignals per-device day/night appearance */
 .signals-app[data-theme="dark"] {
   color-scheme: dark;
-  background: #071923 !important;
+  background: #05090d !important;
   color: #e8f3f5 !important;
 }
 .signals-app[data-theme="dark"] > section,
 .signals-app[data-theme="dark"] aside,
 .signals-app[data-theme="dark"] aside > div,
 .signals-app[data-theme="dark"] .bg-white {
-  background-color: #102b38 !important;
+  background-color: rgba(16, 43, 56, .84) !important;
   color: #e8f3f5 !important;
 }
 .signals-app[data-theme="dark"] [class*="bg-slate-50"],
