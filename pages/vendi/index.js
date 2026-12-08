@@ -258,9 +258,7 @@ export default function Vendi() {
       }
       if (error) throw error;
       if (!data) throw new Error('Annuncio non aggiornato: verifica che sia ancora pubblicato e appartenga al tuo account.');
-      if (!eventDaysSaved && normalizeRiverSpendEventDays(form.event_days).length) {
-        setMessaggio('⚠️ Annuncio aggiornato, ma le occasioni Event Days non sono ancora disponibili sul database. Le potrai salvare quando sarà applicata la migrazione.');
-      }
+      const eventDaysWarning = !eventDaysSaved && normalizeRiverSpendEventDays(form.event_days).length > 0;
       if (newMedia) {
         const { error: deleteError } = await supabase.from('product_media').delete().eq('product_id', prodotto.id).eq('seller_id', session.user.id);
         if (deleteError) throw deleteError;
@@ -272,7 +270,9 @@ export default function Vendi() {
       setModificaAnnuncio(null);
       setFotoModifica([]);
       await Promise.all([loadMieInserzioni(session.user.id), loadProducts()]);
-      setMessaggio('✅ Annuncio aggiornato. Le modifiche sono state salvate.');
+      setMessaggio(eventDaysWarning
+        ? '⚠️ Annuncio aggiornato. Le occasioni Event Days non sono ancora salvate perché la migrazione database è in attesa.'
+        : '✅ Annuncio aggiornato. Le modifiche sono state salvate.');
     } catch (error) {
       console.error('Salvataggio modifica completa:', error);
       if (uploadedPaths.length) await supabase.storage.from('product-images').remove(uploadedPaths);
@@ -555,9 +555,7 @@ export default function Vendi() {
         eventDaysSaved = false;
       }
       if (productError) throw productError;
-      if (!eventDaysSaved && normalizeRiverSpendEventDays(eventDays).length) {
-        setMessaggio('⚠️ Prodotto pubblicato, ma le occasioni Event Days non sono ancora disponibili sul database. Le potrai salvare quando sarà applicata la migrazione.');
-      }
+      const eventDaysWarning = !eventDaysSaved && normalizeRiverSpendEventDays(eventDays).length > 0;
 
       const righeMedia = foto.map((item, index) => ({
         product_id: productId,
@@ -606,7 +604,9 @@ export default function Vendi() {
       setFoto([]);
 
       await loadMieInserzioni(session.user.id);
-      setMessaggio('✅ Prodotto pubblicato nel RiverSpendShop!');
+      setMessaggio(eventDaysWarning
+        ? '⚠️ Prodotto pubblicato nel RiverSpendShop. Le occasioni Event Days non sono ancora salvate perché la migrazione database è in attesa.'
+        : '✅ Prodotto pubblicato nel RiverSpendShop!');
     } catch (error) {
       console.error('Pubblicazione prodotto:', error);
 
