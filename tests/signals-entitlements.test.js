@@ -115,6 +115,6 @@ test('Sticker Store includes the complete 22-category emoji catalog and remains 
     assert.match(ui, new RegExp('^\\s*' + category + ':\\[', 'm'), category + ' sticker pack exists');
   }
   assert.match(ui, /stickerOpen && lifetimeUnlocked/);
-  assert.match(ui, /requireLifetimeUnlock\\('Sticker'\\)/);
+  assert.ok(ui.includes("requireLifetimeUnlock('Sticker')"));
   assert.match(ui, /22 collezioni di sticker emoji già inviabili/);
 });
