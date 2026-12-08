@@ -118,3 +118,25 @@ test('Sticker Store includes the complete 22-category emoji catalog and remains 
   assert.ok(ui.includes("requireLifetimeUnlock('Sticker')"));
   assert.match(ui, /22 collezioni di sticker emoji già inviabili/);
 });
+
+
+test('SpaceSignals language picker covers onboarding languages, remembers choice and supports RTL', () => {
+  const { SIGNALS_LANGUAGES, getSignalsLocale, normalizeSignalsLanguage } = require('../lib/signals-i18n');
+  const required = ['it','en','en-US','ar','ja','zh-CN','zh-TW','no','es','fr','de','pt','pt-BR','ru','hi','ko','nl','sv','da','fi','pl','tr','he'];
+  for (const code of required) {
+    assert.ok(SIGNALS_LANGUAGES.some(language => language.code === code), code + ' is selectable');
+    assert.equal(typeof getSignalsLocale(code).messages.authTitle, 'string', code + ' has translated activation text');
+  }
+  assert.equal(getSignalsLocale('ar').dir, 'rtl');
+  assert.equal(getSignalsLocale('he').dir, 'rtl');
+  assert.equal(getSignalsLocale('ja').dir, 'ltr');
+  assert.equal(normalizeSignalsLanguage('en-US'), 'en-US');
+  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(ui, /riverspace-signals-language/);
+  assert.match(ui, /navigator\.languages/);
+  assert.match(ui, /signals-language-install/);
+  assert.match(ui, /signals-language-auth/);
+  assert.match(ui, /document\.documentElement\.dir = locale\.dir/);
+  assert.match(ui, /supabase\.auth\.signInWithOtp/);
+  assert.match(ui, /supabase\.auth\.verifyOtp/);
+});
