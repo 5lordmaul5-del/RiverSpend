@@ -40,7 +40,14 @@ export default function SpaceSignals() {
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [myAppearance, setMyAppearance] = useState({ avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
   const [avatarFile, setAvatarFile] = useState(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState('');
   const [appearanceBusy, setAppearanceBusy] = useState(false);
+  useEffect(() => {
+    if (!avatarFile) { setAvatarPreviewUrl(''); return; }
+    const previewUrl = URL.createObjectURL(avatarFile);
+    setAvatarPreviewUrl(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [avatarFile]);
   const [statuses, setStatuses] = useState([]);
   const [viewStatus, setViewStatus] = useState(null);
   const [statusCaption, setStatusCaption] = useState('');
@@ -997,7 +1004,8 @@ export default function SpaceSignals() {
     const appearances = await Promise.all((appearanceRows || []).map(async item => {
       let avatarUrl = '';
       if (item.avatar_kind === 'photo' && item.avatar_path) {
-        const { data: signed } = await supabase.storage.from('signals-avatars').createSignedUrl(item.avatar_path, 3600);
+        const { data: signed, error: signedError } = await supabase.storage.from('signals-avatars').createSignedUrl(item.avatar_path, 86400);
+        if (signedError) throw signedError;
         avatarUrl = signed?.signedUrl || '';
       }
       return [item.user_id, { ...item, avatarUrl }];
@@ -2367,7 +2375,7 @@ export default function SpaceSignals() {
                 ? new Date(c.last_message_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
                 : '';
               return <button key={c.id} onClick={() => setActive(c.id)} className={`mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left ${active === c.id ? 'bg-teal-50 ring-1 ring-teal-200' : 'hover:bg-slate-50'}`}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? '👥' : '👤'}</span>
+                <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? '👥' : person?.appearance?.avatar_kind === 'photo' && person?.appearance?.avatarUrl ? <img src={person.appearance.avatarUrl} alt="Avatar" className="h-full w-full object-cover" /> : (person?.appearance?.avatar_preset || '👤')}</span>
                 <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{label}</span><span className="block truncate text-xs text-slate-500">{previewText}</span></span>
                 <span className="flex shrink-0 flex-col items-end gap-1">{lastMessageTime && <time className="text-[10px] text-slate-400">{lastMessageTime}</time>}{(unreadCounts[c.id] || 0) > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}</span>
               </button>;
@@ -2528,6 +2536,12 @@ export default function SpaceSignals() {
               <label className="block cursor-pointer rounded-xl border border-dashed border-cyan-200/50 bg-white/10 p-3 text-sm font-semibold">🖼️ Scegli immagine per lo sfondo<input type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-xs" onChange={e => saveCustomWallpaper(e.target.files?.[0] || null)} /></label>
               <div className="mt-2 text-[11px] text-cyan-100/60">JPG, PNG o WebP · massimo 3 MB · salvato solo su questo dispositivo</div>
               {customWallpaper && <button type="button" onClick={clearCustomWallpaper} className="mt-2 rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold text-white">Rimuovi sfondo personale</button>}
+            </div>
+            <div className="flex items-center gap-3 rounded-2xl border border-cyan-200/20 bg-white/5 p-3">
+              <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-cyan-300 bg-teal-900 text-3xl">
+                {avatarPreviewUrl || (myAppearance.avatar_kind === 'photo' && myAppearance.avatarUrl) ? <img src={avatarPreviewUrl || myAppearance.avatarUrl} alt="Anteprima del tuo avatar" className="h-full w-full object-cover" /> : (myAppearance.avatar_preset || '🌊')}
+              </div>
+              <div className="min-w-0"><div className="text-sm font-bold">Anteprima profilo</div><p className="text-xs text-cyan-100/70">La foto selezionata resta visibile qui e viene mostrata nel profilo e nelle conversazioni dopo il salvataggio.</p></div>
             </div>
             <div><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Scegli un avatar</div><div className="grid grid-cols-6 gap-2">{['🌊','🦊','🐺','🦁','🐉','🦅','🤖','👩‍🚀','🧑‍🚀','🧙','🦋','🐬'].map(icon => <button key={icon} type="button" onClick={() => { setMyAppearance(v => ({ ...v, avatar_kind: 'preset', avatar_preset: icon })); setAvatarFile(null); }} aria-pressed={myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon} className={'grid aspect-square place-items-center rounded-xl border text-3xl ' + (myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon ? 'border-cyan-300 bg-cyan-300/20' : 'border-white/15 bg-white/5')}>{icon}</button>)}</div></div>
             <label className="block rounded-xl border border-dashed border-cyan-200/40 bg-white/5 p-3 text-sm"><span className="font-semibold">📷 Usa una tua foto</span><span className="mt-1 block text-xs text-cyan-100/70">JPG, PNG o WebP · massimo 5 MB</span><input type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-xs" onChange={e => { const file = e.target.files?.[0] || null; setAvatarFile(file); if (file) setMyAppearance(v => ({ ...v, avatar_kind: 'photo' })); }} /></label>
