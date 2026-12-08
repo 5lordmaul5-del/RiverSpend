@@ -1804,7 +1804,7 @@ export default function SpaceSignals() {
                 const fromSelf = beamSignal?.senderId === user?.id;
                 const beamColor = fromSelf ? selfColor : peerColor;
                 const senderName = beamSignal ? (fromSelf ? 'Tu' : (otherProfile?.display_name || 'Contatto')) : 'Pronto';
-                const Avatar = ({ appearance, fallback, label }) => <div className="signals-holo-avatar" title={label}>{appearance?.avatar_kind === 'photo' && appearance?.avatarUrl ? <img src={appearance.avatarUrl} alt={label} /> : <span>{appearance?.avatar_preset || fallback}</span>}</div>;
+                const Avatar = ({ appearance, fallback, label }) => <div className={`signals-holo-avatar${appearance?.avatar_kind === 'photo' ? ' signals-holo-avatar-photo' : ''}`} title={label}>{appearance?.avatar_kind === 'photo' && appearance?.avatarUrl ? <img src={appearance.avatarUrl} alt={label} /> : <span>{appearance?.avatar_preset || fallback}</span>}</div>;
                 return <div className="flex items-center gap-3">
                   <div className="flex w-12 shrink-0 flex-col items-center gap-1"><Avatar appearance={myAppearance} fallback="🌊" label="Il tuo avatar" /><span className="text-[9px] text-cyan-100">TU</span></div>
                   <div className="relative flex h-12 min-w-0 flex-1 items-center">
