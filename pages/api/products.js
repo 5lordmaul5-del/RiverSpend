@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { isMissingRiverSpendEventDaysColumnError } from '../../lib/marketplace/event-days.mjs';
 
 export default async function handler(req, res) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -17,11 +18,25 @@ export default async function handler(req, res) {
   try {
     // Read products and media separately: product_media.product_id has no
     // declared foreign key to products, so PostgREST cannot reliably embed it.
-    const { data: products, error: productsError } = await supabase
+    const productColumns = 'id, name, description, price, condition, category, image, created_at, origin_country, seller_country, seller_type, locality, province, region, stock, variants, delivery_options';
+    let { data: products, error: productsError } = await supabase
       .from('products')
-      .select('id, name, description, price, condition, category, image, created_at, origin_country, seller_country, seller_type, locality, province, region, stock, variants, delivery_options, event_days, promo, homepage_expires_at, sponsored_until, sponsored_label, status, sold_at')
+      .select(productColumns + ', event_days, promo, homepage_expires_at, sponsored_until, sponsored_label, status, sold_at')
       .in('status', ['published', 'sold'])
       .order('created_at', { ascending: false });
+
+    // Keep the existing catalog readable while the additive Event Days migration
+    // is pending in a connected database. Event Days remain unavailable until
+    // the migration is applied; unrelated database errors still fail closed.
+    if (productsError && isMissingRiverSpendEventDaysColumnError(productsError)) {
+      const fallback = await supabase
+        .from('products')
+        .select(productColumns + ', promo, homepage_expires_at, sponsored_until, sponsored_label, status, sold_at')
+        .in('status', ['published', 'sold'])
+        .order('created_at', { ascending: false });
+      products = fallback.data;
+      productsError = fallback.error;
+    }
 
     if (productsError) throw productsError;
 
