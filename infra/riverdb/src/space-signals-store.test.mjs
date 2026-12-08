@@ -120,13 +120,26 @@ test('message pagination cursor is constrained to the requested conversation', a
 });
 
 
-test('conversation list exposes only mapped Supabase participant subjects for direct chats', async () => {
+test('conversation list includes latest message preview fields for the inbox', async () => {
   const pool = mockPool(async (sql) => sql.includes('FROM signals.conversations c')
-    ? { rows: [{ id: CONVERSATION, participant_one: USER, participant_two: '55555555-5555-4555-8555-555555555555' }] }
+    ? { rows: [{
+      id: CONVERSATION,
+      participant_one: USER,
+      participant_two: '55555555-5555-4555-8555-555555555555',
+      last_message_body: 'Ci vediamo domani',
+      last_message_type: 'text',
+      last_message_sender_id: USER,
+      last_message_at: '2026-12-08T03:00:00.000Z'
+    }] }
     : { rows: [] });
   const store = createRiverDbSignalsStore({ pool });
   const result = await store.listConversations(principal);
   assert.equal(result[0].participant_one, USER);
+  assert.equal(result[0].last_message_body, 'Ci vediamo domani');
+  assert.equal(result[0].last_message_type, 'text');
+  assert.equal(result[0].last_message_sender_id, USER);
+  assert.match(pool.calls[0].sql, /last_message\.body AS last_message_body/);
+  assert.match(pool.calls[0].sql, /last_message\.message_type AS last_message_type/);
   assert.match(pool.calls[0].sql, /low_identity\.subject AS participant_one/);
   assert.match(pool.calls[0].sql, /high_identity\.subject AS participant_two/);
   assert.match(pool.calls[0].sql, /other_user_id/);
