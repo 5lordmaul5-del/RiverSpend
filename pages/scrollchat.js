@@ -57,6 +57,12 @@ export default function ScrollChat() {
   const [reactionRows, setReactionRows] = useState([]);
   const [savedVideoIds, setSavedVideoIds] = useState([]);
   const [showReactionPickerPostId, setShowReactionPickerPostId] = useState(null);
+  const [openPostMenuId, setOpenPostMenuId] = useState(null);
+  const [autoNextReel, setAutoNextReel] = useState(false);
+  const [clarityMode, setClarityMode] = useState(false);
+  const [captionMode, setCaptionMode] = useState(false);
+  const [videoQuality, setVideoQuality] = useState('auto');
+
   const reactionHoldTimer = useRef(null);
   const suppressReactionClick = useRef(false);
   const [comments, setComments] = useState({});
@@ -408,6 +414,38 @@ export default function ScrollChat() {
     finally { setSendingDirectMessage(false); }
   }
 
+
+  async function copyPostLink(post) {
+    const shareUrl = typeof window !== 'undefined' ? window.location.origin + '/scrollchat#scrollchat-post-' + post.id : '';
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        setMessage('Link del contenuto copiato.');
+      } else setMessage('Copia link non supportata da questo browser.');
+    } catch { setMessage('Non riesco a copiare il link.'); }
+    setOpenPostMenuId(null);
+  }
+
+  function hidePost(post) {
+    setPosts((previous) => previous.filter((item) => item.id !== post.id));
+    setMessage('Contenuto nascosto dal tuo feed.');
+    setOpenPostMenuId(null);
+  }
+
+  function explainRecommendation() {
+    setMessage('Questo contenuto appare nel feed Per te perché è stato pubblicato nella community ScrollChat. I suggerimenti personalizzati di River AI saranno indicati quando attivi.');
+    setOpenPostMenuId(null);
+  }
+
+  async function reportContentError(post) {
+    if (!currentUser) { setMessage('Accedi per segnalare un errore.'); return; }
+    const { error } = await supabase.from('rs_scrollchat_reports').insert({
+      reporter_id: currentUser.id, target_user_id: post.user_id, post_id: post.id, reason: 'errore tecnico sul contenuto'
+    });
+    setMessage(error ? 'Segnalazione errore non inviata: riprova.' : 'Errore segnalato al team ScrollChat.');
+    setOpenPostMenuId(null);
+  }
+
   async function sharePost(post) {
     const shareUrl = typeof window !== 'undefined' ? window.location.origin + '/scrollchat' : '';
     const shareText = post.caption?.trim() || 'Guarda questo contenuto su ScrollChat by RiverSpend';
@@ -629,7 +667,34 @@ export default function ScrollChat() {
         <div className="min-w-0"><div className="truncate text-sm font-bold">{ownerName}</div><div className="text-xs text-slate-400">{ownerHandle}</div><time className="text-[11px] text-slate-500">{formatDate(post.created_at)}</time></div>
         {currentUser && currentUser.id !== post.user_id && <button onClick={() => toggleFollow(post.user_id)} className="shrink-0 rounded-full border border-violet-300/30 px-3 py-2 text-xs font-bold text-violet-200">{followedIds.includes(post.user_id) ? 'Seguito ✓' : '＋ Segui'}</button>}
       </div>
-      {post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline className="max-h-[70vh] w-full bg-black" /> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />}
+      <div className="relative">
+        {post.media_type === 'video'
+          ? <video src={post.mediaUrl} controls playsInline onEnded={() => { if (autoNextReel) { const next = document.getElementById('scrollchat-post-' + post.id)?.nextElementSibling; next?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }} className={"max-h-[70vh] w-full bg-black " + (clarityMode ? 'brightness-110 contrast-110' : '')} />
+          : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className={"max-h-[70vh] w-full bg-black object-contain " + (clarityMode ? 'brightness-110 contrast-110' : '')} />}
+        <button type="button" aria-label="Opzioni del reel" aria-expanded={openPostMenuId === post.id} onClick={() => setOpenPostMenuId((value) => value === post.id ? null : post.id)} className="absolute right-3 top-3 rounded-full bg-black/75 px-3 py-2 text-xl font-bold text-white shadow-lg">⋯</button>
+        {openPostMenuId === post.id && <div role="menu" aria-label="Opzioni contenuto" className="absolute right-2 top-14 z-40 max-h-[70vh] w-[min(88vw,340px)] overflow-y-auto rounded-2xl border border-white/15 bg-slate-950/95 p-3 text-sm text-white shadow-2xl backdrop-blur">
+          <div className="mb-2 flex items-center justify-between"><strong>Opzioni del reel</strong><button type="button" onClick={() => setOpenPostMenuId(null)} aria-label="Chiudi menu" className="rounded-full px-2 py-1 text-slate-300">✕</button></div>
+          <label className="block border-b border-white/10 py-3">Impostazioni sulla qualità
+            <select aria-label="Qualità video" value={videoQuality} onChange={(event) => setVideoQuality(event.target.value)} className="mt-2 w-full rounded-lg bg-slate-800 p-2">
+              <option value="auto">Automatica (consigliata)</option><option value="high">Qualità alta · se disponibile nel video</option><option value="data">Risparmio dati</option>
+            </select>
+          </label>
+          <button type="button" role="menuitem" onClick={() => setCaptionMode((value) => !value)} className="block w-full border-b border-white/10 py-3 text-left">CC · Sottotitoli {captionMode ? '✓' : '—'}</button>
+          <button type="button" role="menuitem" onClick={() => setClarityMode((value) => !value)} className="block w-full border-b border-white/10 py-3 text-left">◧ Modalità chiarezza {clarityMode ? '✓' : '—'}</button>
+          <button type="button" role="menuitem" onClick={() => setAutoNextReel((value) => !value)} className="block w-full border-b border-white/10 py-3 text-left">⏭ Passa automaticamente al reel successivo {autoNextReel ? '✓' : '—'}</button>
+          <div className="border-b border-white/10 py-3 text-left text-slate-300">Trascrizione
+            <p className="mt-1 text-xs text-slate-400">{post.caption?.trim() ? 'Testo del creator: ' + post.caption : 'Il creator non ha caricato una trascrizione per questo reel.'}</p>
+          </div>
+          <button type="button" role="menuitem" onClick={() => setMessage('Audio e lingua: al momento è disponibile la traccia audio originale del video.')} className="block w-full border-b border-white/10 py-3 text-left">文 Audio e lingua</button>
+          <button type="button" role="menuitem" onClick={() => { void toggleSaveVideo(post); setOpenPostMenuId(null); }} className="block w-full border-b border-white/10 py-3 text-left">♧ {savedVideoIds.includes(post.id) ? 'Rimuovi dai reel salvati' : 'Salva reel'}</button>
+          <button type="button" role="menuitem" onClick={() => copyPostLink(post)} className="block w-full border-b border-white/10 py-3 text-left">▢ Copia link</button>
+          <button type="button" role="menuitem" onClick={() => setMessage('Remix non ancora disponibile: sarà attivato solo con autorizzazione del creator.')} className="block w-full border-b border-white/10 py-3 text-left text-slate-400">＋ Remixa questo reel · non disponibile</button>
+          <button type="button" role="menuitem" onClick={() => { void reportPost(post); setOpenPostMenuId(null); }} className="block w-full border-b border-white/10 py-3 text-left">ⓘ Cerca assistenza o segnala reel</button>
+          <button type="button" role="menuitem" onClick={explainRecommendation} className="block w-full border-b border-white/10 py-3 text-left">ⓘ Perché vedo questo reel?</button>
+          <button type="button" role="menuitem" onClick={() => hidePost(post)} className="block w-full border-b border-white/10 py-3 text-left">⊠ Nascondi reel</button>
+          <button type="button" role="menuitem" onClick={() => { void reportContentError(post); }} className="block w-full py-3 text-left">⚑ Si è verificato un errore</button>
+        </div>}
+      </div>
       {post.caption && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
       {post.media_type === 'video' && <div className="flex justify-end px-4 pt-2"><button type="button" onClick={() => toggleSaveVideo(post)} className="rounded-full border border-amber-300/30 px-3 py-2 text-xs font-bold text-amber-200">{savedVideoIds.includes(post.id) ? '🔖 Salvato' : '🔖 Salva video'}</button></div>}
       <div className="border-t border-white/10 px-4 py-3">
