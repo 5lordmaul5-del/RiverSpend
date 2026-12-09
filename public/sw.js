@@ -7,8 +7,8 @@ self.addEventListener('push', (event) => {
   const isSignalsCall = data.kind === 'signals-call';
   const options = {
     body: data.body || 'Scopri le novità su RiverSpendShop.',
-    icon: data.icon || (data.kind?.startsWith('signals-') ? '/icons/riverspace-signals-192.svg?v=20261208-cyan-ss' : '/icons/icon-192.png'),
-    badge: data.badge || '/icons/riverspace-signals-192.svg?v=20261208-cyan-ss',
+    icon: data.icon || (data.kind?.startsWith('signals-') ? '/icons/riverspace-signals-192.svg?v=20261209-gold-static' : '/icons/icon-192.png'),
+    badge: data.badge || '/icons/riverspace-signals-192.svg?v=20261209-gold-static',
     data: { url: data.url || '/', kind: data.kind || '', callId: data.callId || '' },
     tag: data.tag || 'riverspend-notification',
     renotify: isSignalsCall,
