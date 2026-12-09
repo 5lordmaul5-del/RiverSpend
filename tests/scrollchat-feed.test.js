@@ -364,6 +364,14 @@ test('ScrollChat private messaging UI uses authenticated owner-scoped database o
 });
 
 
+test('ScrollChat private message Realtime migration is guarded and idempotent', () => {
+  const migration = read('supabase/migrations/20261209150000_scrollchat_private_messages_realtime.sql');
+  assert.ok(migration.includes("pubname = 'supabase_realtime'"));
+  assert.ok(migration.includes("raise exception 'Required publication supabase_realtime does not exist'"));
+  assert.ok(migration.includes("tablename = 'rs_scrollchat_messages'"));
+  assert.ok(migration.includes('alter publication supabase_realtime add table public.rs_scrollchat_messages'));
+});
+
 test('ScrollChat moderation actions and notification inbox have owner-scoped database policies', () => {
   const page = read('pages/scrollchat.js');
   const migration = read('supabase/migrations/20261206130000_scrollchat_notifications_safety.sql');
