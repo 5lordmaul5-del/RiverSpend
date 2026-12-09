@@ -1637,7 +1637,10 @@ export default function SpaceSignals() {
       if (!otpSent) {
         const { error: authError } = await supabase.auth.signInWithOtp({
           email: cleanEmail,
-          options: { shouldCreateUser: true }
+          options: {
+            shouldCreateUser: true,
+            emailRedirectTo: window.location.origin + '/riverspace-signals?auth=1'
+          }
         });
         if (authError) throw authError;
         setOtpSent(true);
@@ -1669,7 +1672,10 @@ export default function SpaceSignals() {
     try {
       const { error: authError } = await supabase.auth.signInWithOtp({
         email: cleanEmail,
-        options: { shouldCreateUser: true }
+        options: {
+            shouldCreateUser: true,
+            emailRedirectTo: window.location.origin + '/riverspace-signals?auth=1'
+          }
       });
       if (authError) throw authError;
       setEmailOtp('');
