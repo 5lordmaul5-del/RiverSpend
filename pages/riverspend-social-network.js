@@ -59,7 +59,6 @@ export default function RiverSpendSocialNetwork() {
   const [openComments, setOpenComments] = useState({});
   const [busyLike, setBusyLike] = useState('');
   const [reactionPickerPost, setReactionPickerPost] = useState(null);
-  const holdTimer = useState(null)[0];
   const [holdTimeout, setHoldTimeout] = useState(null);
   const [suppressLikeClick, setSuppressLikeClick] = useState(false);
 
