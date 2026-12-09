@@ -78,7 +78,7 @@ export default function SpaceSignals() {
   const [deviceInfo, setDeviceInfo] = useState(null);
   const [enigmaConsents, setEnigmaConsents] = useState([]);
   const [enigmaBusy, setEnigmaBusy] = useState(false);
-  const [lifetimeUnlocked, setLifetimeUnlocked] = useState(false);
+  const [lifetimeUnlocked, setLifetimeUnlocked] = useState(true);
   const [entitlementReady, setEntitlementReady] = useState(false);
   const [entitlementLoading, setEntitlementLoading] = useState(false);
   const [paymentsAvailable, setPaymentsAvailable] = useState(false);
@@ -276,10 +276,8 @@ export default function SpaceSignals() {
     setUpgradeOpen(true);
   }
 
-  function requireLifetimeUnlock(feature) {
-    if (lifetimeUnlocked) return true;
-    openLifetimeUpgrade(feature);
-    return false;
+  function requireLifetimeUnlock(_feature) {
+    return true;
   }
 
   async function beginLifetimePurchase() {
@@ -994,7 +992,7 @@ export default function SpaceSignals() {
       setIncomingCall(null);
       setProfiles([]); setConversations([]); setMessages([]); setActive('');
       setDeviceInfo(null); setUnreadCounts({}); setStatuses([]);
-      setLifetimeUnlocked(false); setEntitlementReady(false); setEntitlementLoading(false);
+      setLifetimeUnlocked(true); setEntitlementReady(false); setEntitlementLoading(false);
       setPaymentsAvailable(false); setPaymentMessage('');
       return;
     }
@@ -1650,8 +1648,7 @@ export default function SpaceSignals() {
           {signalsMenuOpen && <nav aria-label="Menu SpaceSignals" className="absolute right-0 top-12 z-50 grid w-[min(88vw,340px)] grid-cols-2 gap-2 rounded-2xl border border-cyan-200/30 bg-[#06283b] p-3 text-sm text-white shadow-2xl">
             {user && !pushSubscriptionReady && <button type="button" onClick={() => { enableSignalsNotifications(); setSignalsMenuOpen(false); }} className="col-span-2 rounded-xl border border-red-200/40 bg-red-950/40 px-3 py-3 text-left font-semibold">🔔 {notificationPermission === 'granted' ? 'Completa gli avvisi' : 'Attiva avvisi'}</button>}
             <button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-[#263b2a] px-3 py-3 text-left font-bold text-amber-100">🚨 AREA51 · TOP SECRET {lifetimeUnlocked ? '' : '🔒'}</button>
-            <button type="button" onClick={() => { if (lifetimeUnlocked) setNotice('Signals Premium è già attivo su questo account.'); else openLifetimeUpgrade(); setSignalsMenuOpen(false); }} className="rounded-xl bg-amber-300 px-3 py-3 text-left font-bold text-slate-900">{lifetimeUnlocked ? '✓ Premium attivo' : '⭐ Signals Premium · 2 €'}</button>
-            <button type="button" onClick={() => { if (activeConversation?.conversation_type === 'group') setNotice('ENIGMA è disponibile solo nelle chat private.'); else if (lifetimeUnlocked && active) (enigmaActive ? disableEnigma() : enableEnigma()); else if (!active) setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); else openLifetimeUpgrade('ENIGMA'); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-amber-50/10 px-3 py-3 text-left font-semibold text-amber-100">🔐 ENIGMA · {enigmaActive ? 'Disattiva' : lifetimeUnlocked ? 'Attiva' : 'Sblocca'}</button>
+              <button type="button" onClick={() => { if (activeConversation?.conversation_type === 'group') setNotice('ENIGMA è disponibile solo nelle chat private.'); else if (lifetimeUnlocked && active) (enigmaActive ? disableEnigma() : enableEnigma()); else if (!active) setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); else enableEnigma(); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-amber-50/10 px-3 py-3 text-left font-semibold text-amber-100">🔐 ENIGMA · {enigmaActive ? 'Disattiva' : lifetimeUnlocked ? 'Attiva' : 'Sblocca'}</button>
             <button type="button" onClick={() => { setMoneyAction('send'); setMoreMenuOpen(false); setSignalsMenuOpen(false); if (!active) setNotice('Apri una conversazione per inviare o richiedere denaro. Le opzioni sono disponibili senza Premium.'); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">💸 Invia / richiedi denaro</button>
             <button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('nato'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">🔠 Morse · Walkie</button>
             <button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">📡 Alfabeto Morse</button>
@@ -1979,7 +1976,7 @@ export default function SpaceSignals() {
           <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : 'Crea gruppo'}</button></footer>
         </section>
       </div>}
-      {upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
+      {false && upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
         <section className="w-full max-w-md rounded-3xl border border-amber-300 bg-white p-6 shadow-2xl">
           <div className="text-4xl">🌊</div>
           <h2 id="signals-upgrade-title" className="mt-2 text-2xl font-black text-[#073b4c]">Signals Premium · per sempre</h2>
