@@ -471,6 +471,11 @@ export default function ScrollChat() {
     setShowReactionPickerPostId(null);
   }
 
+  // Backward-compatible entry point used by existing feed contracts.
+  async function toggleLike(postId) {
+    return chooseReaction(postId, 'like');
+  }
+
   function beginReactionHold(postId) {
     suppressReactionClick.current = false;
     if (reactionHoldTimer.current) clearTimeout(reactionHoldTimer.current);
