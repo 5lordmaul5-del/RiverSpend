@@ -60,7 +60,7 @@ const apps = [
     name: 'ScrollChat by RiverSpend',
     subtitle: 'Video brevi · Storie · Community',
     description: 'Scopri contenuti verticali, condividi momenti e interagisci con la community RiverSpend. Accessibile anche da SpaceSignals.',
-    logo: '/icons/scrollchat.svg',
+    logo: '/icons/scrollchat-192.png?v=20261209-gold-camera',
     href: '/scrollchat',
     color: '#7c3aed',
     action: 'Apri ScrollChat'
