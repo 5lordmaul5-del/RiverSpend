@@ -12,8 +12,8 @@
   "lang": "it",
   "icons": [
     {
-      "src": "/icons/river-ssai-app-256.jpg",
-      "sizes": "256x256",
+      "src": "/icons/river-ssai-app-128.jpg",
+      "sizes": "128x128",
       "type": "image/jpeg",
       "purpose": "any"
     }
