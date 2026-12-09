@@ -528,3 +528,12 @@ test('RiverMeet organizer can mute a member microphone or camera through authent
   assert.ok(studio.includes('Spegni video'));
   assert.ok(studio.includes('window.confirm('));
 });
+
+
+test('ScrollChat Live room database lifecycle accepts the active state used by the LiveKit API', () => {
+  const migration = read('supabase/migrations/20261209130000_scrollchat_live_room_status.sql');
+  const lifecycleApi = read('pages/api/scrollchat/live-state.js');
+  assert.ok(migration.includes("check (status in ('scheduled', 'live', 'closed'))"));
+  assert.ok(lifecycleApi.includes("? { status: 'live', closed_at: null }"));
+  assert.ok(lifecycleApi.includes(" : { status: 'closed', closed_at: new Date().toISOString() }"));
+});
