@@ -47,7 +47,15 @@ export default function SpaceSignals() {
   const [myAppearance, setMyAppearance] = useState({ avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState('');
+  const [coverFile, setCoverFile] = useState(null);
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState('');
   const [appearanceBusy, setAppearanceBusy] = useState(false);
+  useEffect(() => {
+    if (!coverFile) { setCoverPreviewUrl(''); return; }
+    const previewUrl = URL.createObjectURL(coverFile);
+    setCoverPreviewUrl(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [coverFile]);
   useEffect(() => {
     if (!avatarFile) { setAvatarPreviewUrl(''); return; }
     const previewUrl = URL.createObjectURL(avatarFile);
@@ -1010,7 +1018,7 @@ export default function SpaceSignals() {
       offset+=1000;
     }
     const ids = [...rows.map(row => row.id), uid];
-    const { data: appearanceRows, error: appearanceError } = await supabase.from('rs_signals_profile_appearance').select('user_id,avatar_kind,avatar_preset,avatar_path,beam_color').in('user_id', ids);
+    const { data: appearanceRows, error: appearanceError } = await supabase.from('rs_signals_profile_appearance').select('user_id,avatar_kind,avatar_preset,avatar_path,cover_path,beam_color').in('user_id', ids);
     if (appearanceError) throw appearanceError;
     const appearances = await Promise.all((appearanceRows || []).map(async item => {
       let avatarUrl = '';
@@ -1019,11 +1027,17 @@ export default function SpaceSignals() {
         if (signedError) throw signedError;
         avatarUrl = signed?.signedUrl || '';
       }
-      return [item.user_id, { ...item, avatarUrl }];
+      let coverUrl = '';
+      if (item.cover_path) {
+        const { data: coverSigned, error: coverError } = await supabase.storage.from('signals-avatars').createSignedUrl(item.cover_path, 86400);
+        if (coverError) throw coverError;
+        coverUrl = coverSigned?.signedUrl || '';
+      }
+      return [item.user_id, { ...item, avatarUrl, coverUrl }];
     }));
     const byUser = Object.fromEntries(appearances);
     setProfiles(rows.map(row => ({ ...row, appearance: byUser[row.id] || null })));
-    setMyAppearance(byUser[uid] || { avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
+    setMyAppearance(byUser[uid] || { avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, cover_path: null, coverUrl: '', beam_color: 'cyan' });
   }, []);
   useEffect(() => {
     if ((!groupDialogOpen && !groupManageOpen) || !user) { setGroupSearchResults([]); return; }
@@ -1888,10 +1902,20 @@ export default function SpaceSignals() {
         if (uploadError) throw uploadError;
         avatarKind = 'photo';
       }
-      const payload = { user_id: user.id, avatar_kind: avatarKind, avatar_preset: myAppearance.avatar_preset || '🌊', avatar_path: avatarKind === 'photo' ? avatarPath : null, beam_color: myAppearance.beam_color || 'cyan', updated_at: new Date().toISOString() };
+      let coverPath = myAppearance.cover_path || null;
+      if (coverFile) {
+        if (!['image/jpeg','image/png','image/webp'].includes(coverFile.type)) throw new Error('La copertina deve essere JPG, PNG o WebP.');
+        if (coverFile.size > 8 * 1024 * 1024) throw new Error('La copertina deve essere inferiore a 8 MB.');
+        const extension = coverFile.type === 'image/png' ? 'png' : coverFile.type === 'image/webp' ? 'webp' : 'jpg';
+        coverPath = user.id + '/cover-' + Date.now() + '.' + extension;
+        const { error: coverUploadError } = await supabase.storage.from('signals-avatars').upload(coverPath, coverFile, { contentType: coverFile.type, upsert: false });
+        if (coverUploadError) throw coverUploadError;
+      }
+      const payload = { user_id: user.id, avatar_kind: avatarKind, avatar_preset: myAppearance.avatar_preset || '🌊', avatar_path: avatarKind === 'photo' ? avatarPath : null, cover_path: coverPath, beam_color: myAppearance.beam_color || 'cyan', updated_at: new Date().toISOString() };
       const { error: saveError } = await supabase.from('rs_signals_profile_appearance').upsert(payload, { onConflict: 'user_id' });
       if (saveError) throw saveError;
       setAvatarFile(null);
+      setCoverFile(null);
       await loadPeople(user.id);
       setNotice('Aspetto Signals salvato.');
       setAvatarDialogOpen(false);
