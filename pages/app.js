@@ -69,8 +69,8 @@ const apps = [
     name: 'SpaceSignals by RiverSpend',
     subtitle: 'Messaggistica RiverSpend · ISSA',
     description: 'SpaceSignals by RiverSpend: chat, chiamate, media, strumenti Morse, ENIGMA e Karma Zen Relax. Le funzioni Premium richiedono lo sblocco dell’account.',
-    logo: '/icons/riverspace-signals-192.svg?v=20261208-cyan-ss',
-    href: '/riverspace-signals?install=1&app_version=20261208-cyan-ss',
+    logo: '/icons/riverspace-signals-192.svg?v=20261209-gold-logo',
+    href: '/riverspace-signals?install=1&app_version=20261209-gold-logo',
     color: '#0891b2',
     action: 'Installa SpaceSignals'
   },
