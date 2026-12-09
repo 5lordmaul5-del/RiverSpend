@@ -2584,10 +2584,14 @@ export default function SpaceSignals() {
               {customWallpaper && <button type="button" onClick={clearCustomWallpaper} className="mt-2 rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold text-white">Rimuovi sfondo personale</button>}
             </div>
             <div className="flex items-center gap-3 rounded-2xl border border-cyan-200/20 bg-white/5 p-3">
-              <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-cyan-300 bg-teal-900 text-3xl">
-                {avatarPreviewUrl || (myAppearance.avatar_kind === 'photo' && myAppearance.avatarUrl) ? <img src={avatarPreviewUrl || myAppearance.avatarUrl} alt="Anteprima del tuo avatar" className="h-full w-full object-cover" /> : (myAppearance.avatar_preset || '🌊')}
-              </div>
-              <div className="min-w-0"><div className="text-sm font-bold">Anteprima profilo</div><p className="text-xs text-cyan-100/70">La foto selezionata resta visibile qui e viene mostrata nel profilo e nelle conversazioni dopo il salvataggio.</p></div>
+              <label className="relative block h-20 w-20 shrink-0 cursor-pointer" title="Cambia immagine profilo">
+                <span className="grid h-20 w-20 place-items-center overflow-hidden rounded-full border-2 border-cyan-300 bg-teal-900 text-3xl">
+                  {avatarPreviewUrl || (myAppearance.avatar_kind === 'photo' && myAppearance.avatarUrl) ? <img src={avatarPreviewUrl || myAppearance.avatarUrl} alt="Anteprima del tuo avatar" className="h-full w-full object-cover" /> : (myAppearance.avatar_preset || '🌊')}
+                </span>
+                <span className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full border-2 border-[#06283b] bg-white text-slate-900 shadow-lg" aria-hidden="true">📷</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Cambia immagine profilo" onChange={e => { const file = e.target.files?.[0] || null; setAvatarFile(file); if (file) setMyAppearance(v => ({ ...v, avatar_kind: 'photo' })); }} />
+              </label>
+              <div className="min-w-0"><div className="text-sm font-bold">La tua immagine profilo</div><p className="text-xs text-cyan-100/70">Tocca la macchina fotografica per scattare o scegliere una foto. Dopo aver salvato, apparirà nell'elenco contatti e nelle conversazioni.</p></div>
             </div>
             <div><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Scegli un avatar</div><div className="grid grid-cols-6 gap-2">{['🌊','🦊','🐺','🦁','🐉','🦅','🤖','👩‍🚀','🧑‍🚀','🧙','🦋','🐬'].map(icon => <button key={icon} type="button" onClick={() => { setMyAppearance(v => ({ ...v, avatar_kind: 'preset', avatar_preset: icon })); setAvatarFile(null); }} aria-pressed={myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon} className={'grid aspect-square place-items-center rounded-xl border text-3xl ' + (myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon ? 'border-cyan-300 bg-cyan-300/20' : 'border-white/15 bg-white/5')}>{icon}</button>)}</div></div>
             <label className="block rounded-xl border border-dashed border-cyan-200/40 bg-white/5 p-3 text-sm"><span className="font-semibold">📷 Usa una tua foto</span><span className="mt-1 block text-xs text-cyan-100/70">JPG, PNG o WebP · massimo 5 MB</span><input type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-xs" onChange={e => { const file = e.target.files?.[0] || null; setAvatarFile(file); if (file) setMyAppearance(v => ({ ...v, avatar_kind: 'photo' })); }} /></label>
