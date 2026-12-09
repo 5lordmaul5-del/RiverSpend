@@ -41,6 +41,7 @@ function displayName(post) {
 export default function RiverSpendSocialNetwork() {
   const [posts, setPosts] = useState([]);
   const [likes, setLikes] = useState([]);
+  const [savedVideoIds, setSavedVideoIds] = useState([]);
   const [comments, setComments] = useState([]);
   const [user, setUser] = useState(null);
   const [display, setDisplay] = useState('');
@@ -58,6 +59,9 @@ export default function RiverSpendSocialNetwork() {
   const [commentDrafts, setCommentDrafts] = useState({});
   const [openComments, setOpenComments] = useState({});
   const [busyLike, setBusyLike] = useState('');
+  const [reactionPickerPost, setReactionPickerPost] = useState(null);
+  const [holdTimeout, setHoldTimeout] = useState(null);
+  const [suppressLikeClick, setSuppressLikeClick] = useState(false);
 
   const loadFeed = useCallback(async () => {
     setLoading(true);
@@ -65,7 +69,7 @@ export default function RiverSpendSocialNetwork() {
     try {
       const [{ data: postRows, error: postError }, { data: likeRows, error: likeError }, { data: commentRows, error: commentError }] = await Promise.all([
         supabase.from('rs_social_posts').select('*').order('created_at', { ascending: false }).limit(100),
-        supabase.from('rs_social_likes').select('post_id,user_id'),
+        supabase.from('rs_social_likes').select('post_id,user_id,reaction'),
         supabase.from('rs_social_comments').select('id,post_id,user_id,body,created_at').order('created_at', { ascending: true }).limit(500),
       ]);
       if (postError) throw postError;
@@ -102,6 +106,17 @@ export default function RiverSpendSocialNetwork() {
       authListener?.subscription?.unsubscribe();
     };
   }, [loadFeed]);
+
+  useEffect(() => {
+    let active = true;
+    if (!user) { setSavedVideoIds([]); return () => { active = false; }; }
+    supabase.from('rs_social_saved_videos').select('post_id').eq('user_id', user.id)
+      .then(({ data, error: savedError }) => {
+        if (!active) return;
+        if (!savedError) setSavedVideoIds((data || []).map(row => row.post_id));
+      });
+    return () => { active = false; };
+  }, [user]);
 
   const visiblePosts = useMemo(() => filter === 'all' ? posts : posts.filter(p => p.post_type === filter), [posts, filter]);
 
@@ -145,17 +160,60 @@ export default function RiverSpendSocialNetwork() {
     await loadFeed();
   }
 
-  async function toggleLike(postId) {
-    if (!user) return setError('Accedi con la tua email per mettere Mi piace.');
+  const REACTIONS = [
+    { key: 'like', icon: '👍', label: 'Mi piace' },
+    { key: 'love', icon: '❤️', label: 'Cuore' },
+    { key: 'laugh', icon: '😂', label: 'Risata' },
+    { key: 'wow', icon: '😮', label: 'Sorpresa' },
+    { key: 'sad', icon: '😢', label: 'Tristezza' },
+    { key: 'hug', icon: '🤗', label: 'Abbraccio' },
+    { key: 'star', icon: '⭐', label: 'Stella' },
+  ];
+
+  async function chooseReaction(postId, reaction) {
+    if (!user) return setError('Accedi con la tua email per reagire.');
     if (busyLike === postId) return;
     setBusyLike(postId);
-    const exists = likes.some(l => l.post_id === postId && l.user_id === user.id);
-    const result = exists
+    const existing = likes.find(l => l.post_id === postId && l.user_id === user.id);
+    const result = existing?.reaction === reaction
       ? await supabase.from('rs_social_likes').delete().eq('post_id', postId).eq('user_id', user.id)
-      : await supabase.from('rs_social_likes').insert({ post_id: postId, user_id: user.id });
+      : existing
+        ? await supabase.from('rs_social_likes').update({ reaction }).eq('post_id', postId).eq('user_id', user.id)
+        : await supabase.from('rs_social_likes').insert({ post_id: postId, user_id: user.id, reaction });
     setBusyLike('');
     if (result.error) return setError(result.error.message);
-    setLikes(current => exists ? current.filter(l => !(l.post_id === postId && l.user_id === user.id)) : [...current, { post_id: postId, user_id: user.id }]);
+    setLikes(current => {
+      const remaining = current.filter(l => !(l.post_id === postId && l.user_id === user.id));
+      return existing?.reaction === reaction ? remaining : [...remaining, { post_id: postId, user_id: user.id, reaction }];
+    });
+    setReactionPickerPost(null);
+  }
+
+  function beginLikeHold(postId) {
+    if (holdTimeout) clearTimeout(holdTimeout);
+    setSuppressLikeClick(false);
+    const timer = setTimeout(() => {
+      setSuppressLikeClick(true);
+      setReactionPickerPost(postId);
+    }, 450);
+    setHoldTimeout(timer);
+  }
+
+  function endLikeHold() {
+    if (holdTimeout) clearTimeout(holdTimeout);
+    setHoldTimeout(null);
+  }
+
+  async function toggleSaveVideo(post) {
+    if (!user) return setError('Accedi con la tua email per salvare i video.');
+    if (post.post_type !== 'video') return;
+    const saved = savedVideoIds.includes(post.id);
+    const result = saved
+      ? await supabase.from('rs_social_saved_videos').delete().eq('post_id', post.id).eq('user_id', user.id)
+      : await supabase.from('rs_social_saved_videos').insert({ post_id: post.id, user_id: user.id });
+    if (result.error) return setError(result.error.message || 'Non riesco a salvare il video.');
+    setSavedVideoIds(current => saved ? current.filter(id => id !== post.id) : [...current, post.id]);
+    setNotice(saved ? 'Video rimosso dai salvati.' : 'Video aggiunto ai tuoi Video salvati.');
   }
 
   async function addComment(postId) {
@@ -239,6 +297,7 @@ export default function RiverSpendSocialNetwork() {
             <div className="mt-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><p className="text-xs text-slate-500">Condividi solo contenuti che hai il diritto di pubblicare. I link esterni restano attribuiti alla fonte.</p><button disabled={saving} type="submit" className="rounded-xl bg-teal-700 px-6 py-3 font-black text-white disabled:opacity-50">{saving ? 'Pubblicazione…' : '🌊 Pubblica nel Fiume'}</button></div>
           </form>}
 
+          {user && savedVideoIds.length > 0 && <section className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4"><h2 className="mb-2 text-sm font-extrabold text-amber-950">🔖 I tuoi Video salvati</h2><div className="flex flex-wrap gap-2">{posts.filter(post => savedVideoIds.includes(post.id) && post.post_type === 'video').map(post => <button key={post.id} type="button" onClick={() => document.getElementById('social-post-' + post.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className="max-w-full truncate rounded-full border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-amber-950">{post.title || 'Apri video salvato'}</button>)}</div></section>}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-black">Il Fiume dei contenuti</h2><div className="flex flex-wrap gap-1 rounded-xl bg-white p-1 shadow-sm">{[{id:'all',label:'Tutti'},{id:'post',label:'Post'},{id:'news',label:'Notizie'},{id:'video',label:'Video'},{id:'link',label:'Link'}].map(f=><button key={f.id} onClick={()=>setFilter(f.id)} className={`rounded-lg px-3 py-2 text-xs font-bold ${filter===f.id?'bg-teal-700 text-white':'text-slate-600'}`}>{f.label}</button>)}</div></div>
 
           {loading ? <div className="rounded-2xl bg-white p-8 text-center text-slate-600">Caricamento del feed…</div> : error && posts.length===0 ? <div className="rounded-2xl bg-white p-6 text-sm text-slate-600">Il feed non è disponibile. Controlla la configurazione del database e riprova.</div> : visiblePosts.length===0 ? <div className="rounded-2xl border border-dashed border-teal-200 bg-white p-8 text-center"><div className="text-3xl">🌊</div><h3 className="mt-2 font-bold">Il Fiume è pronto a scorrere</h3><p className="mt-1 text-sm text-slate-600">Non ci sono ancora contenuti in questa sezione. Sii il primo a condividere una notizia o un video.</p></div> : <div className="space-y-4">{visiblePosts.map(post=>{
@@ -247,13 +306,22 @@ export default function RiverSpendSocialNetwork() {
             const liked=!!user && postLikes.some(l=>l.user_id===user.id);
             const embed=videoEmbed(post.external_url);
             const outbound=safeUrl(post.external_url||'');
-            return <article key={post.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            return <article id={'social-post-' + post.id} key={post.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="flex items-start justify-between gap-3 p-4 pb-2"><div className="flex min-w-0 items-center gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-teal-600 to-cyan-500 text-lg font-black text-white">{post.post_type==='news'?'📰':post.post_type==='video'?'▶️':post.post_type==='link'?'🔗':'≈'}</div><div className="min-w-0"><p className="truncate font-extrabold">{displayName(post)}</p><p className="text-xs text-slate-500">{TYPES.find(t=>t.id===post.post_type)?.icon} {TYPES.find(t=>t.id===post.post_type)?.label} · {new Date(post.created_at).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'})}</p></div></div>{user?.id===post.user_id && <button onClick={()=>removePost(post)} className="rounded-lg px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">Elimina</button>}</div>
               <div className="px-4 pb-4">{post.title && <h3 className="mb-2 text-lg font-black">{post.title}</h3>}{post.body && <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{post.body}</p>}</div>
               {post.preview_image_url && safeUrl(post.preview_image_url) && <img src={safeUrl(post.preview_image_url)} alt={post.title||'Anteprima del contenuto'} loading="lazy" className="max-h-[480px] w-full bg-slate-100 object-contain" />}
               {embed && <div className="aspect-video w-full bg-black"><iframe src={embed} title={post.title||'Video condiviso'} loading="lazy" className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>}
               {outbound && <div className="mx-4 mb-4 rounded-xl border border-teal-100 bg-teal-50 p-4"><p className="break-all text-xs text-slate-500">{new URL(outbound).hostname}</p><a href={outbound} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 inline-flex font-bold text-teal-800 underline underline-offset-2">Apri contenuto originale ↗</a></div>}
-              <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-3"><button onClick={()=>toggleLike(post.id)} disabled={busyLike===post.id} className={`rounded-xl border px-4 py-2 text-sm font-bold ${liked?'border-rose-200 bg-rose-50 text-rose-700':'border-slate-200 text-slate-700'}`}>{liked?'♥ Ti piace':'♡ Mi piace'} · {postLikes.length}</button><button onClick={()=>setOpenComments(c=>({...c,[post.id]:!c[post.id]}))} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700">💬 Commenti · {postComments.length}</button><button onClick={()=>{if(navigator.share) navigator.share({title:post.title||'RiverSpend Social Network',text:post.body,url:window.location.origin+'/riverspend-social-network'}).catch(()=>{});else {navigator.clipboard?.writeText(window.location.origin+'/riverspend-social-network');setNotice('Link della community copiato.')}}} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700">↗ Condividi</button></div>
+              {post.post_type === 'video' && <div className="flex justify-end px-4 pt-2"><button type="button" onClick={() => toggleSaveVideo(post)} className="rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">{savedVideoIds.includes(post.id) ? '🔖 Salvato' : '🔖 Salva video'}</button></div>}
+              <div className="relative flex items-center justify-between gap-1 border-t border-slate-100 px-3 py-3">
+                <div className="flex min-w-0 flex-1 items-center justify-around gap-1">
+                  <button type="button" onPointerDown={()=>beginLikeHold(post.id)} onPointerUp={endLikeHold} onPointerLeave={endLikeHold} onPointerCancel={endLikeHold} onContextMenu={e=>{e.preventDefault();setReactionPickerPost(post.id)}} onClick={()=>{if(suppressLikeClick){setSuppressLikeClick(false);return;} const mine=likes.find(l=>l.post_id===post.id&&l.user_id===user?.id); chooseReaction(post.id,mine?.reaction||'like')}} disabled={busyLike===post.id} className={`min-w-0 rounded-lg px-2 py-2 text-xs font-bold sm:text-sm ${liked?'bg-rose-50 text-rose-700':'text-slate-700'}`}>{REACTIONS.find(r=>r.key===(postLikes.find(l=>l.user_id===user?.id)?.reaction||'like'))?.icon||'👍'} Mi piace</button>
+                  <button onClick={()=>setOpenComments(c=>({...c,[post.id]:!c[post.id]}))} className="min-w-0 rounded-lg px-2 py-2 text-xs font-bold text-slate-700 sm:text-sm">💬 Commenta</button>
+                  <button onClick={()=>{if(navigator.share) navigator.share({title:post.title||'RiverSpend Social Network',text:post.body,url:window.location.origin+'/riverspend-social-network'}).catch(()=>{});else {navigator.clipboard?.writeText(window.location.origin+'/riverspend-social-network');setNotice('Link della community copiato.')}}} className="min-w-0 rounded-lg px-2 py-2 text-xs font-bold text-slate-700 sm:text-sm">↗ Condividi</button>
+                </div>
+                {reactionPickerPost===post.id && <div className="absolute bottom-full left-2 z-20 mb-1 flex items-center gap-1 rounded-full border border-slate-200 bg-white p-2 shadow-xl" role="group" aria-label="Scegli una reazione">{REACTIONS.map(r=><button key={r.key} type="button" title={r.label} aria-label={r.label} onClick={()=>chooseReaction(post.id,r.key)} className="rounded-full p-1 text-2xl hover:scale-125">{r.icon}</button>)}</div>}
+              </div>
+              <div className="flex items-center justify-end gap-1 px-4 pb-3 text-xs text-slate-500" aria-label="Totale reazioni">{[...new Set(postLikes.map(l=>l.reaction||'like'))].map(key=><span key={key}>{REACTIONS.find(r=>r.key===key)?.icon||'👍'}</span>)}<span className="ml-1 font-bold tabular-nums">{postLikes.length}</span></div>
               {openComments[post.id] && <div className="border-t border-slate-100 bg-slate-50 p-4">{postComments.length? <div className="mb-4 space-y-3">{postComments.map(c=><div key={c.id} className="rounded-xl bg-white p-3"><p className="text-xs font-bold text-teal-800">{c.author_name||'Membro RiverSpend'} · <span className="font-normal text-slate-500">{new Date(c.created_at).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'})}</span></p><p className="mt-1 whitespace-pre-wrap break-words text-sm">{c.body}</p></div>)}</div>:<p className="mb-3 text-sm text-slate-500">Nessun commento ancora.</p>}
                 {user?<form onSubmit={e=>{e.preventDefault();addComment(post.id)}} className="flex flex-col gap-2 sm:flex-row"><input value={commentDrafts[post.id]||''} onChange={e=>setCommentDrafts(c=>({...c,[post.id]:e.target.value}))} maxLength={2000} placeholder="Scrivi un commento…" className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm" /><button className="rounded-xl bg-teal-700 px-4 py-3 text-sm font-bold text-white">Invia commento</button></form>:<p className="text-sm text-slate-600">Accedi via email per commentare.</p>}
               </div>}

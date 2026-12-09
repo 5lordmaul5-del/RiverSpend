@@ -1,0 +1,33 @@
+name: RiverSpend Social Network focused checks
+
+on:
+  pull_request:
+    paths:
+      - 'pages/riverspend-social-network.js'
+      - 'tests/social-network-reactions.test.js'
+      - 'supabase/migrations/*social_network*.sql'
+      - '.github/workflows/social-network-checks.yml'
+  push:
+    branches:
+      - 'feat/social-network-reactions-2026-12-09'
+    paths:
+      - 'pages/riverspend-social-network.js'
+      - 'tests/social-network-reactions.test.js'
+      - 'supabase/migrations/*social_network*.sql'
+      - '.github/workflows/social-network-checks.yml'
+
+jobs:
+  social-network-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run RiverSpend Social Network tests
+        run: node --test tests/social-network-reactions.test.js
