@@ -2713,6 +2713,7 @@ export default function Home() {
           #rs-promo-carousel { scroll-snap-type:x mandatory !important; }
         }
       `}</style>
+      <div className="border-t border-teal-900/10 bg-white px-4 py-4 text-center text-xs"><a href="/legal-center" className="font-semibold text-teal-800 underline underline-offset-2">Tutela, condizioni e controversie · RiverSpend</a></div>
     </main>
   );
 }
