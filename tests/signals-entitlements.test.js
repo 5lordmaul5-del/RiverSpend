@@ -61,21 +61,28 @@ test('la chat base e le chiamate audio/video restano gratuite', () => {
 });
 
 
-test('Signals account activation accepts six- or eight-digit email OTP', () => {
+test('Signals requests a direct SpaceSignals magic link without manual OTP entry', () => {
   const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
-  assert.match(ui, /supabase\.auth\.signInWithOtp\([\s\S]*shouldCreateUser: true/);
-  assert.match(ui, /supabase\.auth\.verifyOtp\([\s\S]*type: 'email'/);
-  assert.match(ui, /setOtpSent\(true\)/);
-  assert.match(ui, /pattern="\[0-9\]\{6\}\|\[0-9\]\{8\}" maxLength=\{8\}/);
-  assert.match(ui, /slice\(0,8\)/);
-  assert.match(ui, /\^\(\?:\\d\{6\}\|\\d\{8\}\)\$/);
+  assert.match(ui, /supabase\\.auth\\.signInWithOtp\\([\\s\\S]*shouldCreateUser: true/);
+  assert.match(ui, /emailRedirectTo: callbackUrl\\.toString\\(\\)/);
+  assert.match(ui, /new URL\\('\\/auth\\/callback', window\\.location\\.origin\\)/);
+  assert.match(ui, /Invia link di accesso/);
+  assert.match(ui, /non devi copiare alcun codice/);
+  assert.doesNotMatch(ui, /pattern="\\[0-9\\]\\{6\\}\\|\\[0-9\\]\\{8\\}"/);
   const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', '_app.js'), 'utf8');
   const manifest = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'manifest-signals.json'), 'utf8');
-  assert.match(app, /manifest-signals\.json\?v=20261209-gold-static/);
-  assert.match(manifest, /riverspace-signals\?app_version=20261209-gold-static/);
-  assert.match(manifest, /riverspace-signals-192\.svg\?v=20261209-gold-static/);
+  assert.match(app, /manifest-signals\\.json\\?v=20261209-gold-static/);
+  assert.match(manifest, /riverspace-signals\\?app_version=20261209-gold-static/);
+  assert.match(manifest, /riverspace-signals-192\\.svg\\?v=20261209-gold-static/);
 });
 
+test('SpaceSignals auth callback exchanges token hash or PKCE code and requires a session', () => {
+  const callback = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'auth', 'callback.js'), 'utf8');
+  assert.match(callback, /supabase\\.auth\\.verifyOtp\\(\\{ token_hash: tokenHash, type \\}\\)/);
+  assert.match(callback, /supabase\\.auth\\.exchangeCodeForSession\\(code\\)/);
+  assert.match(callback, /supabase\\.auth\\.getSession\\(\\)/);
+  assert.match(callback, /router\\.replace\\('\\/riverspace-signals'\\)/);
+});
 
 test('Signals audio/video call controls are free and invoke WebRTC', () => {
   const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
@@ -104,10 +111,3 @@ test('Morse and ENIGMA have visible, mobile-wrapping entry points', () => {
 });
 
 
-test('Signals lets the user safely request a fresh email login code', () => {
-  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
-  assert.match(ui, /async function resendLoginCode\(\)/);
-  assert.match(ui, /supabase\.auth\.signInWithOtp\([\s\S]*setEmailOtp\(''\)[\s\S]*Nuovo codice richiesto/);
-  assert.match(ui, /onClick=\{resendLoginCode\}/);
-  assert.match(ui, /Invia di nuovo il codice/);
-});
