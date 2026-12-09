@@ -405,8 +405,8 @@ export default function SpaceSignals() {
       setNotice('Notifiche push Signals attivate su questo dispositivo.');
       await registration.showNotification('SpaceSignals', {
         body: 'Questo dispositivo è pronto a ricevere messaggi e chiamate.',
-        icon: '/icons/riverspace-signals-192.svg?v=20261209-gold-logo',
-        badge: '/icons/riverspace-signals-192.svg?v=20261209-gold-logo',
+        icon: '/icons/riverspace-signals-192.svg?v=20261209-gold-static',
+        badge: '/icons/riverspace-signals-192.svg?v=20261209-gold-static',
         tag: 'signals-notifications-enabled'
       });
     } catch (error) {
@@ -809,8 +809,8 @@ export default function SpaceSignals() {
             incoming.kind === 'video' ? 'Videochiamata SpaceSignals' : 'Chiamata SpaceSignals',
             {
               body: incoming.callerName + ' ti sta chiamando',
-              icon: '/icons/riverspace-signals-192.svg?v=20261209-gold-logo',
-              badge: '/icons/riverspace-signals-192.svg?v=20261209-gold-logo',
+              icon: '/icons/riverspace-signals-192.svg?v=20261209-gold-static',
+              badge: '/icons/riverspace-signals-192.svg?v=20261209-gold-static',
               tag: 'signals-call-' + incoming.callId,
               renotify: true,
               requireInteraction: true,
@@ -1601,8 +1601,8 @@ export default function SpaceSignals() {
         if (typeof document !== 'undefined' && document.visibilityState !== 'visible' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           navigator.serviceWorker?.ready.then(registration => registration.showNotification('SpaceSignals', {
             body: 'Hai ricevuto un nuovo messaggio',
-            icon: '/icons/riverspace-signals-192.svg?v=20261209-gold-logo',
-            badge: '/icons/riverspace-signals-192.svg?v=20261209-gold-logo',
+            icon: '/icons/riverspace-signals-192.svg?v=20261209-gold-static',
+            badge: '/icons/riverspace-signals-192.svg?v=20261209-gold-static',
             tag: 'signals-message-' + msg.id,
             data: { url: '/riverspace-signals' }
           })).catch(() => {});
@@ -2283,12 +2283,12 @@ export default function SpaceSignals() {
       <meta name="description" content="Messaggi privati SpaceSignals" />
       <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
       <meta name="theme-color" content="#063b4b" />
-      <link rel="icon" href="/icons/riverspace-signals-192.svg?v=20261209-gold-logo" type="image/svg+xml" />
-      <link rel="apple-touch-icon" href="/icons/riverspace-signals-192.svg?v=20261209-gold-logo" />
+      <link rel="icon" href="/icons/riverspace-signals-192.svg?v=20261209-gold-static" type="image/svg+xml" />
+      <link rel="apple-touch-icon" href="/icons/riverspace-signals-192.svg?v=20261209-gold-static" />
     </Head>
     {installPanelOpen && !isInstalled && <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-install-title">
       <section className="w-full max-w-sm rounded-3xl border border-amber-300/70 bg-white p-6 text-center shadow-2xl">
-        <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-teal-50"><img src="/icons/riverspace-signals-192.svg?v=20261209-gold-logo" alt="SpaceSignals" className="h-full w-full object-contain" /></div>
+        <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-teal-50"><img src="/icons/riverspace-signals-192.svg?v=20261209-gold-static" alt="SpaceSignals" className="h-full w-full object-contain" /></div>
         <h2 id="signals-install-title" className="text-2xl font-black text-[#073b4c]">Installa SpaceSignals</h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">Aggiungi Signals al telefono e aprilo dalla sua icona, come una normale app.</p>
         <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-extrabold text-white shadow-lg">{installPrompt ? 'INSTALLA SPACESIGNALS' : 'COME INSTALLARE'}</button>
@@ -2307,7 +2307,7 @@ export default function SpaceSignals() {
       <header className="shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <img src="/icons/riverspace-signals-192.svg?v=20261209-gold-logo" alt="SpaceSignals" className="h-8 w-8 shrink-0 rounded-full bg-white p-1 md:h-10 md:w-10" />
+            <img src="/icons/riverspace-signals-192.svg?v=20261209-gold-static" alt="SpaceSignals" className="h-8 w-8 shrink-0 rounded-full bg-white p-1 md:h-10 md:w-10" />
             <div className="min-w-0"><div className="truncate text-base font-bold tracking-wide md:text-lg">SpaceSignals by RiverSpend</div><div className="truncate text-[10px] text-teal-100 md:text-xs">YOUR SPACE · YOUR SIGNAL</div></div>
           </div>
           <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
@@ -2486,23 +2486,6 @@ export default function SpaceSignals() {
                 <p className="text-[11px] leading-snug text-amber-900">Questa funzione invia una proposta nella chat. Non trasferisce denaro: il pagamento reale sarà attivato solo dopo il collegamento sicuro del gestore.</p>
                 <div className="flex justify-end"><button type="submit" disabled={busy || !moneyAmount || Number(String(moneyAmount).replace(",", ".")) <= 0} className="rounded-lg bg-[#087e8b] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busy ? "Invio…" : "Invia nella chat"}</button></div>
               </form>
-            </div>}
-            {activeConversation?.conversation_type !== 'group' && <div className="signals-beam-stage shrink-0 border-b border-cyan-100 bg-[#061d31] px-4 py-3" aria-label="Collegamento energetico Signals">
-              {(() => {
-                const selfColor = ({ red: '#ff334f', blue: '#268cff', green: '#35e58c', yellow: '#ffd43b', cyan: '#25eaff' })[myAppearance.beam_color] || '#25eaff';
-                const peerColor = ({ red: '#ff334f', blue: '#268cff', green: '#35e58c', yellow: '#ffd43b', cyan: '#25eaff' })[otherProfile?.appearance?.beam_color] || '#25eaff';
-                const fromSelf = beamSignal?.senderId === user?.id;
-                const beamColor = fromSelf ? selfColor : peerColor;
-                const senderName = beamSignal ? (fromSelf ? 'Tu' : (otherProfile?.display_name || 'Contatto')) : 'Pronto';
-                return <div className="flex items-center gap-3">
-                  <div className="flex w-12 shrink-0 flex-col items-center gap-1"><SignalsAvatar appearance={myAppearance} fallback="🌊" label="Il tuo avatar" /><span className="text-[9px] text-cyan-100">TU</span></div>
-                  <div className="relative flex h-12 min-w-0 flex-1 items-center">
-                    <div className={`signals-energy-beam ${beamSignal ? (fromSelf ? 'is-forward' : 'is-reverse') : ''}`} style={{ '--beam-color': beamColor }} key={beamSignal?.id || 'idle'} />
-                    <span className="relative z-10 mx-auto rounded-full border border-cyan-200/20 bg-[#061d31]/90 px-2 py-1 text-[9px] font-semibold tracking-widest text-cyan-100">{beamSignal ? `✦ ${senderName} ha inviato un segnale` : 'RIVER SIGNALS BEAM'}</span>
-                  </div>
-                  <div className="flex w-12 shrink-0 flex-col items-center gap-1"><SignalsAvatar appearance={otherProfile?.appearance} fallback="✨" label={otherProfile?.display_name || 'Contatto'} /><span className="max-w-12 truncate text-[9px] text-cyan-100">CONTATTO</span></div>
-                </div>;
-              })()}
             </div>}
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f4fafa] p-3 md:p-4">
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
