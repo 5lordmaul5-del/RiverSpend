@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const page = fs.readFileSync(path.join(__dirname, '..', 'pages/riverspend-social-network.js'), 'utf8');
 const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261209200000_social_network_reactions.sql'), 'utf8');
+const savedMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261209211000_social_network_saved_videos.sql'), 'utf8');
 
 test('RiverSpend Social Network aligns like, comment and share actions', () => {
   assert.ok(page.includes('💬 Commenta'));
