@@ -55,6 +55,7 @@ export default function ScrollChat() {
   const [followedIds, setFollowedIds] = useState([]);
   const [likedIds, setLikedIds] = useState([]);
   const [reactionRows, setReactionRows] = useState([]);
+  const [savedVideoIds, setSavedVideoIds] = useState([]);
   const [showReactionPickerPostId, setShowReactionPickerPostId] = useState(null);
   const reactionHoldTimer = useRef(null);
   const suppressReactionClick = useRef(false);
@@ -96,6 +97,8 @@ export default function ScrollChat() {
       if (user) {
         const { data: ownProfile } = await supabase.from('rs_scrollchat_profiles').select('handle,display_name,bio').eq('user_id', user.id).maybeSingle();
         if (ownProfile) setProfile(ownProfile);
+        const { data: savedVideos } = await supabase.from('rs_scrollchat_saved_videos').select('post_id').eq('user_id', user.id);
+        setSavedVideoIds((savedVideos || []).map((row) => row.post_id));
         const { data: follows } = await supabase.from('rs_scrollchat_follows').select('following_id').eq('follower_id', user.id);
         setFollowedIds((follows || []).map((row) => row.following_id));
         const { data: likes } = await supabase.from('rs_scrollchat_likes').select('post_id,reaction').eq('user_id', user.id);
@@ -176,6 +179,7 @@ export default function ScrollChat() {
     setFollowedIds([]);
     setLikedIds([]);
     setReactionRows([]);
+    setSavedVideoIds([]);
     setShowReactionPickerPostId(null);
     setCommentDrafts({});
     setShowSponsPanel(false);
@@ -490,6 +494,18 @@ export default function ScrollChat() {
     reactionHoldTimer.current = null;
   }
 
+  async function toggleSaveVideo(post) {
+    if (!currentUser) { setMessage('Accedi con SpaceSignals per salvare i video.'); return; }
+    if (post.media_type !== 'video') return;
+    const saved = savedVideoIds.includes(post.id);
+    const result = saved
+      ? await supabase.from('rs_scrollchat_saved_videos').delete().eq('post_id', post.id).eq('user_id', currentUser.id)
+      : await supabase.from('rs_scrollchat_saved_videos').insert({ post_id: post.id, user_id: currentUser.id });
+    if (result.error) { setMessage(result.error.message || 'Non riesco a salvare il video.'); return; }
+    setSavedVideoIds((prev) => saved ? prev.filter((id) => id !== post.id) : [...prev, post.id]);
+    setMessage(saved ? 'Video rimosso dai salvati.' : 'Video aggiunto ai tuoi Video salvati.');
+  }
+
   async function addComment(postId) {
     if (!currentUser) { setMessage('Accedi con SpaceSignals per commentare.'); return; }
     const body = (commentDrafts[postId] || '').trim();
@@ -615,6 +631,7 @@ export default function ScrollChat() {
       </div>
       {post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline className="max-h-[70vh] w-full bg-black" /> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />}
       {post.caption && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
+      {post.media_type === 'video' && <div className="flex justify-end px-4 pt-2"><button type="button" onClick={() => toggleSaveVideo(post)} className="rounded-full border border-amber-300/30 px-3 py-2 text-xs font-bold text-amber-200">{savedVideoIds.includes(post.id) ? '🔖 Salvato' : '🔖 Salva video'}</button></div>}
       <div className="border-t border-white/10 px-4 py-3">
         {currentUser && currentUser.id !== post.user_id && <div className="mb-2 flex flex-wrap gap-3 text-xs"><button type="button" onClick={() => reportPost(post)} className="text-amber-200">Segnala</button><button type="button" onClick={() => blockProfile(post.user_id)} className="text-rose-200">Blocca profilo</button></div>}
         <div className="relative flex items-center justify-between gap-2 border-b border-white/10 pb-3">
