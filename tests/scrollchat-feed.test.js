@@ -537,3 +537,11 @@ test('ScrollChat Live room database lifecycle accepts the active state used by t
   assert.ok(lifecycleApi.includes("? { status: 'live', closed_at: null }"));
   assert.ok(lifecycleApi.includes(" : { status: 'closed', closed_at: new Date().toISOString() }"));
 });
+
+
+test('ScrollChat Live UI describes the already integrated LiveKit broadcast flow', () => {
+  const page = read('pages/scrollchat.js');
+  assert.ok(page.includes('Premi “Avvia diretta” per aprire audio e video con LiveKit.'));
+  assert.ok(page.includes('Gli altri utenti potranno entrare quando risulterai LIVE.'));
+  assert.ok(!page.includes('saranno attivati con il server di trasmissione'));
+});
