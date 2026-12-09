@@ -353,6 +353,10 @@ test('ScrollChat private messaging UI uses authenticated owner-scoped database o
   assert.ok(page.includes('async function loadDirectMessages()'));
   assert.ok(page.includes('async function sendDirectMessage()'));
   assert.ok(page.includes("from('rs_scrollchat_messages')"));
+  assert.ok(page.includes("event: 'INSERT'"));
+  assert.ok(page.includes("table: 'rs_scrollchat_messages'"));
+  assert.ok(page.includes(".subscribe((status) =>"));
+  assert.ok(page.includes('supabase.removeChannel(channel)'));
   assert.ok(page.includes("eq('handle', handle)"));
   assert.ok(migration.includes('auth.uid() = sender_id or auth.uid() = recipient_id'));
   assert.ok(migration.includes('auth.uid() = sender_id and sender_id <> recipient_id'));
@@ -385,7 +389,7 @@ test('ScrollChat Live room preparation is owner-scoped and clearly separate from
   assert.ok(page.includes('async function prepareLiveRoom()'));
   assert.ok(page.includes('async function closeLiveRoom(room)'));
   assert.ok(page.includes("from('rs_scrollchat_live_rooms').insert"));
-  assert.ok(page.includes('La trasmissione video sarà attivata'));
+  assert.ok(page.includes('Premi “Avvia diretta” per aprire audio e video con LiveKit.'));
   assert.ok(migration.includes('auth.uid() = host_id'));
   assert.ok(migration.includes("status = 'scheduled'"));
   assert.ok(migration.includes("status = 'closed'"));
