@@ -721,7 +721,7 @@ export default function ScrollChat() {
             {loading ? <p className="py-8 text-center text-sm text-slate-400">Caricamento feed…</p> :
               visiblePosts.length ? visiblePosts.map(renderPostCard) : <div className="rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">🎬</div><h2 className="mt-3 text-xl font-extrabold">Il feed ti aspetta</h2><p className="mt-2 text-sm leading-6 text-slate-300">Pubblica il primo video o la prima foto per iniziare la community.</p></div>}
           </section>}
-          <footer className="mt-6 text-center text-xs text-slate-500">ScrollChat by RiverSpend · Collegato a SpaceSignals</footer>
+          <footer className="mt-6 text-center text-xs text-slate-500">ScrollChat by RiverSpend · Collegato a SpaceSignals · <a href="/legal-center" className="underline underline-offset-2">Tutela e controversie</a></footer>
         </section>
       </main>
     </>
