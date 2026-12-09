@@ -597,9 +597,11 @@ export default function ScrollChat() {
         <header className="sticky top-0 z-20 border-b border-white/10 bg-[#090d24]/95 px-4 py-3 backdrop-blur">
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
             <Link href="/riverspace-signals" className="text-sm font-semibold text-cyan-200">← SpaceSignals</Link>
-            <div className="text-center">
-              <div className="text-lg font-black tracking-tight">ScrollChat</div>
-              <div className="text-[10px] font-bold uppercase tracking-[.22em] text-violet-300">by RiverSpend</div>
+            <div className="rounded-xl border border-white/10 bg-black px-4 py-1.5 text-center shadow-[0_0_18px_rgba(212,175,55,0.12)]" aria-label="ScrollChat by RiverSpend">
+              <div className="whitespace-nowrap text-xl font-black tracking-tight leading-none">
+                <span style={{ color: '#111111', WebkitTextStroke: '1.5px #D4AF37', textShadow: '0 0 8px rgba(212,175,55,.45)' }}>Scroll</span><span style={{ color: '#168BFF', WebkitTextStroke: '1.5px #C0C0C0', textShadow: '0 0 8px rgba(192,192,192,.35)' }}>Chat</span>
+              </div>
+              <div className="mt-1 text-[9px] font-bold uppercase tracking-[.22em] text-slate-400">by RiverSpend</div>
             </div>
             <Link href="/app" className="text-sm font-semibold text-amber-200">App RiverSpend</Link>
           </div>
