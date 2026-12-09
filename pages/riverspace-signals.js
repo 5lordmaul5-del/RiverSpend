@@ -2578,8 +2578,36 @@ export default function SpaceSignals() {
       </section>}
 
       {avatarDialogOpen && user && <div className="fixed inset-0 z-[140] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-avatar-title">
-        <section className="w-full max-w-md overflow-hidden rounded-3xl border border-cyan-300/60 bg-[#071f31] text-white shadow-2xl">
-          <header className="flex items-center justify-between border-b border-cyan-200/20 px-5 py-4"><div><h2 id="signals-avatar-title" className="text-lg font-black">Il mio ologramma</h2><p className="text-xs text-cyan-100/70">La tua identità visiva in SpaceSignals</p></div><button type="button" onClick={() => setAvatarDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
+        <section className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-cyan-300/60 bg-[#071f31] text-white shadow-2xl">
+          <header className="flex shrink-0 items-center justify-between border-b border-cyan-200/20 px-5 py-4"><div><h2 id="signals-avatar-title" className="text-lg font-black">Il mio profilo</h2><p className="text-xs text-cyan-100/70">La tua identità su SpaceSignals</p></div><button type="button" onClick={() => setAvatarDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
+          <div className="overflow-y-auto">
+          <div className="space-y-4 p-4">
+            <div className="relative overflow-hidden rounded-2xl border border-cyan-200/20 bg-[#06131f]">
+              <label className="relative block h-44 cursor-pointer sm:h-56" title="Cambia immagine di copertina">
+                {coverPreviewUrl || myAppearance.coverUrl ? <img src={coverPreviewUrl || myAppearance.coverUrl} alt="Copertina profilo" className="h-full w-full object-cover" /> : <div className="grid h-full w-full place-items-center bg-[radial-gradient(ellipse_at_70%_20%,#087e8b,#06131f_70%)] text-center"><div><div className="text-4xl">🌊</div><div className="mt-2 text-sm font-bold text-cyan-100">La tua copertina SpaceSignals</div><div className="text-xs text-cyan-100/70">Aggiungi una foto panoramica</div></div></div>}
+                <span className="absolute bottom-3 right-3 grid h-10 w-10 place-items-center rounded-full border-2 border-[#071f31] bg-white text-xl text-slate-900 shadow-lg">📷</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Cambia immagine di copertina" onChange={e => setCoverFile(e.target.files?.[0] || null)} />
+              </label>
+              <div className="flex flex-col items-center px-4 pb-4 text-center">
+                <label className="-mt-12 relative block h-24 w-24 cursor-pointer" title="Cambia immagine profilo">
+                  <span className="grid h-24 w-24 place-items-center overflow-hidden rounded-full border-4 border-[#071f31] bg-teal-900 text-4xl shadow-xl">{avatarPreviewUrl || (myAppearance.avatar_kind === 'photo' && myAppearance.avatarUrl) ? <img src={avatarPreviewUrl || myAppearance.avatarUrl} alt="Foto profilo" className="h-full w-full object-cover" /> : (myAppearance.avatar_preset || '🌊')}</span>
+                  <span className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full border-2 border-[#071f31] bg-white text-base text-slate-900 shadow-lg">📷</span>
+                  <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Cambia immagine profilo" onChange={e => { const file=e.target.files?.[0] || null; setAvatarFile(file); if(file) setMyAppearance(v=>({...v,avatar_kind:'photo'})); }} />
+                </label>
+                <h3 className="mt-3 text-xl font-black">{user.user_metadata?.full_name || user.user_metadata?.display_name || user.user_metadata?.name || user.email?.split('@')[0] || 'Membro SpaceSignals'}</h3>
+                <p className="text-sm text-cyan-100/70">@{user.user_metadata?.username || user.email?.split('@')[0] || 'utente'}</p>
+                <div className="mt-4 grid w-full grid-cols-2 gap-2">
+                  <button type="button" onClick={async () => { const shareData={title:'SpaceSignals by RiverSpend',text:'Sono su SpaceSignals. Entra anche tu nel mio spazio!',url:window.location.href}; try { if(navigator.share) await navigator.share(shareData); else { await navigator.clipboard.writeText(shareData.url); setNotice('Link SpaceSignals copiato.'); } } catch(e) { if(e?.name!=='AbortError') setError('Condivisione non riuscita.'); } }} className="rounded-xl bg-cyan-300 px-3 py-3 text-sm font-black text-[#052638]">↗ Condividi profilo</button>
+                  <button type="button" onClick={() => setNotice('RS Spons: la condivisione del profilo è pronta; la promozione sponsorizzata sarà collegata al servizio RS Spons.')} className="rounded-xl border border-amber-300/60 bg-amber-300/10 px-3 py-3 text-sm font-bold text-amber-200">📣 RS Spons</button>
+                </div>
+              </div>
+            </div>
+            <div className="rounded-2xl border border-amber-300/30 bg-gradient-to-r from-emerald-950 to-[#092d35] p-4">
+              <div className="text-sm font-black text-emerald-200">RS Spons · Condividi e metti in evidenza</div>
+              <p className="mt-1 text-xs leading-relaxed text-emerald-50/80">Condividi il tuo profilo SpaceSignals e prepara contenuti da promuovere nella rete RiverSpend.</p>
+              <button type="button" onClick={async () => { const data={title:'SpaceSignals by RiverSpend',text:'Scopri il mio profilo SpaceSignals su RiverSpend',url:window.location.href}; try { if(navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(data.url); setNotice('Link copiato: puoi condividerlo.'); } } catch(e) { if(e?.name!=='AbortError') setError('Condivisione non riuscita.'); } }} className="mt-3 rounded-lg bg-emerald-400 px-4 py-2 text-sm font-black text-emerald-950">Condividi con RS Spons</button>
+            </div>
+          </div>
           <div className="rounded-2xl border border-amber-200/30 bg-black/20 p-3">
               <div className="mb-2 text-xs font-bold uppercase tracking-wider text-amber-100">Collezione icone SpaceSignals</div>
               <div className="mb-3 flex items-center gap-3"><div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl shadow-xl" style={{background:'linear-gradient(145deg,' + (appIconFinishes.find(x=>x.id===appIconFinish)?.light || '#fff') + ',' + (appIconFinishes.find(x=>x.id===appIconFinish)?.base || '#c58b22') + ',' + (appIconFinishes.find(x=>x.id===appIconFinish)?.dark || '#67420a') + ')'}}><span className="text-4xl font-black text-white drop-shadow-lg">SS</span></div><div><div className="font-bold">{appIconFinishes.find(x=>x.id===appIconFinish)?.name || 'Oro'}</div><p className="text-xs text-cyan-100/70">Seleziona una finitura e scarica la tua icona.</p></div></div>
@@ -2607,21 +2635,13 @@ export default function SpaceSignals() {
               <div className="mt-2 text-[11px] text-cyan-100/60">JPG, PNG o WebP · massimo 3 MB · salvato solo su questo dispositivo</div>
               {customWallpaper && <button type="button" onClick={clearCustomWallpaper} className="mt-2 rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold text-white">Rimuovi sfondo personale</button>}
             </div>
-            <div className="flex items-center gap-3 rounded-2xl border border-cyan-200/20 bg-white/5 p-3">
-              <label className="relative block h-20 w-20 shrink-0 cursor-pointer" title="Cambia immagine profilo">
-                <span className="grid h-20 w-20 place-items-center overflow-hidden rounded-full border-2 border-cyan-300 bg-teal-900 text-3xl">
-                  {avatarPreviewUrl || (myAppearance.avatar_kind === 'photo' && myAppearance.avatarUrl) ? <img src={avatarPreviewUrl || myAppearance.avatarUrl} alt="Anteprima del tuo avatar" className="h-full w-full object-cover" /> : (myAppearance.avatar_preset || '🌊')}
-                </span>
-                <span className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full border-2 border-[#06283b] bg-white text-slate-900 shadow-lg" aria-hidden="true">📷</span>
-                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Cambia immagine profilo" onChange={e => { const file = e.target.files?.[0] || null; setAvatarFile(file); if (file) setMyAppearance(v => ({ ...v, avatar_kind: 'photo' })); }} />
-              </label>
-              <div className="min-w-0"><div className="text-sm font-bold">La tua immagine profilo</div><p className="text-xs text-cyan-100/70">Tocca la macchina fotografica per scattare o scegliere una foto. Dopo aver salvato, apparirà nell'elenco contatti e nelle conversazioni.</p></div>
-            </div>
+            <div className="text-xs text-cyan-100/70">Foto profilo e copertina vengono salvate sul tuo account e mostrate agli altri contatti.</div>
             <div><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Scegli un avatar</div><div className="grid grid-cols-6 gap-2">{['🌊','🦊','🐺','🦁','🐉','🦅','🤖','👩‍🚀','🧑‍🚀','🧙','🦋','🐬'].map(icon => <button key={icon} type="button" onClick={() => { setMyAppearance(v => ({ ...v, avatar_kind: 'preset', avatar_preset: icon })); setAvatarFile(null); }} aria-pressed={myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon} className={'grid aspect-square place-items-center rounded-xl border text-3xl ' + (myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon ? 'border-cyan-300 bg-cyan-300/20' : 'border-white/15 bg-white/5')}>{icon}</button>)}</div></div>
-            <label className="block rounded-xl border border-dashed border-cyan-200/40 bg-white/5 p-3 text-sm"><span className="font-semibold">📷 Usa una tua foto</span><span className="mt-1 block text-xs text-cyan-100/70">JPG, PNG o WebP · massimo 5 MB</span><input type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-xs" onChange={e => { const file = e.target.files?.[0] || null; setAvatarFile(file); if (file) setMyAppearance(v => ({ ...v, avatar_kind: 'photo' })); }} /></label>
+
             {avatarFile && <p className="text-xs text-cyan-100">Foto selezionata: {avatarFile.name}</p>}
             <div><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Colore del tuo raggio</div><div className="grid grid-cols-4 gap-2">{[{id:'red',label:'Rosso',color:'#ef4444'},{id:'blue',label:'Blu',color:'#3b82f6'},{id:'green',label:'Verde',color:'#22c55e'},{id:'yellow',label:'Giallo',color:'#facc15'}].map(item => <button key={item.id} type="button" onClick={() => setMyAppearance(v => ({ ...v, beam_color: item.id }))} className={'rounded-xl border px-2 py-2 text-xs font-bold ' + (myAppearance.beam_color === item.id ? 'border-white bg-white/15' : 'border-white/15 bg-white/5')}><span className="mx-auto mb-1 block h-4 w-4 rounded-full" style={{background:item.color,boxShadow:'0 0 12px '+item.color}} />{item.label}</button>)}</div></div>
             <button type="button" disabled={appearanceBusy} onClick={saveSignalsAppearance} className="w-full rounded-xl bg-cyan-300 px-4 py-3 font-black text-[#052638] disabled:opacity-50">{appearanceBusy ? 'Salvataggio…' : 'Salva il mio aspetto'}</button>
+          </div>
           </div>
         </section>
       </div>}
