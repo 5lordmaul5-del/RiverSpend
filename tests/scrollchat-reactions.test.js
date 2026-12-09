@@ -6,6 +6,7 @@ const path = require('node:path');
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const page = read('pages/scrollchat.js');
 const migration = read('supabase/migrations/20261209190000_scrollchat_reactions.sql');
+const savedMigration = read('supabase/migrations/20261209210000_scrollchat_saved_videos.sql');
 
 test('ScrollChat renders social actions on one horizontal row', () => {
   assert.ok(page.includes('💬 Commenta'));
@@ -39,4 +40,12 @@ test('Only the owner can change their own reaction value', () => {
   assert.ok(migration.includes('with check (auth.uid() = user_id)'));
   assert.ok(migration.includes('grant update (reaction)'));
   assert.ok(page.includes(".update({ reaction })"));
+});
+
+test('ScrollChat offers private save and unsave for video posts only', () => {
+  assert.ok(page.includes('function toggleSaveVideo(post)'));
+  assert.ok(page.includes("post.media_type !== 'video'"));
+  assert.ok(page.includes("from('rs_scrollchat_saved_videos')"));
+  assert.ok(page.includes("'🔖 Salva video'"));
+  assert.ok(savedMigration.includes('rs_scrollchat_saved_videos'));
 });
