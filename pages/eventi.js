@@ -18,8 +18,8 @@ function easterSunday(year) {
 }
 function activeSeason(now) {
   const year=now.getFullYear(), month=now.getMonth(), day=now.getDate();
-  // Christmas atmosphere: 8 December through 6 January, inclusive.
-  if ((month===11 && day>=8) || (month===0 && day<=6)) return { key:'christmas', name:'Atmosfera natalizia', icon:'🎄', detail:'Luci, neve e decorazioni festive', className:'season-christmas' };
+  // Christmas atmosphere: 7 December through 7 January, inclusive.
+  if ((month===11 && day>=7) || (month===0 && day<=7)) return { key:'christmas', name:'Atmosfera natalizia', icon:'🎄', detail:'Luci, neve e decorazioni festive', className:'season-christmas' };
   // Halloween atmosphere: 25 October through 1 November, inclusive.
   if ((month===9 && day>=25) || (month===10 && day<=1)) return { key:'halloween', name:'Atmosfera Halloween', icon:'🎃', detail:'Zucca, ragnatele e mistero', className:'season-halloween' };
   // Easter atmosphere: Palm Sunday through Easter Monday.
@@ -46,7 +46,7 @@ export default function EventiRiverSpend() {
       </div>
     </header>
     <section className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
-      <div className="mb-5"><p className="text-xs font-black uppercase tracking-[.25em] text-teal-700">CALENDARIO AUTOMATICO</p><h2 className="mt-2 text-2xl font-extrabold sm:text-3xl">Le feste durante l’anno</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Natale: dall’8 dicembre al 6 gennaio. Halloween: dal 25 ottobre al 1 novembre. Pasqua: dalla Domenica delle Palme al Lunedì dell’Angelo, con data calcolata ogni anno.</p></div>
+      <div className="mb-5"><p className="text-xs font-black uppercase tracking-[.25em] text-teal-700">CALENDARIO AUTOMATICO</p><h2 className="mt-2 text-2xl font-extrabold sm:text-3xl">Le feste durante l’anno</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Natale: dal 7 dicembre al 7 gennaio. Halloween: dal 25 ottobre al 1 novembre. Pasqua: dalla Domenica delle Palme al Lunedì dell’Angelo, con data calcolata ogni anno.</p></div>
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <article className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="relative h-52"><img src="https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&fit=crop&w=1200&q=85" alt="Albero di Natale illuminato" className="h-full w-full object-cover"/><span className="absolute bottom-3 left-3 rounded-full bg-slate-950/85 px-3 py-1 text-sm">🎄 8 dic – 6 gen</span></div>
