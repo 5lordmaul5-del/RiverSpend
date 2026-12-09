@@ -41,6 +41,7 @@ function displayName(post) {
 export default function RiverSpendSocialNetwork() {
   const [posts, setPosts] = useState([]);
   const [likes, setLikes] = useState([]);
+  const [savedVideoIds, setSavedVideoIds] = useState([]);
   const [comments, setComments] = useState([]);
   const [user, setUser] = useState(null);
   const [display, setDisplay] = useState('');
@@ -105,6 +106,17 @@ export default function RiverSpendSocialNetwork() {
       authListener?.subscription?.unsubscribe();
     };
   }, [loadFeed]);
+
+  useEffect(() => {
+    let active = true;
+    if (!user) { setSavedVideoIds([]); return () => { active = false; }; }
+    supabase.from('rs_social_saved_videos').select('post_id').eq('user_id', user.id)
+      .then(({ data, error: savedError }) => {
+        if (!active) return;
+        if (!savedError) setSavedVideoIds((data || []).map(row => row.post_id));
+      });
+    return () => { active = false; };
+  }, [user]);
 
   const visiblePosts = useMemo(() => filter === 'all' ? posts : posts.filter(p => p.post_type === filter), [posts, filter]);
 
@@ -190,6 +202,18 @@ export default function RiverSpendSocialNetwork() {
   function endLikeHold() {
     if (holdTimeout) clearTimeout(holdTimeout);
     setHoldTimeout(null);
+  }
+
+  async function toggleSaveVideo(post) {
+    if (!user) return setError('Accedi con la tua email per salvare i video.');
+    if (post.post_type !== 'video') return;
+    const saved = savedVideoIds.includes(post.id);
+    const result = saved
+      ? await supabase.from('rs_social_saved_videos').delete().eq('post_id', post.id).eq('user_id', user.id)
+      : await supabase.from('rs_social_saved_videos').insert({ post_id: post.id, user_id: user.id });
+    if (result.error) return setError(result.error.message || 'Non riesco a salvare il video.');
+    setSavedVideoIds(current => saved ? current.filter(id => id !== post.id) : [...current, post.id]);
+    setNotice(saved ? 'Video rimosso dai salvati.' : 'Video aggiunto ai tuoi Video salvati.');
   }
 
   async function addComment(postId) {
@@ -287,6 +311,7 @@ export default function RiverSpendSocialNetwork() {
               {post.preview_image_url && safeUrl(post.preview_image_url) && <img src={safeUrl(post.preview_image_url)} alt={post.title||'Anteprima del contenuto'} loading="lazy" className="max-h-[480px] w-full bg-slate-100 object-contain" />}
               {embed && <div className="aspect-video w-full bg-black"><iframe src={embed} title={post.title||'Video condiviso'} loading="lazy" className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>}
               {outbound && <div className="mx-4 mb-4 rounded-xl border border-teal-100 bg-teal-50 p-4"><p className="break-all text-xs text-slate-500">{new URL(outbound).hostname}</p><a href={outbound} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 inline-flex font-bold text-teal-800 underline underline-offset-2">Apri contenuto originale ↗</a></div>}
+              {post.post_type === 'video' && <div className="flex justify-end px-4 pt-2"><button type="button" onClick={() => toggleSaveVideo(post)} className="rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">{savedVideoIds.includes(post.id) ? '🔖 Salvato' : '🔖 Salva video'}</button></div>}
               <div className="relative flex items-center justify-between gap-1 border-t border-slate-100 px-3 py-3">
                 <div className="flex min-w-0 flex-1 items-center justify-around gap-1">
                   <button type="button" onPointerDown={()=>beginLikeHold(post.id)} onPointerUp={endLikeHold} onPointerLeave={endLikeHold} onPointerCancel={endLikeHold} onContextMenu={e=>{e.preventDefault();setReactionPickerPost(post.id)}} onClick={()=>{if(suppressLikeClick){setSuppressLikeClick(false);return;} const mine=likes.find(l=>l.post_id===post.id&&l.user_id===user?.id); chooseReaction(post.id,mine?.reaction||'like')}} disabled={busyLike===post.id} className={`min-w-0 rounded-lg px-2 py-2 text-xs font-bold sm:text-sm ${liked?'bg-rose-50 text-rose-700':'text-slate-700'}`}>{REACTIONS.find(r=>r.key===(postLikes.find(l=>l.user_id===user?.id)?.reaction||'like'))?.icon||'👍'} Mi piace</button>
