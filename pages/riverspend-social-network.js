@@ -267,7 +267,7 @@ export default function RiverSpendSocialNetwork() {
           <section className="rounded-2xl border border-amber-100 bg-amber-50 p-5"><h3 className="font-black text-amber-950">Una community rispettosa</h3><p className="mt-2 text-sm leading-6 text-amber-900">Pubblica contenuti legali, rispetta il copyright e la privacy. In una fase successiva aggiungeremo segnalazioni, moderazione amministrativa e upload media diretto.</p></section>
         </aside>
       </div>
-      <footer className="border-t border-teal-900/10 bg-white px-4 py-6 text-center text-xs text-slate-500">RiverSpend Social Network · YOUR SHOP • YOUR FLOW</footer>
+      <footer className="border-t border-teal-900/10 bg-white px-4 py-6 text-center text-xs text-slate-500">RiverSpend Social Network · YOUR SHOP • YOUR FLOW · <a href="/legal-center" className="underline underline-offset-2">Tutela e controversie</a></footer>
     </main>
     </>
   );
