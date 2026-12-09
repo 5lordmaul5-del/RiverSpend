@@ -31,7 +31,6 @@ function SignalsAvatar({ appearance, fallback, label }) {
 export default function SpaceSignals() {
   // TEMPORARY CEO/testing release: premium gates and checkout are disabled on this PR preview.
   const SIGNALS_TEMPORARY_FREE_ACCESS = true;
-  const signalsUnlocked = SIGNALS_TEMPORARY_FREE_ACCESS || lifetimeUnlocked;
   const [user, setUser] = useState(null);
   const riverDbSignalsEnabled = process.env.NEXT_PUBLIC_RIVERDB_SIGNALS_ENABLED === 'true';
   const riverDbSignals = useMemo(() => createRiverDbSignalsClient({ getAccessToken: async () => {
@@ -134,6 +133,7 @@ export default function SpaceSignals() {
   const [enigmaConsents, setEnigmaConsents] = useState([]);
   const [enigmaBusy, setEnigmaBusy] = useState(false);
   const [lifetimeUnlocked, setLifetimeUnlocked] = useState(false);
+  const signalsUnlocked = SIGNALS_TEMPORARY_FREE_ACCESS || lifetimeUnlocked;
   const [entitlementReady, setEntitlementReady] = useState(false);
   const [entitlementLoading, setEntitlementLoading] = useState(false);
   const [paymentsAvailable, setPaymentsAvailable] = useState(false);
