@@ -32,3 +32,11 @@ test('Social reaction migration preserves existing likes and limits allowed reac
   assert.ok(migration.includes('grant update (reaction)'));
   assert.ok(migration.includes('auth.uid() = user_id'));
 });
+
+test('RiverSpend Social Network offers private save and unsave for video posts only', () => {
+  assert.ok(page.includes('function toggleSaveVideo(post)'));
+  assert.ok(page.includes("post.post_type !== 'video'"));
+  assert.ok(page.includes("from('rs_social_saved_videos')"));
+  assert.ok(page.includes("'🔖 Salva video'"));
+  assert.ok(savedMigration.includes('rs_social_saved_videos'));
+});
