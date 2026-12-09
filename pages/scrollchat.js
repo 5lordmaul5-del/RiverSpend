@@ -54,7 +54,11 @@ export default function ScrollChat() {
   const [profiles, setProfiles] = useState({});
   const [followedIds, setFollowedIds] = useState([]);
   const [likedIds, setLikedIds] = useState([]);
-  const [likeCounts, setLikeCounts] = useState({});
+  const [reactionRows, setReactionRows] = useState([]);
+  const [savedVideoIds, setSavedVideoIds] = useState([]);
+  const [showReactionPickerPostId, setShowReactionPickerPostId] = useState(null);
+  const reactionHoldTimer = useRef(null);
+  const suppressReactionClick = useRef(false);
   const [comments, setComments] = useState({});
   const [commentDrafts, setCommentDrafts] = useState({});
   const [savingProfile, setSavingProfile] = useState(false);
@@ -93,16 +97,18 @@ export default function ScrollChat() {
       if (user) {
         const { data: ownProfile } = await supabase.from('rs_scrollchat_profiles').select('handle,display_name,bio').eq('user_id', user.id).maybeSingle();
         if (ownProfile) setProfile(ownProfile);
+        const { data: savedVideos } = await supabase.from('rs_scrollchat_saved_videos').select('post_id').eq('user_id', user.id);
+        setSavedVideoIds((savedVideos || []).map((row) => row.post_id));
         const { data: follows } = await supabase.from('rs_scrollchat_follows').select('following_id').eq('follower_id', user.id);
         setFollowedIds((follows || []).map((row) => row.following_id));
-        const { data: likes } = await supabase.from('rs_scrollchat_likes').select('post_id').eq('user_id', user.id);
+        const { data: likes } = await supabase.from('rs_scrollchat_likes').select('post_id,reaction').eq('user_id', user.id);
         setLikedIds((likes || []).map((row) => row.post_id));
       }
       const postUserIds = rows.map((post) => post.user_id);
       const postIds = rows.map((post) => post.id);
       if (postIds.length) {
         const [{ data: likeRows }, { data: commentRows }] = await Promise.all([
-          supabase.from('rs_scrollchat_likes').select('post_id').in('post_id', postIds),
+          supabase.from('rs_scrollchat_likes').select('post_id,user_id,reaction').in('post_id', postIds),
           supabase.from('rs_scrollchat_comments').select('id,post_id,user_id,body,created_at').in('post_id', postIds).order('created_at', { ascending: true })
         ]);
         const commentUserIds = (commentRows || []).map((comment) => comment.user_id);
@@ -113,15 +119,13 @@ export default function ScrollChat() {
         const profileMap = {};
         (profileRows || []).forEach((item) => { profileMap[item.user_id] = item; });
         setProfiles(profileMap);
-        const counts = {};
-        (likeRows || []).forEach((item) => { counts[item.post_id] = (counts[item.post_id] || 0) + 1; });
-        setLikeCounts(counts);
+        setReactionRows(likeRows || []);
         const commentMap = {};
         (commentRows || []).forEach((item) => { (commentMap[item.post_id] ||= []).push(item); });
         setComments(commentMap);
       } else {
         setProfiles({});
-        setLikeCounts({});
+        setReactionRows([]);
         setComments({});
       }
     }
@@ -174,6 +178,9 @@ export default function ScrollChat() {
     setProfile({ handle: '', display_name: '', bio: '' });
     setFollowedIds([]);
     setLikedIds([]);
+    setReactionRows([]);
+    setSavedVideoIds([]);
+    setShowReactionPickerPostId(null);
     setCommentDrafts({});
     setShowSponsPanel(false);
     setSponsPostId('');
@@ -438,15 +445,65 @@ export default function ScrollChat() {
     setFollowedIds((prev) => isFollowing ? prev.filter((id) => id !== userId) : [...prev, userId]);
   }
 
-  async function toggleLike(postId) {
-    if (!currentUser) { setMessage('Accedi con SpaceSignals per mettere Mi piace.'); return; }
-    const liked = likedIds.includes(postId);
-    const result = liked
-      ? await supabase.from('rs_scrollchat_likes').delete().eq('post_id', postId).eq('user_id', currentUser.id)
-      : await supabase.from('rs_scrollchat_likes').insert({ post_id: postId, user_id: currentUser.id });
+  const SCROLLCHAT_REACTIONS = [
+    { key: 'like', icon: '👍', label: 'Mi piace' },
+    { key: 'love', icon: '❤️', label: 'Cuore' },
+    { key: 'laugh', icon: '😂', label: 'Risata' },
+    { key: 'wow', icon: '😮', label: 'Sorpresa' },
+    { key: 'sad', icon: '😢', label: 'Tristezza' },
+    { key: 'hug', icon: '🤗', label: 'Abbraccio' },
+    { key: 'star', icon: '⭐', label: 'Stella' }
+  ];
+
+  async function chooseReaction(postId, reaction) {
+    if (!currentUser) { setMessage('Accedi con SpaceSignals per reagire.'); return; }
+    const existing = reactionRows.find((row) => row.post_id === postId && row.user_id === currentUser.id);
+    let result;
+    if (existing?.reaction === reaction) {
+      result = await supabase.from('rs_scrollchat_likes').delete().eq('post_id', postId).eq('user_id', currentUser.id);
+    } else if (existing) {
+      result = await supabase.from('rs_scrollchat_likes').update({ reaction }).eq('post_id', postId).eq('user_id', currentUser.id);
+    } else {
+      result = await supabase.from('rs_scrollchat_likes').insert({ post_id: postId, user_id: currentUser.id, reaction });
+    }
     if (result.error) { setMessage(result.error.message || 'Non riesco a registrare la reazione.'); return; }
-    setLikedIds((prev) => liked ? prev.filter((id) => id !== postId) : [...prev, postId]);
-    setLikeCounts((prev) => ({ ...prev, [postId]: Math.max(0, (prev[postId] || 0) + (liked ? -1 : 1)) }));
+    setReactionRows((prev) => {
+      const withoutMine = prev.filter((row) => !(row.post_id === postId && row.user_id === currentUser.id));
+      return existing?.reaction === reaction ? withoutMine : [...withoutMine, { post_id: postId, user_id: currentUser.id, reaction }];
+    });
+    setLikedIds((prev) => existing?.reaction === reaction ? prev.filter((id) => id !== postId) : prev.includes(postId) ? prev : [...prev, postId]);
+    setShowReactionPickerPostId(null);
+  }
+
+  // Backward-compatible entry point used by existing feed contracts.
+  async function toggleLike(postId) {
+    return chooseReaction(postId, 'like');
+  }
+
+  function beginReactionHold(postId) {
+    suppressReactionClick.current = false;
+    if (reactionHoldTimer.current) clearTimeout(reactionHoldTimer.current);
+    reactionHoldTimer.current = setTimeout(() => {
+      suppressReactionClick.current = true;
+      setShowReactionPickerPostId(postId);
+    }, 450);
+  }
+
+  function endReactionHold() {
+    if (reactionHoldTimer.current) clearTimeout(reactionHoldTimer.current);
+    reactionHoldTimer.current = null;
+  }
+
+  async function toggleSaveVideo(post) {
+    if (!currentUser) { setMessage('Accedi con SpaceSignals per salvare i video.'); return; }
+    if (post.media_type !== 'video') return;
+    const saved = savedVideoIds.includes(post.id);
+    const result = saved
+      ? await supabase.from('rs_scrollchat_saved_videos').delete().eq('post_id', post.id).eq('user_id', currentUser.id)
+      : await supabase.from('rs_scrollchat_saved_videos').insert({ post_id: post.id, user_id: currentUser.id });
+    if (result.error) { setMessage(result.error.message || 'Non riesco a salvare il video.'); return; }
+    setSavedVideoIds((prev) => saved ? prev.filter((id) => id !== post.id) : [...prev, post.id]);
+    setMessage(saved ? 'Video rimosso dai salvati.' : 'Video aggiunto ai tuoi Video salvati.');
   }
 
   async function addComment(postId) {
@@ -567,21 +624,30 @@ export default function ScrollChat() {
     const owner = profiles[post.user_id];
     const ownerName = owner?.display_name || 'Membro ScrollChat';
     const ownerHandle = owner?.handle ? '@' + owner.handle : 'profilo non configurato';
-    return <article key={post.id} className="overflow-hidden rounded-3xl border border-white/10 bg-white/[.04]">
+    return <article id={'scrollchat-post-' + post.id} key={post.id} className="overflow-hidden rounded-3xl border border-white/10 bg-white/[.04]">
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0"><div className="truncate text-sm font-bold">{ownerName}</div><div className="text-xs text-slate-400">{ownerHandle}</div><time className="text-[11px] text-slate-500">{formatDate(post.created_at)}</time></div>
         {currentUser && currentUser.id !== post.user_id && <button onClick={() => toggleFollow(post.user_id)} className="shrink-0 rounded-full border border-violet-300/30 px-3 py-2 text-xs font-bold text-violet-200">{followedIds.includes(post.user_id) ? 'Seguito ✓' : '＋ Segui'}</button>}
       </div>
       {post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline className="max-h-[70vh] w-full bg-black" /> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />}
       {post.caption && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
+      {post.media_type === 'video' && <div className="flex justify-end px-4 pt-2"><button type="button" onClick={() => toggleSaveVideo(post)} className="rounded-full border border-amber-300/30 px-3 py-2 text-xs font-bold text-amber-200">{savedVideoIds.includes(post.id) ? '🔖 Salvato' : '🔖 Salva video'}</button></div>}
       <div className="border-t border-white/10 px-4 py-3">
         {currentUser && currentUser.id !== post.user_id && <div className="mb-2 flex flex-wrap gap-3 text-xs"><button type="button" onClick={() => reportPost(post)} className="text-amber-200">Segnala</button><button type="button" onClick={() => blockProfile(post.user_id)} className="text-rose-200">Blocca profilo</button></div>}
-        <div className="flex flex-wrap items-center gap-4">
-          <button onClick={() => toggleLike(post.id)} className="text-sm font-bold text-pink-200">{likedIds.includes(post.id) ? '♥ Ti piace' : '♡ Mi piace'} · {likeCounts[post.id] || 0}</button>
-          <button type="button" onClick={() => sharePost(post)} className="text-sm font-semibold text-cyan-200">➤ Condividi</button>
+        <div className="relative flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+          <div className="flex min-w-0 flex-1 items-center justify-around gap-1">
+            <button type="button" onPointerDown={() => beginReactionHold(post.id)} onPointerUp={endReactionHold} onPointerLeave={endReactionHold} onPointerCancel={endReactionHold} onContextMenu={(event) => { event.preventDefault(); setShowReactionPickerPostId(post.id); }} onClick={() => { if (suppressReactionClick.current) { suppressReactionClick.current = false; return; } const mine = reactionRows.find((row) => row.post_id === post.id && row.user_id === currentUser?.id); void chooseReaction(post.id, mine?.reaction || 'like'); }} className="rounded-lg px-2 py-2 text-sm font-bold text-pink-200 select-none touch-none">{reactionRows.find((row) => row.post_id === post.id && row.user_id === currentUser?.id) ? SCROLLCHAT_REACTIONS.find((item) => item.key === reactionRows.find((row) => row.post_id === post.id && row.user_id === currentUser?.id).reaction)?.icon : '👍'} Mi piace</button>
+            <button type="button" onClick={() => document.getElementById('scrollchat-comment-' + post.id)?.focus()} className="rounded-lg px-2 py-2 text-sm font-semibold text-cyan-100">💬 Commenta</button>
+            <button type="button" onClick={() => sharePost(post)} className="rounded-lg px-2 py-2 text-sm font-semibold text-cyan-200">➤ Condividi</button>
+          </div>
+          {showReactionPickerPostId === post.id && <div className="absolute bottom-full left-0 z-30 mb-2 flex items-center gap-1 rounded-full border border-white/15 bg-slate-950 p-2 shadow-xl" role="group" aria-label="Scegli una reazione">{SCROLLCHAT_REACTIONS.map((item) => <button key={item.key} type="button" title={item.label} aria-label={item.label} onClick={() => chooseReaction(post.id, item.key)} className="rounded-full p-1 text-2xl transition-transform hover:scale-125">{item.icon}</button>)}</div>}
+        </div>
+        <div className="mt-2 flex items-center justify-end gap-1 text-xs text-slate-300" aria-label="Totale reazioni">
+          {Object.entries(reactionRows.filter((row) => row.post_id === post.id).reduce((counts, row) => { counts[row.reaction || 'like'] = (counts[row.reaction || 'like'] || 0) + 1; return counts; }, {})).map(([key]) => <span key={key}>{SCROLLCHAT_REACTIONS.find((item) => item.key === key)?.icon || '👍'}</span>)}
+          <span className="ml-1 font-bold tabular-nums">{reactionRows.filter((row) => row.post_id === post.id).length}</span>
         </div>
         <div className="mt-3 space-y-2">{(comments[post.id] || []).map((comment) => <p key={comment.id} className="text-xs text-slate-300"><span className="font-bold">{profiles[comment.user_id]?.display_name || 'Membro'}:</span> {comment.body}</p>)}</div>
-        <div className="mt-3 flex gap-2"><input aria-label="Scrivi un commento" value={commentDrafts[post.id] || ''} onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value.slice(0,500) }))} maxLength={500} placeholder="Aggiungi un commento…" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/20 p-2 text-xs text-white" /><button onClick={() => addComment(post.id)} className="rounded-xl bg-violet-600 px-3 text-xs font-bold">Invia</button></div>
+        <div className="mt-3 flex gap-2"><input id={'scrollchat-comment-' + post.id} aria-label="Scrivi un commento" value={commentDrafts[post.id] || ''} onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value.slice(0,500) }))} maxLength={500} placeholder="Aggiungi un commento…" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/20 p-2 text-xs text-white" /><button onClick={() => addComment(post.id)} className="rounded-xl bg-violet-600 px-3 text-xs font-bold">Invia</button></div>
       </div>
     </article>;
   };
@@ -709,6 +775,7 @@ export default function ScrollChat() {
             <button disabled={publishing} onClick={tab === 'storie' ? publishStory : publishPost} className="mt-3 w-full rounded-full bg-violet-500 px-5 py-3 text-sm font-extrabold disabled:opacity-50">{publishing ? 'Pubblicazione…' : tab === 'storie' ? 'Pubblica la Storia' : 'Pubblica nel feed'}</button>
           </section>}
           {message && <p role="status" className="mt-4 rounded-xl border border-white/10 bg-white/10 p-3 text-sm text-cyan-100">{message}</p>}
+          {currentUser && savedVideoIds.length > 0 && <section className="mt-5 rounded-2xl border border-amber-300/20 bg-amber-300/5 p-4"><h2 className="mb-2 text-sm font-extrabold text-amber-200">🔖 I tuoi Video salvati</h2><div className="flex flex-wrap gap-2">{posts.filter((post) => savedVideoIds.includes(post.id) && post.media_type === 'video').map((post) => <button key={post.id} type="button" onClick={() => document.getElementById('scrollchat-post-' + post.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className="max-w-full truncate rounded-full border border-white/15 px-3 py-2 text-xs text-white">{post.caption || 'Apri video salvato'}</button>)}</div></section>}
           {tab === 'seguiti' ? <section className="mt-5 space-y-4">
             {visiblePosts.map((post) => renderPostCard(post))}
             {visiblePosts.length === 0 && <div className="rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">👥</div><h2 className="mt-3 text-xl font-extrabold">Il tuo feed Seguiti</h2><p className="mt-2 text-sm text-slate-300">Segui i profili dalla sezione Per te per vedere qui i loro contenuti.</p></div>}
