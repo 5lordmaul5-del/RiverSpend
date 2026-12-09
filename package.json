@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev --webpack",
     "build": "next build",
-    "test:scrollchat": "node --test tests/scrollchat-feed.test.js",
+    "test:scrollchat": "node --test tests/scrollchat-feed.test.js tests/scrollchat-reactions.test.js",
     "riverdb:migrate": "node infra/riverdb/src/migrate.mjs",
     "riverdb:audit-migrations": "node infra/riverdb/src/audit-migration-ledger.mjs",
     "riverdb:provision-runtime-role": "node infra/riverdb/src/provision-runtime-role.mjs"
