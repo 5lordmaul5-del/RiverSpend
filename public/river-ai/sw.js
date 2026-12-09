@@ -3,7 +3,7 @@ self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll([
     "/river-ai", "/river-ai.webmanifest", "/icons/river-ssai.svg",
     "/icons/river-ssai-192.png", "/icons/river-ssai-512.png",
-    "/icons/river-ssai-app-256.jpg",
+    "/icons/river-ssai-app-128.jpg",
     "/images/river-ssai-10-team.svg"
   ])));
   self.skipWaiting();
