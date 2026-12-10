@@ -37,6 +37,7 @@ globalThis.fetch = async (url) => {
     throw new Error("Un provider successivo non doveva essere chiamato");
   }
   if (mode === "all-fail") return jsonResponse(503, {});
+  if (mode === "long-error") throw new Error("x".repeat(240));
   throw new Error("Richiesta inattesa al provider: " + target);
 };
 
@@ -73,7 +74,21 @@ await assert.rejects(
   }
 );
 
+mode = "long-error";
+await assert.rejects(
+  () => callRoutedModel([{ role: "user", content: "test" }]),
+  (error) => {
+    assert.deepEqual(error.failures.map((item) => item.provider), ["gemini", "groq", "ollama"]);
+    for (const failure of error.failures) {
+      assert.equal(typeof failure.error, "string");
+      assert.ok(failure.error.length <= 180, "failure details must stay bounded");
+    }
+    return true;
+  }
+);
+
 console.log("Provider primary selection: PASS");
 console.log("Gemini to Groq fallback + provider/model trace: PASS");
 console.log("Gemini/Groq to Ollama fallback + provider/model trace: PASS");
 console.log("All-provider failure reporting: PASS");
+console.log("Provider failure trace length guard: PASS");
