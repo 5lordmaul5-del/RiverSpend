@@ -341,12 +341,52 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { job: result.rows[0] });
   }
   if (req.method === "GET" && url.pathname === "/v1/agents") {
-    return send(res, 200, {
-      totalRoles: Object.keys(AGENTS_REGISTRY).length,
-      squads: AGENT_SQUADS,
-      maxSpecialistsPerRequest: MAX_TEAM_SPECIALISTS,
-      allowedTeamSizes: ALLOWED_TEAM_SIZES
-    });
+    try {
+      const custom = await pool.query(
+        "SELECT agent_key AS key,name,role,sector,created_at FROM river_ai_custom_agents WHERE owner_id='owner' AND enabled=TRUE ORDER BY created_at DESC"
+      );
+      const builtins = Object.entries(AGENTS_REGISTRY).map(([key, agent]) => ({
+        key, name: agent.name, role: agent.role, sector: agent.sector, kind: "built_in"
+      }));
+      return send(res, 200, {
+        totalRoles: builtins.length + custom.rows.length,
+        builtInCount: builtins.length,
+        customCount: custom.rows.length,
+        agents: [...builtins, ...custom.rows.map((agent) => ({...agent,kind:"custom"}))],
+        squads: AGENT_SQUADS,
+        maxSpecialistsPerRequest: MAX_TEAM_SPECIALISTS,
+        allowedTeamSizes: ALLOWED_TEAM_SIZES
+      });
+    } catch {
+      return send(res, 503, { error: "Il registro degli assistenti non è disponibile." });
+    }
+  }
+  if (req.method === "POST" && url.pathname === "/v1/agents") {
+    try {
+      const body = await readBody(req);
+      const key = typeof body.key === "string" ? body.key.trim().toLowerCase() : "";
+      const name = typeof body.name === "string" ? body.name.trim() : "";
+      const role = typeof body.role === "string" ? body.role.trim() : "";
+      const sector = typeof body.sector === "string" ? body.sector.trim() : "Personalizzato";
+      const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+      if (!/^[a-z][a-z0-9_]{2,39}$/.test(key) || Object.hasOwn(AGENTS_REGISTRY,key)) {
+        return send(res,400,{error:"Identificativo non valido o già riservato."});
+      }
+      if (name.length<2 || name.length>80 || role.length<2 || role.length>100 || sector.length>60 || prompt.length<20 || prompt.length>2000) {
+        return send(res,400,{error:"Controlla nome, ruolo, settore e istruzioni dell'assistente."});
+      }
+      const result = await pool.query(
+        "INSERT INTO river_ai_custom_agents(owner_id,agent_key,name,role,sector,prompt) VALUES('owner',$1,$2,$3,$4,$5) RETURNING agent_key AS key,name,role,sector,created_at",
+        [key,name,role,sector || "Personalizzato",prompt]
+      );
+      await pool.query("INSERT INTO river_ai_audit(action,status,details) VALUES($1,$2,$3)",["agent.custom.create","success",{key}]);
+      return send(res,201,{agent:{...result.rows[0],kind:"custom"}});
+    } catch (error) {
+      if (error.message==="BODY_TOO_LARGE") return send(res,413,{error:"Richiesta troppo grande."});
+      if (error instanceof SyntaxError) return send(res,400,{error:"JSON non valido."});
+      if (error.code==="23505") return send(res,409,{error:"Esiste già un assistente con questo identificativo."});
+      return send(res,503,{error:"Non è stato possibile creare l'assistente personalizzato."});
+    }
   }
   if (req.method !== "POST") return send(res, 405, { error: "Metodo non consentito." });
 
@@ -441,7 +481,7 @@ const server = http.createServer(async (req, res) => {
       }
     } else {
       answer = await callLocalModel([
-        { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext + "\nRUOLO ATTIVO: " + getAgentPrompt(requestedAgent) },
+        { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext + "\nRUOLO ATTIVO: " + (selectedAgent?.prompt || getAgentPrompt(requestedAgent)) },
         ...safe
       ], 1200);
       agentsUsed = [requestedAgent];
