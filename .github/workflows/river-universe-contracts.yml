@@ -1,0 +1,33 @@
+name: River Universe core contracts
+
+on:
+  pull_request:
+    paths:
+      - "lib/riverUniverse/contracts.mjs"
+      - "tests/riverUniverse/contracts.test.mjs"
+      - "docs/river-universe/CORE-CONTRACTS.md"
+      - ".github/workflows/river-universe-contracts.yml"
+  push:
+    branches:
+      - feat/river-universe-core-contracts-2026-12-10
+    paths:
+      - "lib/riverUniverse/contracts.mjs"
+      - "tests/riverUniverse/contracts.test.mjs"
+      - "docs/river-universe/CORE-CONTRACTS.md"
+      - ".github/workflows/river-universe-contracts.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check contract module syntax
+        run: node --check lib/riverUniverse/contracts.mjs
+      - name: Run shared contract tests
+        run: node --test tests/riverUniverse/contracts.test.mjs
