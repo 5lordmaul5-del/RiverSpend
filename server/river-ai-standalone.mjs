@@ -300,7 +300,12 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const agentKey = String(body.agentKey || "nova");
       const task = typeof body.task === "string" ? body.task.trim().slice(0, 12000) : "";
-      if (!Object.prototype.hasOwnProperty.call(AGENTS_REGISTRY, agentKey)) return send(res, 400, { error: "Specialista non riconosciuto." });
+      const isBuiltIn = Object.prototype.hasOwnProperty.call(AGENTS_REGISTRY, agentKey);
+      const customAgent = isBuiltIn ? null : await pool.query(
+        "SELECT agent_key FROM river_ai_custom_agents WHERE owner_id='owner' AND agent_key=$1 AND enabled=TRUE",
+        [agentKey]
+      );
+      if (!isBuiltIn && !customAgent.rows[0]) return send(res, 400, { error: "Assistente non riconosciuto." });
       if (!task) return send(res, 400, { error: "Il campo task è obbligatorio." });
       const priority = Number.isInteger(body.priority) ? Math.max(0, Math.min(1000, body.priority)) : 100;
       const client = await pool.connect();
@@ -386,8 +391,14 @@ const server = http.createServer(async (req, res) => {
     const latestPrompt = safe[safe.length - 1].content;
     const requestedAgent = String(body.agent || "nova");
     const isTeam = requestedAgent === "team";
-    if (!isTeam && !Object.prototype.hasOwnProperty.call(AGENTS_REGISTRY, requestedAgent)) {
-      return send(res, 400, { error: "Specialista non riconosciuto." });
+    let selectedAgent = AGENTS_REGISTRY[requestedAgent] || null;
+    if (!isTeam && !selectedAgent) {
+      const custom = await pool.query(
+        "SELECT agent_key AS key,name,role,sector,prompt FROM river_ai_custom_agents WHERE owner_id='owner' AND agent_key=$1 AND enabled=TRUE",
+        [requestedAgent]
+      );
+      selectedAgent = custom.rows[0] || null;
+      if (!selectedAgent) return send(res, 400, { error: "Assistente non riconosciuto." });
     }
     if (isTeam && !ALLOWED_TEAM_SIZES.includes(Number(body.teamSize || 4))) {
       return send(res, 400, { error: "Dimensione squadra non valida. Valori ammessi: 2, 4, 8, 10, 20 o 30." });
