@@ -166,6 +166,16 @@ assert.equal(invalidOrder.fallback, false);
 assert.deepEqual(invalidOrder.failures, []);
 assert.deepEqual(invalidOrderCalls, { gemini: 0, groq: 0, ollama: 1 });
 
+process.env.RIVER_AI_PROVIDER_ORDER = "";
+mode = "gemini-succeeds";
+const { callRoutedModel: callEmptyOrderModel } = await import("../../../server/river-ai-provider.mjs?ru014-empty-order");
+const emptyOrder = await callEmptyOrderModel([{ role: "user", content: "test empty order" }]);
+assert.equal(emptyOrder.answer, "risposta-gemini");
+assert.equal(emptyOrder.provider, "gemini");
+assert.equal(emptyOrder.model, "test-gemini-model");
+assert.equal(emptyOrder.fallback, false);
+assert.deepEqual(emptyOrder.failures, []);
+
 console.log("Provider primary selection: PASS");
 console.log("Gemini to Groq fallback + provider/model trace: PASS");
 console.log("Gemini/Groq to Ollama fallback + provider/model trace: PASS");
@@ -175,3 +185,4 @@ console.log("Provider failure trace length guard: PASS");
 console.log("Custom provider order (Groq primary): PASS");
 console.log("Duplicate provider entries attempted only once: PASS");
 console.log("Invalid provider order safely defaults to Ollama: PASS");
+console.log("Empty provider order uses documented default priority: PASS");
