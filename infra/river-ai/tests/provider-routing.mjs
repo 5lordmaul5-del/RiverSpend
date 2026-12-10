@@ -189,6 +189,39 @@ assert.equal(whitespaceOrder.fallback, false);
 assert.deepEqual(whitespaceOrder.failures, []);
 assert.deepEqual(invalidOrderCalls, { gemini: 0, groq: 0, ollama: 1 });
 
+mode = "network-unreachable";
+const networkFailureCalls = { gemini: 0, groq: 0, ollama: 0 };
+globalThis.fetch = async (url) => {
+  const target = String(url);
+  if (target.includes("generativelanguage.googleapis.com")) {
+    networkFailureCalls.gemini += 1;
+    throw new Error("Gemini network unreachable");
+  }
+  if (target.includes("api.groq.com")) {
+    networkFailureCalls.groq += 1;
+    throw new Error("Groq connection refused");
+  }
+  if (target.includes("ollama.test")) {
+    networkFailureCalls.ollama += 1;
+    throw new Error("Ollama host unreachable");
+  }
+  throw new Error("Provider inatteso: " + target);
+};
+const { callRoutedModel: callNetworkFailureModel } = await import("../../../server/river-ai-provider.mjs?ru016-network-failure");
+await assert.rejects(
+  () => callNetworkFailureModel([{ role: "user", content: "test network failure" }]),
+  (error) => {
+    assert.deepEqual(error.failures.map((item) => item.provider), ["gemini", "groq", "ollama"]);
+    assert.deepEqual(error.failures.map((item) => item.error), [
+      "Gemini network unreachable",
+      "Groq connection refused",
+      "Ollama host unreachable"
+    ]);
+    return true;
+  }
+);
+assert.deepEqual(networkFailureCalls, { gemini: 1, groq: 1, ollama: 1 });
+
 console.log("Provider primary selection: PASS");
 console.log("Gemini to Groq fallback + provider/model trace: PASS");
 console.log("Gemini/Groq to Ollama fallback + provider/model trace: PASS");
@@ -200,3 +233,4 @@ console.log("Duplicate provider entries attempted only once: PASS");
 console.log("Invalid provider order safely defaults to Ollama: PASS");
 console.log("Empty provider order uses documented default priority: PASS");
 console.log("Whitespace-only provider order safely uses Ollama: PASS");
+console.log("Network failures trigger ordered provider fallback and diagnostics: PASS");
