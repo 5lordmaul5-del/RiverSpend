@@ -145,6 +145,27 @@ assert.equal(deduplicatedOrder.fallback, true);
 assert.deepEqual(deduplicatedOrder.failures.map((item) => item.provider), ["gemini"]);
 assert.deepEqual(duplicateCalls, { gemini: 1, groq: 1, ollama: 0 });
 
+process.env.RIVER_AI_PROVIDER_ORDER = "unknown, , GEMINI-vNext, provider-x";
+const invalidOrderCalls = { gemini: 0, groq: 0, ollama: 0 };
+globalThis.fetch = async (url) => {
+  const target = String(url);
+  if (target.includes("generativelanguage.googleapis.com")) invalidOrderCalls.gemini += 1;
+  else if (target.includes("api.groq.com")) invalidOrderCalls.groq += 1;
+  else if (target.includes("ollama.test")) {
+    invalidOrderCalls.ollama += 1;
+    return openAiResponse("risposta-ordine-non-valido-ollama");
+  }
+  throw new Error("Un provider non previsto è stato chiamato: " + target);
+};
+const { callRoutedModel: callInvalidOrderModel } = await import("../../../server/river-ai-provider.mjs?ru013-invalid-order");
+const invalidOrder = await callInvalidOrderModel([{ role: "user", content: "test invalid order" }]);
+assert.equal(invalidOrder.answer, "risposta-ordine-non-valido-ollama");
+assert.equal(invalidOrder.provider, "ollama");
+assert.equal(invalidOrder.model, "test-ollama-model");
+assert.equal(invalidOrder.fallback, false);
+assert.deepEqual(invalidOrder.failures, []);
+assert.deepEqual(invalidOrderCalls, { gemini: 0, groq: 0, ollama: 1 });
+
 console.log("Provider primary selection: PASS");
 console.log("Gemini to Groq fallback + provider/model trace: PASS");
 console.log("Gemini/Groq to Ollama fallback + provider/model trace: PASS");
@@ -153,3 +174,4 @@ console.log("All-provider failure reporting: PASS");
 console.log("Provider failure trace length guard: PASS");
 console.log("Custom provider order (Groq primary): PASS");
 console.log("Duplicate provider entries attempted only once: PASS");
+console.log("Invalid provider order safely defaults to Ollama: PASS");
