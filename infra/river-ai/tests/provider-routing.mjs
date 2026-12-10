@@ -176,6 +176,19 @@ assert.equal(emptyOrder.model, "test-gemini-model");
 assert.equal(emptyOrder.fallback, false);
 assert.deepEqual(emptyOrder.failures, []);
 
+process.env.RIVER_AI_PROVIDER_ORDER = "   ,   , ";
+invalidOrderCalls.gemini = 0;
+invalidOrderCalls.groq = 0;
+invalidOrderCalls.ollama = 0;
+const { callRoutedModel: callWhitespaceOrderModel } = await import("../../../server/river-ai-provider.mjs?ru015-whitespace-order");
+const whitespaceOrder = await callWhitespaceOrderModel([{ role: "user", content: "test whitespace order" }]);
+assert.equal(whitespaceOrder.answer, "risposta-ordine-non-valido-ollama");
+assert.equal(whitespaceOrder.provider, "ollama");
+assert.equal(whitespaceOrder.model, "test-ollama-model");
+assert.equal(whitespaceOrder.fallback, false);
+assert.deepEqual(whitespaceOrder.failures, []);
+assert.deepEqual(invalidOrderCalls, { gemini: 0, groq: 0, ollama: 1 });
+
 console.log("Provider primary selection: PASS");
 console.log("Gemini to Groq fallback + provider/model trace: PASS");
 console.log("Gemini/Groq to Ollama fallback + provider/model trace: PASS");
@@ -186,3 +199,4 @@ console.log("Custom provider order (Groq primary): PASS");
 console.log("Duplicate provider entries attempted only once: PASS");
 console.log("Invalid provider order safely defaults to Ollama: PASS");
 console.log("Empty provider order uses documented default priority: PASS");
+console.log("Whitespace-only provider order safely uses Ollama: PASS");
