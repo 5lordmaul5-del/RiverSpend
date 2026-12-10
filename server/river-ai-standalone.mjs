@@ -104,8 +104,7 @@ async function readBody(req) {
   return parsed;
 }
 async function callLocalModel(messages, maxTokens = 900) {
-  const result = await callRoutedModel(messages, maxTokens);
-  return result.answer;
+  return await callRoutedModel(messages, maxTokens);
 }
 async function runWithLimit(items, limit, worker) {
   const results = new Array(items.length);
@@ -429,50 +428,63 @@ const server = http.createServer(async (req, res) => {
 
     let answer;
     let agentsUsed;
+    const providerRuns = [];
     if (isTeam) {
       const team = selectTeam(Number(body.teamSize || 4), latestPrompt)
         .filter((key) => key !== "general_assistant")
         .slice(0, MAX_TEAM_SPECIALISTS);
       if (!team.length) {
-        answer = await callLocalModel([
+        const modelResult = await callLocalModel([
           { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext + "\nRUOLO: " + getAgentPrompt("nova") },
           ...safe
         ], 1100);
+        answer = modelResult.answer;
+        providerRuns.push({ provider: modelResult.provider, model: modelResult.model, fallback: modelResult.fallback });
         agentsUsed = ["nova"];
       } else {
         const reports = await runWithLimit(team, MAX_PARALLEL, async (specialist) => {
-          const report = await callLocalModel([
+          const modelResult = await callLocalModel([
             { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext + "\nRUOLO SPECIALISTA: " + getAgentPrompt(specialist) + "\nFornisci un contributo breve: analisi, un rischio e una verifica." },
             { role: "user", content: latestPrompt }
           ], 280);
-          return { specialist, report };
+          return { specialist, report: modelResult.answer, provider: modelResult.provider, model: modelResult.model, fallback: modelResult.fallback };
         });
-        answer = await callLocalModel([
+        const modelResult = await callLocalModel([
           { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext + "\nSei NOVA, coordinatrice. Integra i contributi, segnala divergenze e restituisci decisione, piano, rischi e verifiche." },
           { role: "user", content: "RICHIESTA:\n" + latestPrompt + "\n\nCONTRIBUTI SPECIALISTI:\n" + reports.map((item) => item.specialist + ":\n" + item.report).join("\n\n") }
         ], 1200);
+        answer = modelResult.answer;
+        providerRuns.push(...reports.map(({ specialist, provider, model, fallback }) => ({ specialist, provider, model, fallback })), { specialist: "nova-synthesis", provider: modelResult.provider, model: modelResult.model, fallback: modelResult.fallback });
         agentsUsed = ["nova", ...team];
       }
     } else {
-      answer = await callLocalModel([
+      const modelResult = await callLocalModel([
         { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext + "\nRUOLO ATTIVO: " + (selectedAgent?.prompt || getAgentPrompt(requestedAgent)) },
         ...safe
       ], 1200);
+      answer = modelResult.answer;
+      providerRuns.push({ provider: modelResult.provider, model: modelResult.model, fallback: modelResult.fallback });
       agentsUsed = [requestedAgent];
     }
+
+    const providerIds = [...new Set(providerRuns.map((run) => run.provider).filter(Boolean))];
+    const modelIds = [...new Set(providerRuns.map((run) => run.model).filter(Boolean))];
+    const effectiveProvider = providerIds.length === 1 ? providerIds[0] : providerIds.length > 1 ? "mixed" : "unknown";
+    const effectiveModel = modelIds.length === 1 ? modelIds[0] : modelIds.length > 1 ? "mixed" : "unknown";
 
     // Conversation history is not permanent memory; durable memories use /v1/memories explicitly.
     await pool.query(
       "INSERT INTO river_ai_audit(action,status,details) VALUES($1,$2,$3)",
-      ["chat", "success", { provider: "multi-provider-auto", providerOrder: providerStatus().defaultOrder, agentsUsed }]
+      ["chat", "success", { provider: effectiveProvider, model: effectiveModel, providerOrder: providerStatus().defaultOrder, agentsUsed, providerRuns }]
     ).catch((auditError) => {
       // Inference has already completed; audit failure must not turn a valid answer into a failed request.
       console.error("Chat success audit could not be persisted:", auditError.message);
     });
     return send(res, 200, {
       answer,
-      provider: "multi-provider-auto",
-      model: "selected-by-router",
+      provider: effectiveProvider,
+      model: effectiveModel,
+      providerRuns,
       providerOrder: providerStatus().defaultOrder,
       agent: isTeam ? "team" : requestedAgent,
       agentsUsed,
