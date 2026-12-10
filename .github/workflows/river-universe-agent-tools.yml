@@ -1,0 +1,33 @@
+name: River Universe agent and tool registry
+
+on:
+  pull_request:
+    paths:
+      - "lib/riverUniverse/agentToolRegistry.mjs"
+      - "tests/riverUniverse/agentToolRegistry.test.mjs"
+      - "docs/river-universe/RIVERSSAI-AGENT-TOOLS.md"
+      - ".github/workflows/river-universe-agent-tools.yml"
+  push:
+    branches:
+      - feat/riverssai-agent-tool-registry-ru004-2026-12-10
+    paths:
+      - "lib/riverUniverse/agentToolRegistry.mjs"
+      - "tests/riverUniverse/agentToolRegistry.test.mjs"
+      - "docs/river-universe/RIVERSSAI-AGENT-TOOLS.md"
+      - ".github/workflows/river-universe-agent-tools.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  agent-tool-registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check registry syntax
+        run: node --check lib/riverUniverse/agentToolRegistry.mjs
+      - name: Run registry authorization tests
+        run: node --test tests/riverUniverse/agentToolRegistry.test.mjs
