@@ -5,6 +5,7 @@ import path from "node:path";
 import pg from "pg";
 import { AGENTS_REGISTRY, AGENT_SQUADS, getAgentPrompt } from "../lib/riverSSAI/agentsRegistry.mjs";
 import { selectTeam } from "../lib/riverSSAI/router.mjs";
+import { callRoutedModel, providerStatus } from "./river-ai-provider.mjs";
 
 const { Pool } = pg;
 const PORT = Number(process.env.PORT || 8787);
@@ -103,21 +104,8 @@ async function readBody(req) {
   return parsed;
 }
 async function callLocalModel(messages, maxTokens = 900) {
-  const response = await fetch(MODEL_URL, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ model: MODEL, messages, temperature: 0.25, max_tokens: maxTokens }),
-    signal: AbortSignal.timeout(90000)
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error("LOCAL_MODEL_ERROR");
-    error.status = response.status;
-    throw error;
-  }
-  const answer = result?.choices?.[0]?.message?.content;
-  if (typeof answer !== "string" || !answer.trim()) throw new Error("EMPTY_MODEL_RESPONSE");
-  return answer.trim();
+  const result = await callRoutedModel(messages, maxTokens);
+  return result.answer;
 }
 async function runWithLimit(items, limit, worker) {
   const results = new Array(items.length);
@@ -164,41 +152,27 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Readiness is separate from liveness: the API may be alive while Ollama
-  // is starting or the configured model has not yet been downloaded.
+  // Readiness requires the database and at least one configured inference provider.
   if (req.method === "GET" && url.pathname === "/ready") {
     let database = "connected";
-    let modelStatus = "available";
-    try {
-      await pool.query("SELECT 1");
-    } catch {
-      database = "unavailable";
-    }
-    try {
-      const ollamaOrigin = new URL(MODEL_URL).origin;
-      const response = await fetch(ollamaOrigin + "/api/tags", {
-        signal: AbortSignal.timeout(3000)
-      });
-      if (!response.ok) {
-        modelStatus = "unreachable";
-      } else {
-        const payload = await response.json();
-        const models = Array.isArray(payload.models) ? payload.models : [];
-        modelStatus = models.some((item) => item?.name === MODEL) ? "available" : "not-installed";
-      }
-    } catch {
-      modelStatus = "unreachable";
-    }
-    const ready = database === "connected" && modelStatus === "available";
+    try { await pool.query("SELECT 1"); } catch { database = "unavailable"; }
+    const routing = providerStatus();
+    const configuredProviders = routing.providers.filter((item) => item.configured).map((item) => item.id);
+    const ready = database === "connected" && configuredProviders.some((id) => id !== "meta-llama");
     return send(res, ready ? 200 : 503, {
       ok: ready,
       service: "RiverSSAI Independent Core",
       database,
-      provider: "ollama",
-      model: MODEL,
-      modelStatus,
+      provider: "multi-provider-auto",
+      providerOrder: routing.defaultOrder,
+      providers: routing.providers,
+      configuredProviders,
       status: ready ? "ready" : "not-ready"
     });
+  }
+  if (req.method === "GET" && url.pathname === "/providers") {
+    const routing = providerStatus();
+    return send(res, 200, { providerOrder: routing.defaultOrder, providers: routing.providers });
   }
 
   const jobStatusMatch = /^\/v1\/jobs\/([0-9a-f-]{36})$/i.exec(url.pathname);
@@ -490,15 +464,16 @@ const server = http.createServer(async (req, res) => {
     // Conversation history is not permanent memory; durable memories use /v1/memories explicitly.
     await pool.query(
       "INSERT INTO river_ai_audit(action,status,details) VALUES($1,$2,$3)",
-      ["chat", "success", { model: MODEL, agentsUsed }]
+      ["chat", "success", { provider: "multi-provider-auto", providerOrder: providerStatus().defaultOrder, agentsUsed }]
     ).catch((auditError) => {
       // Inference has already completed; audit failure must not turn a valid answer into a failed request.
       console.error("Chat success audit could not be persisted:", auditError.message);
     });
     return send(res, 200, {
       answer,
-      provider: "local",
-      model: MODEL,
+      provider: "multi-provider-auto",
+      model: "selected-by-router",
+      providerOrder: providerStatus().defaultOrder,
       agent: isTeam ? "team" : requestedAgent,
       agentsUsed,
       teamSize: isTeam ? Math.max(0, agentsUsed.length - 1) : 1,
