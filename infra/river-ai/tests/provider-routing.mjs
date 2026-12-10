@@ -36,6 +36,10 @@ globalThis.fetch = async (url) => {
     }
     throw new Error("Un provider successivo non doveva essere chiamato");
   }
+  if (mode === "ollama-only") {
+    if (target.includes("ollama.test")) return openAiResponse("risposta-solo-ollama");
+    throw new Error("Un provider non configurato non doveva essere chiamato");
+  }
   if (mode === "all-fail") return jsonResponse(503, {});
   if (mode === "long-error") throw new Error("x".repeat(240));
   throw new Error("Richiesta inattesa al provider: " + target);
@@ -64,6 +68,18 @@ assert.equal(primary.model, "test-gemini-model");
 assert.equal(primary.fallback, false);
 assert.deepEqual(primary.failures, []);
 
+mode = "ollama-only";
+delete process.env.GEMINI_API_KEY;
+delete process.env.GROQ_API_KEY;
+const unconfiguredSkipped = await callRoutedModel([{ role: "user", content: "test" }]);
+assert.equal(unconfiguredSkipped.answer, "risposta-solo-ollama");
+assert.equal(unconfiguredSkipped.provider, "ollama");
+assert.equal(unconfiguredSkipped.model, "test-ollama-model");
+assert.equal(unconfiguredSkipped.fallback, false);
+assert.deepEqual(unconfiguredSkipped.failures, []);
+process.env.GEMINI_API_KEY = "test-gemini-key";
+process.env.GROQ_API_KEY = "test-groq-key";
+
 mode = "all-fail";
 await assert.rejects(
   () => callRoutedModel([{ role: "user", content: "test" }]),
@@ -90,5 +106,6 @@ await assert.rejects(
 console.log("Provider primary selection: PASS");
 console.log("Gemini to Groq fallback + provider/model trace: PASS");
 console.log("Gemini/Groq to Ollama fallback + provider/model trace: PASS");
+console.log("Unconfigured providers skipped without false failures: PASS");
 console.log("All-provider failure reporting: PASS");
 console.log("Provider failure trace length guard: PASS");
