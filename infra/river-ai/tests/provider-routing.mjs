@@ -25,6 +25,11 @@ globalThis.fetch = async (url) => {
     if (target.includes("api.groq.com")) return openAiResponse("risposta-groq");
     if (target.includes("ollama.test")) return openAiResponse("risposta-ollama");
   }
+  if (mode === "gemini-groq-fail-ollama-succeeds") {
+    if (target.includes("generativelanguage.googleapis.com")) return jsonResponse(503, {});
+    if (target.includes("api.groq.com")) return jsonResponse(502, {});
+    if (target.includes("ollama.test")) return openAiResponse("risposta-ollama-fallback");
+  }
   if (mode === "gemini-succeeds") {
     if (target.includes("generativelanguage.googleapis.com")) {
       return jsonResponse(200, { candidates: [{ content: { parts: [{ text: "risposta-gemini" }] } }] });
@@ -42,6 +47,14 @@ assert.equal(fallback.model, "test-groq-model");
 assert.equal(fallback.fallback, true);
 assert.equal(fallback.failures.length, 1);
 assert.equal(fallback.failures[0].provider, "gemini");
+
+mode = "gemini-groq-fail-ollama-succeeds";
+const localFallback = await callRoutedModel([{ role: "user", content: "test" }]);
+assert.equal(localFallback.answer, "risposta-ollama-fallback");
+assert.equal(localFallback.provider, "ollama");
+assert.equal(localFallback.model, "test-ollama-model");
+assert.equal(localFallback.fallback, true);
+assert.deepEqual(localFallback.failures.map((item) => item.provider), ["gemini", "groq"]);
 
 mode = "gemini-succeeds";
 const primary = await callRoutedModel([{ role: "user", content: "test" }]);
@@ -61,5 +74,6 @@ await assert.rejects(
 );
 
 console.log("Provider primary selection: PASS");
-console.log("Provider fallback + actual provider/model trace: PASS");
+console.log("Gemini to Groq fallback + provider/model trace: PASS");
+console.log("Gemini/Groq to Ollama fallback + provider/model trace: PASS");
 console.log("All-provider failure reporting: PASS");
