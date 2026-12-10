@@ -6,6 +6,7 @@ on:
       - "infra/river-ai/**"
       - "server/river-ai-standalone.mjs"
       - "server/river-ai-worker.mjs"
+      - "server/river-ai-provider.mjs"
       - "lib/riverSSAI/**"
       - "lib/riverFactory/**"
       - "pages/api/river-ai/chat.js"
@@ -69,6 +70,7 @@ jobs:
         run: |
           node --check server/river-ai-standalone.mjs
           node --check server/river-ai-worker.mjs
+          node --check server/river-ai-provider.mjs
           node --check lib/riverSSAI/agentsRegistry.mjs
           node --check lib/riverSSAI/router.mjs
           node --check lib/riverFactory/adapters/riverSsaiHttpAdapter.mjs
