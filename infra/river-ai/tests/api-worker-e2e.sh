@@ -17,6 +17,18 @@ DATABASE_URL="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" RIVER_
 WORKER_PID=$!
 for i in {1..40}; do if curl -fsS http://127.0.0.1:8787/health >/dev/null && curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi; sleep 1; done
 curl -fsS http://127.0.0.1:8787/ready >/dev/null
+# Create a custom River Mini, list it, use its personality in chat, and queue work.
+created="$(curl -fsS -X POST http://127.0.0.1:8787/v1/agents -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"key":"river_mini_test","name":"River Mini Test","role":"Assistente collaudo","sector":"Qualità","prompt":"Sei River Mini Test, assistente collaudo. Rispondi in italiano e verifica ogni risultato con attenzione."}')"
+node -e 'const a=JSON.parse(process.argv[1]).agent; if(a.key!=="river_mini_test" || a.kind!=="custom") process.exit(1); console.log("Custom River Mini creation: PASS")' "$created"
+listed="$(curl -fsS http://127.0.0.1:8787/v1/agents -H "Authorization: Bearer $TOKEN")"
+node -e 'const x=JSON.parse(process.argv[1]); if(!x.agents.some(a=>a.key==="river_mini_test" && a.kind==="custom")) process.exit(1); console.log("Custom River Mini registry: PASS")' "$listed"
+chat="$(curl -fsS -X POST http://127.0.0.1:8787/v1/chat -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"agent":"river_mini_test","messages":[{"role":"user","content":"TEST_RIVER_MINI_PERSONALITY"}]}')"
+node -e 'const x=JSON.parse(process.argv[1]); if(x.agent!=="river_mini_test" || !x.answer?.includes("TEST_RIVER_MINI_PERSONALITY")) process.exit(1); console.log("Custom River Mini chat: PASS")' "$chat"
+response="$(curl -fsS -X POST http://127.0.0.1:8787/v1/jobs -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"agentKey":"river_mini_test","task":"TEST_RIVER_MINI_WORKER"}')"
+job_id="$(node -e 'const x=JSON.parse(process.argv[1]); console.log(x.job.id)' "$response")"
+for i in {1..60}; do status="$(curl -fsS http://127.0.0.1:8787/v1/jobs/$job_id -H "Authorization: Bearer $TOKEN" | node -e 'let x="";process.stdin.on("data",d=>x+=d).on("end",()=>console.log(JSON.parse(x).job.status))')"; if [[ "$status" == "succeeded" ]]; then break; fi; sleep 1; done
+final="$(curl -fsS http://127.0.0.1:8787/v1/jobs/$job_id -H "Authorization: Bearer $TOKEN")"
+node -e 'const j=JSON.parse(process.argv[1]).job; if(j.status!=="succeeded" || j.result?.agentKey!=="river_mini_test" || !j.result?.answer?.includes("TEST_RIVER_MINI_WORKER")) { console.error(j); process.exit(1); } console.log("Custom River Mini worker: PASS")' "$final"
 response="$(curl -fsS -X POST http://127.0.0.1:8787/v1/jobs -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"agentKey":"nova","task":"TEST_E2E_RIVERSSAI"}')"
 job_id="$(node -e 'const x=JSON.parse(process.argv[1]); console.log(x.job.id)' "$response")"
 for i in {1..60}; do status="$(curl -fsS http://127.0.0.1:8787/v1/jobs/$job_id -H "Authorization: Bearer $TOKEN" | node -e 'let x="";process.stdin.on("data",d=>x+=d).on("end",()=>console.log(JSON.parse(x).job.status))')"; if [[ "$status" == "succeeded" ]]; then break; fi; sleep 1; done
