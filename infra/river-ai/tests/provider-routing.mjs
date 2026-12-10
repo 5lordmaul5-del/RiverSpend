@@ -42,6 +42,10 @@ globalThis.fetch = async (url) => {
   }
   if (mode === "all-fail") return jsonResponse(503, {});
   if (mode === "long-error") throw new Error("x".repeat(240));
+  if (mode === "groq-primary") {
+    if (target.includes("api.groq.com")) return openAiResponse("risposta-groq-primaria");
+    throw new Error("Il provider fuori ordine non doveva essere chiamato: " + target);
+  }
   throw new Error("Richiesta inattesa al provider: " + target);
 };
 
@@ -103,9 +107,20 @@ await assert.rejects(
   }
 );
 
+process.env.RIVER_AI_PROVIDER_ORDER = "groq,gemini,ollama";
+mode = "groq-primary";
+const { callRoutedModel: callCustomOrderModel } = await import("../../../server/river-ai-provider.mjs?ru011-custom-order");
+const customOrder = await callCustomOrderModel([{ role: "user", content: "test custom order" }]);
+assert.equal(customOrder.answer, "risposta-groq-primaria");
+assert.equal(customOrder.provider, "groq");
+assert.equal(customOrder.model, "test-groq-model");
+assert.equal(customOrder.fallback, false);
+assert.deepEqual(customOrder.failures, []);
+
 console.log("Provider primary selection: PASS");
 console.log("Gemini to Groq fallback + provider/model trace: PASS");
 console.log("Gemini/Groq to Ollama fallback + provider/model trace: PASS");
 console.log("Unconfigured providers skipped without false failures: PASS");
 console.log("All-provider failure reporting: PASS");
 console.log("Provider failure trace length guard: PASS");
+console.log("Custom provider order (Groq primary): PASS");
