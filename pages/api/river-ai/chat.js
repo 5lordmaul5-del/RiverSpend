@@ -134,7 +134,11 @@ export default async function handler(req, res) {
     return json(res, 400, { error: "Scrivi prima una richiesta." });
   }
 
-  const agent = body.agent === "team" ? "team" : normalizeAgent(body.agent);
+  const requestedAgent = String(body.agent || "nova");
+  const agent = requestedAgent === "team" ? "team"
+    : Object.prototype.hasOwnProperty.call(AGENTS, requestedAgent) ? normalizeAgent(requestedAgent)
+    : provider === "standalone" && /^[a-z][a-z0-9_]{2,39}$/.test(requestedAgent) ? requestedAgent
+    : "nova";
   const team = chooseTeam(agent, body.teamSize, safeMessages[safeMessages.length - 1].content);
   const model = process.env.RIVER_AI_MODEL || MODEL_DEFAULT;
   const thinkingMode = body.thinkingMode === "deep" ? "deep" : "standard";
