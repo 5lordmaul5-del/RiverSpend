@@ -29,7 +29,26 @@ EOF
 chmod 600 infra/river-ai/.env
 
 "${COMPOSE[@]}" config --quiet
-"${COMPOSE[@]}" up -d --build
+
+dump_startup_diagnostics() {
+  echo "===== Compose services (including stopped containers) ====="
+  "${COMPOSE[@]}" ps --all || true
+  for service in riverdb ollama ollama-model-init river-ai river-ai-worker rivercommander-worker; do
+    echo "===== Logs: $service ====="
+    "${COMPOSE[@]}" logs --no-color --tail=200 "$service" || true
+  done
+  for container_id in $("${COMPOSE[@]}" ps -aq river-ai 2>/dev/null); do
+    echo "===== Docker state: $container_id ====="
+    docker inspect --format '{{json .State}}' "$container_id" || true
+    docker inspect --format '{{json .State.Health}}' "$container_id" || true
+  done
+}
+
+if ! "${COMPOSE[@]}" up -d --build; then
+  echo "Compose startup failed; collecting diagnostics before cleanup."
+  dump_startup_diagnostics
+  exit 1
+fi
 echo "Waiting for API and actual Ollama model readiness..."
 ready=0
 for attempt in $(seq 1 120); do
@@ -37,8 +56,8 @@ for attempt in $(seq 1 120); do
   sleep 5
 done
 if [[ "$ready" != "1" ]]; then
-  "${COMPOSE[@]}" ps
-  "${COMPOSE[@]}" logs --tail=100
+  echo "API readiness timed out; collecting startup diagnostics."
+  dump_startup_diagnostics
   exit 1
 fi
 
