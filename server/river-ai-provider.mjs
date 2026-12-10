@@ -48,7 +48,7 @@ async function callGemini(messages, maxTokens) {
 async function callOpenAICompatible(url, apiKey, model, messages, maxTokens) {
   const data = await requestJson(url, {
     method: "POST",
-    headers: { "content-type": "application/json", Authorization: "Bearer " + apiKey },
+    headers: { "content-type": "application/json", ...(apiKey ? { Authorization: "Bearer " + apiKey } : {}) },
     body: JSON.stringify({ model, messages, temperature: 0.25, max_tokens: maxTokens })
   });
   const answer = extractOpenAI(data);
@@ -56,7 +56,7 @@ async function callOpenAICompatible(url, apiKey, model, messages, maxTokens) {
   return answer;
 }
 async function callOllama(messages, maxTokens) {
-  return callOpenAICompatible(LOCAL_URL, "ollama-local", LOCAL_MODEL, messages, maxTokens);
+  return callOpenAICompatible(LOCAL_URL, null, LOCAL_MODEL, messages, maxTokens);
 }
 export function providerStatus() {
   return {
