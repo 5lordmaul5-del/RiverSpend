@@ -30,7 +30,14 @@ const active = new Set();
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 async function callModel(agentKey, payload) {
-  const agent = AGENTS_REGISTRY[agentKey];
+  let agent = AGENTS_REGISTRY[agentKey] || null;
+  if (!agent) {
+    const custom = await pool.query(
+      "SELECT agent_key AS key,name,role,sector,prompt FROM river_ai_custom_agents WHERE owner_id='owner' AND agent_key=$1 AND enabled=TRUE",
+      [agentKey]
+    );
+    agent = custom.rows[0] || null;
+  }
   if (!agent) throw new Error("Unknown RiverSSAI agent key: " + String(agentKey));
   const task = typeof payload.task === "string" ? payload.task.slice(0, 12000) : "";
   if (!task.trim()) throw new Error("Job payload.task is required.");
