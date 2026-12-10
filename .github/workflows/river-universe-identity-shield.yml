@@ -1,0 +1,33 @@
+name: River Universe identity and shield
+
+on:
+  pull_request:
+    paths:
+      - "lib/riverUniverse/identityShield.mjs"
+      - "tests/riverUniverse/identityShield.test.mjs"
+      - "docs/river-universe/IDENTITY-SHIELD.md"
+      - ".github/workflows/river-universe-identity-shield.yml"
+  push:
+    branches:
+      - feat/river-identity-shield-ru003-2026-12-10
+    paths:
+      - "lib/riverUniverse/identityShield.mjs"
+      - "tests/riverUniverse/identityShield.test.mjs"
+      - "docs/river-universe/IDENTITY-SHIELD.md"
+      - ".github/workflows/river-universe-identity-shield.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  identity-shield:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check identity and policy syntax
+        run: node --check lib/riverUniverse/identityShield.mjs
+      - name: Run deny-by-default policy tests
+        run: node --test tests/riverUniverse/identityShield.test.mjs
