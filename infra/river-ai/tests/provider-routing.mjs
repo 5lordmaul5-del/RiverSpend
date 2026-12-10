@@ -117,6 +117,34 @@ assert.equal(customOrder.model, "test-groq-model");
 assert.equal(customOrder.fallback, false);
 assert.deepEqual(customOrder.failures, []);
 
+process.env.RIVER_AI_PROVIDER_ORDER = "gemini,gemini,groq,groq,ollama,ollama";
+mode = "duplicate-order";
+const duplicateCalls = { gemini: 0, groq: 0, ollama: 0 };
+globalThis.fetch = async (url) => {
+  const target = String(url);
+  if (target.includes("generativelanguage.googleapis.com")) {
+    duplicateCalls.gemini += 1;
+    return jsonResponse(503, {});
+  }
+  if (target.includes("api.groq.com")) {
+    duplicateCalls.groq += 1;
+    return openAiResponse("risposta-groq-duplicati");
+  }
+  if (target.includes("ollama.test")) {
+    duplicateCalls.ollama += 1;
+    return openAiResponse("risposta-ollama-duplicati");
+  }
+  throw new Error("Provider inatteso: " + target);
+};
+const { callRoutedModel: callDeduplicatedOrderModel } = await import("../../../server/river-ai-provider.mjs?ru012-dedup");
+const deduplicatedOrder = await callDeduplicatedOrderModel([{ role: "user", content: "test duplicate order" }]);
+assert.equal(deduplicatedOrder.answer, "risposta-groq-duplicati");
+assert.equal(deduplicatedOrder.provider, "groq");
+assert.equal(deduplicatedOrder.model, "test-groq-model");
+assert.equal(deduplicatedOrder.fallback, true);
+assert.deepEqual(deduplicatedOrder.failures.map((item) => item.provider), ["gemini"]);
+assert.deepEqual(duplicateCalls, { gemini: 1, groq: 1, ollama: 0 });
+
 console.log("Provider primary selection: PASS");
 console.log("Gemini to Groq fallback + provider/model trace: PASS");
 console.log("Gemini/Groq to Ollama fallback + provider/model trace: PASS");
@@ -124,3 +152,4 @@ console.log("Unconfigured providers skipped without false failures: PASS");
 console.log("All-provider failure reporting: PASS");
 console.log("Provider failure trace length guard: PASS");
 console.log("Custom provider order (Groq primary): PASS");
+console.log("Duplicate provider entries attempted only once: PASS");
