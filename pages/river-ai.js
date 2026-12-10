@@ -35,6 +35,11 @@ export default function RiverAI() {
   const [installMessage, setInstallMessage] = useState("");
   const [selectedAgent, setSelectedAgent] = useState("nova");
   const [teamSize, setTeamSize] = useState(4);
+  const [customAgents, setCustomAgents] = useState([]);
+  const [miniPanelOpen, setMiniPanelOpen] = useState(false);
+  const [miniSaving, setMiniSaving] = useState(false);
+  const [miniNotice, setMiniNotice] = useState("");
+  const [miniForm, setMiniForm] = useState({key:"",name:"",role:"",sector:"",prompt:""});
   const endRef = useRef(null);
   const sendLock = useRef(false);
 
@@ -46,6 +51,44 @@ export default function RiverAI() {
     window.addEventListener("appinstalled", onInstalled);
     return () => { window.removeEventListener("beforeinstallprompt", onInstall); window.removeEventListener("appinstalled", onInstalled); };
   }, []);
+
+  useEffect(() => {
+    if (access !== "ready" || !token) return;
+    let active = true;
+    fetch("/api/river-ai/agents", { headers: { Authorization: "Bearer " + token } })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Registro River Mini non disponibile.");
+        if (active) setCustomAgents(Array.isArray(data.agents) ? data.agents.filter((agent) => agent.kind === "custom") : []);
+      })
+      .catch((err) => { if (active) setMiniNotice(err.message); });
+    return () => { active = false; };
+  }, [access, token]);
+
+  async function createRiverMini(event) {
+    event?.preventDefault();
+    if (miniSaving) return;
+    setMiniSaving(true);
+    setMiniNotice("");
+    try {
+      const response = await fetch("/api/river-ai/agents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify(miniForm)
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Non è stato possibile creare il River Mini.");
+      setCustomAgents((current) => [data.agent, ...current.filter((item) => item.key !== data.agent.key)]);
+      setSelectedAgent(data.agent.key);
+      setMiniForm({key:"",name:"",role:"",sector:"",prompt:""});
+      setMiniPanelOpen(false);
+      setMiniNotice("Assistente creato e salvato nel registro RiverSSAI.");
+    } catch (err) {
+      setMiniNotice(err.message || "Errore durante la creazione.");
+    } finally {
+      setMiniSaving(false);
+    }
+  }
 
   async function installApp() {
     if (!installPrompt) {
@@ -472,12 +515,28 @@ export default function RiverAI() {
               <option value="sustainability">🌱 River Ecology · Sostenibilità</option>
               <option value="operations">🧭 River Operations · Organizzazione</option>
               <option value="documentation">📚 River Docs · Documentazione</option>
+              {customAgents.map((agent) => <option key={agent.key} value={agent.key}>✨ {agent.name} · {agent.role}</option>)}
             </select>
+            <button type="button" onClick={() => setMiniPanelOpen((open) => !open)} style={{border:"1px solid #087f89",borderRadius:11,padding:"10px 12px",background:"#e9fbf8",color:"#075766",fontWeight:800}}>＋ Crea River Mini</button>
             {selectedAgent === "team" && <select aria-label="Numero di agenti" value={teamSize} onChange={e=>setTeamSize(Number(e.target.value))} style={{border:"1px solid #c7dfe1",borderRadius:11,padding:10,background:"#fff",color:"#173b42",fontSize:14}}>
               <option value={2}>2 agenti + Nova</option>
               <option value={4}>4 agenti + Nova</option>
             </select>}
           </div>
+          {miniNotice && <div role="status" style={{margin:"10px 18px",padding:10,borderRadius:10,background:"#effaf5",color:"#176534",fontSize:13}}>{miniNotice}</div>}
+          {miniPanelOpen && <form onSubmit={createRiverMini} style={{margin:"12px 18px",padding:16,border:"1px solid #b9dadd",borderRadius:16,background:"#f7fdfd",display:"grid",gap:10}}>
+            <h3 style={{margin:0,color:"#075766"}}>Crea il tuo assistente River Mini</h3>
+            <p style={{margin:0,fontSize:13,color:"#56737a"}}>Scegli nome, competenza e istruzioni: Nova lo potrà selezionare nelle conversazioni.</p>
+            <input required minLength={3} maxLength={40} pattern="[a-z][a-z0-9_]{2,39}" value={miniForm.key} onChange={e=>setMiniForm(v=>({...v,key:e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,"")}))} placeholder="Identificativo (es. river_marketing)" aria-label="Identificativo" style={{border:"1px solid #c7dfe1",borderRadius:10,padding:11,color:"#173b42"}}/>
+            <input required minLength={2} maxLength={80} value={miniForm.name} onChange={e=>setMiniForm(v=>({...v,name:e.target.value}))} placeholder="Nome assistente" aria-label="Nome assistente" style={{border:"1px solid #c7dfe1",borderRadius:10,padding:11,color:"#173b42"}}/>
+            <input required minLength={2} maxLength={100} value={miniForm.role} onChange={e=>setMiniForm(v=>({...v,role:e.target.value}))} placeholder="Cosa deve fare? (es. Esperto vendite)" aria-label="Ruolo" style={{border:"1px solid #c7dfe1",borderRadius:10,padding:11,color:"#173b42"}}/>
+            <input maxLength={60} value={miniForm.sector} onChange={e=>setMiniForm(v=>({...v,sector:e.target.value}))} placeholder="Settore (facoltativo)" aria-label="Settore" style={{border:"1px solid #c7dfe1",borderRadius:10,padding:11,color:"#173b42"}}/>
+            <textarea required minLength={20} maxLength={2000} rows={4} value={miniForm.prompt} onChange={e=>setMiniForm(v=>({...v,prompt:e.target.value}))} placeholder="Descrivi personalità, competenze, stile di risposta e limiti dell'assistente…" aria-label="Istruzioni e personalità" style={{border:"1px solid #c7dfe1",borderRadius:10,padding:11,color:"#173b42",resize:"vertical"}}/>
+            <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+              <button type="submit" disabled={miniSaving} style={{border:0,borderRadius:10,padding:"11px 16px",background:"#087f89",color:"#fff",fontWeight:800}}>{miniSaving ? "Salvataggio…" : "Salva River Mini"}</button>
+              <button type="button" onClick={()=>setMiniPanelOpen(false)} style={{border:"1px solid #b9dadd",borderRadius:10,padding:"11px 16px",background:"#fff",color:"#075766"}}>Annulla</button>
+            </div>
+          </form>}
           <div style={{flex:1,padding:18,overflowY:"auto",minHeight:300}}>
             {messages.length === 0 && <div style={{maxWidth:560,margin:"32px auto",textAlign:"center"}}>
               <img src="/icons/river-ssai-192.png" alt="" width="104" height="104" style={{display:"block",margin:"0 auto 12px"}}/><h2 style={{margin:"10px 0 6px",color:"#075766"}}>Ciao, sono Nova.</h2>
