@@ -1,7 +1,7 @@
 // Multi-provider inference gateway for RiverSSAI.
 // Secrets stay in server-side environment variables; never expose them to the browser.
-const ORDER = (process.env.RIVER_AI_PROVIDER_ORDER || "gemini,groq,ollama")
-  .split(",").map((item) => item.trim().toLowerCase()).filter((item) => ["gemini","groq","ollama"].includes(item));
+const ORDER = [...new Set((process.env.RIVER_AI_PROVIDER_ORDER || "gemini,groq,ollama")
+  .split(",").map((item) => item.trim().toLowerCase()).filter((item) => ["gemini","groq","ollama"].includes(item)))];
 const LOCAL_URL = process.env.RIVER_AI_LOCAL_URL || "http://ollama:11434/v1/chat/completions";
 const LOCAL_MODEL = process.env.RIVER_AI_LOCAL_MODEL || "qwen2.5:7b";
 const GEMINI_MODEL = process.env.RIVER_AI_GEMINI_MODEL || "gemini-2.5-flash";
