@@ -8,7 +8,7 @@ process.env.RIVER_AI_LOCAL_MODEL = "test-ollama-model";
 process.env.RIVER_AI_GEMINI_MODEL = "test-gemini-model";
 process.env.RIVER_AI_GROQ_MODEL = "test-groq-model";
 
-const { callRoutedModel } = await import("../../river-ai-provider.mjs");
+const { callRoutedModel } = await import("../../../server/river-ai-provider.mjs");
 const jsonResponse = (status, body) => new Response(JSON.stringify(body), {
   status,
   headers: { "content-type": "application/json" }
