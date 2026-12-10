@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+
+process.env.RIVER_AI_PROVIDER_ORDER = "gemini,groq,ollama";
+process.env.GEMINI_API_KEY = "test-gemini-key";
+process.env.GROQ_API_KEY = "test-groq-key";
+process.env.RIVER_AI_LOCAL_URL = "http://ollama.test/v1/chat/completions";
+process.env.RIVER_AI_LOCAL_MODEL = "test-ollama-model";
+process.env.RIVER_AI_GEMINI_MODEL = "test-gemini-model";
+process.env.RIVER_AI_GROQ_MODEL = "test-groq-model";
+
+const { callRoutedModel } = await import("../../river-ai-provider.mjs");
+const jsonResponse = (status, body) => new Response(JSON.stringify(body), {
+  status,
+  headers: { "content-type": "application/json" }
+});
+const openAiResponse = (answer) => jsonResponse(200, {
+  choices: [{ message: { content: answer } }]
+});
+
+let mode = "gemini-fails-groq-succeeds";
+globalThis.fetch = async (url) => {
+  const target = String(url);
+  if (mode === "gemini-fails-groq-succeeds") {
+    if (target.includes("generativelanguage.googleapis.com")) return jsonResponse(503, {});
+    if (target.includes("api.groq.com")) return openAiResponse("risposta-groq");
+    if (target.includes("ollama.test")) return openAiResponse("risposta-ollama");
+  }
+  if (mode === "gemini-succeeds") {
+    if (target.includes("generativelanguage.googleapis.com")) {
+      return jsonResponse(200, { candidates: [{ content: { parts: [{ text: "risposta-gemini" }] } }] });
+    }
+    throw new Error("Un provider successivo non doveva essere chiamato");
+  }
+  if (mode === "all-fail") return jsonResponse(503, {});
+  throw new Error("Richiesta inattesa al provider: " + target);
+};
+
+const fallback = await callRoutedModel([{ role: "user", content: "test" }]);
+assert.equal(fallback.answer, "risposta-groq");
+assert.equal(fallback.provider, "groq");
+assert.equal(fallback.model, "test-groq-model");
+assert.equal(fallback.fallback, true);
+assert.equal(fallback.failures.length, 1);
+assert.equal(fallback.failures[0].provider, "gemini");
+
+mode = "gemini-succeeds";
+const primary = await callRoutedModel([{ role: "user", content: "test" }]);
+assert.equal(primary.provider, "gemini");
+assert.equal(primary.model, "test-gemini-model");
+assert.equal(primary.fallback, false);
+assert.deepEqual(primary.failures, []);
+
+mode = "all-fail";
+await assert.rejects(
+  () => callRoutedModel([{ role: "user", content: "test" }]),
+  (error) => {
+    assert.equal(error.failures.length, 3);
+    assert.deepEqual(error.failures.map((item) => item.provider), ["gemini", "groq", "ollama"]);
+    return true;
+  }
+);
+
+console.log("Provider primary selection: PASS");
+console.log("Provider fallback + actual provider/model trace: PASS");
+console.log("All-provider failure reporting: PASS");
