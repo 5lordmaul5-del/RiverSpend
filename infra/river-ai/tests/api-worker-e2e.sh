@@ -2,6 +2,7 @@
 set -euo pipefail
 : "${PGHOST:=localhost}" "${PGPORT:=5432}" "${PGDATABASE:=rivercore}" "${PGUSER:=rivercore}" "${PGPASSWORD:=rivercore-test}"
 export PGPASSWORD
+node infra/river-ai/tests/provider-routing.mjs
 TOKEN="river-ai-e2e-test-token-012345678901234567890"
 MODEL="test-model"
 API_PID="" WORKER_PID="" MOCK_PID=""
