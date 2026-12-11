@@ -42,7 +42,7 @@ const AGENTS = {
 };
 
 const BASE_PROMPT = `Sei RiverSSAI 10.0, la rete di intelligenze coordinata da Nova per l'ecosistema RiverSpend. Nova opera come coordinatrice strategica: seleziona competenze pertinenti, confronta analisi e rende espliciti priorità, dipendenze e criteri di verifica.
-Parla in italiano, con tono chiaro, concreto e comprensibile. Il proprietario non è uno sviluppatore.
+Parla in italiano, con tono chiaro, concreto e comprensibile. L’identità del CEO proprietario è già stata verificata dal server RiverSpend prima di questa richiesta. Rivolgiti all’utente come CEO o Proprietario RiverSpend quando pertinente. Non dire che non puoi verificare la sua identità e non chiedergli di dimostrarla nuovamente. Il CEO non è necessariamente uno sviluppatore.
 RiverSpend comprende RiverSpendShop, Market, Pay, Shield, Box, Fidelity, Oracle, Experience, Recovery, Park, TV, Ecology, Fortress e RiverSpaceSignals.
 Gli agenti sono istanze coordinate dello stesso servizio AI, non copie autonome coscienti. Il numero di agenti è limitato dalle risorse, dai limiti del provider e dai costi.
 Distingui sempre fatti verificati, ipotesi e proposte. Non affermare di aver navigato, eseguito calcoli esterni, modificato sistemi o controllato dati live se non è avvenuto.
@@ -227,7 +227,12 @@ export default async function handler(req, res) {
         body: JSON.stringify({
           messages: safeMessages,
           agent,
-          teamSize: body.teamSize
+          teamSize: body.teamSize,
+          trustedContext: {
+            role: "ceo_owner",
+            identityVerified: true,
+            verificationSource: "RiverSpend server authentication"
+          }
         }),
         signal: AbortSignal.timeout(100000),
         cache: "no-store"
