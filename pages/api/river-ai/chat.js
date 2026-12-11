@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createOwnerAuthClient, verifyRiverSpendOwner } from "../../../lib/river-ai-owner";
 
 const MODEL_DEFAULT = "openai/gpt-oss-20b";
 const MAX_AGENTS = 30;
@@ -159,31 +160,31 @@ export default async function handler(req, res) {
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const groqKey = process.env.GROQ_API_KEY;
-  if (!supabaseUrl || !serviceKey || !groqKey) {
-    return json(res, 503, { error: "Configurazione River AI incompleta. Controllare le variabili server." });
+  if (!supabaseUrl || !publishableKey) {
+    return json(res, 503, { error: "Configurazione Supabase client incompleta." });
   }
 
   const authHeader = req.headers.authorization || "";
   const accessToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!accessToken) return json(res, 401, { error: "Accesso richiesto." });
 
-  const adminClient = createClient(supabaseUrl, serviceKey, {
-    auth: { autoRefreshToken: false, persistSession: false }
-  });
-  const { data: authData, error: authError } = await adminClient.auth.getUser(accessToken);
-  const user = authData?.user;
-  if (authError || !user) return json(res, 401, { error: "Sessione non valida. Accedi di nuovo." });
+  const authClient = createOwnerAuthClient(createClient, supabaseUrl, publishableKey);
+  const { user, error: ownerAuthError } = await verifyRiverSpendOwner(authClient, accessToken);
+  if (ownerAuthError || !user) {
+    const isOtherAccount = ownerAuthError?.message === "Not the RiverSpend owner";
+    return json(res, isOtherAccount ? 403 : 401, {
+      error: isOtherAccount ? "Questo account non corrisponde al proprietario RiverSpend." : "Sessione non valida. Accedi nuovamente con l'account CEO."
+    });
+  }
 
-  const { data: ownerAccess, error: ownerError } = await adminClient
-    .from("river_ai_owner_access")
-    .select("tier")
-    .eq("singleton", true)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (ownerError || ownerAccess?.tier !== "nova_ultra_power_mega") {
-    return json(res, 403, { error: "Nova Ultra Power Mega è riservata esclusivamente al proprietario RiverSpend." });
+  const adminClient = serviceKey ? createClient(supabaseUrl, serviceKey, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  }) : null;
+  if (process.env.RIVER_AI_BACKEND !== "standalone" && (!adminClient || !groqKey)) {
+    return json(res, 503, { error: "Backend River AI classico non configurato. Attiva il gateway standalone o configura le credenziali server." });
   }
 
   const body = req.body || {};
