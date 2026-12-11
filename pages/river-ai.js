@@ -165,9 +165,9 @@ export default function RiverAI() {
   return (
     <>
     <Head><title>RiverSSAI 10.0 · Pure Power</title><meta name="description" content="RiverSSAI 10.0: Nova, i tre comandanti River e la rete dei 30 specialisti."/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-title" content="RiverSSAI 10.0"/><link rel="icon" href="/icons/river-ssai-192.png" type="image/png"/><link rel="apple-touch-icon" href="/icons/river-ssai-192.png"/></Head>
-    <main style={{ minHeight:"100vh", background:"linear-gradient(180deg,#e9fbfc,#f7fcfd)", color:"#12343b", padding:"18px 12px 28px", fontFamily:"Arial,sans-serif" }}>
-      <section style={{ maxWidth:850, minHeight:"calc(100vh - 46px)", margin:"0 auto", display:"flex", flexDirection:"column", background:"#fff", border:"1px solid #c8e8e9", borderRadius:22, overflow:"hidden", boxShadow:"0 12px 36px rgba(5,65,78,.10)" }}>
-        <header className="river-ai-header" style={{ padding:"18px 20px", background:"linear-gradient(120deg,#073b4c,#087f89)", color:"#fff", display:"flex", alignItems:"center", gap:12 }}>
+    <main className="river-ai-app">
+      <section className="river-ai-shell">
+        <header className="river-ai-header">
           <img src="/icons/river-ssai-192.png" alt="Nova RiverSSAI" width="52" height="52" style={{width:52,height:52,borderRadius:16,background:"#071a2d",border:"1px solid #20c9ef",objectFit:"cover"}}/>
           <div className="river-ai-brand" style={{ flex:1, minWidth:0 }}>
             <div style={{ fontSize:21,fontWeight:800 }}>RiverSSAI 10.0</div>
@@ -279,7 +279,7 @@ export default function RiverAI() {
           <div className="nova-core-subtitle">{busy ? "Analisi della richiesta · coordinamento degli specialisti · preparazione risposta" : "Il centro di regia di RiverSSAI"}</div>
           <div className="nova-core-network"><span>RIVER A1B2</span><i></i><span>RIVER A2C4</span><i></i><span>RIVER B2D5</span><i></i><span>30 SPECIALISTI</span></div>
         </section>
-          <div style={{flex:1,padding:18,overflowY:"auto",minHeight:220}}>
+          <div className="river-ai-messages">
             {messages.length === 0 && <div style={{maxWidth:560,margin:"32px auto",textAlign:"center"}}>
               <img src="/icons/river-ssai-192.png" alt="" width="104" height="104" style={{display:"block",margin:"0 auto 12px"}}/><h2 style={{margin:"10px 0 6px",color:"#075766"}}>Ciao, sono Nova.</h2>
               <p style={{lineHeight:1.6,color:"#56737a"}}>Sono Nova, coordinatrice di RiverSSAI 10.0. Posso coinvolgere gli specialisti più adatti, organizzare il lavoro e aiutarti a verificare ogni passaggio del progetto RiverSpend.</p>
@@ -292,9 +292,9 @@ export default function RiverAI() {
             <div ref={endRef}/>
           </div>
           {error && <div role="alert" style={{margin:"0 16px 10px",padding:12,borderRadius:12,background:"#fff3f0",color:"#9a3412",fontSize:13}}>{error}</div>}
-          <form onSubmit={send} style={{display:"flex",gap:8,padding:14,borderTop:"1px solid #dceeee",background:"#fbfefe"}}>
-            <textarea value={input} onChange={e=>setInput(e.target.value)} placeholder="Scrivi a Nova…" rows={2} maxLength={4000} disabled={busy} style={{flex:1,minWidth:0,resize:"vertical",border:"1px solid #c7dfe1",borderRadius:14,padding:12,fontSize:16,outlineColor:"#0e9aa4",color:"#173b42"}}/>
-            <button type="submit" disabled={busy || !input.trim()} style={{alignSelf:"stretch",border:0,borderRadius:14,padding:"0 18px",background:busy||!input.trim()?"#a9c8ca":"#087f89",color:"#fff",fontWeight:800}}>Invia a Nova</button>
+          <form onSubmit={send} className="river-ai-composer">
+            <textarea value={input} onChange={e=>setInput(e.target.value)} placeholder="Scrivi a Nova…" rows={1} maxLength={4000} disabled={busy} className="river-ai-input"/>
+            <button type="submit" disabled={busy || !input.trim()} className="river-ai-send">{busy ? "…" : "↑"}</button>
           </form>
          </>}
       </section>
@@ -402,6 +402,51 @@ export default function RiverAI() {
           text-align: center;
           overflow-wrap: anywhere;
         }
+      }
+
+      html, body, #__next { min-height:100%; margin:0; }
+      body { background:#fff !important; }
+      .river-ai-app { min-height:100dvh; height:100dvh; box-sizing:border-box; padding:0; background:#fff; color:#202a35; font-family:Arial,Helvetica,sans-serif; }
+      .river-ai-shell { width:100%; max-width:980px; height:100dvh; min-height:100dvh; margin:0 auto; display:flex; flex-direction:column; overflow:hidden; background:#fff; border:0; border-radius:0; box-shadow:none; }
+      .river-ai-header { flex:0 0 auto; display:flex; align-items:center; gap:11px; padding:12px 16px; background:#fff; color:#17212b; border-bottom:1px solid #e8edf0; }
+      .river-ai-header img { width:42px !important; height:42px !important; border-radius:50% !important; background:#081d2b !important; }
+      .river-ai-brand > div:first-child { font-size:17px !important; color:#18232e; }
+      .river-ai-brand > div:last-child { color:#71808d; font-size:11px !important; }
+      .river-ai-header button, .river-ai-header a { font-size:11px !important; padding:8px 9px !important; border-radius:10px !important; }
+      .river-plans { display:none !important; }
+      .nova-chat-hint { padding:7px 12px; text-align:center; background:#f7fafb; color:#657782; font-size:11px; border-bottom:1px solid #edf1f3; }
+      .river-ai-shell > [role=status] { padding:6px 12px !important; font-size:10px !important; }
+      .river-ai-shell section[aria-label="Stato motori RiverSSAI"] { padding:8px 12px !important; }
+      .river-ai-shell section[aria-label="Stato motori RiverSSAI"] > div:last-child { display:none; }
+      .river-ai-shell > div[style*="padding:9px 14px"] { flex:0 0 auto; padding:7px 12px !important; background:#fff; }
+      .river-ai-shell > div[style*="padding:9px 14px"] label { font-size:12px; }
+      .river-ai-shell > div[style*="padding:9px 14px"] select { padding:8px !important; font-size:12px !important; }
+      .nova-chat-panel { flex:0 0 auto; min-height:0; padding:5px 10px 8px; background:#fff; border-bottom:1px solid #eef1f3; color:#172b37; }
+      .nova-chat-panel .nova-orb-stage { height:68px; width:160px; }
+      .nova-chat-panel .nova-orb { width:48px; height:48px; }
+      .nova-chat-panel .nova-orb-label { font-size:10px; letter-spacing:1px; }
+      .nova-chat-panel .nova-halo-one { width:68px; height:68px; }
+      .nova-chat-panel .nova-halo-two { width:82px; height:82px; }
+      .nova-chat-panel .nova-orbit { width:112px; height:40px; }
+      .nova-chat-panel .nova-core-title { color:#087f89; font-size:11px; letter-spacing:1px; }
+      .nova-chat-panel .nova-core-subtitle { margin-top:2px; color:#6a7c86; font-size:10px; }
+      .nova-chat-panel .nova-core-network { display:none; }
+      .river-ai-messages { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:18px clamp(14px,4vw,36px) 24px; background:#fff; }
+      .river-ai-messages > div[style*="justifyContent"] { margin:15px 0 !important; }
+      .river-ai-messages > div[style*="justifyContent"] > div { max-width:min(88%,680px) !important; padding:13px 16px !important; border-radius:18px !important; font-size:15px; line-height:1.6 !important; }
+      .river-ai-composer { flex:0 0 auto; display:flex; align-items:flex-end; gap:9px; padding:12px 14px max(12px,env(safe-area-inset-bottom)); border-top:1px solid #e8edf0; background:#fff; }
+      .river-ai-input { flex:1; min-width:0; min-height:48px; max-height:140px; resize:vertical; box-sizing:border-box; border:1px solid #d6dfe4; border-radius:24px; padding:13px 17px; font:15px Arial,sans-serif; color:#172b37; outline:none; background:#f8fafb; }
+      .river-ai-input:focus { border-color:#0b8d98; box-shadow:0 0 0 3px #0b8d9818; }
+      .river-ai-send { width:48px; height:48px; flex:0 0 48px; border:0; border-radius:50%; background:#087f89; color:white; font-size:25px; font-weight:700; display:grid; place-items:center; }
+      .river-ai-send:disabled { background:#c5d2d6; }
+      @media(min-width:700px) { .river-ai-shell { border-left:1px solid #edf0f2; border-right:1px solid #edf0f2; } .river-ai-messages { padding-left:48px; padding-right:48px; } }
+      @media(max-width:600px) {
+        .river-ai-header { padding:9px 11px; gap:7px; flex-wrap:nowrap; }
+        .river-ai-header .river-ai-brand { flex:1 1 auto !important; }
+        .river-ai-header > button, .river-ai-header > a { flex:0 0 auto; min-width:0; padding:7px !important; font-size:10px !important; }
+        .river-ai-header > a[href="/river-ai/umpsd"] { display:none; }
+        .river-ai-header img { width:36px !important; height:36px !important; }
+        .river-ai-messages { padding:12px 12px 18px; }
       }
     `}</style>
     </>
