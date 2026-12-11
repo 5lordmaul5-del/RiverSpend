@@ -1040,7 +1040,6 @@ export default function Home() {
             <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-1">
               <div className="flex min-w-0 items-center justify-start gap-1">
                 <button type="button" onClick={() => { setMenuCategorie(!menuCategorie); setMenuRiverSpend(false); }} aria-label={t('categories')} aria-expanded={menuCategorie} className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl text-3xl leading-none text-slate-900 hover:bg-amber-50">☰</button>
-                <button type="button" onClick={() => setRicercaAperta(!ricercaAperta)} aria-label="Apri ricerca" aria-expanded={ricercaAperta} title="Cerca prodotti" className="flex h-10 min-w-10 shrink-0 items-center justify-center rounded-xl border border-teal-200 bg-teal-50 px-2 text-xl text-teal-800 shadow-sm hover:bg-teal-100">🔍</button>
               </div>
               <a href="/" aria-label="RiverSpendShop, pagina iniziale" className="flex w-max max-w-[min(72vw,520px)] items-center justify-center justify-self-center text-center leading-none">
                 <h1 className="rs-brand whitespace-nowrap text-[2.35rem] font-extrabold leading-none tracking-[-.055em] sm:text-6xl" style={{ color: '#111827', WebkitTextStroke: '1.25px #c69a3b', paintOrder: 'stroke fill', textShadow: '0 1px 2px rgba(198,154,59,.22)' }}>RiverSpend</h1>
@@ -1063,9 +1062,9 @@ export default function Home() {
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6 shrink-0 text-slate-800" fill="none" stroke="currentColor" strokeWidth="2.2"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
               <input id="river-market-search" value={ricerca} onChange={(e) => setRicerca(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') setRicercaAperta(true); }} placeholder="Cerca prodotti o fai una domanda" aria-label="Cerca prodotti o fai una domanda" className="min-w-0 flex-1 border-0 bg-transparent py-2 text-base text-slate-900 outline-none placeholder:text-slate-500 focus:ring-0"/>
               {ricerca && <button type="button" onClick={() => setRicerca('')} aria-label="Cancella ricerca" className="rounded-full px-2 py-1 text-xl text-slate-500 hover:bg-slate-100">×</button>}
-              <button type="button" onClick={() => { setRicercaAperta(true); setNovaOpen(true); }} aria-label="Fai una domanda a Nova" title="Chiedi a Nova" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100">
+              <a href="/river-ai" aria-label="Apri RiverSSAI" title="Apri RiverSSAI" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100">
                 <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 7.5h16v12H4z"/><path d="M8 7.5 10 4h4l2 3.5"/><circle cx="12" cy="13.5" r="3.2"/><path d="m19 2 .8 2.2L22 5l-2.2.8L19 8l-.8-2.2L16 5l2.2-.8z"/></svg>
-              </button>
+              </a>
             </div>
           {menuCategorie && (
             <div className="mx-auto mt-3 max-h-[45vh] w-full max-w-6xl overflow-y-auto rounded-2xl border border-teal-200 bg-white p-4 text-slate-900 shadow-2xl">
