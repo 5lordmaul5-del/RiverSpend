@@ -185,6 +185,9 @@ export default function Home() {
 
   const [prodotti, setProdotti] = useState([]);
   const [errore, setErrore] = useState('');
+  const [ricercaFotoInCorso, setRicercaFotoInCorso] = useState(false);
+  const [terminiRicercaFoto, setTerminiRicercaFoto] = useState([]);
+  const [esitoRicercaFoto, setEsitoRicercaFoto] = useState('');
   const [menuCategorie, setMenuCategorie] = useState(false);
   const [ricercaAperta, setRicercaAperta] = useState(false);
   const [menuRiverSpend, setMenuRiverSpend] = useState(false);
@@ -935,6 +938,48 @@ export default function Home() {
     return () => { attivo = false; };
   }, []);
 
+  async function identificaProdottoDaFoto(file) {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setEsitoRicercaFoto('Formato non supportato. Usa una foto JPG, PNG o WebP.');
+      return;
+    }
+    if (file.size > 6 * 1024 * 1024) {
+      setEsitoRicercaFoto('La foto è troppo grande. Scegli un’immagine fino a 6 MB.');
+      return;
+    }
+    setRicercaFotoInCorso(true);
+    setEsitoRicercaFoto('Nova sta osservando la foto e identificando il prodotto…');
+    try {
+      const reader = new FileReader();
+      const dataUrl = await new Promise((resolve, reject) => {
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Non riesco a leggere questa foto.'));
+        reader.readAsDataURL(file);
+      });
+      const response = await fetch('/api/market/identify-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: dataUrl })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Identificazione non disponibile.');
+      const query = String(result.query || '').trim();
+      if (!query) throw new Error('Non sono riuscita a identificare il prodotto. Prova con una foto più nitida.');
+      const terminiFoto = Array.isArray(result.searchTerms) ? result.searchTerms : [];
+      const terminiVisivi = Array.isArray(result.visualTerms) ? result.visualTerms : [];
+      setCategoriaAttiva('');
+      setTerminiRicercaFoto([...new Set([...terminiFoto, ...terminiVisivi, result.category, result.productType, result.brand, result.model].filter((term) => typeof term === 'string' && term.trim()))]);
+      setRicerca(query);
+      setEsitoRicercaFoto('Riconosciuto: ' + query + '. Cerco nel catalogo anche articoli simili per categoria e caratteristiche.');
+      window.setTimeout(() => document.getElementById('rs-products-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    } catch (error) {
+      setEsitoRicercaFoto(error.message || 'Errore durante il riconoscimento della foto.');
+    } finally {
+      setRicercaFotoInCorso(false);
+    }
+  }
+
   function conferma18() {
     try { localStorage.setItem('riverspend-18plus', 'true'); } catch {}
     setAccesso18(true);
@@ -971,7 +1016,9 @@ export default function Home() {
       scarpe: ['scarpe', 'sneakers', 'calzature'],
       casa: ['casa', 'arredamento', 'cucina', 'elettrodomestici']
     };
-    const termini = q ? Array.from(new Set(q.split(/\\s+/).filter(Boolean).flatMap((term) => [term, ...(alias[term] || [])]))) : [];
+    const terminiBase = q ? q.split(/\\s+/).filter(Boolean).flatMap((term) => [term, ...(alias[term] || [])]) : [];
+    const terminiFoto = terminiRicercaFoto.flatMap((term) => String(term).toLowerCase().split(/\\s+/).filter((word) => word.length > 2));
+    const termini = Array.from(new Set([...terminiBase, ...terminiFoto]));
     return prodotti
       .map((p, index) => {
         const categoriaProdotto = String(p.categoria || '').trim();
@@ -1000,7 +1047,7 @@ export default function Home() {
       .filter(Boolean)
       .sort((a, b) => b.score - a.score || a.index - b.index)
       .map(({ p }) => p);
-  }, [prodotti, ricerca, categoriaAttiva]);
+  }, [prodotti, ricerca, categoriaAttiva, terminiRicercaFoto]);
 
   // RS FORCE: mostra sempre fino a 8 prodotti con foto e li rinnova periodicamente.
   useEffect(() => {
@@ -1040,7 +1087,6 @@ export default function Home() {
             <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-1">
               <div className="flex min-w-0 items-center justify-start gap-1">
                 <button type="button" onClick={() => { setMenuCategorie(!menuCategorie); setMenuRiverSpend(false); }} aria-label={t('categories')} aria-expanded={menuCategorie} className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl text-3xl leading-none text-slate-900 hover:bg-amber-50">☰</button>
-                <button type="button" onClick={() => setRicercaAperta(!ricercaAperta)} aria-label="Apri ricerca" aria-expanded={ricercaAperta} title="Cerca prodotti" className="flex h-10 min-w-10 shrink-0 items-center justify-center rounded-xl border border-teal-200 bg-teal-50 px-2 text-xl text-teal-800 shadow-sm hover:bg-teal-100">🔍</button>
               </div>
               <a href="/" aria-label="RiverSpendShop, pagina iniziale" className="flex w-max max-w-[min(72vw,520px)] items-center justify-center justify-self-center text-center leading-none">
                 <h1 className="rs-brand whitespace-nowrap text-[2.35rem] font-extrabold leading-none tracking-[-.055em] sm:text-6xl" style={{ color: '#111827', WebkitTextStroke: '1.25px #c69a3b', paintOrder: 'stroke fill', textShadow: '0 1px 2px rgba(198,154,59,.22)' }}>RiverSpend</h1>
@@ -1056,53 +1102,17 @@ export default function Home() {
             </div>
           </div>
         </div>
-        <header className="rs-header border-b border-amber-200 bg-white/95 px-3 py-2 shadow-sm">
+        <header className="rs-header border-b border-slate-200 bg-white px-3 py-3 shadow-sm">
           <div className="mx-auto max-w-6xl">
-            <div className="mx-auto mt-2 flex max-w-[380px] items-center justify-center gap-2 rounded-full border border-blue-200 bg-gradient-to-r from-blue-50 via-white to-sky-50 px-3 py-1 shadow-[0_2px_8px_rgba(3,105,161,.10)]">
-              <span className="shrink-0 text-xs font-black tracking-tight text-blue-900">Hey River</span>
-              <button type="button" onClick={avviaRiverVoice} aria-label="Chiedi a River AI con la voce" title="Tocca per parlare con Hey River" className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-cyan-300 bg-gradient-to-br from-blue-950 via-blue-800 to-cyan-700 text-cyan-100 shadow-[0_0_12px_rgba(2,132,199,.4)] transition ${riverVoiceActive ? 'scale-110 shadow-[0_0_20px_rgba(14,165,233,.9)]' : 'hover:scale-105'}`}>
-                <svg viewBox="0 0 48 48" className={`h-8 w-8 ${riverVoiceActive ? 'animate-pulse' : ''}`} role="img" aria-label="River AI onde luminose">
-                  <circle cx="24" cy="24" r="20" fill="none" stroke="#5eead4" strokeWidth="1.8" opacity=".9"/>
-                  <path d="M5 24 C12 24 13 35 20 35 S28 13 36 13 S40 24 43 24" fill="none" stroke="#99fff0" strokeWidth="1.8" strokeLinecap="round"><animate attributeName="d" dur="2.2s" repeatCount="indefinite" values="M5 24 C12 24 13 35 20 35 S28 13 36 13 S40 24 43 24;M5 24 C12 24 13 14 20 14 S28 35 36 35 S40 24 43 24;M5 24 C12 24 13 35 20 35 S28 13 36 13 S40 24 43 24"/></path>
-                  <path d="M5 24 C12 24 13 30 20 30 S28 18 36 18 S40 24 43 24" fill="none" stroke="#2dd4bf" strokeWidth="1.3" strokeLinecap="round" opacity=".9"><animate attributeName="d" dur="1.6s" repeatCount="indefinite" values="M5 24 C12 24 13 30 20 30 S28 18 36 18 S40 24 43 24;M5 24 C12 24 13 18 20 18 S28 30 36 30 S40 24 43 24;M5 24 C12 24 13 30 20 30 S28 18 36 18 S40 24 43 24"/></path>
-                </svg>
+            <label htmlFor="river-market-search" className="sr-only">Cerca prodotti o fai una domanda</label>
+            <div className="flex min-h-14 items-center gap-3 rounded-full border border-slate-300 bg-white px-4 shadow-sm focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-100">
+              <button type="button" onClick={() => { const query = ricerca.trim(); if (!query) { document.getElementById("river-market-search")?.focus(); return; } setCategoriaAttiva(""); setRicercaAperta(true); document.getElementById("rs-products-section")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} aria-label="Avvia la ricerca" title="Cerca" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-800 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-400"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.2"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
+              <input id="river-market-search" value={ricerca} onChange={(e) => setRicerca(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') setRicercaAperta(true); }} placeholder="Cerca prodotti o fai una domanda" aria-label="Cerca prodotti o fai una domanda" className="min-w-0 flex-1 border-0 bg-transparent py-2 text-base text-slate-900 outline-none placeholder:text-slate-500 focus:ring-0"/>
+              {ricerca && <button type="button" onClick={() => setRicerca('')} aria-label="Cancella ricerca" className="rounded-full px-2 py-1 text-xl text-slate-500 hover:bg-slate-100">×</button>}
+              <input id="river-product-camera" type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Scatta una foto del prodotto" onChange={(event) => { const photo = event.target.files?.[0]; event.target.value = ""; if (photo) identificaProdottoDaFoto(photo); }} />
+              <button type="button" onClick={() => document.getElementById("river-product-camera")?.click()} aria-label="Fotografa un prodotto per identificarlo" title="Fotografa e identifica un prodotto" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100">
+                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 7.5h16v12H4z"/><path d="M8 7.5 10 4h4l2 3.5"/><circle cx="12" cy="13.5" r="3.2"/><path d="m19 2 .8 2.2L22 5l-2.2.8L19 8l-.8-2.2L16 5l2.2-.8z"/></svg>
               </button>
-              <label htmlFor="river-voice-style" className="text-[10px] font-medium text-slate-600">Voce</label>
-              <select id="river-voice-style" value={riverVoiceStyle} onChange={(e) => setRiverVoiceStyle(e.target.value)} className="max-w-[112px] rounded-full border border-blue-200 bg-white px-2 py-1 text-[11px] font-medium text-blue-900">
-                <option value="femminile">Femminile</option>
-                <option value="maschile">Maschile</option>
-                <option value="sensuale">Calda e profonda</option>
-                <option value="robotica">Robotica sci-fi</option>
-              </select>
-            </div>
-            {riverVoiceStatus && <p role="status" aria-live="polite" className="mx-auto mt-2 max-w-6xl rounded-lg bg-teal-50 px-3 py-2 text-center text-xs font-medium text-teal-900">{riverVoiceStatus}</p>}
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <LanguageSelector />
-              <button type="button" onClick={() => { setMenuRiverSpend(!menuRiverSpend); setMenuCategorie(false); }} aria-expanded={menuRiverSpend} className="rounded-full px-3 py-1 text-xs font-bold text-teal-800 hover:bg-teal-50">Esplora RiverSpend ▾</button>
-            </div>
-            <div className="mt-2 w-full">
-              <a href="/riverworld-live" aria-label="Apri RiverWorld Live" title="RiverWorld Live" className="flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-emerald-400 bg-gradient-to-r from-emerald-50 to-cyan-50 px-5 py-3 text-sm font-black tracking-wide text-emerald-950 shadow-sm hover:from-emerald-100 hover:to-cyan-100">🌍 RIVERWORLD LIVE · APRI →</a>
-            </div>
-            <div className="mt-2 w-full">
-              <a href="/viva" aria-label="Scopri VIVA Delivery" title="VIVA Delivery" className="flex min-h-12 w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-amber-400 bg-gradient-to-r from-amber-50 via-white to-teal-50 px-4 py-2 text-center text-slate-900 shadow-sm hover:from-amber-100 hover:to-teal-100 sm:flex-row sm:justify-between sm:px-5">
-                <span className="text-sm font-black tracking-wide text-teal-900">⚡ VIVA DELIVERY</span>
-                <span className="text-xs font-semibold text-slate-700">Spedizioni e consegne · piani da 9,90 € a 100,00 €</span>
-                <span className="rounded-full bg-teal-700 px-4 py-2 text-xs font-bold text-white">SCOPRI VIVA →</span>
-              </a>
-            </div>
-            <div className={ricercaAperta || ricerca ? "mx-auto mt-2 flex max-w-6xl gap-2" : "hidden"}>
-              <input
-                value={ricerca}
-                onChange={(e) => setRicerca(e.target.value)}
-                placeholder={t('search')}
-                aria-label="Cerca prodotti"
-                className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900"
-              />
-              {categoriaAttiva && (
-                <button type="button" onClick={() => { setCategoriaAttiva(''); window.history.replaceState({}, '', '/'); }} className="rounded-xl border border-amber-300 px-3 text-xs text-amber-800">
-                  {categoriaAttiva} ✕
-                </button>
-              )}
             </div>
           {menuCategorie && (
             <div className="mx-auto mt-3 max-h-[45vh] w-full max-w-6xl overflow-y-auto rounded-2xl border border-teal-200 bg-white p-4 text-slate-900 shadow-2xl">
@@ -1278,7 +1288,7 @@ export default function Home() {
               </div>
             </section>
 
-            <section className="rs-feature-card shrink-0 w-[220px] snap-start rounded-2xl border border-violet-300/60 bg-gradient-to-br from-[#160b2c] via-violet-950 to-slate-950 p-2 text-center shadow-lg shadow-violet-950/30">
+            <section className="rs-feature-card rs-lottery-card shrink-0 w-[220px] snap-start rounded-2xl border border-violet-300/60 bg-gradient-to-br from-[#160b2c] via-violet-950 to-slate-950 p-2 text-center shadow-lg shadow-violet-950/30">
               <a
                 href="/rs-lottery"
                 aria-label="Apri la pagina dedicata RS Lottery"
@@ -1300,7 +1310,7 @@ export default function Home() {
               </a>
             </section>
 
-            <section className="rs-feature-card shrink-0 w-[220px] snap-start rounded-2xl border border-amber-400/60 p-2 text-center shadow-lg shadow-amber-950/30" style={{backgroundColor:"#252719",backgroundImage:"radial-gradient(ellipse at 15% 20%, #606044 0 8%, transparent 9%), radial-gradient(ellipse at 72% 18%, #41432c 0 11%, transparent 12%), radial-gradient(ellipse at 42% 75%, #56583b 0 10%, transparent 11%), radial-gradient(ellipse at 90% 78%, #353824 0 13%, transparent 14%), radial-gradient(ellipse at 28% 48%, #353824 0 12%, transparent 13%), linear-gradient(135deg,#17190f,#303322,#17190f)"}}>
+            <section className="rs-feature-card rs-folgore-card shrink-0 w-[220px] snap-start rounded-2xl border border-amber-400/60 p-2 text-center shadow-lg shadow-amber-950/30" style={{backgroundColor:"#252719",backgroundImage:"radial-gradient(ellipse at 15% 20%, #606044 0 8%, transparent 9%), radial-gradient(ellipse at 72% 18%, #41432c 0 11%, transparent 12%), radial-gradient(ellipse at 42% 75%, #56583b 0 10%, transparent 11%), radial-gradient(ellipse at 90% 78%, #353824 0 13%, transparent 14%), radial-gradient(ellipse at 28% 48%, #353824 0 12%, transparent 13%), linear-gradient(135deg,#17190f,#303322,#17190f)"}}>
               <a href="/rs-folgore" aria-label="Apri la missione RS Folgore" className="flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-xl text-center focus:outline-none focus:ring-4 focus:ring-amber-300/70">
                 <p className="shrink-0 text-[10px] font-bold uppercase tracking-[0.22em] text-amber-100">⚡ RS FOLGORE ⚡</p>
                 <div className="rs-feature-media mt-2 w-full overflow-hidden rounded-xl border border-amber-300/60">
@@ -1588,6 +1598,7 @@ export default function Home() {
             </section>
 
         <section className="mx-auto max-w-6xl px-2 py-4 sm:px-4">
+          {esitoRicercaFoto && <div role="status" aria-live="polite" className="mb-3 rounded-xl border border-cyan-300/50 bg-cyan-950/30 px-4 py-3 text-sm text-cyan-100">{ricercaFotoInCorso ? "📷 " : "✨ "}{esitoRicercaFoto}</div>}
           <div id="rs-products-section" className="mb-5 scroll-mt-40 flex items-end justify-between gap-3">
             <div>
               <h2 className="text-2xl font-bold">{t('products')}</h2>
@@ -1712,7 +1723,7 @@ export default function Home() {
               </div>
             </section>
           ) : (
-            <button type="button" onClick={apriNovaConSaluto} className="ml-auto flex items-center gap-3 rounded-full border border-cyan-300/70 bg-slate-950/95 px-3 py-2 text-left text-white shadow-xl shadow-cyan-950/40 backdrop-blur hover:border-amber-300" aria-label="Apri Nova · River AI">
+            <button type="button" onClick={apriNovaConSaluto} className="ml-auto flex h-14 w-14 items-center justify-center rounded-full border border-cyan-300/70 bg-slate-950/95 p-1 text-left text-white shadow-xl shadow-cyan-950/40 backdrop-blur hover:border-amber-300" aria-label="Apri Nova · River AI">
               <span className="flex h-12 w-12 items-center justify-center rounded-full border border-cyan-300 bg-slate-900 shadow-[0_0_18px_rgba(34,211,238,.3)]" aria-hidden="true">
                 <svg viewBox="0 0 76 64" className="h-10 w-10">
                   <path d="M13 25 Q10 7 32 6 Q54 7 51 25 L48 43 Q32 57 16 43Z" fill="#e2e8f0" stroke="#22d3ee" strokeWidth="1.8"/>
@@ -1722,7 +1733,7 @@ export default function Home() {
                   <path d="M25 6 L32 2 L39 6" fill="none" stroke="#fbbf24" strokeWidth="2"/>
                 </svg>
               </span>
-              <span className="pr-2"><span className="block text-sm font-black">Nova · River AI</span><span className="block text-xs text-cyan-200">Parla con Nova</span></span>
+              <span className="sr-only">Apri Nova · River AI</span>
             </button>
           )}
         </aside>
@@ -2408,6 +2419,38 @@ export default function Home() {
         @keyframes rs-featured-flow-forward { from{transform:translateX(-50%)} to{transform:translateX(0)} }
         @keyframes rs-featured-flow-reverse { from{transform:translateX(0)} to{transform:translateX(-50%)} }
         @media(prefers-reduced-motion:reduce){.rs-featured-river-flow,.rs-spons-vertical-flow{animation:none;}}
+        
+        /* Header mobile essenziale: ricerca sempre visibile, Nova separata. */
+        .rs-mini-header { padding: 8px 12px 10px !important; }
+        .rs-mini-header > div > div:first-child { min-height: 48px; }
+        .rs-header { padding: 10px 12px 14px !important; }
+        .rs-header > div { max-width: 760px !important; }
+        #river-market-search { font-size: 16px !important; }
+        /* I banner promozionali seguono un formato verticale uniforme, come il grande hero Amazon. */
+        @media (max-width: 639px) {
+          .rs-apps-grid { gap: 12px !important; padding-inline: 12px !important; }
+          .rs-apps-grid > .rs-feature-card,
+          .rs-apps-grid > #rs-seller-card,
+          .rs-apps-grid > .rs-park-banner,
+          .rs-apps-grid > .rs-banner-slide,
+          .rs-apps-grid > .rs-world-card,
+          .rs-apps-grid > .rs-ecology-banner,
+          .rs-apps-grid > #rs-force-card,
+          #rs-promo-carousel > * {
+            flex: 0 0 min(78vw, 360px) !important;
+            width: min(78vw, 360px) !important;
+            min-width: min(78vw, 360px) !important;
+            max-width: min(78vw, 360px) !important;
+            height: clamp(520px, 54vh, 700px) !important;
+            min-height: clamp(520px, 54vh, 700px) !important;
+            max-height: clamp(520px, 54vh, 700px) !important;
+            scroll-snap-align: center !important;
+            overflow: hidden !important;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rs-apps-grid, #rs-promo-carousel { scroll-behavior: auto !important; }
+        }
       `}</style>
 
 
@@ -2709,10 +2752,218 @@ export default function Home() {
             min-width:0 !important; max-width:100% !important; height:100% !important;
           }
         }
+        /* Banner RS FORCE, FORTUNE, LOTTERY e FOLGORE: immagini con area visiva uniforme.
+           Le dimensioni esterne delle schede, testi e pulsanti restano invariati. */
+        #rs-promo-carousel > #rs-force-card,
+        #rs-promo-carousel > .rs-fortune-card,
+        #rs-promo-carousel > .rs-lottery-card,
+        #rs-promo-carousel > .rs-folgore-card {
+          display:flex !important;
+          flex-direction:column !important;
+          align-items:stretch !important;
+        }
+        #rs-promo-carousel .rs-feature-media {
+          width:100% !important;
+          height:auto !important;
+          min-height:0 !important;
+          max-height:none !important;
+          aspect-ratio:4 / 3 !important;
+          flex:0 0 auto !important;
+          object-fit:cover !important;
+          object-position:center !important;
+        }
+        #rs-promo-carousel .rs-force-stage {
+          position:relative !important;
+          inset:auto !important;
+          width:100% !important;
+          height:auto !important;
+          min-height:0 !important;
+          max-height:none !important;
+          aspect-ratio:4 / 3 !important;
+          flex:0 0 auto !important;
+          overflow:hidden !important;
+          border-radius:12px !important;
+        }
+        #rs-force-card .rs-force-stage > img[src*="rs-force-lightning"] {
+          object-fit:cover !important;
+          opacity:.88 !important;
+          mix-blend-mode:screen !important;
+          animation:rs-force-lightning-glow 3.2s steps(1,end) infinite !important;
+        }
+        #rs-force-card .rs-force-stage .rs-palantir {
+          position:relative !important;
+          z-index:12 !important;
+        }
+        #rs-promo-carousel .rs-fortune-card .rs-feature-media,
+        #rs-promo-carousel .rs-lottery-card .rs-feature-media,
+        #rs-promo-carousel .rs-folgore-card .rs-feature-media {
+          display:block !important;
+          width:100% !important;
+          aspect-ratio:4 / 3 !important;
+          height:auto !important;
+          object-fit:cover !important;
+          border-radius:12px !important;
+        }
+        @keyframes rs-force-lightning-glow {
+          0%, 12%, 18%, 44%, 52%, 100% { opacity:.62; filter:brightness(.95) drop-shadow(0 0 2px #22d3ee); }
+          5%, 15%, 48% { opacity:1; filter:brightness(1.65) drop-shadow(0 0 12px #22d3ee); }
+        }
+        @media (prefers-reduced-motion:reduce) {
+          #rs-force-card .rs-force-stage > img[src*="rs-force-lightning"] { animation:none !important; }
+        }
         @media (max-width: 639px) and (prefers-reduced-motion: reduce) {
           #rs-promo-carousel { scroll-snap-type:x mandatory !important; }
         }
-      `}</style>
+      `}
+        /* RiverSpendShop — layout finale uniforme per tutti i banner del carosello. */
+        #rs-promo-carousel {
+          display:flex !important;
+          flex-flow:row nowrap !important;
+          align-items:stretch !important;
+          gap:14px !important;
+          width:100% !important;
+          overflow-x:auto !important;
+          overflow-y:hidden !important;
+          scroll-snap-type:x mandatory !important;
+          scroll-padding-inline:14px !important;
+          -webkit-overflow-scrolling:touch !important;
+          overscroll-behavior-x:contain !important;
+          scrollbar-width:none !important;
+          padding:0 14px 14px !important;
+          box-sizing:border-box !important;
+        }
+        #rs-promo-carousel::-webkit-scrollbar { display:none !important; }
+        #rs-promo-carousel > * {
+          box-sizing:border-box !important;
+          position:relative !important;
+          display:flex !important;
+          flex:0 0 320px !important;
+          width:320px !important;
+          min-width:320px !important;
+          max-width:320px !important;
+          height:440px !important;
+          min-height:440px !important;
+          max-height:440px !important;
+          align-self:stretch !important;
+          overflow:hidden !important;
+          scroll-snap-align:center !important;
+          border-radius:20px !important;
+        }
+        #rs-promo-carousel > a,
+        #rs-promo-carousel > section {
+          flex-direction:column !important;
+        }
+        #rs-promo-carousel > a > a,
+        #rs-promo-carousel > a > button,
+        #rs-promo-carousel > section > a,
+        #rs-promo-carousel > section > button,
+        #rs-promo-carousel > section > div:first-child {
+          box-sizing:border-box !important;
+          width:100% !important;
+          min-width:0 !important;
+          max-width:100% !important;
+          min-height:0 !important;
+        }
+        #rs-promo-carousel > #rs-force-card > button,
+        #rs-promo-carousel > #rs-seller-card,
+        #rs-promo-carousel > .rs-fortune-card > div,
+        #rs-promo-carousel > .rs-lottery-card > a,
+        #rs-promo-carousel > .rs-folgore-card > a {
+          width:100% !important;
+          height:100% !important;
+          min-height:0 !important;
+          max-height:100% !important;
+          flex:1 1 auto !important;
+          box-sizing:border-box !important;
+        }
+        #rs-promo-carousel .rs-feature-media,
+        #rs-promo-carousel .rs-world-media,
+        #rs-promo-carousel .rs-social-banner-media,
+        #rs-promo-carousel .rs-force-stage {
+          flex:0 0 190px !important;
+          width:100% !important;
+          height:190px !important;
+          min-height:190px !important;
+          max-height:190px !important;
+          aspect-ratio:auto !important;
+          overflow:hidden !important;
+          box-sizing:border-box !important;
+        }
+        #rs-promo-carousel .rs-feature-media img,
+        #rs-promo-carousel .rs-world-media img,
+        #rs-promo-carousel .rs-social-banner-media img {
+          display:block !important;
+          width:100% !important;
+          height:100% !important;
+          object-fit:cover !important;
+          object-position:center !important;
+        }
+        #rs-promo-carousel .rs-fortune-card > div,
+        #rs-promo-carousel .rs-lottery-card > a,
+        #rs-promo-carousel .rs-folgore-card > a {
+          display:flex !important;
+          flex-direction:column !important;
+          align-items:center !important;
+          overflow:hidden !important;
+        }
+        #rs-promo-carousel .rs-fortune-card .rs-feature-media,
+        #rs-promo-carousel .rs-lottery-card .rs-feature-media,
+        #rs-promo-carousel .rs-folgore-card .rs-feature-media {
+          flex:0 0 190px !important;
+          height:190px !important;
+          min-height:190px !important;
+          max-height:190px !important;
+        }
+        #rs-promo-carousel .rs-fortune-card .rs-feature-media img,
+        #rs-promo-carousel .rs-lottery-card .rs-feature-media img,
+        #rs-promo-carousel .rs-folgore-card .rs-feature-media img {
+          width:100% !important;
+          height:100% !important;
+          object-fit:cover !important;
+        }
+        #rs-promo-carousel > .rs-banner-slide:not(.rs-hero) > div:first-child {
+          width:100% !important;
+          height:100% !important;
+          min-height:0 !important;
+          flex:1 1 auto !important;
+          overflow:hidden !important;
+        }
+        #rs-promo-carousel > .rs-banner-slide:not(.rs-hero) > div:first-child > img,
+        #rs-promo-carousel > .rs-banner-slide:not(.rs-hero) > img {
+          width:100% !important;
+          height:100% !important;
+          object-fit:cover !important;
+          object-position:center !important;
+        }
+        #rs-promo-carousel > .rs-hero > img {
+          flex:0 0 190px !important;
+          width:100% !important;
+          height:190px !important;
+          min-height:190px !important;
+          max-height:190px !important;
+          object-fit:cover !important;
+        }
+        #rs-promo-carousel > .rs-hero > div {
+          flex:1 1 auto !important;
+          min-height:0 !important;
+          overflow:hidden !important;
+        }
+        @media (max-width:639px) {
+          #rs-promo-carousel { gap:12px !important; padding-inline:12px !important; }
+          #rs-promo-carousel > * {
+            flex:0 0 min(84vw,340px) !important;
+            width:min(84vw,340px) !important;
+            min-width:min(84vw,340px) !important;
+            max-width:min(84vw,340px) !important;
+            height:440px !important;
+            min-height:440px !important;
+            max-height:440px !important;
+          }
+        }
+        @media (prefers-reduced-motion:reduce) {
+          #rs-promo-carousel { scroll-behavior:auto !important; }
+        }
+</style>
     </main>
   );
 }
