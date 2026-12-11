@@ -1067,7 +1067,6 @@ export default function Home() {
                 <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 7.5h16v12H4z"/><path d="M8 7.5 10 4h4l2 3.5"/><circle cx="12" cy="13.5" r="3.2"/><path d="m19 2 .8 2.2L22 5l-2.2.8L19 8l-.8-2.2L16 5l2.2-.8z"/></svg>
               </button>
             </div>
-          </div>
           {menuCategorie && (
             <div className="mx-auto mt-3 max-h-[45vh] w-full max-w-6xl overflow-y-auto rounded-2xl border border-teal-200 bg-white p-4 text-slate-900 shadow-2xl">
               <div className="mb-3 flex items-center justify-between"><strong className="text-teal-800">{t('categories')}</strong><button onClick={() => setMenuCategorie(false)} aria-label={t('close')}>✕</button></div>
