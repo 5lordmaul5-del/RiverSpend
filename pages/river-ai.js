@@ -176,10 +176,29 @@ export default function RiverAI() {
           <a href="/river-ai/umpsd" style={{ border:"1px solid #55e6ff",borderRadius:11,padding:"9px 11px",background:"rgba(85,230,255,.12)",color:"#b9f5ff",fontWeight:800,textDecoration:"none",fontSize:13 }}>UMPSD 20.0</a>
           <button onClick={newChat} disabled={access!=="ready" || busy} style={{ border:"1px solid #ffffff66",borderRadius:11,padding:"9px 11px",background:"transparent",color:"#fff",fontWeight:700 }}>Nuova chat</button>
         </header>
-        <section aria-label="Nova e i tre comandanti River" style={{background:"#06172b",color:"#fff",padding:"12px 14px 16px"}}>
-          <img src="/images/river-ssai-10-team.svg" alt="Nova al centro, i comandanti River A1B2, A2C4 e B2D5 e l’esercito dei 30 specialisti" style={{display:"block",width:"100%",maxHeight:360,objectFit:"contain",borderRadius:14}}/>
-          <div style={{textAlign:"center",fontWeight:800,letterSpacing:1,color:"#55e6ff",fontSize:13,marginTop:8}}>NOVA · RIVER A1B2 · RIVER A2C4 · RIVER B2D5</div>
-          <div style={{textAlign:"center",fontSize:12,color:"#d7e9f5",marginTop:4}}>Una regia. Tre unità speciali. 30 specialisti.</div>
+        <section aria-label="Nucleo Nova RiverSSAI" className={busy ? "nova-core nova-core-working" : "nova-core"}>
+          <div className="nova-orb-stage" aria-hidden="true">
+            <div className="nova-orb-halo nova-halo-one"></div><div className="nova-orb-halo nova-halo-two"></div>
+            <div className="nova-orb"><div className="nova-orb-shine"></div><div className="nova-orb-label">NOVA</div><div className="nova-orb-pulse"></div></div>
+            <div className="nova-orbit nova-orbit-one"></div><div className="nova-orbit nova-orbit-two"></div>
+          </div>
+          <div className="nova-core-title">{busy ? "NOVA · ELABORAZIONE IN CORSO" : "NOVA · NUCLEO INTELLIGENTE"}</div>
+          <div className="nova-core-subtitle">{busy ? "Analisi della richiesta · coordinamento degli specialisti · preparazione risposta" : "Il centro di regia di RiverSSAI"}</div>
+          <div className="nova-core-network"><span>RIVER A1B2</span><i></i><span>RIVER A2C4</span><i></i><span>RIVER B2D5</span><i></i><span>30 SPECIALISTI</span></div>
+        </section>
+        <section aria-label="Piani RiverSSAI" className="river-plans">
+          <div className="river-plans-heading"><strong>SCEGLI LA POTENZA DI RIVERSSAI</strong><span>Quattro livelli · un unico ecosistema AI</span></div>
+          <div className="river-plans-grid">
+            {[
+              {name:"BRONZE",tone:"#b97843",desc:"Accesso essenziale a Nova e agli strumenti base."},
+              {name:"SILVER",tone:"#aebdca",desc:"Più capacità operative e specialisti."},
+              {name:"GOLD",tone:"#e7bd48",desc:"Coordinamento avanzato e strumenti estesi."},
+              {name:"DIAMOND",tone:"#62d9ef",desc:"Livello completo per flussi di lavoro intensivi."}
+            ].map((plan)=><article className="river-plan-card" key={plan.name} style={{"--plan-tone":plan.tone}}>
+              <div className="river-plan-gem"></div><h3>{plan.name}</h3><p>{plan.desc}</p><small>Prezzo e limiti da definire · non ancora attivo</small>
+            </article>)}
+          </div>
+          <div className="river-plans-note">I piani RiverSSAI sono indipendenti dai piani VIVA Delivery. Le funzioni saranno abilitate solo dopo il collegamento e il collaudo dei servizi.</div>
         </section>
 
         {installMessage && <div role="status" style={{padding:"10px 18px",background:"#fff8df",color:"#72510a",fontSize:13}}>{installMessage}</div>}
