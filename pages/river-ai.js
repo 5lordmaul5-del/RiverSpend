@@ -177,16 +177,7 @@ export default function RiverAI() {
           <a href="/river-ai/umpsd" style={{ border:"1px solid #55e6ff",borderRadius:11,padding:"9px 11px",background:"rgba(85,230,255,.12)",color:"#b9f5ff",fontWeight:800,textDecoration:"none",fontSize:13 }}>UMPSD 20.0</a>
           <button onClick={newChat} disabled={access!=="ready" || busy} style={{ border:"1px solid #ffffff66",borderRadius:11,padding:"9px 11px",background:"transparent",color:"#fff",fontWeight:700 }}>Nuova chat</button>
         </header>
-        <section aria-label="Nucleo Nova RiverSSAI" className={busy ? "nova-core nova-core-working" : "nova-core"}>
-          <div className="nova-orb-stage" aria-hidden="true">
-            <div className="nova-orb-halo nova-halo-one"></div><div className="nova-orb-halo nova-halo-two"></div>
-            <div className="nova-orb"><div className="nova-orb-shine"></div><div className="nova-orb-label">NOVA</div><div className="nova-orb-pulse"></div></div>
-            <div className="nova-orbit nova-orbit-one"></div><div className="nova-orbit nova-orbit-two"></div>
-          </div>
-          <div className="nova-core-title">{busy ? "NOVA · ELABORAZIONE IN CORSO" : "NOVA · NUCLEO INTELLIGENTE"}</div>
-          <div className="nova-core-subtitle">{busy ? "Analisi della richiesta · coordinamento degli specialisti · preparazione risposta" : "Il centro di regia di RiverSSAI"}</div>
-          <div className="nova-core-network"><span>RIVER A1B2</span><i></i><span>RIVER A2C4</span><i></i><span>RIVER B2D5</span><i></i><span>30 SPECIALISTI</span></div>
-        </section>
+        
         <section aria-label="Piani RiverSSAI" className="river-plans">
           <div className="river-plans-heading"><strong>SCEGLI LA POTENZA DI RIVERSSAI</strong><span>Quattro livelli · un unico ecosistema AI</span></div>
           <div className="river-plans-grid">
@@ -279,6 +270,16 @@ export default function RiverAI() {
               <option value={30}>30 specialisti + Nova</option>
             </select>}
           </div>
+<section aria-label="Nucleo Nova RiverSSAI" className={busy ? "nova-core nova-chat-panel nova-core-working" : "nova-core nova-chat-panel"}>
+          <div className="nova-orb-stage" aria-hidden="true">
+            <div className="nova-orb-halo nova-halo-one"></div><div className="nova-orb-halo nova-halo-two"></div>
+            <div className="nova-orb"><div className="nova-orb-shine"></div><div className="nova-orb-label">NOVA</div><div className="nova-orb-pulse"></div></div>
+            <div className="nova-orbit nova-orbit-one"></div><div className="nova-orbit nova-orbit-two"></div>
+          </div>
+          <div className="nova-core-title">{busy ? "NOVA · ELABORAZIONE IN CORSO" : "NOVA · NUCLEO INTELLIGENTE"}</div>
+          <div className="nova-core-subtitle">{busy ? "Analisi della richiesta · coordinamento degli specialisti · preparazione risposta" : "Il centro di regia di RiverSSAI"}</div>
+          <div className="nova-core-network"><span>RIVER A1B2</span><i></i><span>RIVER A2C4</span><i></i><span>RIVER B2D5</span><i></i><span>30 SPECIALISTI</span></div>
+        </section>
           <div style={{flex:1,padding:18,overflowY:"auto",minHeight:300}}>
             {messages.length === 0 && <div style={{maxWidth:560,margin:"32px auto",textAlign:"center"}}>
               <img src="/icons/river-ssai-192.png" alt="" width="104" height="104" style={{display:"block",margin:"0 auto 12px"}}/><h2 style={{margin:"10px 0 6px",color:"#075766"}}>Ciao, sono Nova.</h2>
@@ -301,6 +302,20 @@ export default function RiverAI() {
     </main>
 
     <style jsx global>{`
+      .nova-chat-panel {
+        padding: 8px 12px 12px; border-bottom: 1px solid #d5eaec;
+        background: radial-gradient(ellipse at 50% 20%,#e6fbff 0%,#f7fcfd 68%,#fff 100%);
+        color: #123d49;
+      }
+      .nova-chat-panel .nova-orb-stage { height: 118px; width: min(100%,240px); }
+      .nova-chat-panel .nova-orb { width: 76px; height: 76px; }
+      .nova-chat-panel .nova-orb-label { font-size: 14px; letter-spacing: 2px; }
+      .nova-chat-panel .nova-halo-one { width: 112px; height: 112px; }
+      .nova-chat-panel .nova-halo-two { width: 132px; height: 132px; }
+      .nova-chat-panel .nova-orbit { width: 166px; height: 60px; }
+      .nova-chat-panel .nova-core-title { color: #087f89; font-size: 14px; }
+      .nova-chat-panel .nova-core-subtitle { color: #42636c; font-size: 12px; }
+      .nova-chat-panel .nova-core-network { margin-top: 8px; color: #8a6a20; }
       .nova-core {
         position: relative; overflow: hidden; isolation: isolate;
         display: flex; flex-direction: column; align-items: center; text-align: center;
