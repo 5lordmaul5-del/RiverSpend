@@ -29,12 +29,12 @@ export default async function handler(req, res) {
         body: JSON.stringify({
           model: VISION_MODEL,
           temperature: 0.1,
-          max_tokens: 220,
+          max_tokens: 420,
           response_format: { type: "json_object" },
           messages: [
             {
               role: "system",
-              content: "Sei il motore di ricerca visiva di RiverSpendShop. Identifica l'oggetto principale nella foto e restituisci SOLO JSON valido con le chiavi query, brand, model, category, confidence. query deve essere una ricerca breve in italiano (massimo 8 parole), includendo marca e modello solo se leggibili con ragionevole certezza. Non inventare marca o modello. Se l'oggetto non è identificabile, usa query vuota e confidence 0. Non identificare persone."
+              content: "Sei il motore di ricerca visiva di RiverSpendShop. Analizza l'oggetto principale come esperto di catalogazione e-commerce. Restituisci SOLO JSON valido con le chiavi query, brand, model, category, product_type, visual_terms, search_terms, confidence. query è il nome probabile del prodotto in italiano. brand e model solo se riconoscibili; product_type è la tipologia generica. visual_terms contiene fino a 6 caratteristiche visibili utili (colore, forma, materiale, stile, uso, dettagli distintivi). search_terms contiene 5-12 parole brevi e sinonimi, includendo categoria, tipologia e prodotti alternativi simili. Non usare parole generiche come prodotto/oggetto. Non inventare marca, modello o caratteristiche non visibili. Se non riconosci neppure la tipologia, query vuota e confidence 0. Non identificare persone."
             },
             {
               role: "user",
@@ -72,6 +72,9 @@ export default async function handler(req, res) {
       brand: typeof parsed.brand === "string" ? parsed.brand.slice(0, 60) : "",
       model: typeof parsed.model === "string" ? parsed.model.slice(0, 80) : "",
       category: typeof parsed.category === "string" ? parsed.category.slice(0, 60) : "",
+      productType: typeof parsed.product_type === "string" ? parsed.product_type.slice(0, 60) : "",
+      visualTerms: Array.isArray(parsed.visual_terms) ? parsed.visual_terms.filter((term) => typeof term === "string").slice(0, 6).map((term) => term.slice(0, 40)) : [],
+      searchTerms: Array.isArray(parsed.search_terms) ? parsed.search_terms.filter((term) => typeof term === "string").slice(0, 12).map((term) => term.trim().slice(0, 40)).filter(Boolean) : [],
       confidence: Number.isFinite(Number(parsed.confidence)) ? Math.max(0, Math.min(1, Number(parsed.confidence))) : null
     });
   } catch (error) {
