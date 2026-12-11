@@ -1288,7 +1288,7 @@ export default function Home() {
               </div>
             </section>
 
-            <section className="rs-feature-card shrink-0 w-[220px] snap-start rounded-2xl border border-violet-300/60 bg-gradient-to-br from-[#160b2c] via-violet-950 to-slate-950 p-2 text-center shadow-lg shadow-violet-950/30">
+            <section className="rs-feature-card rs-lottery-card shrink-0 w-[220px] snap-start rounded-2xl border border-violet-300/60 bg-gradient-to-br from-[#160b2c] via-violet-950 to-slate-950 p-2 text-center shadow-lg shadow-violet-950/30">
               <a
                 href="/rs-lottery"
                 aria-label="Apri la pagina dedicata RS Lottery"
@@ -1310,7 +1310,7 @@ export default function Home() {
               </a>
             </section>
 
-            <section className="rs-feature-card shrink-0 w-[220px] snap-start rounded-2xl border border-amber-400/60 p-2 text-center shadow-lg shadow-amber-950/30" style={{backgroundColor:"#252719",backgroundImage:"radial-gradient(ellipse at 15% 20%, #606044 0 8%, transparent 9%), radial-gradient(ellipse at 72% 18%, #41432c 0 11%, transparent 12%), radial-gradient(ellipse at 42% 75%, #56583b 0 10%, transparent 11%), radial-gradient(ellipse at 90% 78%, #353824 0 13%, transparent 14%), radial-gradient(ellipse at 28% 48%, #353824 0 12%, transparent 13%), linear-gradient(135deg,#17190f,#303322,#17190f)"}}>
+            <section className="rs-feature-card rs-folgore-card shrink-0 w-[220px] snap-start rounded-2xl border border-amber-400/60 p-2 text-center shadow-lg shadow-amber-950/30" style={{backgroundColor:"#252719",backgroundImage:"radial-gradient(ellipse at 15% 20%, #606044 0 8%, transparent 9%), radial-gradient(ellipse at 72% 18%, #41432c 0 11%, transparent 12%), radial-gradient(ellipse at 42% 75%, #56583b 0 10%, transparent 11%), radial-gradient(ellipse at 90% 78%, #353824 0 13%, transparent 14%), radial-gradient(ellipse at 28% 48%, #353824 0 12%, transparent 13%), linear-gradient(135deg,#17190f,#303322,#17190f)"}}>
               <a href="/rs-folgore" aria-label="Apri la missione RS Folgore" className="flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-xl text-center focus:outline-none focus:ring-4 focus:ring-amber-300/70">
                 <p className="shrink-0 text-[10px] font-bold uppercase tracking-[0.22em] text-amber-100">⚡ RS FOLGORE ⚡</p>
                 <div className="rs-feature-media mt-2 w-full overflow-hidden rounded-xl border border-amber-300/60">
@@ -2751,6 +2751,65 @@ export default function Home() {
             box-sizing:border-box !important; width:100% !important;
             min-width:0 !important; max-width:100% !important; height:100% !important;
           }
+        }
+        /* Banner RS FORCE, FORTUNE, LOTTERY e FOLGORE: immagini con area visiva uniforme.
+           Le dimensioni esterne delle schede, testi e pulsanti restano invariati. */
+        #rs-promo-carousel > #rs-force-card,
+        #rs-promo-carousel > .rs-fortune-card,
+        #rs-promo-carousel > .rs-lottery-card,
+        #rs-promo-carousel > .rs-folgore-card {
+          display:flex !important;
+          flex-direction:column !important;
+          align-items:stretch !important;
+        }
+        #rs-promo-carousel .rs-feature-media {
+          width:100% !important;
+          height:auto !important;
+          min-height:0 !important;
+          max-height:none !important;
+          aspect-ratio:4 / 3 !important;
+          flex:0 0 auto !important;
+          object-fit:cover !important;
+          object-position:center !important;
+        }
+        #rs-promo-carousel .rs-force-stage {
+          position:relative !important;
+          inset:auto !important;
+          width:100% !important;
+          height:auto !important;
+          min-height:0 !important;
+          max-height:none !important;
+          aspect-ratio:4 / 3 !important;
+          flex:0 0 auto !important;
+          overflow:hidden !important;
+          border-radius:12px !important;
+        }
+        #rs-force-card .rs-force-stage > img[src*="rs-force-lightning"] {
+          object-fit:cover !important;
+          opacity:.88 !important;
+          mix-blend-mode:screen !important;
+          animation:rs-force-lightning-glow 3.2s steps(1,end) infinite !important;
+        }
+        #rs-force-card .rs-force-stage .rs-palantir {
+          position:relative !important;
+          z-index:12 !important;
+        }
+        #rs-promo-carousel .rs-fortune-card .rs-feature-media,
+        #rs-promo-carousel .rs-lottery-card .rs-feature-media,
+        #rs-promo-carousel .rs-folgore-card .rs-feature-media {
+          display:block !important;
+          width:100% !important;
+          aspect-ratio:4 / 3 !important;
+          height:auto !important;
+          object-fit:cover !important;
+          border-radius:12px !important;
+        }
+        @keyframes rs-force-lightning-glow {
+          0%, 12%, 18%, 44%, 52%, 100% { opacity:.62; filter:brightness(.95) drop-shadow(0 0 2px #22d3ee); }
+          5%, 15%, 48% { opacity:1; filter:brightness(1.65) drop-shadow(0 0 12px #22d3ee); }
+        }
+        @media (prefers-reduced-motion:reduce) {
+          #rs-force-card .rs-force-stage > img[src*="rs-force-lightning"] { animation:none !important; }
         }
         @media (max-width: 639px) and (prefers-reduced-motion: reduce) {
           #rs-promo-carousel { scroll-snap-type:x mandatory !important; }
