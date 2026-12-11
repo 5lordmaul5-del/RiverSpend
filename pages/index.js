@@ -186,6 +186,7 @@ export default function Home() {
   const [prodotti, setProdotti] = useState([]);
   const [errore, setErrore] = useState('');
   const [ricercaFotoInCorso, setRicercaFotoInCorso] = useState(false);
+  const [terminiRicercaFoto, setTerminiRicercaFoto] = useState([]);
   const [esitoRicercaFoto, setEsitoRicercaFoto] = useState('');
   const [menuCategorie, setMenuCategorie] = useState(false);
   const [ricercaAperta, setRicercaAperta] = useState(false);
@@ -965,9 +966,12 @@ export default function Home() {
       if (!response.ok) throw new Error(result.error || 'Identificazione non disponibile.');
       const query = String(result.query || '').trim();
       if (!query) throw new Error('Non sono riuscita a identificare il prodotto. Prova con una foto più nitida.');
+      const terminiFoto = Array.isArray(result.searchTerms) ? result.searchTerms : [];
+      const terminiVisivi = Array.isArray(result.visualTerms) ? result.visualTerms : [];
       setCategoriaAttiva('');
+      setTerminiRicercaFoto([...new Set([...terminiFoto, ...terminiVisivi, result.category, result.productType, result.brand, result.model].filter((term) => typeof term === 'string' && term.trim()))]);
       setRicerca(query);
-      setEsitoRicercaFoto('Ho identificato: ' + query + '. Cerco gli articoli nel RiverSpendShop.');
+      setEsitoRicercaFoto('Riconosciuto: ' + query + '. Cerco nel catalogo anche articoli simili per categoria e caratteristiche.');
       window.setTimeout(() => document.getElementById('rs-products-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
     } catch (error) {
       setEsitoRicercaFoto(error.message || 'Errore durante il riconoscimento della foto.');
@@ -1012,7 +1016,9 @@ export default function Home() {
       scarpe: ['scarpe', 'sneakers', 'calzature'],
       casa: ['casa', 'arredamento', 'cucina', 'elettrodomestici']
     };
-    const termini = q ? Array.from(new Set(q.split(/\\s+/).filter(Boolean).flatMap((term) => [term, ...(alias[term] || [])]))) : [];
+    const terminiBase = q ? q.split(/\\s+/).filter(Boolean).flatMap((term) => [term, ...(alias[term] || [])]) : [];
+    const terminiFoto = terminiRicercaFoto.flatMap((term) => String(term).toLowerCase().split(/\\s+/).filter((word) => word.length > 2));
+    const termini = Array.from(new Set([...terminiBase, ...terminiFoto]));
     return prodotti
       .map((p, index) => {
         const categoriaProdotto = String(p.categoria || '').trim();
@@ -1041,7 +1047,7 @@ export default function Home() {
       .filter(Boolean)
       .sort((a, b) => b.score - a.score || a.index - b.index)
       .map(({ p }) => p);
-  }, [prodotti, ricerca, categoriaAttiva]);
+  }, [prodotti, ricerca, categoriaAttiva, terminiRicercaFoto]);
 
   // RS FORCE: mostra sempre fino a 8 prodotti con foto e li rinnova periodicamente.
   useEffect(() => {
