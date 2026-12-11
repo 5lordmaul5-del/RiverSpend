@@ -18,6 +18,7 @@ export default function RiverAI() {
   const [installPrompt, setInstallPrompt] = useState(null);
   const [installMessage, setInstallMessage] = useState("");
   const [runtimeStatus, setRuntimeStatus] = useState("checking");
+  const [runtimeInfo, setRuntimeInfo] = useState(null);
   const [selectedAgent, setSelectedAgent] = useState("nova");
   const [teamSize, setTeamSize] = useState(4);
   const endRef = useRef(null);
@@ -86,9 +87,9 @@ export default function RiverAI() {
             cache: "no-store"
           });
           const readiness = await readinessResponse.json().catch(() => ({}));
-          if (alive) setRuntimeStatus(readiness.ok === true ? "ready" : "unavailable");
+          if (alive) { setRuntimeStatus(readiness.ok === true ? "ready" : "unavailable"); setRuntimeInfo(readiness); }
         } catch {
-          if (alive) setRuntimeStatus("unavailable");
+          if (alive) { setRuntimeStatus("unavailable"); setRuntimeInfo(null); }
         }
       } catch {
         if (alive) setAccess("error");
@@ -219,6 +220,17 @@ export default function RiverAI() {
           <div role="status" aria-live="polite" style={{padding:"10px 18px",background:runtimeStatus==="ready"?"#effaf5":"#fff8e6",color:runtimeStatus==="ready"?"#166534":"#805b13",fontSize:13,borderBottom:"1px solid #e3eeee"}}>
             {runtimeStatus==="checking" ? "Verifica collegamento con il motore Nova…" : runtimeStatus==="ready" ? "✓ Motore RiverSSAI raggiungibile e pronto." : "⚠ Motore RiverSSAI non ancora raggiungibile dalla versione web."}
           </div>
+          {runtimeInfo && <section aria-label="Stato motori RiverSSAI" style={{padding:"12px 18px",background:"#071a2b",color:"#e5f7ff",borderBottom:"1px solid #173b58"}}>
+            <div style={{fontSize:11,fontWeight:900,letterSpacing:1.2,color:"#70eaff",marginBottom:8}}>MOTORI RILEVATI DAL CORE</div>
+            <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
+              {(Array.isArray(runtimeInfo.providers) ? runtimeInfo.providers : [{id:runtimeInfo.provider || "core",configured:true,model:runtimeInfo.model || "modello"}]).map((provider)=><div key={provider.id} style={{border:"1px solid "+(provider.configured?"#2d9e8d":"#536578"),background:provider.configured?"#0b3c3a":"#182b3d",borderRadius:10,padding:"7px 10px",minWidth:90}}>
+                <div style={{fontSize:11,fontWeight:800,textTransform:"uppercase"}}>{provider.id}</div>
+                <div style={{fontSize:10,color:provider.configured?"#8ef0c2":"#a8b8c8"}}>{provider.configured?"Configurato":"Non configurato"}</div>
+                <div style={{fontSize:9,color:"#b6c8d8",marginTop:3,overflowWrap:"anywhere"}}>{provider.model || "modello non dichiarato"}</div>
+              </div>)}
+            </div>
+            <div style={{fontSize:10,color:"#9db6c9",marginTop:8}}>Configurazione dichiarata dal runtime; non equivale a un test di inferenza riuscito per ogni motore.</div>
+          </section>}
           <div style={{padding:"12px 18px",background:"#f0fbfa",borderBottom:"1px solid #dceeee",fontSize:12,lineHeight:1.5,color:"#42636a"}}>
             Scegli il collaboratore specializzato. Gli agenti condividono la regia di Nova e la memoria privata. La rete dispone di 30 specialisti. Quando scegli la Squadra Ultra, Nova seleziona prima le competenze più pertinenti alla tua richiesta e coordina gruppi da 2, 4, 8, 10, 20 o 30 specialisti; il sistema li elabora a piccoli gruppi e Nova integra i risultati. La capacità effettiva dipende dai limiti del servizio e dalle risorse disponibili. Le azioni esterne restano protette da approvazione.
           </div>
