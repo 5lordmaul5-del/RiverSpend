@@ -200,6 +200,60 @@ export default async function handler(req, res) {
   const model = process.env.RIVER_AI_MODEL || MODEL_DEFAULT;
 
   try {
+    // Optional production gateway to the independent RiverSSAI core.
+    // The browser never receives the runtime URL or its administrator token.
+    if (process.env.RIVER_AI_BACKEND === "standalone") {
+      const runtimeUrl = process.env.RIVER_AI_STANDALONE_URL;
+      const runtimeToken = process.env.RIVER_AI_ADMIN_TOKEN;
+      if (!runtimeUrl || !runtimeToken || runtimeToken.length < 32) {
+        return json(res, 503, { error: "Gateway RiverSSAI non configurato. Controllare le variabili server." });
+      }
+      let endpoint;
+      try {
+        endpoint = new URL("/v1/chat", runtimeUrl);
+        if (!["http:", "https:"].includes(endpoint.protocol) || endpoint.username || endpoint.password) {
+          throw new Error("Invalid runtime URL");
+        }
+      } catch {
+        return json(res, 503, { error: "Indirizzo del runtime RiverSSAI non valido." });
+      }
+      const runtimeResponse = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + runtimeToken
+        },
+        body: JSON.stringify({
+          messages: safeMessages,
+          agent,
+          teamSize: body.teamSize
+        }),
+        signal: AbortSignal.timeout(100000),
+        cache: "no-store"
+      });
+      const runtimePayload = await runtimeResponse.json().catch(() => ({}));
+      if (!runtimeResponse.ok) {
+        if (runtimeResponse.status === 429) res.setHeader("Retry-After", runtimeResponse.headers.get("retry-after") || "60");
+        const status = [400, 429, 502, 503, 504].includes(runtimeResponse.status) ? runtimeResponse.status : 503;
+        return json(res, status, {
+          error: runtimePayload?.error || "Il runtime RiverSSAI non è momentaneamente disponibile."
+        });
+      }
+      if (typeof runtimePayload.answer !== "string" || !runtimePayload.answer.trim()) {
+        return json(res, 502, { error: "Nova non ha restituito una risposta valida." });
+      }
+      return json(res, 200, {
+        answer: runtimePayload.answer.trim(),
+        provider: runtimePayload.provider || "ollama-local",
+        model: runtimePayload.model || "modello locale",
+        agent: runtimePayload.agent || agent,
+        agentsUsed: Array.isArray(runtimePayload.agentsUsed) ? runtimePayload.agentsUsed : [agent],
+        teamSize: Number(runtimePayload.teamSize || 1),
+        memorySaved: runtimePayload.memory === "saved",
+        backend: "riverssai-independent-core"
+      });
+    }
+
     const { data: memories, error: memoryReadError } = await adminClient
       .from("river_ai_memories")
       .select("title,content,category,created_at")
