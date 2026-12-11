@@ -15,10 +15,10 @@ const MODEL = process.env.RIVER_AI_LOCAL_MODEL || "qwen2.5:7b";
 const MAX_BODY = 24 * 1024;
 const MAX_MESSAGE = 4000;
 const MAX_HISTORY = 12;
-const MAX_TEAM_SPECIALISTS = 30;
+const MAX_TEAM_SPECIALISTS = 89;
 const MAX_PARALLEL = Math.max(1, Math.min(2, Number(process.env.RIVER_AI_MAX_PARALLEL || 1)));
 const RATE_LIMIT = Math.max(1, Number(process.env.RIVER_AI_MAX_REQUESTS_PER_MINUTE || 20));
-const ALLOWED_TEAM_SIZES = [2, 4, 8, 10, 20, 30];
+const ALLOWED_TEAM_SIZES = [2, 4, 8, 10, 20, 30, 45, 60, 89];
 const hits = new Map();
 
 if (!DATABASE_URL || ADMIN_TOKEN.length < 32) {
@@ -218,7 +218,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 400, { error: "Specialista non riconosciuto." });
     }
     if (isTeam && !ALLOWED_TEAM_SIZES.includes(Number(body.teamSize || 4))) {
-      return send(res, 400, { error: "Dimensione squadra non valida. Valori ammessi: 2, 4, 8, 10, 20 o 30." });
+      return send(res, 400, { error: "Dimensione squadra non valida. Valori ammessi: 2, 4, 8, 10, 20, 30, 45, 60 o 89." });
     }
 
     const memoryResult = await pool.query(
@@ -265,11 +265,6 @@ const server = http.createServer(async (req, res) => {
       agentsUsed = [requestedAgent];
     }
 
-    const last = safe[safe.length - 1].content;
-    await pool.query(
-      "INSERT INTO river_ai_memories(title,content,category,source) VALUES($1,$2,$3,$4),($5,$6,$7,$8)",
-      ["Messaggio utente", last, "conversation", "river-ai-chat", "Risposta Nova", answer.slice(0, 4000), "conversation", "river-ai-chat"]
-    );
     await pool.query(
       "INSERT INTO river_ai_audit(action,status,details) VALUES($1,$2,$3)",
       ["chat", "success", { model: MODEL, agentsUsed }]
@@ -281,7 +276,8 @@ const server = http.createServer(async (req, res) => {
       agent: isTeam ? "team" : requestedAgent,
       agentsUsed,
       teamSize: isTeam ? Math.max(0, agentsUsed.length - 1) : 1,
-      memory: "saved",
+      memory: "not_saved",
+      memoryPolicy: "explicit-only",
       maxParallel: MAX_PARALLEL
     });
   } catch (error) {

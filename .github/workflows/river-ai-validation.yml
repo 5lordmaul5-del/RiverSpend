@@ -7,15 +7,20 @@ on:
       - "server/river-ai-standalone.mjs"
       - "lib/riverSSAI/**"
       - "scripts/river-ai/**"
+      - "tests/river-ai/**"
+      - "package.json"
       - ".github/workflows/river-ai-validation.yml"
   push:
     branches:
       - feat/riverssai-10-independent-core-90
+      - feat/riverssai-89-specialist-orchestration-hardening
     paths:
       - "infra/river-ai/**"
       - "server/river-ai-standalone.mjs"
       - "lib/riverSSAI/**"
       - "scripts/river-ai/**"
+      - "tests/river-ai/**"
+      - "package.json"
       - ".github/workflows/river-ai-validation.yml"
 
 permissions:
@@ -31,6 +36,8 @@ jobs:
           node-version: "22"
       - name: Validate registry and specialist routing
         run: node scripts/river-ai/validate-runtime.mjs
+      - name: Run RiverSSAI agent registry tests
+        run: node --test tests/river-ai/agents-registry.test.mjs
       - name: Validate JavaScript syntax
         run: |
           node --check server/river-ai-standalone.mjs
