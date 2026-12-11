@@ -218,7 +218,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 400, { error: "Specialista non riconosciuto." });
     }
     if (isTeam && !ALLOWED_TEAM_SIZES.includes(Number(body.teamSize || 4))) {
-      return send(res, 400, { error: "Dimensione squadra non valida. Valori ammessi: 2, 4, 8, 10, 20 o 30." });
+      return send(res, 400, { error: "Dimensione squadra non valida. Valori ammessi: 2, 4, 8, 10, 20, 30, 45, 60 o 89." });
     }
 
     const memoryResult = await pool.query(
@@ -276,7 +276,8 @@ const server = http.createServer(async (req, res) => {
       agent: isTeam ? "team" : requestedAgent,
       agentsUsed,
       teamSize: isTeam ? Math.max(0, agentsUsed.length - 1) : 1,
-      memory: "not_saved",\n      memoryPolicy: "explicit-only",
+      memory: "not_saved",
+      memoryPolicy: "explicit-only",
       maxParallel: MAX_PARALLEL
     });
   } catch (error) {
