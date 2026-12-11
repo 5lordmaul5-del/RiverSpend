@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createOwnerAuthClient, verifyRiverSpendOwner } from "../../../lib/river-ai-owner";
 
 function json(res, status, body) {
   res.setHeader("Cache-Control", "no-store");
@@ -12,9 +13,9 @@ export default async function handler(req, res) {
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const runtimeUrl = process.env.RIVER_AI_STANDALONE_URL;
-  if (!supabaseUrl || !serviceKey || !runtimeUrl) {
+  if (!supabaseUrl || !publishableKey || !runtimeUrl) {
     return json(res, 503, { ok: false, error: "Gateway RiverSSAI non configurato." });
   }
 
@@ -22,20 +23,14 @@ export default async function handler(req, res) {
   const userToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!userToken) return json(res, 401, { ok: false, error: "Accesso richiesto." });
 
-  const admin = createClient(supabaseUrl, serviceKey, {
-    auth: { autoRefreshToken: false, persistSession: false }
-  });
-  const { data, error } = await admin.auth.getUser(userToken);
-  if (error || !data?.user) return json(res, 401, { ok: false, error: "Sessione non valida." });
-
-  const { data: ownerAccess, error: ownerError } = await admin
-    .from("river_ai_owner_access")
-    .select("tier")
-    .eq("singleton", true)
-    .eq("user_id", data.user.id)
-    .maybeSingle();
-  if (ownerError || ownerAccess?.tier !== "nova_ultra_power_mega") {
-    return json(res, 403, { ok: false, error: "Accesso non autorizzato." });
+  const authClient = createOwnerAuthClient(createClient, supabaseUrl, publishableKey);
+  const { user, error } = await verifyRiverSpendOwner(authClient, userToken);
+  if (error || !user) {
+    const isOtherAccount = error?.message === "Not the RiverSpend owner";
+    return json(res, isOtherAccount ? 403 : 401, {
+      ok: false,
+      error: isOtherAccount ? "Questo account non corrisponde al proprietario RiverSpend." : "Sessione non valida."
+    });
   }
 
   let endpoint;
