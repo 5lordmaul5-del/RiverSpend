@@ -47,7 +47,8 @@ export default function RiverAI() {
   useEffect(() => {
     let alive = true;
     async function check() {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) console.warn("RiverSSAI session restore:", sessionError.message);
       if (!alive) return;
       if (!session?.access_token) {
         setToken("");
