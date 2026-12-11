@@ -222,10 +222,8 @@ export default function RiverAI() {
             </div>
             <div style={{fontSize:10,color:"#9db6c9",marginTop:8}}>Configurazione dichiarata dal runtime; non equivale a un test di inferenza riuscito per ogni motore.</div>
           </section>}
-          <div style={{padding:"12px 18px",background:"#f0fbfa",borderBottom:"1px solid #dceeee",fontSize:12,lineHeight:1.5,color:"#42636a"}}>
-            Scegli il collaboratore specializzato. Gli agenti condividono la regia di Nova e la memoria privata. La rete dispone di 30 specialisti. Quando scegli la Squadra Ultra, Nova seleziona prima le competenze più pertinenti alla tua richiesta e coordina gruppi da 2, 4, 8, 10, 20 o 30 specialisti; il sistema li elabora a piccoli gruppi e Nova integra i risultati. La capacità effettiva dipende dai limiti del servizio e dalle risorse disponibili. Le azioni esterne restano protette da approvazione.
-          </div>
-          <div style={{padding:"12px 18px",borderBottom:"1px solid #e3eeee",display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+          <div className="nova-chat-hint">Nova coordina la rete RiverSSAI. Le azioni esterne richiedono la tua approvazione.</div>
+          <div style={{padding:"9px 14px",borderBottom:"1px solid #e3eeee",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
             <label htmlFor="river-agent" style={{fontWeight:800,color:"#075766"}}>Agente operativo</label>
             <select id="river-agent" value={selectedAgent} onChange={e=>setSelectedAgent(e.target.value)} style={{flex:1,minWidth:190,border:"1px solid #c7dfe1",borderRadius:11,padding:10,background:"#fff",color:"#173b42",fontSize:14}}>
               <option value="nova">🌊 Nova · Coordinatrice</option>
@@ -280,7 +278,7 @@ export default function RiverAI() {
           <div className="nova-core-subtitle">{busy ? "Analisi della richiesta · coordinamento degli specialisti · preparazione risposta" : "Il centro di regia di RiverSSAI"}</div>
           <div className="nova-core-network"><span>RIVER A1B2</span><i></i><span>RIVER A2C4</span><i></i><span>RIVER B2D5</span><i></i><span>30 SPECIALISTI</span></div>
         </section>
-          <div style={{flex:1,padding:18,overflowY:"auto",minHeight:300}}>
+          <div style={{flex:1,padding:18,overflowY:"auto",minHeight:220}}>
             {messages.length === 0 && <div style={{maxWidth:560,margin:"32px auto",textAlign:"center"}}>
               <img src="/icons/river-ssai-192.png" alt="" width="104" height="104" style={{display:"block",margin:"0 auto 12px"}}/><h2 style={{margin:"10px 0 6px",color:"#075766"}}>Ciao, sono Nova.</h2>
               <p style={{lineHeight:1.6,color:"#56737a"}}>Sono Nova, coordinatrice di RiverSSAI 10.0. Posso coinvolgere gli specialisti più adatti, organizzare il lavoro e aiutarti a verificare ogni passaggio del progetto RiverSpend.</p>
@@ -294,15 +292,23 @@ export default function RiverAI() {
           </div>
           {error && <div role="alert" style={{margin:"0 16px 10px",padding:12,borderRadius:12,background:"#fff3f0",color:"#9a3412",fontSize:13}}>{error}</div>}
           <form onSubmit={send} style={{display:"flex",gap:8,padding:14,borderTop:"1px solid #dceeee",background:"#fbfefe"}}>
-            <textarea value={input} onChange={e=>setInput(e.target.value)} placeholder="Scrivi a River AI…" rows={2} maxLength={4000} disabled={busy} style={{flex:1,minWidth:0,resize:"vertical",border:"1px solid #c7dfe1",borderRadius:14,padding:12,fontSize:16,outlineColor:"#0e9aa4",color:"#173b42"}}/>
-            <button type="submit" disabled={busy || !input.trim()} style={{alignSelf:"stretch",border:0,borderRadius:14,padding:"0 18px",background:busy||!input.trim()?"#a9c8ca":"#087f89",color:"#fff",fontWeight:800}}>Invia</button>
+            <textarea value={input} onChange={e=>setInput(e.target.value)} placeholder="Scrivi a Nova…" rows={2} maxLength={4000} disabled={busy} style={{flex:1,minWidth:0,resize:"vertical",border:"1px solid #c7dfe1",borderRadius:14,padding:12,fontSize:16,outlineColor:"#0e9aa4",color:"#173b42"}}/>
+            <button type="submit" disabled={busy || !input.trim()} style={{alignSelf:"stretch",border:0,borderRadius:14,padding:"0 18px",background:busy||!input.trim()?"#a9c8ca":"#087f89",color:"#fff",fontWeight:800}}>Invia a Nova</button>
           </form>
          </>}
       </section>
     </main>
 
     <style jsx global>{`
+      .nova-chat-hint {
+        padding: 8px 14px; text-align: center; background: #effafa;
+        border-bottom: 1px solid #dceeee; color: #52727a; font-size: 11px; line-height: 1.4;
+      }
       .nova-chat-panel {
+        min-height: 178px; padding: 8px 12px 12px; border-bottom: 1px solid #d5eaec;
+        background: radial-gradient(ellipse at 50% 20%,#e6fbff 0%,#f7fcfd 68%,#fff 100%);
+        color: #123d49;
+      }
         padding: 8px 12px 12px; border-bottom: 1px solid #d5eaec;
         background: radial-gradient(ellipse at 50% 20%,#e6fbff 0%,#f7fcfd 68%,#fff 100%);
         color: #123d49;
