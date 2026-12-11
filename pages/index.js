@@ -2814,7 +2814,156 @@ export default function Home() {
         @media (max-width: 639px) and (prefers-reduced-motion: reduce) {
           #rs-promo-carousel { scroll-snap-type:x mandatory !important; }
         }
-      `}</style>
+      `}
+        /* RiverSpendShop — layout finale uniforme per tutti i banner del carosello. */
+        #rs-promo-carousel {
+          display:flex !important;
+          flex-flow:row nowrap !important;
+          align-items:stretch !important;
+          gap:14px !important;
+          width:100% !important;
+          overflow-x:auto !important;
+          overflow-y:hidden !important;
+          scroll-snap-type:x mandatory !important;
+          scroll-padding-inline:14px !important;
+          -webkit-overflow-scrolling:touch !important;
+          overscroll-behavior-x:contain !important;
+          scrollbar-width:none !important;
+          padding:0 14px 14px !important;
+          box-sizing:border-box !important;
+        }
+        #rs-promo-carousel::-webkit-scrollbar { display:none !important; }
+        #rs-promo-carousel > * {
+          box-sizing:border-box !important;
+          position:relative !important;
+          display:flex !important;
+          flex:0 0 320px !important;
+          width:320px !important;
+          min-width:320px !important;
+          max-width:320px !important;
+          height:440px !important;
+          min-height:440px !important;
+          max-height:440px !important;
+          align-self:stretch !important;
+          overflow:hidden !important;
+          scroll-snap-align:center !important;
+          border-radius:20px !important;
+        }
+        #rs-promo-carousel > a,
+        #rs-promo-carousel > section {
+          flex-direction:column !important;
+        }
+        #rs-promo-carousel > a > a,
+        #rs-promo-carousel > a > button,
+        #rs-promo-carousel > section > a,
+        #rs-promo-carousel > section > button,
+        #rs-promo-carousel > section > div:first-child {
+          box-sizing:border-box !important;
+          width:100% !important;
+          min-width:0 !important;
+          max-width:100% !important;
+          min-height:0 !important;
+        }
+        #rs-promo-carousel > #rs-force-card > button,
+        #rs-promo-carousel > #rs-seller-card,
+        #rs-promo-carousel > .rs-fortune-card > div,
+        #rs-promo-carousel > .rs-lottery-card > a,
+        #rs-promo-carousel > .rs-folgore-card > a {
+          width:100% !important;
+          height:100% !important;
+          min-height:0 !important;
+          max-height:100% !important;
+          flex:1 1 auto !important;
+          box-sizing:border-box !important;
+        }
+        #rs-promo-carousel .rs-feature-media,
+        #rs-promo-carousel .rs-world-media,
+        #rs-promo-carousel .rs-social-banner-media,
+        #rs-promo-carousel .rs-force-stage {
+          flex:0 0 190px !important;
+          width:100% !important;
+          height:190px !important;
+          min-height:190px !important;
+          max-height:190px !important;
+          aspect-ratio:auto !important;
+          overflow:hidden !important;
+          box-sizing:border-box !important;
+        }
+        #rs-promo-carousel .rs-feature-media img,
+        #rs-promo-carousel .rs-world-media img,
+        #rs-promo-carousel .rs-social-banner-media img {
+          display:block !important;
+          width:100% !important;
+          height:100% !important;
+          object-fit:cover !important;
+          object-position:center !important;
+        }
+        #rs-promo-carousel .rs-fortune-card > div,
+        #rs-promo-carousel .rs-lottery-card > a,
+        #rs-promo-carousel .rs-folgore-card > a {
+          display:flex !important;
+          flex-direction:column !important;
+          align-items:center !important;
+          overflow:hidden !important;
+        }
+        #rs-promo-carousel .rs-fortune-card .rs-feature-media,
+        #rs-promo-carousel .rs-lottery-card .rs-feature-media,
+        #rs-promo-carousel .rs-folgore-card .rs-feature-media {
+          flex:0 0 190px !important;
+          height:190px !important;
+          min-height:190px !important;
+          max-height:190px !important;
+        }
+        #rs-promo-carousel .rs-fortune-card .rs-feature-media img,
+        #rs-promo-carousel .rs-lottery-card .rs-feature-media img,
+        #rs-promo-carousel .rs-folgore-card .rs-feature-media img {
+          width:100% !important;
+          height:100% !important;
+          object-fit:cover !important;
+        }
+        #rs-promo-carousel > .rs-banner-slide:not(.rs-hero) > div:first-child {
+          width:100% !important;
+          height:100% !important;
+          min-height:0 !important;
+          flex:1 1 auto !important;
+          overflow:hidden !important;
+        }
+        #rs-promo-carousel > .rs-banner-slide:not(.rs-hero) > div:first-child > img,
+        #rs-promo-carousel > .rs-banner-slide:not(.rs-hero) > img {
+          width:100% !important;
+          height:100% !important;
+          object-fit:cover !important;
+          object-position:center !important;
+        }
+        #rs-promo-carousel > .rs-hero > img {
+          flex:0 0 190px !important;
+          width:100% !important;
+          height:190px !important;
+          min-height:190px !important;
+          max-height:190px !important;
+          object-fit:cover !important;
+        }
+        #rs-promo-carousel > .rs-hero > div {
+          flex:1 1 auto !important;
+          min-height:0 !important;
+          overflow:hidden !important;
+        }
+        @media (max-width:639px) {
+          #rs-promo-carousel { gap:12px !important; padding-inline:12px !important; }
+          #rs-promo-carousel > * {
+            flex:0 0 min(84vw,340px) !important;
+            width:min(84vw,340px) !important;
+            min-width:min(84vw,340px) !important;
+            max-width:min(84vw,340px) !important;
+            height:440px !important;
+            min-height:440px !important;
+            max-height:440px !important;
+          }
+        }
+        @media (prefers-reduced-motion:reduce) {
+          #rs-promo-carousel { scroll-behavior:auto !important; }
+        }
+</style>
     </main>
   );
 }
