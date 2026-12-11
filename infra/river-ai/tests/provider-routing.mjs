@@ -234,3 +234,25 @@ console.log("Invalid provider order safely defaults to Ollama: PASS");
 console.log("Empty provider order uses documented default priority: PASS");
 console.log("Whitespace-only provider order safely uses Ollama: PASS");
 console.log("Network failures trigger ordered provider fallback and diagnostics: PASS");
+
+
+process.env.RIVER_AI_PROVIDER_ORDER = "gemini";
+process.env.RIVER_AI_PROVIDER_TIMEOUT_MS = "10000";
+mode = "timeout-signal";
+let timeoutSignalObserved = false;
+globalThis.fetch = async (url, options = {}) => {
+  assert.ok(options.signal instanceof AbortSignal, "provider request must receive an AbortSignal");
+  assert.equal(options.signal.aborted, false, "timeout signal must be active when request starts");
+  timeoutSignalObserved = true;
+  return jsonResponse(200, {
+    candidates: [{ content: { parts: [{ text: "risposta-timeout-signal" }] } }]
+  });
+};
+const { callRoutedModel: callTimeoutSignalModel } = await import("../../../server/river-ai-provider.mjs?ru017-timeout-signal");
+const timeoutSignalResult = await callTimeoutSignalModel([{ role: "user", content: "test timeout signal" }]);
+assert.equal(timeoutSignalResult.answer, "risposta-timeout-signal");
+assert.equal(timeoutSignalResult.provider, "gemini");
+assert.equal(timeoutSignalResult.fallback, false);
+assert.equal(timeoutSignalObserved, true);
+
+console.log("Provider request timeout AbortSignal is attached and active: PASS");
