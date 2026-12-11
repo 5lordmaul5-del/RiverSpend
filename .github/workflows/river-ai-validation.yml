@@ -6,7 +6,7 @@ on:
       - "infra/river-ai/**"
       - "server/river-ai-standalone.mjs"
       - "server/river-ai-worker.mjs"
-      - "server/river-ai-provider.mjs"
+      - "server/river-ai-provider.mjs"\n      - "server/river-ai-math.mjs"\n      - "infra/river-ai/tests/math-engine.mjs"
       - "lib/riverSSAI/**"
       - "lib/riverFactory/**"
       - "pages/api/river-ai/chat.js"
@@ -70,7 +70,7 @@ jobs:
         run: |
           node --check server/river-ai-standalone.mjs
           node --check server/river-ai-worker.mjs
-          node --check server/river-ai-provider.mjs
+          node --check server/river-ai-provider.mjs\n          node --check server/river-ai-math.mjs\n          node --check infra/river-ai/tests/math-engine.mjs
           node --check lib/riverSSAI/agentsRegistry.mjs
           node --check lib/riverSSAI/router.mjs
           node --check lib/riverFactory/adapters/riverSsaiHttpAdapter.mjs
@@ -85,7 +85,7 @@ jobs:
           bash -n infra/river-ai/restore.sh
           bash -n infra/river-ai/backup-schedule.sh
           bash -n scripts/river-compose-smoke.sh
-      - name: Install isolated runtime dependency
+      - name: Test deterministic RiverSSAI Math Engine\n        run: node infra/river-ai/tests/math-engine.mjs\n      - name: Install isolated runtime dependency
         run: npm install --no-save --no-package-lock pg@8.16.3
       - name: Execute RiverCommander and RiverSSAI workers end to end
         env:
