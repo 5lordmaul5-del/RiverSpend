@@ -301,6 +301,62 @@ export default function RiverAI() {
     </main>
 
     <style jsx global>{`
+      .nova-core {
+        position: relative; overflow: hidden; isolation: isolate;
+        display: flex; flex-direction: column; align-items: center; text-align: center;
+        padding: 18px 14px 22px; color: #eafcff;
+        background: radial-gradient(ellipse at 50% 34%, #155a70 0%, #09283e 48%, #061523 100%);
+        border-bottom: 1px solid #1c6174;
+      }
+      .nova-orb-stage { position: relative; width: min(100%, 300px); height: 190px; display: grid; place-items: center; }
+      .nova-orb {
+        position: relative; z-index: 2; width: 112px; height: 112px; border-radius: 50%;
+        display: grid; place-items: center; overflow: hidden;
+        background: radial-gradient(circle at 32% 25%, #f0ffff 0%, #69eaff 13%, #138ba9 42%, #07324e 75%, #031421 100%);
+        border: 2px solid #9af4ff; box-shadow: 0 0 22px #36dff0, 0 0 58px #0aaacb88, inset -12px -14px 25px #00101e99;
+      }
+      .nova-orb-label { position: relative; z-index: 3; color: white; font-size: 19px; font-weight: 900; letter-spacing: 3px; text-shadow: 0 1px 9px #001d35; }
+      .nova-orb-shine { position: absolute; width: 52px; height: 24px; top: 17px; left: 19px; border-radius: 50%; background: #eaffff99; filter: blur(9px); transform: rotate(-28deg); }
+      .nova-orb-pulse { position: absolute; inset: 9px; border: 1px solid #b8fbff99; border-radius: 50%; animation: nova-pulse 3s ease-in-out infinite; }
+      .nova-orb-halo { position: absolute; border: 1px solid #50eaff55; border-radius: 50%; }
+      .nova-halo-one { width: 158px; height: 158px; box-shadow: 0 0 24px #1ac9e833; }
+      .nova-halo-two { width: 184px; height: 184px; border-style: dashed; opacity: .7; }
+      .nova-orbit { position: absolute; width: 220px; height: 82px; border: 1px solid #70eaff99; border-radius: 50%; }
+      .nova-orbit-one { transform: rotate(-24deg); }
+      .nova-orbit-two { transform: rotate(55deg); border-color: #e7c96a88; }
+      .nova-core-working .nova-orb { animation: nova-glow 1.8s ease-in-out infinite; }
+      .nova-core-working .nova-orbit-one { animation: nova-spin 5s linear infinite; }
+      .nova-core-title { color: #75efff; font-size: 17px; font-weight: 900; letter-spacing: 1.4px; }
+      .nova-core-subtitle { margin-top: 6px; color: #d7f7ff; font-size: 14px; }
+      .nova-core-network { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 7px; margin-top: 13px; color: #f1d98d; font-size: 10px; font-weight: 800; letter-spacing: .5px; }
+      .nova-core-network i { width: 17px; height: 1px; background: #58dcec; }
+      .river-plans { padding: 18px; background: linear-gradient(180deg,#f3fbfc,#fff); border-bottom: 1px solid #d5eaec; }
+      .river-plans-heading { display: flex; flex-direction: column; gap: 5px; text-align: center; color: #123d49; margin-bottom: 14px; }
+      .river-plans-heading strong { font-size: 17px; letter-spacing: .5px; }
+      .river-plans-heading span { font-size: 12px; color: #557781; }
+      .river-plans-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
+      .river-plan-card { min-width: 0; padding: 14px 11px; border: 1px solid color-mix(in srgb,var(--plan-tone) 65%, white); border-top: 4px solid var(--plan-tone); border-radius: 15px; background: linear-gradient(155deg,#fff,#f1f8fa); box-shadow: 0 5px 15px #0a40500d; }
+      .river-plan-gem { width: 25px; height: 25px; margin: 0 auto 8px; background: var(--plan-tone); transform: rotate(45deg) scale(.82); border-radius: 5px; box-shadow: 0 0 13px color-mix(in srgb,var(--plan-tone) 45%, transparent); }
+      .river-plan-card h3 { margin: 0 0 7px; text-align: center; color: #183e49; font-size: 14px; letter-spacing: 1px; }
+      .river-plan-card p { min-height: 48px; margin: 0 0 9px; color: #42636c; font-size: 12px; line-height: 1.45; }
+      .river-plan-card small { display: block; color: #6a7e83; font-size: 10px; line-height: 1.35; }
+      .river-plans-note { margin-top: 13px; padding: 10px 12px; border-radius: 10px; background: #e9f6f7; color: #42636c; font-size: 11px; line-height: 1.5; }
+      @keyframes nova-spin { to { transform: rotate(336deg); } }
+      @keyframes nova-pulse { 50% { transform: scale(1.13); opacity: .35; } }
+      @keyframes nova-glow { 50% { filter: brightness(1.3); box-shadow: 0 0 32px #36dff0, 0 0 72px #0aaacb99; } }
+      @media (prefers-reduced-motion: reduce) {
+        .nova-orb-pulse, .nova-core-working .nova-orb, .nova-core-working .nova-orbit-one { animation: none !important; }
+      }
+      @media (max-width: 700px) {
+        .river-plans-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+        .river-plan-card p { min-height: 0; }
+      }
+      @media (max-width: 380px) {
+        .river-plans { padding: 14px 10px; }
+        .river-plans-grid { gap: 7px; }
+        .river-plan-card { padding: 11px 8px; }
+        .nova-core-network { font-size: 9px; }
+      }
       @media (max-width: 600px) {
         .river-ai-header {
           flex-wrap: wrap;
