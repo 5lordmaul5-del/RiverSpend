@@ -1,0 +1,26 @@
+name: ULTRON cognitive core validation
+
+on:
+  pull_request:
+    paths:
+      - "server/ultron-brain.mjs"
+      - "infra/river-ai/tests/ultron-brain.mjs"
+      - ".github/workflows/ultron-brain-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check ULTRON syntax
+        run: |
+          node --check server/ultron-brain.mjs
+          node --check infra/river-ai/tests/ultron-brain.mjs
+      - name: Test shared cognitive core
+        run: node infra/river-ai/tests/ultron-brain.mjs
