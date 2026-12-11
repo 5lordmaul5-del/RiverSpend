@@ -1,3 +1,5 @@
+export const config = { api: { bodyParser: { sizeLimit: "9mb" } } };
+
 const MAX_IMAGE_CHARS = 8 * 1024 * 1024;
 const VISION_MODEL = process.env.GROQ_VISION_MODEL || "meta-llama/llama-4-scout-17b-16e-instruct";
 
