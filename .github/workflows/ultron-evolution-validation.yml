@@ -1,0 +1,26 @@
+name: ULTRON evolution governance validation
+
+on:
+  pull_request:
+    paths:
+      - "server/ultron-evolution.mjs"
+      - "infra/river-ai/tests/ultron-evolution.mjs"
+      - ".github/workflows/ultron-evolution-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check evolution module syntax
+        run: |
+          node --check server/ultron-evolution.mjs
+          node --check infra/river-ai/tests/ultron-evolution.mjs
+      - name: Test governed self-evolution lifecycle
+        run: node infra/river-ai/tests/ultron-evolution.mjs
