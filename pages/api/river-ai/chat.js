@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createOwnerAuthClient, verifyRiverSpendOwner } from "../../../lib/river-ai-owner";
 
 const MODEL_DEFAULT = "openai/gpt-oss-20b";
 const MAX_AGENTS = 30;
@@ -159,31 +160,31 @@ export default async function handler(req, res) {
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const groqKey = process.env.GROQ_API_KEY;
-  if (!supabaseUrl || !serviceKey || !groqKey) {
-    return json(res, 503, { error: "Configurazione River AI incompleta. Controllare le variabili server." });
+  if (!supabaseUrl || !publishableKey) {
+    return json(res, 503, { error: "Configurazione Supabase client incompleta." });
   }
 
   const authHeader = req.headers.authorization || "";
   const accessToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!accessToken) return json(res, 401, { error: "Accesso richiesto." });
 
-  const adminClient = createClient(supabaseUrl, serviceKey, {
-    auth: { autoRefreshToken: false, persistSession: false }
-  });
-  const { data: authData, error: authError } = await adminClient.auth.getUser(accessToken);
-  const user = authData?.user;
-  if (authError || !user) return json(res, 401, { error: "Sessione non valida. Accedi di nuovo." });
+  const authClient = createOwnerAuthClient(createClient, supabaseUrl, publishableKey);
+  const { user, error: ownerAuthError } = await verifyRiverSpendOwner(authClient, accessToken);
+  if (ownerAuthError || !user) {
+    const isOtherAccount = ownerAuthError?.message === "Not the RiverSpend owner";
+    return json(res, isOtherAccount ? 403 : 401, {
+      error: isOtherAccount ? "Questo account non corrisponde al proprietario RiverSpend." : "Sessione non valida. Accedi nuovamente con l'account CEO."
+    });
+  }
 
-  const { data: ownerAccess, error: ownerError } = await adminClient
-    .from("river_ai_owner_access")
-    .select("tier")
-    .eq("singleton", true)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (ownerError || ownerAccess?.tier !== "nova_ultra_power_mega") {
-    return json(res, 403, { error: "Nova Ultra Power Mega è riservata esclusivamente al proprietario RiverSpend." });
+  const adminClient = serviceKey ? createClient(supabaseUrl, serviceKey, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  }) : null;
+  if (process.env.RIVER_AI_BACKEND !== "standalone" && (!adminClient || !groqKey)) {
+    return json(res, 503, { error: "Backend River AI classico non configurato. Attiva il gateway standalone o configura le credenziali server." });
   }
 
   const body = req.body || {};
@@ -200,6 +201,60 @@ export default async function handler(req, res) {
   const model = process.env.RIVER_AI_MODEL || MODEL_DEFAULT;
 
   try {
+    // Optional production gateway to the independent RiverSSAI core.
+    // The browser never receives the runtime URL or its administrator token.
+    if (process.env.RIVER_AI_BACKEND === "standalone") {
+      const runtimeUrl = process.env.RIVER_AI_STANDALONE_URL;
+      const runtimeToken = process.env.RIVER_AI_ADMIN_TOKEN;
+      if (!runtimeUrl || !runtimeToken || runtimeToken.length < 32) {
+        return json(res, 503, { error: "Gateway RiverSSAI non configurato. Controllare le variabili server." });
+      }
+      let endpoint;
+      try {
+        endpoint = new URL("/v1/chat", runtimeUrl);
+        if (!["http:", "https:"].includes(endpoint.protocol) || endpoint.username || endpoint.password) {
+          throw new Error("Invalid runtime URL");
+        }
+      } catch {
+        return json(res, 503, { error: "Indirizzo del runtime RiverSSAI non valido." });
+      }
+      const runtimeResponse = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + runtimeToken
+        },
+        body: JSON.stringify({
+          messages: safeMessages,
+          agent,
+          teamSize: body.teamSize
+        }),
+        signal: AbortSignal.timeout(100000),
+        cache: "no-store"
+      });
+      const runtimePayload = await runtimeResponse.json().catch(() => ({}));
+      if (!runtimeResponse.ok) {
+        if (runtimeResponse.status === 429) res.setHeader("Retry-After", runtimeResponse.headers.get("retry-after") || "60");
+        const status = [400, 429, 502, 503, 504].includes(runtimeResponse.status) ? runtimeResponse.status : 503;
+        return json(res, status, {
+          error: runtimePayload?.error || "Il runtime RiverSSAI non è momentaneamente disponibile."
+        });
+      }
+      if (typeof runtimePayload.answer !== "string" || !runtimePayload.answer.trim()) {
+        return json(res, 502, { error: "Nova non ha restituito una risposta valida." });
+      }
+      return json(res, 200, {
+        answer: runtimePayload.answer.trim(),
+        provider: runtimePayload.provider || "ollama-local",
+        model: runtimePayload.model || "modello locale",
+        agent: runtimePayload.agent || agent,
+        agentsUsed: Array.isArray(runtimePayload.agentsUsed) ? runtimePayload.agentsUsed : [agent],
+        teamSize: Number(runtimePayload.teamSize || 1),
+        memorySaved: runtimePayload.memory === "saved",
+        backend: "riverssai-independent-core"
+      });
+    }
+
     const { data: memories, error: memoryReadError } = await adminClient
       .from("river_ai_memories")
       .select("title,content,category,created_at")

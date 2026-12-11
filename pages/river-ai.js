@@ -17,6 +17,7 @@ export default function RiverAI() {
   const [loginSent, setLoginSent] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [installMessage, setInstallMessage] = useState("");
+  const [runtimeStatus, setRuntimeStatus] = useState("checking");
   const [selectedAgent, setSelectedAgent] = useState("nova");
   const [teamSize, setTeamSize] = useState(4);
   const endRef = useRef(null);
@@ -78,6 +79,17 @@ export default function RiverAI() {
         setStorageKey(key);
         setToken(session.access_token);
         setAccess("ready");
+        try {
+          const readinessResponse = await fetch("/api/river-ai/ready", {
+            method: "GET",
+            headers: { Authorization: "Bearer " + session.access_token },
+            cache: "no-store"
+          });
+          const readiness = await readinessResponse.json().catch(() => ({}));
+          if (alive) setRuntimeStatus(readiness.ok === true ? "ready" : "unavailable");
+        } catch {
+          if (alive) setRuntimeStatus("unavailable");
+        }
       } catch {
         if (alive) setAccess("error");
       }
@@ -185,6 +197,9 @@ export default function RiverAI() {
          access === "denied" ? <div style={{padding:24}}><h2>Accesso non autorizzato</h2><p>Questa assistente è riservata esclusivamente al proprietario RiverSpend.</p></div> :
          access === "error" ? <div role="alert" style={{padding:24}}><h2>Verifica temporaneamente non disponibile</h2><p>Non posso confermare i permessi in questo momento. Riprova tra poco.</p></div> :
          <>
+          <div role="status" aria-live="polite" style={{padding:"10px 18px",background:runtimeStatus==="ready"?"#effaf5":"#fff8e6",color:runtimeStatus==="ready"?"#166534":"#805b13",fontSize:13,borderBottom:"1px solid #e3eeee"}}>
+            {runtimeStatus==="checking" ? "Verifica collegamento con il motore Nova…" : runtimeStatus==="ready" ? "✓ Motore RiverSSAI raggiungibile e pronto." : "⚠ Motore RiverSSAI non ancora raggiungibile dalla versione web."}
+          </div>
           <div style={{padding:"12px 18px",background:"#f0fbfa",borderBottom:"1px solid #dceeee",fontSize:12,lineHeight:1.5,color:"#42636a"}}>
             Scegli il collaboratore specializzato. Gli agenti condividono la regia di Nova e la memoria privata. La rete dispone di 30 specialisti. Quando scegli la Squadra Ultra, Nova seleziona prima le competenze più pertinenti alla tua richiesta e coordina gruppi da 2, 4, 8, 10, 20 o 30 specialisti; il sistema li elabora a piccoli gruppi e Nova integra i risultati. La capacità effettiva dipende dai limiti del servizio e dalle risorse disponibili. Le azioni esterne restano protette da approvazione.
           </div>
