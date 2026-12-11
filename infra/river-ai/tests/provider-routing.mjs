@@ -256,3 +256,29 @@ assert.equal(timeoutSignalResult.fallback, false);
 assert.equal(timeoutSignalObserved, true);
 
 console.log("Provider request timeout AbortSignal is attached and active: PASS");
+
+
+process.env.RIVER_AI_PROVIDER_ORDER = "gemini";
+const timeoutBounds = [];
+const originalTimeout = AbortSignal.timeout;
+AbortSignal.timeout = (milliseconds) => {
+  timeoutBounds.push(milliseconds);
+  return new AbortController().signal;
+};
+globalThis.fetch = async () => jsonResponse(200, {
+  candidates: [{ content: { parts: [{ text: "risposta-timeout-bound" }] } }]
+});
+process.env.RIVER_AI_PROVIDER_TIMEOUT_MS = "1";
+const { callRoutedModel: callMinimumTimeoutModel } = await import("../../../server/river-ai-provider.mjs?ru018-min-timeout");
+const minimumTimeout = await callMinimumTimeoutModel([{ role: "user", content: "test minimum timeout" }]);
+assert.equal(minimumTimeout.answer, "risposta-timeout-bound");
+assert.equal(timeoutBounds.at(-1), 10000, "timeout must be clamped to at least 10000ms");
+
+process.env.RIVER_AI_PROVIDER_TIMEOUT_MS = "999999";
+const { callRoutedModel: callMaximumTimeoutModel } = await import("../../../server/river-ai-provider.mjs?ru018-max-timeout");
+const maximumTimeout = await callMaximumTimeoutModel([{ role: "user", content: "test maximum timeout" }]);
+assert.equal(maximumTimeout.answer, "risposta-timeout-bound");
+assert.equal(timeoutBounds.at(-1), 120000, "timeout must be clamped to at most 120000ms");
+AbortSignal.timeout = originalTimeout;
+
+console.log("Provider timeout minimum/maximum bounds are enforced: PASS");
