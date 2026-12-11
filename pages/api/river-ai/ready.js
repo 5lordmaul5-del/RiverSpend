@@ -57,6 +57,11 @@ export default async function handler(req, res) {
         database: payload.database || "unknown",
         provider: payload.provider || "unknown",
         model: payload.model || "unknown",
+        providers: Array.isArray(payload.providers) ? payload.providers.slice(0, 12).map((provider) => ({
+          id: String(provider?.id || "provider").slice(0, 40),
+          configured: provider?.configured === true,
+          model: String(provider?.model || "not-declared").slice(0, 100)
+        })) : [],
         status: payload.status || "not-ready"
       });
     }
@@ -66,6 +71,11 @@ export default async function handler(req, res) {
       database: payload.database || "connected",
       provider: payload.provider || "ollama",
       model: payload.model || "local",
+      providers: Array.isArray(payload.providers) ? payload.providers.slice(0, 12).map((provider) => ({
+        id: String(provider?.id || "provider").slice(0, 40),
+        configured: provider?.configured === true,
+        model: String(provider?.model || "not-declared").slice(0, 100)
+      })) : [],
       status: "ready"
     });
   } catch {
