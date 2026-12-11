@@ -19,6 +19,8 @@ on:
       - "server/river-ai-standalone.mjs"
       - "lib/riverSSAI/**"
       - "scripts/river-ai/**"
+      - "tests/river-ai/**"
+      - "package.json"
       - ".github/workflows/river-ai-validation.yml"
 
 permissions:
