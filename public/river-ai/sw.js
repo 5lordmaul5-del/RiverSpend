@@ -1,4 +1,4 @@
-const CACHE = "river-ssai-shell-v6";
+const CACHE = "river-ssai-shell-v7";
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll([
     "/river-ai", "/river-ai.webmanifest", "/icons/river-ssai.svg",
