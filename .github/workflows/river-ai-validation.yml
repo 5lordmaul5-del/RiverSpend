@@ -13,6 +13,7 @@ on:
   push:
     branches:
       - feat/riverssai-10-independent-core-90
+      - feat/riverssai-89-specialist-orchestration-hardening
     paths:
       - "infra/river-ai/**"
       - "server/river-ai-standalone.mjs"
