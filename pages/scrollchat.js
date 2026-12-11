@@ -221,7 +221,7 @@ export default function ScrollChat() {
     };
   }, [loadFeed, clearAccountScopedState]);
 
-  useEffect(() => { loadFeed(); }, [loadFeed]);
+  useEffect(() => { loadFeed(); loadStories(); }, [loadFeed, loadStories]);
   useEffect(() => { if (tab === 'storie') loadStories(); }, [tab, loadStories]);
 
   useEffect(() => () => {
@@ -544,22 +544,30 @@ export default function ScrollChat() {
   const renderPostCard = (post) => {
     const owner = profiles[post.user_id];
     const ownerName = owner?.display_name || 'Membro ScrollChat';
-    const ownerHandle = owner?.handle ? '@' + owner.handle : 'profilo non configurato';
-    return <article key={post.id} className="overflow-hidden rounded-3xl border border-white/10 bg-white/[.04]">
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
-        <div className="min-w-0"><div className="truncate text-sm font-bold">{ownerName}</div><div className="text-xs text-slate-400">{ownerHandle}</div><time className="text-[11px] text-slate-500">{formatDate(post.created_at)}</time></div>
-        {currentUser && currentUser.id !== post.user_id && <button onClick={() => toggleFollow(post.user_id)} className="shrink-0 rounded-full border border-violet-300/30 px-3 py-2 text-xs font-bold text-violet-200">{followedIds.includes(post.user_id) ? 'Seguito ✓' : '＋ Segui'}</button>}
+    const ownerHandle = owner?.handle ? '@' + owner.handle : 'profilo ScrollChat';
+    return <article key={post.id} className="relative isolate min-h-[72vh] overflow-hidden rounded-2xl bg-black sm:min-h-[78vh]">
+      {post.media_type === 'video'
+        ? <video src={post.mediaUrl} controls playsInline loop className="absolute inset-0 h-full min-h-[72vh] w-full bg-black object-cover sm:min-h-[78vh]" />
+        : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="absolute inset-0 h-full min-h-[72vh] w-full bg-black object-cover sm:min-h-[78vh]" />}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/20" />
+      <div className="absolute right-3 top-1/2 z-10 flex -translate-y-1/2 flex-col items-center gap-5 text-white drop-shadow-lg">
+        <button type="button" onClick={() => toggleLike(post.id)} className="flex flex-col items-center gap-1 text-2xl"><span>{likedIds.includes(post.id) ? '♥' : '♡'}</span><span className="text-xs font-bold">{likeCounts[post.id] || 0}</span></button>
+        <button type="button" onClick={() => document.getElementById('scrollchat-comments-' + post.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className="flex flex-col items-center gap-1 text-2xl"><span>◯</span><span className="text-xs font-bold">{(comments[post.id] || []).length}</span></button>
+        <button type="button" onClick={() => sharePost(post)} className="flex flex-col items-center gap-1 text-2xl"><span>➤</span><span className="text-xs font-bold">Condividi</span></button>
+        <button type="button" onClick={() => setMessage('Salvataggio ai preferiti: funzione in preparazione.')} className="text-2xl">♧</button>
       </div>
-      {post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline className="max-h-[70vh] w-full bg-black" /> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />}
-      {post.caption && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
-      <div className="border-t border-white/10 px-4 py-3">
-        {currentUser && currentUser.id !== post.user_id && <div className="mb-2 flex flex-wrap gap-3 text-xs"><button type="button" onClick={() => reportPost(post)} className="text-amber-200">Segnala</button><button type="button" onClick={() => blockProfile(post.user_id)} className="text-rose-200">Blocca profilo</button></div>}
-        <div className="flex flex-wrap items-center gap-4">
-          <button onClick={() => toggleLike(post.id)} className="text-sm font-bold text-pink-200">{likedIds.includes(post.id) ? '♥ Ti piace' : '♡ Mi piace'} · {likeCounts[post.id] || 0}</button>
-          <button type="button" onClick={() => sharePost(post)} className="text-sm font-semibold text-cyan-200">➤ Condividi</button>
+      <div className="absolute bottom-4 left-4 right-16 z-10 text-white drop-shadow-lg">
+        <div className="mb-2 flex items-center gap-3">
+          <div className="grid h-10 w-10 place-items-center rounded-full border-2 border-fuchsia-400 bg-slate-800 font-black">S</div>
+          <div className="min-w-0"><div className="truncate text-sm font-extrabold">{ownerName}</div><div className="truncate text-xs text-slate-200">{ownerHandle}</div></div>
+          {currentUser && currentUser.id !== post.user_id && <button onClick={() => toggleFollow(post.user_id)} className="rounded-full border border-white/70 px-3 py-1 text-xs font-bold">{followedIds.includes(post.user_id) ? 'Seguito' : 'Segui'}</button>}
         </div>
-        <div className="mt-3 space-y-2">{(comments[post.id] || []).map((comment) => <p key={comment.id} className="text-xs text-slate-300"><span className="font-bold">{profiles[comment.user_id]?.display_name || 'Membro'}:</span> {comment.body}</p>)}</div>
-        <div className="mt-3 flex gap-2"><input aria-label="Scrivi un commento" value={commentDrafts[post.id] || ''} onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value.slice(0,500) }))} maxLength={500} placeholder="Aggiungi un commento…" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/20 p-2 text-xs text-white" /><button onClick={() => addComment(post.id)} className="rounded-xl bg-violet-600 px-3 text-xs font-bold">Invia</button></div>
+        {post.caption && <p className="line-clamp-3 whitespace-pre-wrap text-sm">{post.caption}</p>}
+        <time className="mt-1 block text-[10px] text-slate-300">{formatDate(post.created_at)}</time>
+        {currentUser && currentUser.id !== post.user_id && <div className="mt-2 flex gap-3 text-xs"><button type="button" onClick={() => reportPost(post)}>Segnala</button><button type="button" onClick={() => blockProfile(post.user_id)}>Blocca</button></div>}
+      </div>
+      <div id={'scrollchat-comments-' + post.id} className="absolute bottom-0 left-0 right-0 z-20 translate-y-full bg-[#090d18] p-3">
+        <div className="flex gap-2"><input aria-label="Scrivi un commento" value={commentDrafts[post.id] || ''} onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value.slice(0,500) }))} maxLength={500} placeholder="Aggiungi un commento…" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/20 p-2 text-xs text-white" /><button onClick={() => addComment(post.id)} className="rounded-xl bg-violet-600 px-3 text-xs font-bold">Invia</button></div>
       </div>
     </article>;
   };
@@ -591,14 +599,20 @@ export default function ScrollChat() {
             <Link href="/app" className="flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold text-amber-200">↗ App RiverSpend</Link>
           </div>
         </div>}
-        <section className="mx-auto max-w-3xl px-4 pb-28 pt-5">
-          <div className="overflow-hidden rounded-3xl border border-violet-300/20 bg-gradient-to-br from-violet-950 via-[#172554] to-cyan-950 p-5 shadow-2xl">
-            <div className="text-xs font-bold uppercase tracking-[.24em] text-cyan-200">Il tuo spazio social</div>
-            <h1 className="mt-2 text-3xl font-black sm:text-4xl">Scorri. Condividi. Connettiti.</h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-200">Video verticali e foto nel feed della community RiverSpend, con lo stesso account SpaceSignals.</p>
-            <button onClick={() => fileRef.current?.click()} className="mt-5 rounded-full bg-white px-5 py-3 text-sm font-extrabold text-violet-950">＋ Crea un contenuto</button>
-            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={chooseMedia} />
+        <section className="mx-auto max-w-3xl px-0 pb-28 pt-3 sm:px-4">
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={chooseMedia} />
+          <div className="mb-3 flex items-center justify-between">
+            <h1 className="text-xl font-black">Per te <span className="text-cyan-300">⌄</span></h1>
+            <button type="button" onClick={() => { setActiveSection('notifiche'); loadNotifications(); }} aria-label="Notifiche" className="text-2xl">♡</button>
           </div>
+          <section aria-label="Storie ScrollChat" className="-mx-4 mb-4 flex gap-4 overflow-x-auto px-4 pb-2">
+            <button type="button" onClick={() => { setTab('storie'); fileRef.current?.click(); }} className="flex w-20 shrink-0 flex-col items-center gap-2">
+              <span className="grid h-16 w-16 place-items-center rounded-full border-2 border-cyan-300 bg-slate-800 text-3xl">＋</span><span className="text-xs">La tua storia</span>
+            </button>
+            {stories.map((story) => <button key={story.id} type="button" onClick={() => setTab('storie')} className="flex w-20 shrink-0 flex-col items-center gap-2">
+              <span className="h-16 w-16 overflow-hidden rounded-full border-[3px] border-fuchsia-500 p-1"><img src={story.mediaUrl} alt="" className="h-full w-full rounded-full object-cover" /></span><span className="w-full truncate text-center text-xs">{profiles[story.user_id]?.handle || 'Membro'}</span>
+            </button>)}
+          </section>
           {currentUser && <section className="mt-5 rounded-2xl border border-white/10 bg-white/[.04] p-4">
             <h2 className="text-sm font-extrabold">Il tuo profilo ScrollChat</h2>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -670,7 +684,7 @@ export default function ScrollChat() {
           {activeSection === 'messaggi' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-extrabold">Messaggi privati</h2><button type="button" onClick={loadDirectMessages} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><p className="mt-1 text-xs text-slate-400">Invia un messaggio a un profilo ScrollChat tramite nome utente.</p><input value={messageRecipient} onChange={(event) => setMessageRecipient(event.target.value.slice(0,25))} placeholder="Nome utente destinatario" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><textarea value={messageText} onChange={(event) => setMessageText(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Scrivi il tuo messaggio…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><button type="button" disabled={sendingDirectMessage || !messageRecipient.trim() || !messageText.trim()} onClick={sendDirectMessage} className="mt-2 w-full rounded-full bg-violet-600 px-4 py-3 text-sm font-bold disabled:opacity-40">{sendingDirectMessage ? 'Invio…' : 'Invia messaggio'}</button><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Ultimi messaggi del tuo account</h3>{directMessages.length ? directMessages.map((item) => <article key={item.id} className="rounded-xl bg-black/20 p-3"><p className="text-xs text-cyan-200">{item.sender_id === currentUser?.id ? 'Inviato' : 'Ricevuto'} · {formatDate(item.created_at)}</p><p className="mt-1 whitespace-pre-wrap text-sm">{item.body}</p></article>) : <p className="text-xs text-slate-400">Nessun messaggio caricato. Premi Aggiorna per controllare la casella.</p>}</div></section>}
           {activeSection === 'cerca' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="font-bold">Cerca nella community</h2><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cerca persone, profili o didascalie…" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><p className="mt-2 text-xs text-slate-400">I risultati filtrano i contenuti già caricati nel feed.</p></section>}
           {['sicurezza','impostazioni'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-amber-300/20 bg-amber-400/[.06] p-4"><h2 className="font-extrabold text-amber-100">{{messaggi:'Messaggi privati',live:'Streaming Live',notifiche:'Centro notifiche',sicurezza:'Privacy e sicurezza',impostazioni:'Impostazioni account'}[activeSection]}</h2><p className="mt-2 text-sm leading-6 text-slate-200">{{messaggi:'La sezione è prevista per chat private, gruppi, invio di foto e gestione delle conversazioni. Il servizio messaggi deve ancora essere collegato al database.',live:'Qui troverai avvio diretta, elenco Live, spettatori, chat e moderazione. Per trasmettere davvero serve collegare un servizio streaming: non è ancora attivo.',notifiche:'Qui compariranno nuovi follower, Mi piace, commenti, menzioni e inviti alle dirette. Il centro notifiche deve ancora essere collegato.',sicurezza:'Qui saranno disponibili blocco utenti, segnalazioni, privacy del profilo e controllo dei contenuti. Le relative funzioni server devono ancora essere attivate.',impostazioni:'Qui saranno disponibili preferenze, sessioni, account e gestione della privacy. Le impostazioni avanzate sono ancora da collegare.'}[activeSection]}</p><span className="mt-3 inline-flex rounded-full border border-amber-200/20 px-3 py-1 text-[11px] font-bold text-amber-100">Sezione inserita · collegamento tecnico in lavorazione</span></section>}
-          <nav aria-label="Navigazione ScrollChat" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#090d24]/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur">
+          <nav aria-label="Navigazione ScrollChat" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#090d18]/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur">
             <div className="mx-auto grid max-w-3xl grid-cols-5 gap-1">
               {[
                 ['per-te','⌂','Home'],['seguiti','♡','Seguiti'],['crea','＋','Crea'],['storie','◉','Storie'],['messaggi','✉','Chat']
