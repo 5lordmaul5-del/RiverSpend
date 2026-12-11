@@ -185,6 +185,8 @@ export default function Home() {
 
   const [prodotti, setProdotti] = useState([]);
   const [errore, setErrore] = useState('');
+  const [ricercaFotoInCorso, setRicercaFotoInCorso] = useState(false);
+  const [esitoRicercaFoto, setEsitoRicercaFoto] = useState('');
   const [menuCategorie, setMenuCategorie] = useState(false);
   const [ricercaAperta, setRicercaAperta] = useState(false);
   const [menuRiverSpend, setMenuRiverSpend] = useState(false);
@@ -935,6 +937,45 @@ export default function Home() {
     return () => { attivo = false; };
   }, []);
 
+  async function identificaProdottoDaFoto(file) {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setEsitoRicercaFoto('Formato non supportato. Usa una foto JPG, PNG o WebP.');
+      return;
+    }
+    if (file.size > 6 * 1024 * 1024) {
+      setEsitoRicercaFoto('La foto è troppo grande. Scegli un’immagine fino a 6 MB.');
+      return;
+    }
+    setRicercaFotoInCorso(true);
+    setEsitoRicercaFoto('Nova sta osservando la foto e identificando il prodotto…');
+    try {
+      const reader = new FileReader();
+      const dataUrl = await new Promise((resolve, reject) => {
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Non riesco a leggere questa foto.'));
+        reader.readAsDataURL(file);
+      });
+      const response = await fetch('/api/market/identify-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: dataUrl })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Identificazione non disponibile.');
+      const query = String(result.query || '').trim();
+      if (!query) throw new Error('Non sono riuscita a identificare il prodotto. Prova con una foto più nitida.');
+      setCategoriaAttiva('');
+      setRicerca(query);
+      setEsitoRicercaFoto('Ho identificato: ' + query + '. Cerco gli articoli nel RiverSpendShop.');
+      window.setTimeout(() => document.getElementById('rs-products-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    } catch (error) {
+      setEsitoRicercaFoto(error.message || 'Errore durante il riconoscimento della foto.');
+    } finally {
+      setRicercaFotoInCorso(false);
+    }
+  }
+
   function conferma18() {
     try { localStorage.setItem('riverspend-18plus', 'true'); } catch {}
     setAccesso18(true);
@@ -1062,7 +1103,7 @@ export default function Home() {
               <button type="button" onClick={() => { const query = ricerca.trim(); if (!query) { document.getElementById("river-market-search")?.focus(); return; } setCategoriaAttiva(""); setRicercaAperta(true); document.getElementById("rs-products-section")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} aria-label="Avvia la ricerca" title="Cerca" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-800 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-400"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.2"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
               <input id="river-market-search" value={ricerca} onChange={(e) => setRicerca(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') setRicercaAperta(true); }} placeholder="Cerca prodotti o fai una domanda" aria-label="Cerca prodotti o fai una domanda" className="min-w-0 flex-1 border-0 bg-transparent py-2 text-base text-slate-900 outline-none placeholder:text-slate-500 focus:ring-0"/>
               {ricerca && <button type="button" onClick={() => setRicerca('')} aria-label="Cancella ricerca" className="rounded-full px-2 py-1 text-xl text-slate-500 hover:bg-slate-100">×</button>}
-              <input id="river-product-camera" type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Scatta una foto del prodotto" onChange={(event) => { const photo = event.target.files?.[0]; if (!photo) return; setRiverVoiceStatus(`Foto acquisita: ${photo.name}. Riconoscimento prodotto da collegare.`); event.target.value = ""; }} />
+              <input id="river-product-camera" type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Scatta una foto del prodotto" onChange={(event) => { const photo = event.target.files?.[0]; event.target.value = ""; if (photo) identificaProdottoDaFoto(photo); }} />
               <button type="button" onClick={() => document.getElementById("river-product-camera")?.click()} aria-label="Fotografa un prodotto per identificarlo" title="Fotografa e identifica un prodotto" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100">
                 <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 7.5h16v12H4z"/><path d="M8 7.5 10 4h4l2 3.5"/><circle cx="12" cy="13.5" r="3.2"/><path d="m19 2 .8 2.2L22 5l-2.2.8L19 8l-.8-2.2L16 5l2.2-.8z"/></svg>
               </button>
@@ -1551,6 +1592,7 @@ export default function Home() {
             </section>
 
         <section className="mx-auto max-w-6xl px-2 py-4 sm:px-4">
+          {esitoRicercaFoto && <div role="status" aria-live="polite" className="mb-3 rounded-xl border border-cyan-300/50 bg-cyan-950/30 px-4 py-3 text-sm text-cyan-100">{ricercaFotoInCorso ? "📷 " : "✨ "}{esitoRicercaFoto}</div>}
           <div id="rs-products-section" className="mb-5 scroll-mt-40 flex items-end justify-between gap-3">
             <div>
               <h2 className="text-2xl font-bold">{t('products')}</h2>
