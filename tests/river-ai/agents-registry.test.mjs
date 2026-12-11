@@ -31,3 +31,7 @@ test("small team requests remain bounded to the requested size", () => {
   assert.equal(new Set(selected).size, 2);
   assert.ok(selected.every((key) => Boolean(AGENTS_REGISTRY[key])));
 });
+
+test("unclassified small requests fall back to Nova instead of arbitrary specialists", () => {
+  assert.deepEqual(selectTeam(4, "richiesta senza parole chiave specifiche"), ["general_assistant"]);
+});
