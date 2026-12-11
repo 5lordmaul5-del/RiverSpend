@@ -25,7 +25,7 @@ export default function RiverAI() {
   const sendLock = useRef(false);
 
   useEffect(() => {
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/river-ai/sw.js", { scope: "/river-ai" }).catch(() => {});
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/river-ai/sw.js", { scope: "/river-ai", updateViaCache: "none" }).then(registration => registration.update()).catch(() => {});
     const onInstall = (event) => { event.preventDefault(); setInstallPrompt(event); };
     const onInstalled = () => { setInstallPrompt(null); setInstallMessage("RiverSSAI 10.0 è stata installata sul dispositivo."); };
     window.addEventListener("beforeinstallprompt", onInstall);
