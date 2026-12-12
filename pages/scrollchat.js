@@ -329,7 +329,7 @@ export default function ScrollChat() {
   }
 
   async function prepareLiveRoom() {
-    if (!currentUser) { setMessage('Accedi con SpaceSignals per preparare una sala Live.'); return; }
+    if (!currentUser) { setMessage('Accedi a ScrollChat per preparare una sala Live.'); return; }
     const title = liveTitle.trim();
     const description = liveDescription.trim();
     if (title.length < 3 || title.length > 80 || description.length > 300) {
@@ -355,7 +355,7 @@ export default function ScrollChat() {
   }
 
   async function loadNotifications() {
-    if (!currentUser) { setMessage('Accedi con SpaceSignals per vedere le notifiche.'); return; }
+    if (!currentUser) { setMessage('Accedi a ScrollChat per vedere le notifiche.'); return; }
     const { data, error } = await supabase.from('rs_scrollchat_notifications')
       .select('id,actor_id,kind,entity_id,created_at,read_at')
       .eq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(50);
@@ -382,7 +382,7 @@ export default function ScrollChat() {
   }
 
   async function loadDirectMessages() {
-    if (!currentUser) { setMessage('Accedi con SpaceSignals per usare i messaggi.'); return; }
+    if (!currentUser) { setMessage('Accedi a ScrollChat per usare i messaggi.'); return; }
     const { data, error } = await supabase.from('rs_scrollchat_messages')
       .select('id,sender_id,recipient_id,body,created_at')
       .or('sender_id.eq.' + currentUser.id + ',recipient_id.eq.' + currentUser.id)
@@ -392,7 +392,7 @@ export default function ScrollChat() {
   }
 
   async function sendDirectMessage() {
-    if (!currentUser || sendingDirectMessage) { if (!currentUser) setMessage('Accedi con SpaceSignals per inviare messaggi.'); return; }
+    if (!currentUser || sendingDirectMessage) { if (!currentUser) setMessage('Accedi a ScrollChat per inviare messaggi.'); return; }
     const handle = messageRecipient.trim().replace(/^@/, '');
     const body = messageText.trim();
     if (!/^[a-zA-Z0-9_]{3,24}$/.test(handle) || !body || body.length > 2000) {
@@ -416,7 +416,7 @@ export default function ScrollChat() {
   }
 
   async function loadGroups(selectId = '') {
-    if (!currentUser) { setMessage('Accedi con SpaceSignals per usare i gruppi.'); return; }
+    if (!currentUser) { setMessage('Accedi a ScrollChat per usare i gruppi.'); return; }
     setLoadingGroups(true);
     try {
       const { data: memberships, error: membershipError } = await supabase
@@ -443,7 +443,7 @@ export default function ScrollChat() {
 
   async function searchGroupPeople() {
     const query = groupSearch.trim();
-    if (!currentUser) { setMessage('Accedi con SpaceSignals per cercare partecipanti.'); return; }
+    if (!currentUser) { setMessage('Accedi a ScrollChat per cercare partecipanti.'); return; }
     if (query.length < 2) { setMessage('Scrivi almeno due caratteri per cercare una persona.'); return; }
     const { data, error } = await supabase.from('profiles')
       .select('id,display_name').ilike('display_name', '%' + query + '%')
@@ -454,7 +454,7 @@ export default function ScrollChat() {
 
   async function createGroup() {
     const name = groupName.trim();
-    if (!currentUser) { setMessage('Accedi con SpaceSignals per creare un gruppo.'); return; }
+    if (!currentUser) { setMessage('Accedi a ScrollChat per creare un gruppo.'); return; }
     if (name.length < 1 || name.length > 80) { setMessage('Il nome del gruppo deve contenere da 1 a 80 caratteri.'); return; }
     if (!selectedGroupPeople.length) { setMessage('Seleziona almeno una persona da invitare.'); return; }
     setCreatingGroup(true);
@@ -528,7 +528,7 @@ export default function ScrollChat() {
 
   async function publishSharedLink() {
     const raw = sharedLink.trim();
-    if (!currentUser) { setMessage('Accedi con SpaceSignals per condividere un link.'); return; }
+    if (!currentUser) { setMessage('Accedi a ScrollChat per condividere un link.'); return; }
     let parsed;
     try { parsed = new URL(raw); } catch { setMessage('Incolla un link completo, ad esempio https://…'); return; }
     if (!['http:', 'https:'].includes(parsed.protocol)) { setMessage('Sono ammessi solo link HTTP o HTTPS.'); return; }
@@ -575,7 +575,7 @@ export default function ScrollChat() {
   });
 
   async function toggleFollow(userId) {
-    if (!currentUser) { setMessage('Accedi con SpaceSignals per seguire un profilo.'); return; }
+    if (!currentUser) { setMessage('Accedi a ScrollChat per seguire un profilo.'); return; }
     if (userId === currentUser.id) return;
     const isFollowing = followedIds.includes(userId);
     const result = isFollowing
@@ -586,7 +586,7 @@ export default function ScrollChat() {
   }
 
   async function toggleLike(postId) {
-    if (!currentUser) { setMessage('Accedi con SpaceSignals per mettere Mi piace.'); return; }
+    if (!currentUser) { setMessage('Accedi a ScrollChat per mettere Mi piace.'); return; }
     const liked = likedIds.includes(postId);
     const result = liked
       ? await supabase.from('rs_scrollchat_likes').delete().eq('post_id', postId).eq('user_id', currentUser.id)
@@ -597,7 +597,7 @@ export default function ScrollChat() {
   }
 
   async function addComment(postId) {
-    if (!currentUser) { setMessage('Accedi con SpaceSignals per commentare.'); return; }
+    if (!currentUser) { setMessage('Accedi a ScrollChat per commentare.'); return; }
     const body = (commentDrafts[postId] || '').trim();
     if (!body) return;
     const { data, error } = await supabase.from('rs_scrollchat_comments')
@@ -754,6 +754,8 @@ export default function ScrollChat() {
         <title>ScrollChat by RiverSpend</title>
         <meta name="description" content="Video brevi, storie e community RiverSpend." />
         <meta name="theme-color" content="#090d24" />
+        <link rel="icon" href="/icons/scrollchat-gold.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/icons/scrollchat-gold.svg" />
       </Head>
       <style jsx global>{`
         html, body { width: 100%; max-width: 100%; margin: 0; overflow-x: hidden; background: #090d24 !important; }
@@ -888,7 +890,7 @@ export default function ScrollChat() {
           {activeSection === 'live' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><div><h2 className="font-extrabold">🎥 RS Live</h2><p className="mt-1 text-xs text-slate-400">Prepara e gestisci le tue sale</p></div><button type="button" onClick={loadLiveRooms} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><div className="mt-4 rounded-xl border border-cyan-300/15 bg-black/20 p-3"><label className="text-xs font-bold text-cyan-100">Titolo della sala</label><input value={liveTitle} onChange={(event) => setLiveTitle(event.target.value.slice(0,80))} maxLength={80} placeholder="Es. Benvenuti nella mia diretta" className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 p-3 text-sm text-white"/><label className="mt-3 block text-xs font-bold text-cyan-100">Descrizione (facoltativa)</label><textarea value={liveDescription} onChange={(event) => setLiveDescription(event.target.value.slice(0,300))} maxLength={300} rows={2} placeholder="Di cosa parlerai?" className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 p-3 text-sm text-white"/><button type="button" disabled={savingLiveRoom || liveTitle.trim().length < 3} onClick={prepareLiveRoom} className="mt-3 w-full rounded-full bg-cyan-500 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-40">{savingLiveRoom ? 'Preparo…' : 'Prepara sala Live'}</button><p className="mt-2 text-[11px] leading-5 text-amber-200">Nota: questa fase crea la sala e la rende visibile. Audio/video in diretta e spettatori saranno attivati con il server di trasmissione.</p></div><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Sale recenti</h3>{liveRooms.length ? liveRooms.map((room) => <article key={room.id} className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="break-words text-sm font-bold">{room.title}</p>{room.description && <p className="mt-1 text-xs text-slate-300">{room.description}</p>}<p className="mt-2 text-[11px] text-slate-400">{formatDate(room.created_at)} · {room.status === 'live' ? 'Diretta in corso' : room.status === 'scheduled' ? 'Sala preparata' : 'Sala chiusa'}</p></div><span className="shrink-0 rounded-full border border-white/15 px-2 py-1 text-[10px]">{room.status === 'live' ? 'LIVE' : room.status === 'scheduled' ? 'PREPARATA' : 'CHIUSA'}</span></div>{currentUser?.id === room.host_id && room.status !== 'closed' && <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => setSelectedLiveRoom({ ...room, role: 'host' })} className="rounded-full bg-cyan-500 px-3 py-2 text-xs font-extrabold text-slate-950">Avvia diretta</button><button type="button" onClick={() => closeLiveRoom(room)} className="rounded-full border border-rose-300/30 px-3 py-2 text-xs font-bold text-rose-200">Chiudi sala</button></div>}{currentUser?.id !== room.host_id && room.status === 'live' && currentUser?.id !== room.host_id && <button type="button" onClick={() => setSelectedLiveRoom({ ...room, role: 'viewer' })} className="mt-3 rounded-full border border-cyan-300/30 px-3 py-2 text-xs font-bold text-cyan-100">Entra nella sala</button>}{selectedLiveRoom?.id === room.id && <ScrollChatLiveStudio roomId={room.id} role={selectedLiveRoom.role} onClose={() => { setSelectedLiveRoom(null); loadLiveRooms(); }} />}</article>) : <p className="text-sm text-slate-400">Ancora nessuna sala. Puoi preparare la prima.</p>}</div></section>}
           {activeSection === 'gruppi' && <section ref={groupSectionRef} id="scrollchat-groups" className="mt-4 scroll-mt-24 space-y-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4">
             <div className="flex items-center justify-between gap-2"><div><p className="text-xs font-bold uppercase tracking-widest text-cyan-200">ScrollChat Community</p><h2 className="mt-1 text-xl font-black">👥 I tuoi gruppi</h2></div><button type="button" onClick={() => loadGroups()} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div>
-            {!currentUser ? <p className="rounded-xl bg-black/20 p-3 text-sm text-amber-100">Accedi con SpaceSignals per creare e usare i gruppi.</p> : <>
+            {!currentUser ? <p className="rounded-xl bg-black/20 p-3 text-sm text-amber-100">Accedi a ScrollChat per creare e usare i gruppi.</p> : <>
               <div className="rounded-xl border border-white/10 bg-black/20 p-3">
                 <h3 className="font-bold">Crea un nuovo gruppo</h3>
                 <input value={groupName} onChange={(event) => setGroupName(event.target.value.slice(0,80))} maxLength={80} placeholder="Nome del gruppo" className="mt-3 w-full rounded-xl border border-white/15 bg-slate-950/70 p-3 text-sm text-white" />
@@ -968,7 +970,7 @@ export default function ScrollChat() {
             {loading ? <p className="py-8 text-center text-sm text-slate-400">Caricamento feed…</p> :
               visiblePosts.length ? visiblePosts.map(renderPostCard) : <div className="rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">🎬</div><h2 className="mt-3 text-xl font-extrabold">Il feed ti aspetta</h2><p className="mt-2 text-sm leading-6 text-slate-300">Pubblica il primo video o la prima foto per iniziare la community.</p></div>}
           </section>}
-          <footer className="mt-6 text-center text-xs text-slate-500">ScrollChat by RiverSpend · Collegato a SpaceSignals</footer>
+          <footer className="mt-6 text-center text-xs text-slate-500">ScrollChat · YOUR SOCIAL FLOW</footer>
         </section>
       </main>
     </>
