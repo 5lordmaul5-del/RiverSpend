@@ -643,7 +643,8 @@ export default function ScrollChat() {
 
   async function trackRiverAiEvent({ eventType, contentId = null, category = null, watchSeconds = 0 }) {
     if (!currentUser || !riverAiEnabled) return;
-    await recordRiverAIEvent(supabase, { userId: currentUser.id, surface: 'scrollchat', eventType, contentId, category, watchSeconds });
+    const result = await recordRiverAIEvent(supabase, { userId: currentUser.id, surface: 'scrollchat', eventType, contentId, category, watchSeconds });
+    if (result.recorded) setRiverAiEvents((previous) => [{ event_type: eventType, category: category || null, watch_seconds: watchSeconds, created_at: new Date().toISOString() }, ...previous].slice(0, 200));
   }
 
   async function saveRiverAiPreferences(next = {}) {
@@ -717,6 +718,8 @@ export default function ScrollChat() {
       .select('id,post_id,user_id,body,created_at').single();
     if (error) { setMessage(error.message || 'Commento non pubblicato.'); return; }
     setComments((prev) => ({ ...prev, [postId]: [...(prev[postId] || []), data] }));
+    const commentedPost = posts.find((post) => post.id === postId);
+    void trackRiverAiEvent({ eventType: 'comment', contentId: postId, category: commentedPost?.category || null });
     setCommentDrafts((prev) => ({ ...prev, [postId]: '' }));
   }
 
@@ -804,7 +807,8 @@ export default function ScrollChat() {
         user_id: user.id,
         media_path: path,
         media_type: selectedFile.type.startsWith('video/') ? 'video' : 'image',
-        caption: caption.trim()
+        caption: caption.trim(),
+        category: postCategory || null
       });
       if (insertError) {
         await supabase.storage.from('scrollchat-media').remove([path]);
@@ -836,7 +840,7 @@ export default function ScrollChat() {
     const ownerHandle = owner?.handle ? '@' + owner.handle : 'profilo ScrollChat';
     return <article key={post.id} className="relative isolate min-h-[72vh] overflow-hidden rounded-2xl bg-black sm:min-h-[78vh]">
       {post.media_type === 'video'
-        ? <video src={post.mediaUrl} controls playsInline loop className="absolute inset-0 h-full min-h-[72vh] w-full bg-black object-cover sm:min-h-[78vh]" />
+        ? <video src={post.mediaUrl} controls playsInline loop onEnded={(event) => trackRiverAiEvent({ eventType: 'watch', contentId: post.id, category: post.category || null, watchSeconds: event.currentTarget.duration })} className="absolute inset-0 h-full min-h-[72vh] w-full bg-black object-cover sm:min-h-[78vh]" />
         : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="absolute inset-0 h-full min-h-[72vh] w-full bg-black object-cover sm:min-h-[78vh]" />}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/20" />
       <div className="absolute right-3 top-1/2 z-10 flex -translate-y-1/2 flex-col items-center gap-5 text-white drop-shadow-lg">
