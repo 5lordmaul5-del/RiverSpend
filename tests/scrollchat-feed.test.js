@@ -583,3 +583,18 @@ test('ScrollChat inbox presents black and gold conversation list with search and
   assert.ok(page.includes('text-amber-300'));
   assert.ok(page.includes("setActiveSection('gruppi')"));
 });
+
+
+test('ScrollChat opens a private conversation and sends replies inside its thread', () => {
+  const page = read('pages/scrollchat.js');
+  assert.ok(page.includes("const [activeConversationPeerId, setActiveConversationPeerId] = useState('')"));
+  assert.ok(page.includes('async function loadConversationThread('));
+  assert.ok(page.includes('async function sendThreadMessage()'));
+  assert.ok(page.includes("table: 'rs_scrollchat_messages'"));
+  assert.ok(page.includes('setActiveConversationPeerId(item.peerId)'));
+  assert.ok(page.includes('Conversazione privata'));
+  assert.ok(page.includes('Scrivi un messaggio…'));
+  assert.ok(page.includes('onClick={sendThreadMessage}'));
+  assert.ok(page.includes('threadEndRef.current?.scrollIntoView'));
+  assert.ok(page.includes('rs_scrollchat_profiles'));
+});
