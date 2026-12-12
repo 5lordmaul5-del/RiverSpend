@@ -29,6 +29,7 @@ export default function App({ Component, pageProps }) {
   useEffect(() => {
     let disposed = false;
     let registrationCleanup = null;
+    let updateCheckInterval = null;
     let activeRegistration = null;
     const captureInstall = (event) => {
       event.preventDefault();
@@ -91,6 +92,11 @@ export default function App({ Component, pageProps }) {
           });
         });
         checkForUpdate(registration);
+        const onOnline = () => checkForUpdate(registration);
+        window.addEventListener('online', onOnline);
+        updateCheckInterval = window.setInterval(() => {
+          if (document.visibilityState === 'visible') checkForUpdate(registration);
+        }, 10 * 60 * 1000);
         const onVisible = () => {
           if (document.visibilityState === 'visible') checkForUpdate(registration);
         };
@@ -98,6 +104,8 @@ export default function App({ Component, pageProps }) {
         router.events.on('routeChangeComplete', reloadWhenSafe);
         registrationCleanup = () => {
           document.removeEventListener('visibilitychange', onVisible);
+          window.removeEventListener('online', onOnline);
+          if (updateCheckInterval) window.clearInterval(updateCheckInterval);
           router.events.off('routeChangeComplete', reloadWhenSafe);
         };
       }).catch((error) => console.warn('RiverSpend service worker registration failed:', error));
