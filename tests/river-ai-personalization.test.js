@@ -50,7 +50,7 @@ test('RiverAI is connected to RiverSpendShop products and RS Spons placements', 
   assert.ok(sponsorships.includes('Pubblicità più pertinenti'));
   assert.ok(sponsorships.includes('rs_ai_personalization_preferences'));
   assert.ok(shop.includes("eventType: 'impression'"));
-  assert.ok(shop.includes("trackRiverAiShop('product_view', p)"));
+  assert.ok(shop.includes('trackRiverAiShop("product_view", p)'));
   assert.ok(sponsorships.includes('Le campagne dimostrative non vengono conteggiate.'));
 });
 
