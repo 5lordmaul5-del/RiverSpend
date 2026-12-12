@@ -82,6 +82,8 @@ test('RiverAI cart-add signals are supported by the shared event schema and scor
 test('RiverAI normalizes category aliases across ScrollChat, Shop and RS Spons', () => {
   assert.equal(normalizeRiverAICategory('Abbigliamento'), 'moda');
   assert.equal(normalizeRiverAICategory('technology'), 'tecnologia');
+  assert.equal(normalizeRiverAICategory('  TECNOLOGIA  '), 'tecnologia');
+  assert.equal(normalizeRiverAICategory('Creatività'), 'arte');
   const affinity = buildCategoryAffinity([
     { category: 'Abbigliamento', event_type: 'like' },
     { category: 'fashion', event_type: 'watch', watch_seconds: 30 }
