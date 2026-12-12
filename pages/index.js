@@ -188,6 +188,7 @@ export default function Home() {
   const [riverAiShopEnabled, setRiverAiShopEnabled] = useState(false);
   const [riverAiShopMode, setRiverAiShopMode] = useState('balanced');
   const [riverAiShopMuted, setRiverAiShopMuted] = useState([]);
+  const [riverAiShopEvents, setRiverAiShopEvents] = useState([]);
   const [riverAiShopReady, setRiverAiShopReady] = useState(false);
   const riverAiShopImpressions = useRef(new Set());
   const [errore, setErrore] = useState('');
@@ -904,6 +905,10 @@ export default function Home() {
       if (!alive || !user) { if (alive) setRiverAiShopReady(true); return; }
       const { data: preference, error } = await supabase.from('rs_ai_personalization_preferences').select('enabled,diversity_mode,muted_categories').eq('user_id', user.id).maybeSingle();
       if (alive && !error && preference) { setRiverAiShopEnabled(Boolean(preference.enabled)); setRiverAiShopMode(preference.diversity_mode || 'balanced'); setRiverAiShopMuted(preference.muted_categories || []); }
+      if (alive && !error && preference?.enabled) {
+        const { data: events } = await supabase.from('rs_ai_personalization_events').select('event_type,category,watch_seconds,created_at').eq('user_id', user.id).eq('surface', 'shop').order('created_at', { ascending: false }).limit(200);
+        if (alive) setRiverAiShopEvents(events || []);
+      }
       if (alive) setRiverAiShopReady(true);
     })();
     return () => { alive = false; };
@@ -916,7 +921,7 @@ export default function Home() {
     const diversityMode = next.diversityMode ?? riverAiShopMode;
     const mutedCategories = next.mutedCategories ?? riverAiShopMuted;
     const { error } = await supabase.from('rs_ai_personalization_preferences').upsert({ user_id: user.id, enabled, diversity_mode: diversityMode, muted_categories: mutedCategories, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
-    if (!error) { setRiverAiShopEnabled(enabled); setRiverAiShopMode(diversityMode); setRiverAiShopMuted(mutedCategories); }
+    if (!error) { setRiverAiShopEnabled(enabled); setRiverAiShopMode(diversityMode); setRiverAiShopMuted(mutedCategories); if (!enabled) setRiverAiShopEvents([]); }
   }
 
   async function trackRiverAiShop(eventType, product) {
@@ -1038,8 +1043,8 @@ export default function Home() {
   }, [prodotti, ricerca, categoriaAttiva]);
 
   const prodottiRiverAI = useMemo(() => riverAiShopEnabled
-    ? rankRiverAIRecommendations(prodottiVisibili, [], { diversityMode: riverAiShopMode, mutedCategories: riverAiShopMuted })
-    : prodottiVisibili, [prodottiVisibili, riverAiShopEnabled, riverAiShopMode, riverAiShopMuted]);
+    ? rankRiverAIRecommendations(prodottiVisibili, riverAiShopEvents, { diversityMode: riverAiShopMode, mutedCategories: riverAiShopMuted })
+    : prodottiVisibili, [prodottiVisibili, riverAiShopEnabled, riverAiShopMode, riverAiShopMuted, riverAiShopEvents]);
 
   useEffect(() => {
     if (!riverAiShopEnabled) return;
@@ -1678,7 +1683,7 @@ export default function Home() {
                     type="button"
                     aria-label={carrelloIds.includes(String(p.id)) ? "Aggiungi un'altra unità al carrello" : "Aggiungi al carrello"}
                     aria-pressed={carrelloIds.includes(String(p.id))}
-                    onClick={() => { void trackRiverAiShop('save', p); aggiungiAlCarrello(p); }}
+                    onClick={() => { void trackRiverAiShop('cart_add', p); aggiungiAlCarrello(p); }}
                     className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-amber-400 bg-amber-300 px-2 py-2 text-center text-sm font-extrabold leading-tight text-amber-950 shadow-sm transition-colors hover:bg-yellow-200"
                   >
                     <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
