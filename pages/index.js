@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { rankRiverAIRecommendations, recordRiverAIEvent } from '../lib/river-ai-personalization';
+import { normalizeRiverAICategory, rankRiverAIRecommendations, recordRiverAIEvent } from '../lib/river-ai-personalization';
 import { riverSpendCategorySections as categorieSezioni, riverSpendCategories as categorie } from '../lib/riverSpendCategories';
 
 const LANGUAGES = [
@@ -928,7 +928,7 @@ export default function Home() {
     if (!riverAiShopEnabled) return;
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    await recordRiverAIEvent(supabase, { userId: user.id, surface: 'shop', eventType, contentId: product?.id || null, category: product?.categoria || null });
+    await recordRiverAIEvent(supabase, { userId: user.id, surface: 'shop', eventType, contentId: product?.id || null, category: product?.categoria ? normalizeRiverAICategory(product.categoria) : null });
   }
 
   useEffect(() => {
@@ -1054,7 +1054,7 @@ export default function Home() {
       if (!alive || !user) return;
       const fresh = prodottiRiverAI.filter((product) => !riverAiShopImpressions.current.has(String(product.id)));
       fresh.forEach((product) => riverAiShopImpressions.current.add(String(product.id)));
-      fresh.slice(0, 20).forEach((product) => { void recordRiverAIEvent(supabase, { userId: user.id, surface: 'shop', eventType: 'impression', contentId: product.id, category: product.categoria || null }); });
+      fresh.slice(0, 20).forEach((product) => { void recordRiverAIEvent(supabase, { userId: user.id, surface: 'shop', eventType: 'impression', contentId: product.id, category: product.categoria ? normalizeRiverAICategory(product.categoria) : null }); });
     })();
     return () => { alive = false; };
   }, [prodottiRiverAI, riverAiShopEnabled]);
@@ -1649,7 +1649,7 @@ export default function Home() {
         <section className="mx-auto max-w-6xl px-2 py-4 sm:px-4">
           <div className="mb-4 rounded-2xl border border-amber-300/25 bg-slate-900 p-4">
             <div className="flex items-center justify-between gap-3"><div><h2 className="font-extrabold text-amber-200">✦ RiverAI · I tuoi suggerimenti Shop</h2><p className="mt-1 text-xs text-slate-300">Usa solo le tue interazioni su RiverSpendShop. La personalizzazione è facoltativa.</p></div><button type="button" disabled={!riverAiShopReady} onClick={() => saveRiverAiShopPreference({ enabled: !riverAiShopEnabled })} className="rounded-full border border-amber-300/40 px-4 py-2 text-xs font-bold text-amber-100 disabled:opacity-40">{riverAiShopEnabled ? 'Disattiva' : 'Attiva'}</button></div>
-            <div className="mt-3 flex flex-wrap items-center gap-2"><label htmlFor="riverai-shop-mode" className="text-xs text-slate-300">Modalità</label><select id="riverai-shop-mode" disabled={!riverAiShopEnabled} value={riverAiShopMode} onChange={(event) => saveRiverAiShopPreference({ diversityMode: event.target.value })} className="rounded-lg border border-slate-700 bg-black px-3 py-2 text-xs text-white"><option value="balanced">Equilibrata</option><option value="explore">Esplora</option><option value="focused">Mirata</option></select><span className="text-[11px] text-slate-400">Preferenze e segnali condivisi tra i servizi RiverSpend.</span></div>
+            <div className="mt-3 flex flex-wrap items-center gap-2"><label htmlFor="riverai-shop-mode" className="text-xs text-slate-300">Modalità</label><select id="riverai-shop-mode" disabled={!riverAiShopEnabled} value={riverAiShopMode} onChange={(event) => saveRiverAiShopPreference({ diversityMode: event.target.value })} className="rounded-lg border border-slate-700 bg-black px-3 py-2 text-xs text-white"><option value="balanced">Equilibrata</option><option value="explore">Esplora</option><option value="focused">Mirata</option></select><span className="text-[11px] text-slate-400">Preferenze e categorie coordinate tra ScrollChat, Shop e RS Spons.</span></div>
           </div>
           <div id="rs-products-section" className="mb-5 scroll-mt-40 flex items-end justify-between gap-3">
             <div>
