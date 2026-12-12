@@ -58,6 +58,10 @@ test('ScrollChat feeds new first-party signals back into live ranking and saves 
   const scrollchat = fs.readFileSync(new URL('../pages/scrollchat.js', import.meta.url), 'utf8');
   assert.ok(scrollchat.includes("setRiverAiEvents((previous) => [{ event_type: eventType"));
   assert.ok(scrollchat.includes("eventType: 'watch'"));
+  assert.ok(scrollchat.includes('recordedVideoWatchesRef.current.has(post.id)'));
+  assert.ok(scrollchat.includes('watchedSeconds < 5'));
+  assert.ok(scrollchat.includes('onTimeUpdate={(event) => trackVideoWatch(post, event.currentTarget.currentTime)}'));
+  assert.ok(scrollchat.includes('onEnded={(event) => trackVideoWatch(post, event.currentTarget.duration)}'));
   assert.ok(scrollchat.includes('category: postCategory || null'));
   assert.ok(scrollchat.includes("eventType: 'comment''));
   const storyInsert = scrollchat.match(/from\('rs_scrollchat_stories'\)\.insert\(\{[\s\S]*?\}\)/);
