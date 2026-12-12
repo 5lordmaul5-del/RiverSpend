@@ -7,8 +7,8 @@ const path = require('node:path');
 
 test('WebRTC call controls start audio/video calls without Premium gating', () => {
   const page = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
-  assert.match(page, /onClick=\{\(\) => startCall\('audio'\)\}/);
-  assert.match(page, /onClick=\{\(\) => startCall\('video'\)\}/);
+  assert.match(page, /onClick=\{\(\) => \{[^}]*startCall\('audio'\);?[^}]*\}\}/);
+  assert.match(page, /onClick=\{\(\) => \{[^}]*startCall\('video'\);?[^}]*\}\}/);
   assert.match(page, /getUserMedia\([\s\S]*video: kind === 'video'/);
   assert.match(page, /new RTCPeerConnection\(\{ iceServers \}\)/);
   assert.match(page, /createOffer\(\)/);
