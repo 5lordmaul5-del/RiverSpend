@@ -906,7 +906,7 @@ export default function Home() {
       const { data: preference, error } = await supabase.from('rs_ai_personalization_preferences').select('enabled,diversity_mode,muted_categories').eq('user_id', user.id).maybeSingle();
       if (alive && !error && preference) { setRiverAiShopEnabled(Boolean(preference.enabled)); setRiverAiShopMode(preference.diversity_mode || 'balanced'); setRiverAiShopMuted(preference.muted_categories || []); }
       if (alive && !error && preference?.enabled) {
-        const { data: events } = await supabase.from('rs_ai_personalization_events').select('event_type,category,watch_seconds,created_at').eq('user_id', user.id).eq('surface', 'shop').order('created_at', { ascending: false }).limit(200);
+        const { data: events } = await supabase.from('rs_ai_personalization_events').select('event_type,category,watch_seconds,created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(200);
         if (alive) setRiverAiShopEvents(events || []);
       }
       if (alive) setRiverAiShopReady(true);
