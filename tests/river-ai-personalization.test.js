@@ -101,3 +101,18 @@ test('RiverAI normalizes category aliases across ScrollChat, Shop and RS Spons',
   ], [], { mutedCategories: ['moda'] });
   assert.deepEqual(mutedFashion.map((item) => item.id), ['tech-item']);
 });
+
+
+test('RiverAI is connected to RiverSpend Social Network with shared consent and first-party signals', () => {
+  const social = fs.readFileSync(new URL('../pages/riverspend-social-network.js', import.meta.url), 'utf8');
+  const migration = fs.readFileSync(new URL('../supabase/migrations/20261212170000_riverai_social_network_categories.sql', import.meta.url), 'utf8');
+  assert.ok(social.includes('rankRiverAIRecommendations(visiblePosts'));
+  assert.ok(social.includes("surface: 'social'"));
+  assert.ok(social.includes("eventType: 'impression'"));
+  assert.ok(social.includes("trackSocialRiverAI('like'"));
+  assert.ok(social.includes("trackSocialRiverAI('comment'"));
+  assert.ok(social.includes("category: postCategory || null"));
+  assert.ok(social.includes('rs_ai_personalization_preferences'));
+  assert.ok(social.includes('Categorie da escludere'));
+  assert.ok(migration.includes('add column if not exists category text'));
+});
