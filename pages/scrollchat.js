@@ -36,6 +36,12 @@ export default function ScrollChat() {
   const [showNewMessage, setShowNewMessage] = useState(false);
   const [messageText, setMessageText] = useState('');
   const [directMessages, setDirectMessages] = useState([]);
+  const [activeConversationPeerId, setActiveConversationPeerId] = useState('');
+  const [threadMessages, setThreadMessages] = useState([]);
+  const [loadingThread, setLoadingThread] = useState(false);
+  const [sendingThreadMessage, setSendingThreadMessage] = useState(false);
+  const [threadDraft, setThreadDraft] = useState('');
+  const threadEndRef = useRef(null);
   const groupSectionRef = useRef(null);
   const [groups, setGroups] = useState([]);
   const [activeGroupId, setActiveGroupId] = useState('');
@@ -248,6 +254,19 @@ export default function ScrollChat() {
   useEffect(() => { if (tab === 'storie') loadStories(); }, [tab, loadStories]);
   useEffect(() => { if (activeSection === 'gruppi' && currentUser) loadGroups(); }, [activeSection, currentUser]);
   useEffect(() => {
+    if (!activeConversationPeerId || !currentUser || activeSection !== 'messaggi') return;
+    loadConversationThread(activeConversationPeerId);
+    const channel = supabase.channel('scrollchat-dm-' + [currentUser.id, activeConversationPeerId].sort().join('-'))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'rs_scrollchat_messages' }, (payload) => {
+        const row = payload.new;
+        if ((row.sender_id === currentUser.id && row.recipient_id === activeConversationPeerId) || (row.sender_id === activeConversationPeerId && row.recipient_id === currentUser.id)) {
+          setThreadMessages((previous) => previous.some((item) => item.id === row.id) ? previous : [...previous, row].sort((a, b) => new Date(a.created_at) - new Date(b.created_at)));
+        }
+      }).subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [activeConversationPeerId, currentUser, activeSection]);
+  useEffect(() => { threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [threadMessages]);
+  useEffect(() => {
     if (activeSection === 'gruppi') {
       groupSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -391,6 +410,39 @@ export default function ScrollChat() {
       .order('created_at', { ascending: true }).limit(100);
     if (error) { setMessage('Messaggi non disponibili: applica prima l’aggiornamento database ScrollChat.'); return; }
     setDirectMessages(data || []);
+    const peerIds = [...new Set((data || []).map((item) => item.sender_id === currentUser.id ? item.recipient_id : item.sender_id).filter(Boolean))];
+    if (peerIds.length) {
+      const { data: peerProfiles, error: peerProfileError } = await supabase.from('rs_scrollchat_profiles')
+        .select('user_id,handle,display_name').in('user_id', peerIds);
+      if (!peerProfileError && peerProfiles) setProfiles((previous) => ({ ...previous, ...Object.fromEntries(peerProfiles.map((person) => [person.user_id, person])) }));
+    }
+  }
+
+  async function loadConversationThread(peerId = activeConversationPeerId) {
+    if (!currentUser || !peerId) return;
+    setLoadingThread(true);
+    const { data, error } = await supabase.from('rs_scrollchat_messages')
+      .select('id,sender_id,recipient_id,body,created_at')
+      .or('and(sender_id.eq.' + currentUser.id + ',recipient_id.eq.' + peerId + '),and(sender_id.eq.' + peerId + ',recipient_id.eq.' + currentUser.id + ')')
+      .order('created_at', { ascending: true }).limit(200);
+    if (error) setMessage('Non riesco a caricare questa conversazione. Riprova.');
+    else setThreadMessages(data || []);
+    setLoadingThread(false);
+  }
+
+  async function sendThreadMessage() {
+    const body = threadDraft.trim();
+    if (!currentUser || !activeConversationPeerId || !body || body.length > 2000 || sendingThreadMessage) return;
+    setSendingThreadMessage(true);
+    try {
+      const { error } = await supabase.from('rs_scrollchat_messages').insert({
+        sender_id: currentUser.id, recipient_id: activeConversationPeerId, body
+      });
+      if (error) throw error;
+      setThreadDraft('');
+      await Promise.all([loadConversationThread(activeConversationPeerId), loadDirectMessages()]);
+    } catch (error) { setMessage(error?.message || 'Invio del messaggio non riuscito.'); }
+    finally { setSendingThreadMessage(false); }
   }
 
   async function sendDirectMessage() {
@@ -947,16 +999,26 @@ export default function ScrollChat() {
               <textarea value={messageText} onChange={(event) => setMessageText(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Scrivi un messaggio…" className="mt-2 w-full rounded-xl border border-white/10 bg-black px-3 py-3 text-sm text-white" />
               <button type="button" disabled={sendingDirectMessage || !messageRecipient.trim() || !messageText.trim()} onClick={async () => { await sendDirectMessage(); }} className="mt-2 w-full rounded-full bg-gradient-to-r from-amber-200 to-yellow-500 px-4 py-3 text-sm font-extrabold text-black disabled:opacity-40">{sendingDirectMessage ? 'Invio…' : 'Invia messaggio'}</button>
             </div>}
-            <div className="divide-y divide-white/[.07]">
+            {activeConversationPeerId ? <div className="flex min-h-[58vh] flex-col">
+              <div className="flex items-center gap-3 border-b border-cyan-300/15 px-4 py-3">
+                <button type="button" onClick={() => { setActiveConversationPeerId(''); setThreadMessages([]); loadDirectMessages(); }} aria-label="Torna ai messaggi" className="rounded-full border border-cyan-300/30 px-3 py-2 text-sm text-cyan-200">←</button>
+                <div className="min-w-0"><h3 className="truncate font-bold text-white">{profiles[activeConversationPeerId]?.display_name || (profiles[activeConversationPeerId]?.handle ? '@' + profiles[activeConversationPeerId].handle : 'Utente ScrollChat')}</h3><p className="text-[10px] text-cyan-200">Conversazione privata</p></div>
+              </div>
+              <div className="flex-1 space-y-3 overflow-y-auto px-3 py-4">
+                {loadingThread && !threadMessages.length ? <p className="py-8 text-center text-sm text-zinc-400">Caricamento conversazione…</p> : threadMessages.length ? threadMessages.map((item) => <article key={item.id} className={`max-w-[86%] rounded-2xl border px-3 py-2 ${item.sender_id === currentUser?.id ? 'ml-auto border-amber-300/25 bg-amber-300/10' : 'border-cyan-300/20 bg-cyan-300/[.07]'}`}><p className="whitespace-pre-wrap break-words text-sm text-white">{item.body}</p><time className="mt-1 block text-right text-[10px] text-zinc-500">{formatDate(item.created_at)}</time></article>) : <p className="py-10 text-center text-sm text-zinc-400">Nessun messaggio in questa conversazione.</p>}
+                <div ref={threadEndRef} />
+              </div>
+              <div className="flex gap-2 border-t border-cyan-300/15 p-3"><textarea value={threadDraft} onChange={(event) => setThreadDraft(event.target.value.slice(0,2000))} rows={2} maxLength={2000} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendThreadMessage(); } }} placeholder="Scrivi un messaggio…" className="min-w-0 flex-1 resize-none rounded-xl border border-cyan-300/25 bg-black px-3 py-2 text-sm text-white outline-none focus:border-cyan-300/60"/><button type="button" disabled={sendingThreadMessage || !threadDraft.trim()} onClick={sendThreadMessage} className="rounded-xl border border-cyan-300/40 bg-amber-300 px-4 text-sm font-extrabold text-black disabled:opacity-40">{sendingThreadMessage ? '…' : 'Invia'}</button></div>
+            </div> : <div className="divide-y divide-white/[.07]">
               {conversationRows.length ? conversationRows.map((item) => {
                 const person = profiles[item.peerId] || {};
                 const label = person.display_name || (person.handle ? '@' + person.handle : 'Utente ScrollChat');
-                return <article key={item.peerId} className="flex items-center gap-3 px-4 py-4">
+                return <button type="button" key={item.peerId} onClick={() => { setActiveConversationPeerId(item.peerId); setThreadMessages([]); }} className="flex w-full items-center gap-3 px-4 py-4 text-left transition-colors hover:bg-cyan-300/[.05] focus-visible:outline focus-visible:outline-1 focus-visible:outline-cyan-300">
                   <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-amber-300/35 bg-gradient-to-br from-amber-300/20 to-black text-lg font-black text-amber-200">{label.slice(0,1).toUpperCase()}</div>
                   <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><h3 className="truncate text-sm font-bold text-white">{label}</h3><time className="shrink-0 text-[10px] text-zinc-500">{formatDate(item.created_at)}</time></div><p className="mt-1 truncate text-xs text-zinc-400">{item.sender_id === currentUser?.id ? 'Tu: ' : ''}{item.body}</p></div>
-                </article>;
+                </button>;
               }) : <div className="px-5 py-14 text-center"><div className="mx-auto grid h-16 w-16 place-items-center rounded-full border border-amber-300/25 text-3xl text-amber-300">✉</div><h3 className="mt-4 text-lg font-extrabold text-white">I tuoi messaggi</h3><p className="mt-2 text-sm leading-6 text-zinc-400">Le conversazioni appariranno qui. Inizia con un nuovo messaggio o crea una chat di gruppo.</p><button type="button" onClick={() => setShowNewMessage(true)} className="mt-4 rounded-full bg-gradient-to-r from-amber-200 to-yellow-500 px-5 py-3 text-sm font-extrabold text-black">＋ Nuovo messaggio</button></div>}
-            </div>
+            </div>}
           </section>}
           {activeSection === 'cerca' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="font-bold">Cerca nella community</h2><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cerca persone, profili o didascalie…" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><p className="mt-2 text-xs text-slate-400">I risultati filtrano i contenuti già caricati nel feed.</p></section>}
           {['sicurezza','impostazioni'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-amber-300/20 bg-amber-400/[.06] p-4"><h2 className="font-extrabold text-amber-100">{{messaggi:'Messaggi privati',live:'Streaming Live',notifiche:'Centro notifiche',sicurezza:'Privacy e sicurezza',impostazioni:'Impostazioni account'}[activeSection]}</h2><p className="mt-2 text-sm leading-6 text-slate-200">{{messaggi:'La sezione è prevista per chat private, gruppi, invio di foto e gestione delle conversazioni. Il servizio messaggi deve ancora essere collegato al database.',live:'Qui troverai avvio diretta, elenco Live, spettatori, chat e moderazione. Per trasmettere davvero serve collegare un servizio streaming: non è ancora attivo.',notifiche:'Qui compariranno nuovi follower, Mi piace, commenti, menzioni e inviti alle dirette. Il centro notifiche deve ancora essere collegato.',sicurezza:'Qui saranno disponibili blocco utenti, segnalazioni, privacy del profilo e controllo dei contenuti. Le relative funzioni server devono ancora essere attivate.',impostazioni:'Qui saranno disponibili preferenze, sessioni, account e gestione della privacy. Le impostazioni avanzate sono ancora da collegare.'}[activeSection]}</p><span className="mt-3 inline-flex rounded-full border border-amber-200/20 px-3 py-1 text-[11px] font-bold text-amber-100">Sezione inserita · collegamento tecnico in lavorazione</span></section>}
