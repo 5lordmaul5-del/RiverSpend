@@ -15,6 +15,7 @@ const SIGNALS_RIVER_AI_FEATURES = Object.freeze([
   { id: 'assistant', label: 'Nova · assistente', category: 'assistant', description: 'Scrittura, traduzioni e aiuto dentro Signals.', freshness: 0.8, quality: 1 },
   { id: 'enigma', label: 'ENIGMA · privacy', category: 'privacy', description: 'Protezione delle conversazioni con consenso reciproco.', freshness: 0.9, quality: 1 },
   { id: 'morse', label: 'Morse · Walkie', category: 'tools', description: 'Strumenti vocali e comunicazione alternativa.', freshness: 0.7, quality: 0.9 },
+  { id: 'meetings', label: 'RiverMeet · Riunioni', category: 'collaboration', description: 'Incontri audio e video nei gruppi.', freshness: 0.9, quality: 0.9 },
   { id: 'area51', label: 'AREA51 · Top Secret', category: 'discovery', description: 'Apri l’area riservata e gli strumenti speciali.', freshness: 0.9, quality: 0.9 },
   { id: 'scrollchat', label: 'ScrollChat', category: 'video', description: 'Video, storie e contenuti della community.', freshness: 0.9, quality: 0.9, href: '/scrollchat' },
   { id: 'relax', label: 'Karma · Zen Relax', category: 'wellbeing', description: 'Mandala, relax e momenti di pausa.', freshness: 0.8, quality: 0.9, href: '/karma-zen-relax.html' },
@@ -2425,6 +2426,9 @@ export default function SpaceSignals() {
       if (requireLifetimeUnlock('AREA51')) setArea51Open(true);
     } else if (featureId === 'morse') {
       if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); }
+    } else if (featureId === 'meetings') {
+      if (activeConversation?.conversation_type === 'group' && requireLifetimeUnlock('RiverMeet · videochiamate di gruppo')) setGroupMeetingOpen(true);
+      else setNotice('Apri una conversazione di gruppo per avviare RiverMeet.');
     } else if (featureId === 'enigma') {
       if (activeConversation?.conversation_type === 'group') setNotice('ENIGMA è disponibile solo nelle chat private.');
       else if (signalsUnlocked && active) (enigmaActive ? disableEnigma() : enableEnigma());
