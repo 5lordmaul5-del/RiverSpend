@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { supabase } from '../lib/supabase';
+import { normalizeRiverAICategory, rankRiverAIRecommendations, recordRiverAIEvent } from '../lib/river-ai-personalization';
 import SignalsFieldTools from '../components/SignalsFieldTools';
 import SignalsArea51 from '../components/SignalsArea51';
 import SignalsGroupMeeting from '../components/SignalsGroupMeeting';
@@ -9,6 +10,17 @@ import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigma
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 import { createRiverDbSignalsClient } from '../lib/riverdb/signals-client.mjs';
 import { mapRiverDbConversation, mapRiverDbMessage, mapRiverDbMember, mapRiverDbUnreadCounts } from '../lib/riverdb/signals-view-model.mjs';
+
+const SIGNALS_RIVER_AI_FEATURES = Object.freeze([
+  { id: 'assistant', label: 'Nova · assistente', category: 'assistant', description: 'Scrittura, traduzioni e aiuto dentro Signals.', freshness: 0.8, quality: 1 },
+  { id: 'enigma', label: 'ENIGMA · privacy', category: 'privacy', description: 'Protezione delle conversazioni con consenso reciproco.', freshness: 0.9, quality: 1 },
+  { id: 'morse', label: 'Morse · Walkie', category: 'tools', description: 'Strumenti vocali e comunicazione alternativa.', freshness: 0.7, quality: 0.9 },
+  { id: 'area51', label: 'AREA51 · Top Secret', category: 'discovery', description: 'Apri l’area riservata e gli strumenti speciali.', freshness: 0.9, quality: 0.9 },
+  { id: 'scrollchat', label: 'ScrollChat', category: 'video', description: 'Video, storie e contenuti della community.', freshness: 0.9, quality: 0.9, href: '/scrollchat' },
+  { id: 'relax', label: 'Karma · Zen Relax', category: 'wellbeing', description: 'Mandala, relax e momenti di pausa.', freshness: 0.8, quality: 0.9, href: '/karma-zen-relax.html' },
+  { id: 'community', label: 'Comunità RiverSpend', category: 'community', description: 'Scopri persone e contenuti della rete.', freshness: 0.8, quality: 0.9, href: '/riverspend-social-network' },
+  { id: 'shop', label: 'RiverSpendShop', category: 'shopping', description: 'Esplora il marketplace RiverSpend.', freshness: 0.8, quality: 0.9, href: '/' }
+]);
 
 function getSignalsWallpaperBackground(customWallpaper, wallpaperPreset, brightness) {
   const dim = Math.max(0, Math.min(1, (100 - Number(brightness || 78)) / 100));
@@ -134,6 +146,13 @@ export default function SpaceSignals() {
   const [assistantDraft, setAssistantDraft] = useState('');
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [assistantError, setAssistantError] = useState('');
+  const [riverAiPanelOpen, setRiverAiPanelOpen] = useState(false);
+  const [riverAiEnabled, setRiverAiEnabled] = useState(false);
+  const [riverAiMode, setRiverAiMode] = useState('balanced');
+  const [riverAiMutedCategories, setRiverAiMutedCategories] = useState([]);
+  const [riverAiEvents, setRiverAiEvents] = useState([]);
+  const [riverAiPreferencesLoading, setRiverAiPreferencesLoading] = useState(false);
+  const [riverAiPreferencesSaving, setRiverAiPreferencesSaving] = useState(false);
   const [fieldToolsOpen, setFieldToolsOpen] = useState(false);
   const [fieldToolsTab, setFieldToolsTab] = useState('nato');
   const [area51Open, setArea51Open] = useState(false);
@@ -2300,6 +2319,120 @@ export default function SpaceSignals() {
     }
   }
 
+  useEffect(() => {
+    let alive = true;
+    async function loadRiverAiSignalsPreferences() {
+      if (!user?.id) {
+        setRiverAiEnabled(false);
+        setRiverAiEvents([]);
+        setRiverAiMode('balanced');
+        setRiverAiMutedCategories([]);
+        return;
+      }
+      setRiverAiPreferencesLoading(true);
+      const { data: preference, error: preferenceError } = await supabase
+        .from('rs_ai_personalization_preferences')
+        .select('enabled,diversity_mode,muted_categories')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (!alive) return;
+      if (!preferenceError && preference) {
+        setRiverAiEnabled(Boolean(preference.enabled));
+        setRiverAiMode(preference.diversity_mode || 'balanced');
+        setRiverAiMutedCategories(preference.muted_categories || []);
+      } else {
+        setRiverAiEnabled(false);
+        setRiverAiMode('balanced');
+        setRiverAiMutedCategories([]);
+      }
+      if (!preferenceError && preference?.enabled) {
+        // Cross-app RiverAI signals are feature/category metadata only.
+        // Private message bodies, call content and attachments are never read here.
+        const { data: events } = await supabase
+          .from('rs_ai_personalization_events')
+          .select('event_type,category,watch_seconds,created_at')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(200);
+        if (alive) setRiverAiEvents(events || []);
+      } else if (alive) setRiverAiEvents([]);
+      if (alive) setRiverAiPreferencesLoading(false);
+    }
+    loadRiverAiSignalsPreferences();
+    return () => { alive = false; };
+  }, [user?.id]);
+
+  async function saveRiverAiSignalsPreferences(next = {}) {
+    if (!user?.id) { setNotice('Accedi a SpaceSignals per gestire RiverAI.'); return; }
+    setRiverAiPreferencesSaving(true);
+    const enabled = next.enabled ?? riverAiEnabled;
+    const diversityMode = next.diversityMode ?? riverAiMode;
+    const mutedCategories = next.mutedCategories ?? riverAiMutedCategories;
+    const { error: saveError } = await supabase.from('rs_ai_personalization_preferences').upsert({
+      user_id: user.id,
+      enabled,
+      diversity_mode: diversityMode,
+      muted_categories: mutedCategories,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' });
+    if (saveError) {
+      setNotice('RiverAI non è ancora attivo sul database: serve la migrazione RiverAI.');
+    } else {
+      setRiverAiEnabled(enabled);
+      setRiverAiMode(diversityMode);
+      setRiverAiMutedCategories(mutedCategories);
+      setNotice(enabled ? 'RiverAI attivato: userà solo le tue interazioni RiverSpend consentite.' : 'RiverAI disattivato.');
+    }
+    setRiverAiPreferencesSaving(false);
+  }
+
+  async function trackRiverAiSignalsFeature(featureId) {
+    if (!user?.id || !riverAiEnabled) return false;
+    const feature = SIGNALS_RIVER_AI_FEATURES.find((item) => item.id === featureId);
+    if (!feature) return false;
+    const result = await recordRiverAIEvent(supabase, {
+      userId: user.id,
+      surface: 'signals',
+      eventType: 'feature_open',
+      contentId: feature.id,
+      category: feature.category
+    });
+    if (result.recorded) {
+      setRiverAiEvents((previous) => [{
+        event_type: 'feature_open',
+        category: normalizeRiverAICategory(feature.category),
+        watch_seconds: 0,
+        created_at: new Date().toISOString()
+      }, ...previous].slice(0, 200));
+    }
+    return Boolean(result.recorded);
+  }
+
+  const riverAiFeatureRecommendations = useMemo(
+    () => rankRiverAIRecommendations(SIGNALS_RIVER_AI_FEATURES, riverAiEvents, {
+      diversityMode: riverAiMode,
+      mutedCategories: riverAiMutedCategories
+    }),
+    [riverAiEvents, riverAiMode, riverAiMutedCategories]
+  );
+
+  function openRiverAiFeature(featureId) {
+    void trackRiverAiSignalsFeature(featureId);
+    setRiverAiPanelOpen(false);
+    if (featureId === 'assistant') {
+      if (requireLifetimeUnlock('RiverSSAI dentro Signals')) setAssistantOpen(true);
+    } else if (featureId === 'area51') {
+      if (requireLifetimeUnlock('AREA51')) setArea51Open(true);
+    } else if (featureId === 'morse') {
+      if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); }
+    } else if (featureId === 'enigma') {
+      if (activeConversation?.conversation_type === 'group') setNotice('ENIGMA è disponibile solo nelle chat private.');
+      else if (signalsUnlocked && active) (enigmaActive ? disableEnigma() : enableEnigma());
+      else if (!active) setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.');
+      else openLifetimeUpgrade('ENIGMA');
+    }
+  }
+
   const filteredPeople = useMemo(() => {
     const existingContacts = new Set(conversations.filter(c => c.conversation_type !== 'group').map(c => c.participant_one === user?.id ? c.participant_two : c.participant_one));
     return profiles.filter(p => !existingContacts.has(p.id) &&
@@ -2366,20 +2499,21 @@ export default function SpaceSignals() {
               </div>
             </div>
             {user && !pushSubscriptionReady && <button type="button" onClick={() => { enableSignalsNotifications(); setSignalsMenuOpen(false); }} className="col-span-2 rounded-xl border border-red-200/40 bg-red-950/40 px-3 py-3 text-left font-semibold">🔔 {notificationPermission === 'granted' ? 'Completa gli avvisi' : 'Attiva avvisi'}</button>}
-            <button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-[#263b2a] px-3 py-3 text-left font-bold text-amber-100">🚨 AREA51 · TOP SECRET {signalsUnlocked ? '' : '🔒'}</button>
+            {user && <button type="button" onClick={() => { setRiverAiPanelOpen(true); setSignalsMenuOpen(false); }} className="col-span-2 rounded-xl border border-cyan-200/50 bg-gradient-to-r from-[#06465a] to-[#173c58] px-3 py-3 text-left font-bold text-cyan-50">✦ RiverAI · I tuoi suggerimenti</button>}
+            <button type="button" onClick={() => { void trackRiverAiSignalsFeature('area51'); if (requireLifetimeUnlock('AREA51')) setArea51Open(true); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-[#263b2a] px-3 py-3 text-left font-bold text-amber-100">🚨 AREA51 · TOP SECRET {signalsUnlocked ? '' : '🔒'}</button>
             <button type="button" onClick={() => { setNotice('Tutte le funzioni SpaceSignals sono disponibili gratuitamente in questa versione.'); setSignalsMenuOpen(false); }} className="rounded-xl bg-emerald-300 px-3 py-3 text-left font-bold text-slate-900">✓ Tutte le funzioni gratuite</button>
-            <button type="button" onClick={() => { if (activeConversation?.conversation_type === 'group') setNotice('ENIGMA è disponibile solo nelle chat private.'); else if (signalsUnlocked && active) (enigmaActive ? disableEnigma() : enableEnigma()); else if (!active) setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); else openLifetimeUpgrade('ENIGMA'); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-amber-50/10 px-3 py-3 text-left font-semibold text-amber-100">🔐 ENIGMA · {enigmaActive ? 'Disattiva' : signalsUnlocked ? 'Attiva' : 'Sblocca'}</button>
+            <button type="button" onClick={() => { void trackRiverAiSignalsFeature('enigma'); if (activeConversation?.conversation_type === 'group') setNotice('ENIGMA è disponibile solo nelle chat private.'); else if (signalsUnlocked && active) (enigmaActive ? disableEnigma() : enableEnigma()); else if (!active) setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); else openLifetimeUpgrade('ENIGMA'); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-amber-50/10 px-3 py-3 text-left font-semibold text-amber-100">🔐 ENIGMA · {enigmaActive ? 'Disattiva' : signalsUnlocked ? 'Attiva' : 'Sblocca'}</button>
             <button type="button" onClick={() => { setMoneyAction('send'); setMoreMenuOpen(false); setSignalsMenuOpen(false); if (!active) setNotice('Apri una conversazione per inviare o richiedere denaro. Le opzioni sono disponibili senza Premium.'); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">💸 Invia / richiedi denaro</button>
-            <button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('nato'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">🔠 Morse · Walkie</button>
-            <button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">📡 Alfabeto Morse</button>
+            <button type="button" onClick={() => { void trackRiverAiSignalsFeature('morse'); if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('nato'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">🔠 Morse · Walkie</button>
+            <button type="button" onClick={() => { void trackRiverAiSignalsFeature('morse'); if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">📡 Alfabeto Morse</button>
             <Link href="/river-alien-code" onClick={() => setSignalsMenuOpen(false)} className="col-span-2 rounded-xl border border-cyan-300/50 bg-gradient-to-r from-[#07566a] to-[#26345e] px-3 py-3 font-bold text-white">👽 RIVER ALIEN CODE · RAC</Link>
-            <Link href="/scrollchat" onClick={() => setSignalsMenuOpen(false)} className="col-span-2 rounded-xl border border-violet-300/50 bg-gradient-to-r from-violet-700 to-fuchsia-700 px-3 py-3 font-bold text-white">🎬 ScrollChat by RiverSpend · Video e storie</Link>
-            <Link href="/karma-zen-relax.html" onClick={() => setSignalsMenuOpen(false)} className="col-span-2 rounded-xl border border-cyan-200/40 bg-gradient-to-r from-[#0c536d] to-[#263b52] px-3 py-3 font-semibold text-cyan-50">🪷 Karma · Zen Relax · Mandala</Link>
+            <Link href="/scrollchat" onClick={() => { void trackRiverAiSignalsFeature('scrollchat'); setSignalsMenuOpen(false); }} className="col-span-2 rounded-xl border border-violet-300/50 bg-gradient-to-r from-violet-700 to-fuchsia-700 px-3 py-3 font-bold text-white">🎬 ScrollChat by RiverSpend · Video e storie</Link>
+            <Link href="/karma-zen-relax.html" onClick={() => { void trackRiverAiSignalsFeature('relax'); setSignalsMenuOpen(false); }} className="col-span-2 rounded-xl border border-cyan-200/40 bg-gradient-to-r from-[#0c536d] to-[#263b52] px-3 py-3 font-semibold text-cyan-50">🪷 Karma · Zen Relax · Mandala</Link>
             <Link href="/riverworld-live" onClick={() => setSignalsMenuOpen(false)} className="rounded-xl bg-emerald-300 px-3 py-3 font-bold text-slate-900">🌍 Mondo in diretta</Link>
             <Link href="/riversignals-universe" onClick={() => setSignalsMenuOpen(false)} className="rounded-xl border border-amber-300/50 bg-white/10 px-3 py-3 font-semibold text-amber-100">✨ Universo Signals</Link>
             <button type="button" onClick={() => { installApp(); setSignalsMenuOpen(false); }} className="rounded-xl bg-amber-300 px-3 py-3 font-bold text-slate-900">📲 Installa app</button>
-            <Link href="/" onClick={() => setSignalsMenuOpen(false)} className="rounded-xl border border-white/30 px-3 py-3 font-semibold">RiverSpendShop</Link>
-            <Link href="/riverspend-social-network" onClick={() => setSignalsMenuOpen(false)} className="col-span-2 rounded-xl border border-white/20 px-3 py-3 text-center font-semibold">Comunità RiverSpend</Link>
+            <Link href="/" onClick={() => { void trackRiverAiSignalsFeature('shop'); setSignalsMenuOpen(false); }} className="rounded-xl border border-white/30 px-3 py-3 font-semibold">RiverSpendShop</Link>
+            <Link href="/riverspend-social-network" onClick={() => { void trackRiverAiSignalsFeature('community'); setSignalsMenuOpen(false); }} className="col-span-2 rounded-xl border border-white/20 px-3 py-3 text-center font-semibold">Comunità RiverSpend</Link>
           </nav>}
         </div>
       </header>
@@ -2496,7 +2630,7 @@ export default function SpaceSignals() {
               <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-cyan-300 bg-teal-100 text-xl">{otherProfile?.appearance?.avatar_kind === "photo" && otherProfile?.appearance?.avatarUrl ? <img src={otherProfile.appearance.avatarUrl} alt="Avatar contatto" className="h-full w-full object-cover" /> : (otherProfile?.appearance?.avatar_preset || "👤")}</span>
               <div className="min-w-0 flex-1"><div className="truncate font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="truncate text-xs text-emerald-600">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : 'Conversazione privata'}</div></div>
               <div className="ml-auto flex shrink-0 items-center gap-1">
-                {activeConversation?.conversation_type === 'group' ? <button type="button" onClick={() => { if (requireLifetimeUnlock('RiverMeet · videochiamate di gruppo')) setGroupMeetingOpen(true); }} disabled={Boolean(callInfo || incomingCall || groupMeetingOpen)} aria-label="Avvia meeting di gruppo" title="RiverMeet · Videochiamata di gruppo" className="grid h-9 w-9 place-items-center rounded-full bg-cyan-100 text-lg text-cyan-900 disabled:opacity-40">👥</button> : <>
+                {activeConversation?.conversation_type === 'group' ? <button type="button" onClick={() => { void trackRiverAiSignalsFeature('meetings'); if (requireLifetimeUnlock('RiverMeet · videochiamate di gruppo')) setGroupMeetingOpen(true); }} disabled={Boolean(callInfo || incomingCall || groupMeetingOpen)} aria-label="Avvia meeting di gruppo" title="RiverMeet · Videochiamata di gruppo" className="grid h-9 w-9 place-items-center rounded-full bg-cyan-100 text-lg text-cyan-900 disabled:opacity-40">👥</button> : <>
                   <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800 disabled:opacity-40">📞</button>
                   <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-50 text-lg text-teal-800 disabled:opacity-40">🎥</button>
                 </>}
@@ -2544,7 +2678,7 @@ export default function SpaceSignals() {
             </div>
             {editingMessage && <div className="flex items-center justify-between border-t border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950"><span>Modifica messaggio</span><button type="button" onClick={() => { setEditingMessage(null); setDraft(''); }} className="font-semibold underline">Annulla</button></div>}
             <form onSubmit={sendMessage} className="relative flex items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
-              <div className="flex shrink-0 flex-col items-center gap-1"><button type="button" onClick={() => { if (requireLifetimeUnlock('RiverSSAI dentro Signals')) setAssistantOpen(v => !v); }} aria-label="Apri Nova · RiverSSAI" title={signalsUnlocked ? 'Nova · RiverSSAI' : 'Nova · RiverSSAI · Premium'} className="grid h-8 w-8 place-items-center rounded-full border border-amber-300 bg-[#073b4c] text-lg text-white shadow-md">{signalsUnlocked ? '🤖' : '🔒'}</button><button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button></div>
+              <div className="flex shrink-0 flex-col items-center gap-1"><button type="button" onClick={() => { void trackRiverAiSignalsFeature('assistant'); if (requireLifetimeUnlock('RiverSSAI dentro Signals')) setAssistantOpen(v => !v); }} aria-label="Apri Nova · RiverSSAI" title={signalsUnlocked ? 'Nova · RiverSSAI' : 'Nova · RiverSSAI · Premium'} className="grid h-8 w-8 place-items-center rounded-full border border-amber-300 bg-[#073b4c] text-lg text-white shadow-md">{signalsUnlocked ? '🤖' : '🔒'}</button><button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button></div>
               {attachMenuOpen && <div className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
                 <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">🖼️ <span>Foto e video<input type="file" accept="image/*,video/*" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
                 {signalsUnlocked ? <>
@@ -2703,6 +2837,32 @@ export default function SpaceSignals() {
           </form>
           <div className="flex items-center justify-between px-3 pb-2 text-[10px] text-slate-500"><span>Versione Base · risposte AI reali se il provider è configurato</span><Link href="/river-ai" className="font-semibold text-teal-800 underline">RiverSSAI 10.0</Link></div>
         </section>}</div></div>}
+      {user && riverAiPanelOpen && <div className="fixed inset-0 z-[140] grid place-items-center bg-slate-950/75 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-riverai-title">
+        <section className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-cyan-200/60 bg-white text-slate-900 shadow-2xl">
+          <header className="flex items-center justify-between gap-3 bg-[#073b4c] px-4 py-3 text-white">
+            <div><h2 id="signals-riverai-title" className="font-black">✦ RiverAI · SpaceSignals</h2><p className="text-[11px] text-cyan-100">Suggerimenti controllati da te</p></div>
+            <button type="button" onClick={() => setRiverAiPanelOpen(false)} aria-label="Chiudi RiverAI" className="text-2xl">×</button>
+          </header>
+          <div className="space-y-4 overflow-y-auto p-4">
+            <p className="rounded-xl border border-cyan-100 bg-cyan-50 p-3 text-xs leading-relaxed text-slate-700">RiverAI può imparare quali funzioni RiverSpend usi e suggerirti scorciatoie più pertinenti. Non legge messaggi privati, contenuti delle chiamate, allegati o conversazioni ENIGMA. La personalizzazione è disattivata finché non la attivi.</p>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
+              <div><div className="text-sm font-bold">Personalizzazione RiverAI</div><div className="text-xs text-slate-500">{riverAiEnabled ? 'Attiva · segnali di utilizzo consentiti' : 'Disattivata · nessun segnale registrato'}</div></div>
+              <button type="button" disabled={riverAiPreferencesLoading || riverAiPreferencesSaving} onClick={() => saveRiverAiSignalsPreferences({ enabled: !riverAiEnabled })} className={'rounded-full px-4 py-2 text-xs font-extrabold disabled:opacity-40 ' + (riverAiEnabled ? 'bg-emerald-600 text-white' : 'bg-[#087e8b] text-white')}>{riverAiPreferencesSaving ? 'Salvo…' : riverAiEnabled ? 'Disattiva' : 'Attiva'}</button>
+            </div>
+            <div><label htmlFor="signals-riverai-mode" className="block text-xs font-bold text-slate-700">Come vuoi ricevere i suggerimenti?</label>
+              <select id="signals-riverai-mode" value={riverAiMode} disabled={!riverAiEnabled || riverAiPreferencesSaving} onChange={(event) => saveRiverAiSignalsPreferences({ diversityMode: event.target.value })} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm disabled:opacity-50">
+                <option value="balanced">Equilibrati · interessi e novità</option><option value="explore">Esplora · funzioni nuove</option><option value="focused">Mirati · funzioni già usate</option>
+              </select>
+            </div>
+            <div><div className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Le funzioni da scoprire</div>
+              <div className="space-y-2">{riverAiFeatureRecommendations.slice(0, 6).map((feature) => feature.href
+                ? <Link key={feature.id} href={feature.href} onClick={() => { void trackRiverAiSignalsFeature(feature.id); setRiverAiPanelOpen(false); }} className="block rounded-xl border border-slate-200 p-3 hover:border-cyan-500 hover:bg-cyan-50"><div className="text-sm font-bold">{feature.label}</div><div className="mt-1 text-xs text-slate-500">{feature.description}</div></Link>
+                : <button key={feature.id} type="button" onClick={() => openRiverAiFeature(feature.id)} className="block w-full rounded-xl border border-slate-200 p-3 text-left hover:border-cyan-500 hover:bg-cyan-50"><div className="text-sm font-bold">{feature.label}</div><div className="mt-1 text-xs text-slate-500">{feature.description}</div></button>)}</div>
+            </div>
+            <p className="text-[11px] leading-relaxed text-slate-500">Puoi spegnere RiverAI in qualsiasi momento. La scelta vale per i servizi RiverSpend collegati; le chat private restano fuori dalla profilazione.</p>
+          </div>
+        </section>
+      </div>}
       {groupManageOpen && signalsUnlocked && activeConversation?.conversation_type === 'group' && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-manage-title">
         <section className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
           <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-manage-title" className="font-bold">Gestisci {activeConversation.group_name || 'gruppo'}</h2><button type="button" onClick={() => setGroupManageOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
