@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import ScrollChatLiveStudio from '../components/ScrollChatLiveStudio';
-import { rankRiverAIRecommendations, recordRiverAIEvent } from '../lib/river-ai-personalization';
+import { normalizeRiverAICategory, rankRiverAIRecommendations, recordRiverAIEvent } from '../lib/river-ai-personalization';
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
@@ -646,7 +646,7 @@ export default function ScrollChat() {
   async function trackRiverAiEvent({ eventType, contentId = null, category = null, watchSeconds = 0 }) {
     if (!currentUser || !riverAiEnabled) return false;
     const result = await recordRiverAIEvent(supabase, { userId: currentUser.id, surface: 'scrollchat', eventType, contentId, category, watchSeconds });
-    if (result.recorded) setRiverAiEvents((previous) => [{ event_type: eventType, category: category || null, watch_seconds: watchSeconds, created_at: new Date().toISOString() }, ...previous].slice(0, 200));
+    if (result.recorded) setRiverAiEvents((previous) => [{ event_type: eventType, category: category ? normalizeRiverAICategory(category) : null, watch_seconds: watchSeconds, created_at: new Date().toISOString() }, ...previous].slice(0, 200));
     return Boolean(result.recorded);
   }
 
@@ -1105,11 +1105,11 @@ export default function ScrollChat() {
           </section>}
           {activeSection === 'personalizzazione' && <section className="mt-4 rounded-2xl border border-amber-300/25 bg-gradient-to-br from-amber-400/[.08] to-white/[.02] p-4">
             <h2 className="text-lg font-extrabold text-amber-100">✦ RiverAI Personalization</h2>
-            <p className="mt-2 text-sm leading-6 text-zinc-300">ScrollChat impara dai tuoi segnali qui dentro: contenuti visualizzati, Mi piace e profili seguiti. Nessun tracciamento delle tue attività su altre app.</p>
+            <p className="mt-2 text-sm leading-6 text-zinc-300">Con il tuo consenso, RiverAI usa i segnali dei servizi RiverSpend collegati (ScrollChat, RiverSpendShop e RS Spons) per coordinare i suggerimenti. Puoi disattivare la personalizzazione in qualsiasi momento. Nessun tracciamento delle tue attività su altre app.</p>
             <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/30 p-3"><div><div className="text-sm font-bold text-white">Personalizzazione</div><div className="text-xs text-zinc-400">Disattivata finché non la attivi</div></div><button type="button" disabled={riverAiPreferencesSaving || riverAiPreferencesLoading || !currentUser} onClick={() => saveRiverAiPreferences({ enabled: !riverAiEnabled })} className={`rounded-full px-4 py-2 text-xs font-extrabold ${riverAiEnabled ? 'bg-amber-300 text-black' : 'border border-white/20 text-white'} disabled:opacity-40`}>{riverAiPreferencesSaving ? 'Salvo…' : riverAiEnabled ? 'Attiva' : 'Disattivata'}</button></div>
             <label className="mt-4 block text-xs font-bold text-zinc-300">Come vuoi scoprire i contenuti?</label><select value={riverAiMode} disabled={!riverAiEnabled || riverAiPreferencesSaving} onChange={(event) => saveRiverAiPreferences({ diversityMode: event.target.value })} className="mt-2 w-full rounded-xl border border-white/15 bg-zinc-950 p-3 text-sm text-white"><option value="balanced">Equilibrata · interessi e novità</option><option value="explore">Esplora · più argomenti nuovi</option><option value="focused">Mirata · più contenuti affini</option></select>
             <label className="mt-4 block text-xs font-bold text-zinc-300">Categorie da nascondere</label><div className="mt-2 flex flex-wrap gap-2">{['moda','tecnologia','gaming','sport','arte','food','viaggi'].map((category) => { const selected = riverAiMutedCategories.includes(category); return <button key={category} type="button" disabled={!riverAiEnabled || riverAiPreferencesSaving} onClick={() => saveRiverAiPreferences({ mutedCategories: selected ? riverAiMutedCategories.filter((item) => item !== category) : [...riverAiMutedCategories, category] })} className={`rounded-full border px-3 py-2 text-xs font-semibold ${selected ? 'border-amber-300 bg-amber-300 text-black' : 'border-white/15 text-zinc-200'} disabled:opacity-40`}>{category}</button>; })}</div>
-            <p className="mt-4 text-xs leading-5 text-zinc-400">Puoi spegnerla quando vuoi. Se è spenta, il feed usa l'ordine normale. Le preferenze si applicano solo a ScrollChat.</p>
+            <p className="mt-4 text-xs leading-5 text-zinc-400">Puoi spegnerla quando vuoi. Se è spenta, il feed usa l'ordine normale. Le preferenze RiverAI sono condivise tra i servizi RiverSpend che supportano la personalizzazione.</p>
             {!currentUser && <p className="mt-3 text-xs text-amber-200">Accedi per salvare le tue preferenze.</p>}
           </section>}
           {activeSection === 'cerca' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="font-bold">Cerca nella community</h2><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cerca persone, profili o didascalie…" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><p className="mt-2 text-xs text-slate-400">I risultati filtrano i contenuti già caricati nel feed.</p></section>}
