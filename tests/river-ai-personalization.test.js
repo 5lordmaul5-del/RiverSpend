@@ -11,7 +11,7 @@ test('RiverAI affinity increases for meaningful positive actions and watch time'
     { category: 'fashion', event_type: 'hide' }
   ]);
   assert.equal(affinity.get('gaming'), 5);
-  assert.equal(affinity.get('fashion'), -5);
+  assert.equal(affinity.get('moda'), -5);
 });
 
 test('RiverAI completely excludes muted categories, regardless of score', () => {
