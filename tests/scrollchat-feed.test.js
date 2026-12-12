@@ -568,3 +568,18 @@ test('ScrollChat accepts external HTTPS links and publishes them as separate fee
   assert.ok(links.includes("url ~* '^https?://'"));
   assert.ok(links.includes('for select'));
 });
+
+
+test('ScrollChat inbox presents black and gold conversation list with search and new message entry', () => {
+  const page = read('pages/scrollchat.js');
+  assert.ok(page.includes("const [messageSearch, setMessageSearch] = useState('')"));
+  assert.ok(page.includes("const [showNewMessage, setShowNewMessage] = useState(false)"));
+  assert.ok(page.includes('Cerca nelle conversazioni'));
+  assert.ok(page.includes('Nuovo messaggio'));
+  assert.ok(page.includes('I tuoi messaggi'));
+  assert.ok(page.includes('conversationRows'));
+  assert.ok(page.includes("from('rs_scrollchat_messages')"));
+  assert.ok(page.includes('bg-[#090909]'));
+  assert.ok(page.includes('text-amber-300'));
+  assert.ok(page.includes("setActiveSection('gruppi')"));
+});
