@@ -32,6 +32,8 @@ export default function ScrollChat() {
   const [activeSection, setActiveSection] = useState('feed');
   const [searchQuery, setSearchQuery] = useState('');
   const [messageRecipient, setMessageRecipient] = useState('');
+  const [messageSearch, setMessageSearch] = useState('');
+  const [showNewMessage, setShowNewMessage] = useState(false);
   const [messageText, setMessageText] = useState('');
   const [directMessages, setDirectMessages] = useState([]);
   const groupSectionRef = useRef(null);
@@ -748,6 +750,17 @@ export default function ScrollChat() {
     </article>;
   };
 
+  const conversationRows = Object.values((directMessages || []).reduce((acc, item) => {
+    const peerId = item.sender_id === currentUser?.id ? item.recipient_id : item.sender_id;
+    if (!peerId) return acc;
+    if (!acc[peerId] || new Date(item.created_at) > new Date(acc[peerId].created_at)) acc[peerId] = { ...item, peerId };
+    return acc;
+  }, {})).sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    .filter((item) => {
+      const label = profiles[item.peerId]?.display_name || profiles[item.peerId]?.handle || '';
+      return (label + ' ' + item.body).toLowerCase().includes(messageSearch.toLowerCase());
+    });
+
   return (
     <>
       <Head>
@@ -915,14 +928,43 @@ export default function ScrollChat() {
           </section>}
           {['posizione','regali','personalizzazione'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="text-xl font-black">{({posizione:'⌖ Posizione',regali:'🎁 Regali',personalizzazione:'✦ Personalizzazione'})[activeSection]}</h2><p className="mt-2 text-sm text-slate-300">Questa sezione sarà attivata dopo il completamento e il collaudo dei gruppi.</p></section>}
           {activeSection === 'notifiche' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between"><h2 className="font-extrabold">Centro notifiche</h2><button type="button" onClick={loadNotifications} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><div className="mt-3 space-y-2">{notifications.length ? notifications.map((item) => <article key={item.id} className="rounded-xl bg-black/20 p-3"><p className="text-sm font-bold">{item.kind === 'like' ? '❤️ Nuovo Mi piace' : item.kind === 'follow' ? '👥 Nuovo follower' : item.kind === 'comment' ? '💬 Nuovo commento' : 'Attività ScrollChat'}</p><p className="mt-1 text-xs text-slate-400">{formatDate(item.created_at)}</p></article>) : <p className="text-sm text-slate-400">Nessuna notifica ancora. Premi Aggiorna per controllare.</p>}</div></section>}
-          {activeSection === 'messaggi' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-extrabold">Messaggi privati</h2><button type="button" onClick={loadDirectMessages} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><p className="mt-1 text-xs text-slate-400">Invia un messaggio a un profilo ScrollChat tramite nome utente.</p><input value={messageRecipient} onChange={(event) => setMessageRecipient(event.target.value.slice(0,25))} placeholder="Nome utente destinatario" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><textarea value={messageText} onChange={(event) => setMessageText(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Scrivi il tuo messaggio…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><button type="button" disabled={sendingDirectMessage || !messageRecipient.trim() || !messageText.trim()} onClick={sendDirectMessage} className="mt-2 w-full rounded-full bg-violet-600 px-4 py-3 text-sm font-bold disabled:opacity-40">{sendingDirectMessage ? 'Invio…' : 'Invia messaggio'}</button><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Ultimi messaggi del tuo account</h3>{directMessages.length ? directMessages.map((item) => <article key={item.id} className="rounded-xl bg-black/20 p-3"><p className="text-xs text-cyan-200">{item.sender_id === currentUser?.id ? 'Inviato' : 'Ricevuto'} · {formatDate(item.created_at)}</p><p className="mt-1 whitespace-pre-wrap text-sm">{item.body}</p></article>) : <p className="text-xs text-slate-400">Nessun messaggio caricato. Premi Aggiorna per controllare la casella.</p>}</div></section>}
+          {activeSection === 'messaggi' && <section className="mt-2 min-h-[72vh] overflow-hidden rounded-2xl border border-amber-300/20 bg-[#090909]">
+            <div className="border-b border-amber-300/15 px-4 pb-4 pt-5">
+              <div className="flex items-center justify-between gap-3">
+                <div><p className="text-[10px] font-bold uppercase tracking-[.24em] text-amber-300">YOUR SOCIAL FLOW</p><h2 className="mt-1 text-2xl font-black text-amber-300">Messaggi</h2></div>
+                <div className="flex gap-2">
+                  <button type="button" onClick={loadDirectMessages} aria-label="Aggiorna messaggi" className="grid h-10 w-10 place-items-center rounded-full border border-amber-300/25 text-amber-200">↻</button>
+                  <button type="button" onClick={() => setShowNewMessage((open) => !open)} className="rounded-full bg-gradient-to-r from-amber-200 to-yellow-500 px-4 py-2 text-xs font-extrabold text-black">＋ Nuovo</button>
+                </div>
+              </div>
+              <input value={messageSearch} onChange={(event) => setMessageSearch(event.target.value)} placeholder="Cerca nelle conversazioni…" className="mt-4 w-full rounded-full border border-white/10 bg-white/[.06] px-4 py-3 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-amber-300/50" />
+              <button type="button" onClick={() => { setActiveSection('gruppi'); setToolsMenuOpen(false); }} className="mt-3 w-full rounded-xl border border-amber-300/20 bg-white/[.03] px-3 py-3 text-left text-sm font-bold text-amber-100">♧  Chat di gruppo <span className="float-right text-amber-300">Apri →</span></button>
+            </div>
+            {showNewMessage && <div className="border-b border-amber-300/15 bg-white/[.03] p-4">
+              <div className="mb-3 flex items-center justify-between"><h3 className="font-bold text-amber-100">Nuovo messaggio</h3><button type="button" onClick={() => setShowNewMessage(false)} className="text-xl text-zinc-400" aria-label="Chiudi">×</button></div>
+              <label className="mb-1 block text-xs font-semibold text-zinc-300" htmlFor="scrollchat-recipient">A</label>
+              <input id="scrollchat-recipient" value={messageRecipient} onChange={(event) => setMessageRecipient(event.target.value.slice(0,25))} placeholder="Cerca nome utente" className="w-full rounded-xl border border-white/10 bg-black px-3 py-3 text-sm text-white" />
+              <textarea value={messageText} onChange={(event) => setMessageText(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Scrivi un messaggio…" className="mt-2 w-full rounded-xl border border-white/10 bg-black px-3 py-3 text-sm text-white" />
+              <button type="button" disabled={sendingDirectMessage || !messageRecipient.trim() || !messageText.trim()} onClick={async () => { await sendDirectMessage(); }} className="mt-2 w-full rounded-full bg-gradient-to-r from-amber-200 to-yellow-500 px-4 py-3 text-sm font-extrabold text-black disabled:opacity-40">{sendingDirectMessage ? 'Invio…' : 'Invia messaggio'}</button>
+            </div>}
+            <div className="divide-y divide-white/[.07]">
+              {conversationRows.length ? conversationRows.map((item) => {
+                const person = profiles[item.peerId] || {};
+                const label = person.display_name || (person.handle ? '@' + person.handle : 'Utente ScrollChat');
+                return <article key={item.peerId} className="flex items-center gap-3 px-4 py-4">
+                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-amber-300/35 bg-gradient-to-br from-amber-300/20 to-black text-lg font-black text-amber-200">{label.slice(0,1).toUpperCase()}</div>
+                  <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><h3 className="truncate text-sm font-bold text-white">{label}</h3><time className="shrink-0 text-[10px] text-zinc-500">{formatDate(item.created_at)}</time></div><p className="mt-1 truncate text-xs text-zinc-400">{item.sender_id === currentUser?.id ? 'Tu: ' : ''}{item.body}</p></div>
+                </article>;
+              }) : <div className="px-5 py-14 text-center"><div className="mx-auto grid h-16 w-16 place-items-center rounded-full border border-amber-300/25 text-3xl text-amber-300">✉</div><h3 className="mt-4 text-lg font-extrabold text-white">I tuoi messaggi</h3><p className="mt-2 text-sm leading-6 text-zinc-400">Le conversazioni appariranno qui. Inizia con un nuovo messaggio o crea una chat di gruppo.</p><button type="button" onClick={() => setShowNewMessage(true)} className="mt-4 rounded-full bg-gradient-to-r from-amber-200 to-yellow-500 px-5 py-3 text-sm font-extrabold text-black">＋ Nuovo messaggio</button></div>}
+            </div>
+          </section>}
           {activeSection === 'cerca' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="font-bold">Cerca nella community</h2><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cerca persone, profili o didascalie…" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><p className="mt-2 text-xs text-slate-400">I risultati filtrano i contenuti già caricati nel feed.</p></section>}
           {['sicurezza','impostazioni'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-amber-300/20 bg-amber-400/[.06] p-4"><h2 className="font-extrabold text-amber-100">{{messaggi:'Messaggi privati',live:'Streaming Live',notifiche:'Centro notifiche',sicurezza:'Privacy e sicurezza',impostazioni:'Impostazioni account'}[activeSection]}</h2><p className="mt-2 text-sm leading-6 text-slate-200">{{messaggi:'La sezione è prevista per chat private, gruppi, invio di foto e gestione delle conversazioni. Il servizio messaggi deve ancora essere collegato al database.',live:'Qui troverai avvio diretta, elenco Live, spettatori, chat e moderazione. Per trasmettere davvero serve collegare un servizio streaming: non è ancora attivo.',notifiche:'Qui compariranno nuovi follower, Mi piace, commenti, menzioni e inviti alle dirette. Il centro notifiche deve ancora essere collegato.',sicurezza:'Qui saranno disponibili blocco utenti, segnalazioni, privacy del profilo e controllo dei contenuti. Le relative funzioni server devono ancora essere attivate.',impostazioni:'Qui saranno disponibili preferenze, sessioni, account e gestione della privacy. Le impostazioni avanzate sono ancora da collegare.'}[activeSection]}</p><span className="mt-3 inline-flex rounded-full border border-amber-200/20 px-3 py-1 text-[11px] font-bold text-amber-100">Sezione inserita · collegamento tecnico in lavorazione</span></section>}
-          <nav aria-label="Navigazione ScrollChat" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#090d18]/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur">
+          <nav aria-label="Navigazione ScrollChat" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-black/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur">
             <div className="mx-auto grid max-w-3xl grid-cols-5 gap-1">
               {[
                 ['per-te','⌂','Home'],['seguiti','♡','Seguiti'],['crea','＋','Crea'],['storie','◉','Storie'],['messaggi','✉','Chat']
-              ].map(([key,icon,label]) => <button key={key} type="button" onClick={() => { if(key==='crea'){ fileRef.current?.click(); return; } if(key==='messaggi'){ setActiveSection('messaggi'); loadDirectMessages(); return; } setActiveSection('feed'); setTab(key); }} className={`flex min-h-12 flex-col items-center justify-center rounded-xl text-[10px] font-bold ${(key==='messaggi'?activeSection==='messaggi':key==='crea'?false:tab===key)?'text-cyan-200':'text-slate-300'}`}><span className="text-xl leading-5">{icon}</span><span>{label}</span></button>)}
+              ].map(([key,icon,label]) => <button key={key} type="button" onClick={() => { if(key==='crea'){ fileRef.current?.click(); return; } if(key==='messaggi'){ setActiveSection('messaggi'); loadDirectMessages(); return; } setActiveSection('feed'); setTab(key); }} className={`flex min-h-12 flex-col items-center justify-center rounded-xl text-[10px] font-bold ${(key==='messaggi'?activeSection==='messaggi':key==='crea'?false:tab===key)?'text-amber-300':'text-zinc-400'}`}><span className="text-xl leading-5">{icon}</span><span>{label}</span></button>)}
             </div>
           </nav>
           {preview && <section className="mt-5 rounded-2xl border border-violet-300/30 bg-white/5 p-4">
