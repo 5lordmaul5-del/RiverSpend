@@ -216,7 +216,6 @@ export default function Home() {
     ['Profilo','/profilo'],
     ['RiverSpendShop','/'],
     ['✨ RiverSpend Electronics · Nuovi dispositivi','/electronics'],
-    ['💬 SpaceSignals by RiverSpend · Apri la chat','/riverspace-signals'],
     ['🌍 RiverWorld Live · Meteo, notizie e sport','/riverworld-live'],
     ['📲 Scarica le app RiverSpend','/app'],
     ['📲 QR · Scarica le app RiverSpend','/app'],
@@ -1163,10 +1162,6 @@ export default function Home() {
               <a href="/app" className="flex min-w-0 flex-col items-center gap-1 text-center" aria-label="RSShop">
                 <img src="/icons/riverspendshop-app.jpg" alt="RSShop" className="h-24 w-24 rounded-2xl object-cover shadow-md ring-2 ring-cyan-200 sm:h-28 sm:w-28" loading="lazy" />
                 <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">RSShop</span>
-              </a>
-              <a href="/riverspace-signals?install=1&app_version=20261204" className="flex min-w-0 flex-col items-center gap-1 text-center" aria-label="Installa SpaceSignals by RiverSpend">
-                <img src="/icons/space-signals-app.svg" alt="SpaceSignals by RiverSpend" className="h-24 w-24 rounded-2xl object-contain shadow-md ring-2 ring-cyan-200 sm:h-28 sm:w-28" loading="lazy" />
-                <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">SpaceSignals by RiverSpend · INSTALLA</span>
               </a>
               <a href="/rs-sound-studio" className="flex min-w-0 flex-col items-center gap-1 text-center" aria-label="RSSoundStudio System ISSA">
                 <img src="/rssoundstudio-issa-banner.jpg" alt="RSSoundStudio System ISSA" className="h-24 w-24 rounded-2xl object-cover shadow-md ring-2 ring-cyan-200 sm:h-28 sm:w-28" loading="lazy" />
