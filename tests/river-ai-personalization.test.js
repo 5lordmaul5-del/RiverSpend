@@ -66,7 +66,7 @@ test('ScrollChat feeds new first-party signals back into live ranking and saves 
   assert.ok(scrollchat.includes('onTimeUpdate={(event) => trackVideoWatch(post, event.currentTarget.currentTime)}'));
   assert.ok(scrollchat.includes('onEnded={(event) => trackVideoWatch(post, event.currentTarget.duration)}'));
   assert.ok(scrollchat.includes('category: postCategory || null'));
-  assert.ok(scrollchat.includes("eventType: 'comment''));
+  assert.ok(scrollchat.includes("eventType: 'comment'"));
   const storyInsert = scrollchat.match(/from\('rs_scrollchat_stories'\)\.insert\(\{[\s\S]*?\}\)/);
   assert.ok(storyInsert, 'Story insert must remain present');
   assert.doesNotMatch(storyInsert[0], /category:/, 'Stories table has no category column');
