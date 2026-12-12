@@ -4,7 +4,7 @@
   "description": "Video brevi, storie e community RiverSpend.",
   "id": "/scrollchat",
   "start_url": "/scrollchat?source=pwa",
-  "scope": "/",
+  "scope": "/scrollchat",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#090d24",
