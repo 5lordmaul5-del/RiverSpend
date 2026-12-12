@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import ScrollChatLiveStudio from '../components/ScrollChatLiveStudio';
+import { rankRiverAIRecommendations, recordRiverAIEvent } from '../lib/river-ai-personalization';
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
@@ -89,6 +90,14 @@ export default function ScrollChat() {
   const [sponsDays, setSponsDays] = useState('3');
   const [sponsAudience, setSponsAudience] = useState('automatico');
   const [sponsDraftReady, setSponsDraftReady] = useState(false);
+  const [riverAiEnabled, setRiverAiEnabled] = useState(false);
+  const [riverAiMode, setRiverAiMode] = useState('balanced');
+  const [riverAiMutedCategories, setRiverAiMutedCategories] = useState([]);
+  const [riverAiPreferencesLoading, setRiverAiPreferencesLoading] = useState(false);
+  const [riverAiPreferencesSaving, setRiverAiPreferencesSaving] = useState(false);
+  const [riverAiEvents, setRiverAiEvents] = useState([]);
+  const [postCategory, setPostCategory] = useState('');
+  const recordedImpressionsRef = useRef(new Set());
   const selectedSponsPost = posts.find((post) => post.id === sponsPostId && post.user_id === currentUser?.id);
   const fileRef = useRef(null);
   const authUserIdRef = useRef(null);
@@ -98,7 +107,7 @@ export default function ScrollChat() {
     try {
     const { data, error } = await supabase
       .from('rs_scrollchat_posts')
-      .select('id,user_id,media_path,media_type,caption,created_at')
+      .select('id,user_id,media_path,media_type,caption,category,created_at')
       .order('created_at', { ascending: false })
       .limit(40);
     if (error) {
@@ -619,7 +628,7 @@ export default function ScrollChat() {
     }
   }
 
-  const visiblePosts = posts.filter((post) => {
+  const baseVisiblePosts = posts.filter((post) => {
     const owner = profiles[post.user_id];
     const query = searchQuery.trim().toLocaleLowerCase('it');
     const matchesSearch = !query || [post.caption, owner?.display_name, owner?.handle]
@@ -627,6 +636,53 @@ export default function ScrollChat() {
     const matchesTab = tab !== 'seguiti' || followedIds.includes(post.user_id);
     return matchesSearch && matchesTab;
   });
+
+  const visiblePosts = riverAiEnabled
+    ? rankRiverAIRecommendations(baseVisiblePosts, riverAiEvents, { diversityMode: riverAiMode, mutedCategories: riverAiMutedCategories })
+    : baseVisiblePosts;
+
+  async function trackRiverAiEvent({ eventType, contentId = null, category = null, watchSeconds = 0 }) {
+    if (!currentUser || !riverAiEnabled) return;
+    await recordRiverAIEvent(supabase, { userId: currentUser.id, surface: 'scrollchat', eventType, contentId, category, watchSeconds });
+  }
+
+  async function saveRiverAiPreferences(next = {}) {
+    if (!currentUser) { setMessage('Accedi per gestire la personalizzazione RiverAI.'); return; }
+    setRiverAiPreferencesSaving(true);
+    const enabled = next.enabled ?? riverAiEnabled;
+    const diversityMode = next.diversityMode ?? riverAiMode;
+    const mutedCategories = next.mutedCategories ?? riverAiMutedCategories;
+    const { error } = await supabase.from('rs_ai_personalization_preferences').upsert({ user_id: currentUser.id, enabled, diversity_mode: diversityMode, muted_categories: mutedCategories, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    if (error) setMessage('Non riesco a salvare le preferenze RiverAI. Verifica che la migrazione sia stata attivata.');
+    else { setRiverAiEnabled(enabled); setRiverAiMode(diversityMode); setRiverAiMutedCategories(mutedCategories); setMessage(enabled ? 'Personalizzazione RiverAI attivata.' : 'Personalizzazione RiverAI disattivata.'); }
+    setRiverAiPreferencesSaving(false);
+  }
+
+  useEffect(() => {
+    let alive = true;
+    async function loadRiverAiPreferences() {
+      if (!currentUser) { setRiverAiEnabled(false); setRiverAiEvents([]); return; }
+      setRiverAiPreferencesLoading(true);
+      const { data: preference, error } = await supabase.from('rs_ai_personalization_preferences').select('enabled,diversity_mode,muted_categories').eq('user_id', currentUser.id).maybeSingle();
+      if (!alive) return;
+      if (!error && preference) { setRiverAiEnabled(Boolean(preference.enabled)); setRiverAiMode(preference.diversity_mode || 'balanced'); setRiverAiMutedCategories(preference.muted_categories || []); }
+      else { setRiverAiEnabled(false); setRiverAiMode('balanced'); setRiverAiMutedCategories([]); }
+      if (!error && preference?.enabled) {
+        const { data: events } = await supabase.from('rs_ai_personalization_events').select('event_type,category,watch_seconds,created_at').eq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(200);
+        if (alive) setRiverAiEvents(events || []);
+      } else setRiverAiEvents([]);
+      if (alive) setRiverAiPreferencesLoading(false);
+    }
+    loadRiverAiPreferences();
+    return () => { alive = false; };
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (!currentUser || !riverAiEnabled) return;
+    const fresh = visiblePosts.filter((post) => !recordedImpressionsRef.current.has(post.id));
+    fresh.forEach((post) => recordedImpressionsRef.current.add(post.id));
+    fresh.slice(0, 20).forEach((post) => { void trackRiverAiEvent({ eventType: 'impression', contentId: post.id, category: post.category || null }); });
+  }, [currentUser, riverAiEnabled, visiblePosts]);
 
   async function toggleFollow(userId) {
     if (!currentUser) { setMessage('Accedi a ScrollChat per seguire un profilo.'); return; }
@@ -637,6 +693,7 @@ export default function ScrollChat() {
       : await supabase.from('rs_scrollchat_follows').insert({ follower_id: currentUser.id, following_id: userId });
     if (result.error) { setMessage(result.error.message || 'Non riesco ad aggiornare i Seguiti.'); return; }
     setFollowedIds((prev) => isFollowing ? prev.filter((id) => id !== userId) : [...prev, userId]);
+    if (!isFollowing) void trackRiverAiEvent({ eventType: 'follow', contentId: userId });
   }
 
   async function toggleLike(postId) {
@@ -647,6 +704,7 @@ export default function ScrollChat() {
       : await supabase.from('rs_scrollchat_likes').insert({ post_id: postId, user_id: currentUser.id });
     if (result.error) { setMessage(result.error.message || 'Non riesco a registrare la reazione.'); return; }
     setLikedIds((prev) => liked ? prev.filter((id) => id !== postId) : [...prev, postId]);
+    if (!liked) { const likedPost = posts.find((post) => post.id === postId); void trackRiverAiEvent({ eventType: 'like', contentId: postId, category: likedPost?.category || null }); }
     setLikeCounts((prev) => ({ ...prev, [postId]: Math.max(0, (prev[postId] || 0) + (liked ? -1 : 1)) }));
   }
 
@@ -705,7 +763,8 @@ export default function ScrollChat() {
         user_id: user.id,
         media_path: path,
         media_type: selectedFile.type.startsWith('video/') ? 'video' : 'image',
-        caption: caption.trim()
+        caption: caption.trim(),
+        category: postCategory || null
       });
       if (insertError) {
         await supabase.storage.from('scrollchat-stories').remove([path]);
@@ -754,6 +813,7 @@ export default function ScrollChat() {
       setPreview('');
       setSelectedFile(null);
       setCaption('');
+      setPostCategory('');
       if (fileRef.current) fileRef.current.value = '';
       setMessage('Contenuto pubblicato nel feed ScrollChat.');
       await loadFeed();
@@ -1020,6 +1080,15 @@ export default function ScrollChat() {
               }) : <div className="px-5 py-14 text-center"><div className="mx-auto grid h-16 w-16 place-items-center rounded-full border border-amber-300/25 text-3xl text-amber-300">✉</div><h3 className="mt-4 text-lg font-extrabold text-white">I tuoi messaggi</h3><p className="mt-2 text-sm leading-6 text-zinc-400">Le conversazioni appariranno qui. Inizia con un nuovo messaggio o crea una chat di gruppo.</p><button type="button" onClick={() => setShowNewMessage(true)} className="mt-4 rounded-full bg-gradient-to-r from-amber-200 to-yellow-500 px-5 py-3 text-sm font-extrabold text-black">＋ Nuovo messaggio</button></div>}
             </div>}
           </section>}
+          {activeSection === 'personalizzazione' && <section className="mt-4 rounded-2xl border border-amber-300/25 bg-gradient-to-br from-amber-400/[.08] to-white/[.02] p-4">
+            <h2 className="text-lg font-extrabold text-amber-100">✦ RiverAI Personalization</h2>
+            <p className="mt-2 text-sm leading-6 text-zinc-300">ScrollChat impara dai tuoi segnali qui dentro: contenuti visualizzati, Mi piace e profili seguiti. Nessun tracciamento delle tue attività su altre app.</p>
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/30 p-3"><div><div className="text-sm font-bold text-white">Personalizzazione</div><div className="text-xs text-zinc-400">Disattivata finché non la attivi</div></div><button type="button" disabled={riverAiPreferencesSaving || riverAiPreferencesLoading || !currentUser} onClick={() => saveRiverAiPreferences({ enabled: !riverAiEnabled })} className={`rounded-full px-4 py-2 text-xs font-extrabold ${riverAiEnabled ? 'bg-amber-300 text-black' : 'border border-white/20 text-white'} disabled:opacity-40`}>{riverAiPreferencesSaving ? 'Salvo…' : riverAiEnabled ? 'Attiva' : 'Disattivata'}</button></div>
+            <label className="mt-4 block text-xs font-bold text-zinc-300">Come vuoi scoprire i contenuti?</label><select value={riverAiMode} disabled={!riverAiEnabled || riverAiPreferencesSaving} onChange={(event) => saveRiverAiPreferences({ diversityMode: event.target.value })} className="mt-2 w-full rounded-xl border border-white/15 bg-zinc-950 p-3 text-sm text-white"><option value="balanced">Equilibrata · interessi e novità</option><option value="explore">Esplora · più argomenti nuovi</option><option value="focused">Mirata · più contenuti affini</option></select>
+            <label className="mt-4 block text-xs font-bold text-zinc-300">Categorie da nascondere</label><div className="mt-2 flex flex-wrap gap-2">{['moda','tecnologia','gaming','sport','arte','food','viaggi'].map((category) => { const selected = riverAiMutedCategories.includes(category); return <button key={category} type="button" disabled={!riverAiEnabled || riverAiPreferencesSaving} onClick={() => saveRiverAiPreferences({ mutedCategories: selected ? riverAiMutedCategories.filter((item) => item !== category) : [...riverAiMutedCategories, category] })} className={`rounded-full border px-3 py-2 text-xs font-semibold ${selected ? 'border-amber-300 bg-amber-300 text-black' : 'border-white/15 text-zinc-200'} disabled:opacity-40`}>{category}</button>; })}</div>
+            <p className="mt-4 text-xs leading-5 text-zinc-400">Puoi spegnerla quando vuoi. Se è spenta, il feed usa l'ordine normale. Le preferenze si applicano solo a ScrollChat.</p>
+            {!currentUser && <p className="mt-3 text-xs text-amber-200">Accedi per salvare le tue preferenze.</p>}
+          </section>}
           {activeSection === 'cerca' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="font-bold">Cerca nella community</h2><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cerca persone, profili o didascalie…" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><p className="mt-2 text-xs text-slate-400">I risultati filtrano i contenuti già caricati nel feed.</p></section>}
           {['sicurezza','impostazioni'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-amber-300/20 bg-amber-400/[.06] p-4"><h2 className="font-extrabold text-amber-100">{{messaggi:'Messaggi privati',live:'Streaming Live',notifiche:'Centro notifiche',sicurezza:'Privacy e sicurezza',impostazioni:'Impostazioni account'}[activeSection]}</h2><p className="mt-2 text-sm leading-6 text-slate-200">{{messaggi:'La sezione è prevista per chat private, gruppi, invio di foto e gestione delle conversazioni. Il servizio messaggi deve ancora essere collegato al database.',live:'Qui troverai avvio diretta, elenco Live, spettatori, chat e moderazione. Per trasmettere davvero serve collegare un servizio streaming: non è ancora attivo.',notifiche:'Qui compariranno nuovi follower, Mi piace, commenti, menzioni e inviti alle dirette. Il centro notifiche deve ancora essere collegato.',sicurezza:'Qui saranno disponibili blocco utenti, segnalazioni, privacy del profilo e controllo dei contenuti. Le relative funzioni server devono ancora essere attivate.',impostazioni:'Qui saranno disponibili preferenze, sessioni, account e gestione della privacy. Le impostazioni avanzate sono ancora da collegare.'}[activeSection]}</p><span className="mt-3 inline-flex rounded-full border border-amber-200/20 px-3 py-1 text-[11px] font-bold text-amber-100">Sezione inserita · collegamento tecnico in lavorazione</span></section>}
           <nav aria-label="Navigazione ScrollChat" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-black/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur">
@@ -1033,6 +1102,7 @@ export default function ScrollChat() {
             <div className="mb-3 flex items-center justify-between gap-2"><strong className="text-sm">Anteprima contenuto</strong><button onClick={() => { URL.revokeObjectURL(preview); setPreview(''); setSelectedFile(null); setCaption(''); if(fileRef.current) fileRef.current.value=''; }} className="text-sm text-rose-200">Rimuovi</button></div>
             {selectedFile?.type.startsWith('video/') ? <video src={preview} controls playsInline className="max-h-[55vh] w-full rounded-xl bg-black" /> : <img src={preview} alt="Anteprima del contenuto" className="max-h-[55vh] w-full rounded-xl object-contain" />}
             <label className="mt-3 block text-sm font-semibold" htmlFor="scrollchat-caption">Didascalia</label>
+            <label className="mt-3 block text-xs font-bold text-zinc-300" htmlFor="scrollchat-category">Categoria del contenuto</label><select id="scrollchat-category" value={postCategory} onChange={(event) => setPostCategory(event.target.value)} className="mt-2 w-full rounded-xl border border-white/15 bg-black/80 p-3 text-sm text-white"><option value="">Nessuna categoria</option><option value="moda">Moda e lifestyle</option><option value="tecnologia">Tecnologia</option><option value="gaming">Gaming</option><option value="sport">Sport</option><option value="arte">Arte e creatività</option><option value="food">Cucina e food</option><option value="viaggi">Viaggi</option></select>
             <textarea id="scrollchat-caption" value={caption} onChange={(event) => setCaption(event.target.value.slice(0,500))} maxLength={500} rows={3} placeholder="Scrivi qualcosa..." className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white placeholder:text-slate-400" />
             <p className="mt-1 text-right text-xs text-slate-400">{caption.length}/500 · Foto max 15 MB · Video max 100 MB</p>
             <button disabled={publishing} onClick={tab === 'storie' ? publishStory : publishPost} className="mt-3 w-full rounded-full bg-violet-500 px-5 py-3 text-sm font-extrabold disabled:opacity-50">{publishing ? 'Pubblicazione…' : tab === 'storie' ? 'Pubblica la Storia' : 'Pubblica nel feed'}</button>
