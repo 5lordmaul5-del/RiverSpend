@@ -54,6 +54,14 @@ test('RiverAI is connected to RiverSpendShop products and RS Spons placements', 
   assert.ok(sponsorships.includes('Le campagne dimostrative non vengono conteggiate.'));
 });
 
+test('ScrollChat feeds new first-party signals back into live ranking and saves post categories', () => {
+  const scrollchat = fs.readFileSync(new URL('../pages/scrollchat.js', import.meta.url), 'utf8');
+  assert.ok(scrollchat.includes("setRiverAiEvents((previous) => [{ event_type: eventType"));
+  assert.ok(scrollchat.includes("eventType: 'watch'"));
+  assert.ok(scrollchat.includes('category: postCategory || null'));
+  assert.ok(scrollchat.includes("eventType: 'comment'"));
+});
+
 test('RiverAI cart-add signals are supported by the shared event schema and scoring', () => {
   const moduleSource = fs.readFileSync(new URL('../lib/river-ai-personalization.js', import.meta.url), 'utf8');
   const migration = fs.readFileSync(new URL('../supabase/migrations/20261212130000_riverai_personalization_innovation_radar.sql', import.meta.url), 'utf8');
