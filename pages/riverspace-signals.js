@@ -16,6 +16,7 @@ const SIGNALS_RIVER_AI_FEATURES = Object.freeze([
   { id: 'enigma', label: 'ENIGMA · privacy', category: 'privacy', description: 'Protezione delle conversazioni con consenso reciproco.', freshness: 0.9, quality: 1 },
   { id: 'morse', label: 'Morse · Walkie', category: 'tools', description: 'Strumenti vocali e comunicazione alternativa.', freshness: 0.7, quality: 0.9 },
   { id: 'meetings', label: 'RiverMeet · Riunioni', category: 'collaboration', description: 'Incontri audio e video nei gruppi.', freshness: 0.9, quality: 0.9 },
+  { id: 'calls', label: 'Chiamate audio e video', category: 'communication', description: 'Avvia una chiamata dalla conversazione aperta.', freshness: 0.9, quality: 1 },
   { id: 'area51', label: 'AREA51 · Top Secret', category: 'discovery', description: 'Apri l’area riservata e gli strumenti speciali.', freshness: 0.9, quality: 0.9 },
   { id: 'scrollchat', label: 'ScrollChat', category: 'video', description: 'Video, storie e contenuti della community.', freshness: 0.9, quality: 0.9, href: '/scrollchat' },
   { id: 'relax', label: 'Karma · Zen Relax', category: 'wellbeing', description: 'Mandala, relax e momenti di pausa.', freshness: 0.8, quality: 0.9, href: '/karma-zen-relax.html' },
@@ -2382,7 +2383,8 @@ export default function SpaceSignals() {
       setRiverAiEnabled(enabled);
       setRiverAiMode(diversityMode);
       setRiverAiMutedCategories(mutedCategories);
-      setNotice(enabled ? 'RiverAI attivato: userà solo le tue interazioni RiverSpend consentite.' : 'RiverAI disattivato.');
+      if (!enabled) setRiverAiEvents([]);
+      setNotice(enabled ? 'RiverAI attivato: userà solo le tue interazioni RiverSpend consentite.' : 'RiverAI disattivato; i suggerimenti tornano neutrali.');
     }
     setRiverAiPreferencesSaving(false);
   }
@@ -2429,6 +2431,9 @@ export default function SpaceSignals() {
     } else if (featureId === 'meetings') {
       if (activeConversation?.conversation_type === 'group' && requireLifetimeUnlock('RiverMeet · videochiamate di gruppo')) setGroupMeetingOpen(true);
       else setNotice('Apri una conversazione di gruppo per avviare RiverMeet.');
+    } else if (featureId === 'calls') {
+      if (active && !callInfo && !incomingCall) startCall('audio');
+      else setNotice('Apri una conversazione per avviare una chiamata.');
     } else if (featureId === 'enigma') {
       if (activeConversation?.conversation_type === 'group') setNotice('ENIGMA è disponibile solo nelle chat private.');
       else if (signalsUnlocked && active) (enigmaActive ? disableEnigma() : enableEnigma());
@@ -2635,8 +2640,8 @@ export default function SpaceSignals() {
               <div className="min-w-0 flex-1"><div className="truncate font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="truncate text-xs text-emerald-600">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : 'Conversazione privata'}</div></div>
               <div className="ml-auto flex shrink-0 items-center gap-1">
                 {activeConversation?.conversation_type === 'group' ? <button type="button" onClick={() => { void trackRiverAiSignalsFeature('meetings'); if (requireLifetimeUnlock('RiverMeet · videochiamate di gruppo')) setGroupMeetingOpen(true); }} disabled={Boolean(callInfo || incomingCall || groupMeetingOpen)} aria-label="Avvia meeting di gruppo" title="RiverMeet · Videochiamata di gruppo" className="grid h-9 w-9 place-items-center rounded-full bg-cyan-100 text-lg text-cyan-900 disabled:opacity-40">👥</button> : <>
-                  <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800 disabled:opacity-40">📞</button>
-                  <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-50 text-lg text-teal-800 disabled:opacity-40">🎥</button>
+                  <button type="button" onClick={() => { void trackRiverAiSignalsFeature('calls'); startCall('audio'); }} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800 disabled:opacity-40">📞</button>
+                  <button type="button" onClick={() => { void trackRiverAiSignalsFeature('calls'); startCall('video'); }} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-50 text-lg text-teal-800 disabled:opacity-40">🎥</button>
                 </>}
                 <Link href="/karma-zen-relax.html" className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300/60 bg-[#073b4c] px-1.5 py-1.5 text-[11px] font-semibold text-white sm:px-2"><img src="/images/karma-zen-animated.svg?v=1" alt="" className="h-6 w-6 rounded-full object-cover" />Karma</Link>
 
