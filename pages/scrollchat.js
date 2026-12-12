@@ -99,6 +99,7 @@ export default function ScrollChat() {
   const [postCategory, setPostCategory] = useState('');
   const recordedImpressionsRef = useRef(new Set());
   const recordedVideoWatchesRef = useRef(new Set());
+  const pendingVideoWatchesRef = useRef(new Set());
   const selectedSponsPost = posts.find((post) => post.id === sponsPostId && post.user_id === currentUser?.id);
   const fileRef = useRef(null);
   const authUserIdRef = useRef(null);
@@ -643,21 +644,27 @@ export default function ScrollChat() {
     : baseVisiblePosts;
 
   async function trackRiverAiEvent({ eventType, contentId = null, category = null, watchSeconds = 0 }) {
-    if (!currentUser || !riverAiEnabled) return;
+    if (!currentUser || !riverAiEnabled) return false;
     const result = await recordRiverAIEvent(supabase, { userId: currentUser.id, surface: 'scrollchat', eventType, contentId, category, watchSeconds });
     if (result.recorded) setRiverAiEvents((previous) => [{ event_type: eventType, category: category || null, watch_seconds: watchSeconds, created_at: new Date().toISOString() }, ...previous].slice(0, 200));
+    return Boolean(result.recorded);
   }
 
-  function trackVideoWatch(post, seconds) {
+  async function trackVideoWatch(post, seconds) {
     const watchedSeconds = Math.max(0, Math.floor(Number(seconds) || 0));
-    if (watchedSeconds < 5 || recordedVideoWatchesRef.current.has(post.id)) return;
-    recordedVideoWatchesRef.current.add(post.id);
-    void trackRiverAiEvent({
-      eventType: 'watch',
-      contentId: post.id,
-      category: post.category || null,
-      watchSeconds: watchedSeconds
-    });
+    if (watchedSeconds < 5 || recordedVideoWatchesRef.current.has(post.id) || pendingVideoWatchesRef.current.has(post.id)) return;
+    pendingVideoWatchesRef.current.add(post.id);
+    try {
+      const recorded = await trackRiverAiEvent({
+        eventType: 'watch',
+        contentId: post.id,
+        category: post.category || null,
+        watchSeconds: watchedSeconds
+      });
+      if (recorded) recordedVideoWatchesRef.current.add(post.id);
+    } finally {
+      pendingVideoWatchesRef.current.delete(post.id);
+    }
   }
 
   async function saveRiverAiPreferences(next = {}) {
