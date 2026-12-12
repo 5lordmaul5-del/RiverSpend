@@ -59,11 +59,11 @@ const apps = [
   {
     name: 'ScrollChat by RiverSpend',
     subtitle: 'La tua app social indipendente',
-    description: 'Video brevi, Reel, Storie, creator, community, messaggi privati e gruppi social. ScrollChat è un’app autonoma: notifiche e conversazioni social sono distinte dagli strumenti professionali SpaceSignals.',
+    description: 'Video brevi, Reel, Storie, creator, community, messaggi privati e gruppi social. ScrollChat è dedicata al social; SpaceSignals resta l’app separata per lavoro, aziende e riunioni.',
     logo: '/icons/scrollchat.svg',
     href: '/scrollchat?install=1',
     color: '#7c3aed',
-    action: 'Apri e installa ScrollChat'
+    action: 'Apri ScrollChat per installarla'
   },
   {
     name: 'SpaceSignals by RiverSpend',
