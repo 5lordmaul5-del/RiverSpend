@@ -35,14 +35,16 @@ test('SpaceSignals exposes opt-in preferences, ranking modes and useful feature 
 });
 
 test('RiverAI feature tracking never reads private message or call content', () => {
-  const tracker = page.match(/async function trackRiverAiSignalsFeature[\\s\\S]*?\\n  }/)?.[0] || '';
+  const trackerStart = page.indexOf('async function trackRiverAiSignalsFeature');
+  const trackerEnd = page.indexOf('\n  }\n', trackerStart);
+  const tracker = trackerStart >= 0 && trackerEnd > trackerStart ? page.slice(trackerStart, trackerEnd) : '';
   assert.ok(tracker, 'feature tracker must exist');
   assert.ok(tracker.includes('contentId: feature.id'));
   assert.ok(tracker.includes('category: feature.category'));
-  assert.doesNotMatch(tracker, /message\\.body|assistantMessages|draft|attachment|callInfo|messages/);
+  assert.doesNotMatch(tracker, /message\.body|assistantMessages|draft|attachment|callInfo|messages/);
 });
 
-test('SpaceSignals RiverAI schema is opt-in and permits only feature metadata on the Signals surface', () => {
+test('SpaceSignals RiverAI schema is opt-in and permits feature metadata on the Signals surface', () => {
   assert.ok(migration.includes('enabled boolean not null default false'));
   assert.ok(migration.includes("'signals'"));
   assert.ok(migration.includes("'feature_open','feature_use'"));
