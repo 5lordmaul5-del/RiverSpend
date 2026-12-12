@@ -216,7 +216,6 @@ export default function Home() {
     ['Profilo','/profilo'],
     ['RiverSpendShop','/'],
     ['✨ RiverSpend Electronics · Nuovi dispositivi','/electronics'],
-    ['💬 SpaceSignals by RiverSpend · Apri la chat','/riverspace-signals'],
     ['🌍 RiverWorld Live · Meteo, notizie e sport','/riverworld-live'],
     ['📲 Scarica le app RiverSpend','/app'],
     ['📲 QR · Scarica le app RiverSpend','/app'],
