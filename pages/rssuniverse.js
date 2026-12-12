@@ -6,7 +6,6 @@ const worlds = [
   { icon: '💳', name: 'RiverPay', area: 'Pagamenti', text: 'Orchestrazione dei pagamenti e checkout RiverSpend.', href: '/checkout' },
   { icon: '🛡️', name: 'RiverSpend Shield', area: 'Protezione', text: 'Fiducia, sicurezza acquisti, segnalazioni e assistenza.', href: '/supporto' },
   { icon: '📦', name: 'RiverSpend Box', area: 'Logistica', text: 'Spedizioni, tracciamento e gestione consegne.', href: '/spedizioni' },
-  { icon: '💬', name: 'RiverSpaceSignals', area: 'Comunicazione', text: 'Messaggi, gruppi e comunicazione tra persone.', href: '/riverspace-signals?install=1' },
   { icon: '🧠', name: 'RiverSSAI · Nova', area: 'Intelligenza artificiale', text: 'Assistente e strumenti intelligenti dell’ecosistema.', href: '/river-ai' },
   { icon: '🌐', name: 'RiverSpend Social', area: 'Community', text: 'Contenuti, conversazioni e comunità.', href: '/riverspend-social-network' },
   { icon: '🎬', name: 'RiverSpend Streaming', area: 'Intrattenimento', text: 'Video e contenuti digitali.', href: '/servizi/broadcast' },
