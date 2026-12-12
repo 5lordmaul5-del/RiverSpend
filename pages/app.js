@@ -66,15 +66,6 @@ const apps = [
     action: 'Apri ScrollChat'
   },
   {
-    name: 'SpaceSignals by RiverSpend',
-    subtitle: 'Messaggistica RiverSpend · ISSA',
-    description: 'SpaceSignals by RiverSpend: chat, chiamate, media, strumenti Morse, ENIGMA e Karma Zen Relax. Le funzioni Premium richiedono lo sblocco dell’account.',
-    logo: '/icons/space-signals-app.svg',
-    href: '/riverspace-signals?install=1&app_version=20261204',
-    color: '#0891b2',
-    action: 'Installa SpaceSignals'
-  },
-  {
     name: 'RiverSSAI 10.0 · Pure Power',
     subtitle: 'Nova e la rete dei 30 specialisti',
     description: 'Nova coordina i tre comandanti RIVER A1B2, RIVER A2C4 e RIVER B2D5 e l’esercito dei 30 specialisti. Apri RiverSSAI e installala sul telefono come app separata. L’accesso resta riservato agli account autorizzati.',
