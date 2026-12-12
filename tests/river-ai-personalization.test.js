@@ -59,6 +59,9 @@ test('ScrollChat feeds new first-party signals back into live ranking and saves 
   assert.ok(scrollchat.includes("setRiverAiEvents((previous) => [{ event_type: eventType"));
   assert.ok(scrollchat.includes("eventType: 'watch'"));
   assert.ok(scrollchat.includes('recordedVideoWatchesRef.current.has(post.id)'));
+  assert.ok(scrollchat.includes('pendingVideoWatchesRef.current.has(post.id)'));
+  assert.ok(scrollchat.includes('if (recorded) recordedVideoWatchesRef.current.add(post.id)'));
+  assert.ok(scrollchat.includes('return Boolean(result.recorded)'));
   assert.ok(scrollchat.includes('watchedSeconds < 5'));
   assert.ok(scrollchat.includes('onTimeUpdate={(event) => trackVideoWatch(post, event.currentTarget.currentTime)}'));
   assert.ok(scrollchat.includes('onEnded={(event) => trackVideoWatch(post, event.currentTarget.duration)}'));
