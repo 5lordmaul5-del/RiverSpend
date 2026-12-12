@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase';
 
 const DURATA_OFFERTA_MS = 15 * 60 * 1000;
 const FINE_ROSSO_MS = 30 * 1000;
@@ -50,6 +51,46 @@ function OffertaATempoDemo() {
 
 export default function RsSponsPage() {
   const [demoAttiva, setDemoAttiva] = useState(false);
+  const [riverAiAdsEnabled, setRiverAiAdsEnabled] = useState(false);
+  const [riverAiAdsMode, setRiverAiAdsMode] = useState('balanced');
+  const [riverAiAdsMuted, setRiverAiAdsMuted] = useState([]);
+  const [riverAiAdsReady, setRiverAiAdsReady] = useState(false);
+  const [riverAiAdsSaving, setRiverAiAdsSaving] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!alive || !user) { if (alive) setRiverAiAdsReady(true); return; }
+      const { data, error } = await supabase.from('rs_ai_personalization_preferences')
+        .select('enabled,diversity_mode,muted_categories').eq('user_id', user.id).maybeSingle();
+      if (alive && !error && data) {
+        setRiverAiAdsEnabled(Boolean(data.enabled));
+        setRiverAiAdsMode(data.diversity_mode || 'balanced');
+        setRiverAiAdsMuted(data.muted_categories || []);
+      }
+      if (alive) setRiverAiAdsReady(true);
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  async function saveRiverAiAds(next = {}) {
+    setRiverAiAdsSaving(true);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setRiverAiAdsSaving(false); return; }
+    const enabled = next.enabled ?? riverAiAdsEnabled;
+    const diversityMode = next.diversityMode ?? riverAiAdsMode;
+    const mutedCategories = next.mutedCategories ?? riverAiAdsMuted;
+    const { error } = await supabase.from('rs_ai_personalization_preferences').upsert({
+      user_id: user.id, enabled, diversity_mode: diversityMode, muted_categories: mutedCategories, updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' });
+    if (!error) {
+      setRiverAiAdsEnabled(enabled);
+      setRiverAiAdsMode(diversityMode);
+      setRiverAiAdsMuted(mutedCategories);
+    }
+    setRiverAiAdsSaving(false);
+  }
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-cyan-100 via-sky-50 to-white px-4 py-8 text-slate-900">
@@ -93,6 +134,21 @@ export default function RsSponsPage() {
             <strong>Modalità demo:</strong> per ora RS Spons è una vetrina dimostrativa. Gli spot pubblicitari
             saranno contenuti separati dai video caricati dagli utenti e dovranno essere autorizzati/licenziati.
           </div>
+
+          <section className="mt-7 rounded-2xl border border-amber-300/50 bg-slate-950 p-5 text-white sm:p-6" aria-labelledby="riverai-spons-title">
+            <p className="text-xs font-black uppercase tracking-[0.2em] text-amber-300">RiverAI · RS Spons</p>
+            <h2 id="riverai-spons-title" className="mt-2 text-xl font-extrabold">Pubblicità più pertinenti, con preferenze RiverAI condivise</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-300">Se attivi la personalizzazione, RiverAI potrà usare le tue interazioni sui servizi RiverSpend per ordinare campagne RiverSpend approvate in base ai tuoi interessi e mostrarti pubblicità più pertinenti. Non osserva quello che fai su Amazon, Meta, TikTok o altre app.</p>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 p-3">
+              <div><strong className="text-sm">Personalizzazione RiverAI</strong><p className="mt-1 text-xs text-slate-400">La scelta è facoltativa, condivisa con gli altri servizi RiverSpend e revocabile in qualsiasi momento.</p></div>
+              <button type="button" disabled={!riverAiAdsReady || riverAiAdsSaving} onClick={() => saveRiverAiAds({ enabled: !riverAiAdsEnabled })} className="rounded-full bg-amber-300 px-4 py-2 text-xs font-extrabold text-slate-950 disabled:opacity-40">{riverAiAdsSaving ? 'Salvo…' : riverAiAdsEnabled ? 'Disattiva' : 'Attiva'}</button>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-bold text-slate-300">Stile degli annunci<select value={riverAiAdsMode} disabled={!riverAiAdsEnabled || riverAiAdsSaving} onChange={(event) => saveRiverAiAds({ diversityMode: event.target.value })} className="mt-2 w-full rounded-lg border border-slate-700 bg-black p-3 text-sm text-white"><option value="balanced">Equilibrato</option><option value="explore">Scopri novità</option><option value="focused">Più affini ai miei interessi</option></select></label>
+              <div><p className="text-xs font-bold text-slate-300">Categorie da escludere</p><div className="mt-2 flex flex-wrap gap-2">{['moda','tecnologia','gaming','sport','arte','food','viaggi','casa','motori','libri'].map((category) => { const selected = riverAiAdsMuted.includes(category); return <button key={category} type="button" disabled={!riverAiAdsEnabled || riverAiAdsSaving} onClick={() => saveRiverAiAds({ mutedCategories: selected ? riverAiAdsMuted.filter((item) => item !== category) : [...riverAiAdsMuted, category] })} className={`rounded-full border px-3 py-2 text-xs ${selected ? 'border-amber-300 bg-amber-300 text-black' : 'border-slate-600 text-slate-200'} disabled:opacity-40`}>{category}</button>; })}</div></div>
+            </div>
+            <p className="mt-4 text-xs leading-5 text-slate-400">Stato tecnico: le preferenze sono collegate; la selezione automatica delle campagne sarà effettiva quando saranno disponibili campagne reali approvate e il relativo flusso di impressioni/click. Le campagne dimostrative non vengono conteggiate.</p>
+          </section>
 
           <OffertaATempoDemo />
 

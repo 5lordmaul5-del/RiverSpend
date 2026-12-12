@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { normalizeRiverAICategory, rankRiverAIRecommendations, recordRiverAIEvent } from '../lib/river-ai-personalization';
 import { riverSpendCategorySections as categorieSezioni, riverSpendCategories as categorie } from '../lib/riverSpendCategories';
 
 const LANGUAGES = [
@@ -184,6 +185,12 @@ export default function Home() {
   }, []);
 
   const [prodotti, setProdotti] = useState([]);
+  const [riverAiShopEnabled, setRiverAiShopEnabled] = useState(false);
+  const [riverAiShopMode, setRiverAiShopMode] = useState('balanced');
+  const [riverAiShopMuted, setRiverAiShopMuted] = useState([]);
+  const [riverAiShopEvents, setRiverAiShopEvents] = useState([]);
+  const [riverAiShopReady, setRiverAiShopReady] = useState(false);
+  const riverAiShopImpressions = useRef(new Set());
   const [errore, setErrore] = useState('');
   const [menuCategorie, setMenuCategorie] = useState(false);
   const [ricercaAperta, setRicercaAperta] = useState(false);
@@ -892,6 +899,39 @@ export default function Home() {
   }
 
   useEffect(() => {
+    let alive = true;
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!alive || !user) { if (alive) setRiverAiShopReady(true); return; }
+      const { data: preference, error } = await supabase.from('rs_ai_personalization_preferences').select('enabled,diversity_mode,muted_categories').eq('user_id', user.id).maybeSingle();
+      if (alive && !error && preference) { setRiverAiShopEnabled(Boolean(preference.enabled)); setRiverAiShopMode(preference.diversity_mode || 'balanced'); setRiverAiShopMuted(preference.muted_categories || []); }
+      if (alive && !error && preference?.enabled) {
+        const { data: events } = await supabase.from('rs_ai_personalization_events').select('event_type,category,watch_seconds,created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(200);
+        if (alive) setRiverAiShopEvents(events || []);
+      }
+      if (alive) setRiverAiShopReady(true);
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  async function saveRiverAiShopPreference(next = {}) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const enabled = next.enabled ?? riverAiShopEnabled;
+    const diversityMode = next.diversityMode ?? riverAiShopMode;
+    const mutedCategories = next.mutedCategories ?? riverAiShopMuted;
+    const { error } = await supabase.from('rs_ai_personalization_preferences').upsert({ user_id: user.id, enabled, diversity_mode: diversityMode, muted_categories: mutedCategories, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    if (!error) { setRiverAiShopEnabled(enabled); setRiverAiShopMode(diversityMode); setRiverAiShopMuted(mutedCategories); if (!enabled) setRiverAiShopEvents([]); }
+  }
+
+  async function trackRiverAiShop(eventType, product) {
+    if (!riverAiShopEnabled) return;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    await recordRiverAIEvent(supabase, { userId: user.id, surface: 'shop', eventType, contentId: product?.id || null, category: product?.categoria ? normalizeRiverAICategory(product.categoria) : null });
+  }
+
+  useEffect(() => {
     let attivo = true;
     const params = new URLSearchParams(window.location.search);
     const cat = params.get('category') || '';
@@ -1001,6 +1041,23 @@ export default function Home() {
       .sort((a, b) => b.score - a.score || a.index - b.index)
       .map(({ p }) => p);
   }, [prodotti, ricerca, categoriaAttiva]);
+
+  const prodottiRiverAI = useMemo(() => riverAiShopEnabled
+    ? rankRiverAIRecommendations(prodottiVisibili, riverAiShopEvents, { diversityMode: riverAiShopMode, mutedCategories: riverAiShopMuted })
+    : prodottiVisibili, [prodottiVisibili, riverAiShopEnabled, riverAiShopMode, riverAiShopMuted, riverAiShopEvents]);
+
+  useEffect(() => {
+    if (!riverAiShopEnabled) return;
+    let alive = true;
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!alive || !user) return;
+      const fresh = prodottiRiverAI.filter((product) => !riverAiShopImpressions.current.has(String(product.id)));
+      fresh.forEach((product) => riverAiShopImpressions.current.add(String(product.id)));
+      fresh.slice(0, 20).forEach((product) => { void recordRiverAIEvent(supabase, { userId: user.id, surface: 'shop', eventType: 'impression', contentId: product.id, category: product.categoria ? normalizeRiverAICategory(product.categoria) : null }); });
+    })();
+    return () => { alive = false; };
+  }, [prodottiRiverAI, riverAiShopEnabled]);
 
   // RS FORCE: mostra sempre fino a 8 prodotti con foto e li rinnova periodicamente.
   useEffect(() => {
@@ -1551,7 +1608,9 @@ export default function Home() {
                 { id:'verde', label:'VERDE · NUOVA FASCIA', direction:'forward', demos:[{id:'demo-plant',color:'verde',title:'Orto & Giardino',detail:'Prodotti green e sostenibili',price:'€ 24,90',image:'🌱',sponsor:'Demo Green'}] }
               ].map(lane => {
                 const laneAds = [...lane.demos, ...rssponsUserAds.filter(ad => ad.color === lane.id || (lane.id === 'giallo' && ad.color === 'album'))];
-                const cards = laneAds.length ? laneAds : lane.demos;
+                const cards = riverAiShopEnabled
+                  ? rankRiverAIRecommendations(laneAds.map((ad) => ({ ...ad, category: ad.category || ad.categoria || ad.targetCategory || '' })), riverAiShopEvents, { diversityMode: riverAiShopMode, mutedCategories: riverAiShopMuted })
+                  : laneAds;
                 return <div key={lane.id} className={'rs-spons-lane rs-spons-lane-' + lane.id}>
                   <div className="mb-1 flex items-center justify-between"><strong className="text-[11px] font-black tracking-wider">{lane.label}</strong><span className="text-[10px] opacity-70">Tocca o passa il dito per esplorare</span></div>
                   <div className="rs-featured-river-window" aria-label={'Fiume ' + lane.id}>
@@ -1588,6 +1647,10 @@ export default function Home() {
             </section>
 
         <section className="mx-auto max-w-6xl px-2 py-4 sm:px-4">
+          <div className="mb-4 rounded-2xl border border-amber-300/25 bg-slate-900 p-4">
+            <div className="flex items-center justify-between gap-3"><div><h2 className="font-extrabold text-amber-200">✦ RiverAI · I tuoi suggerimenti Shop</h2><p className="mt-1 text-xs text-slate-300">Usa i segnali che scegli di condividere nei servizi RiverSpend collegati. La personalizzazione è facoltativa.</p></div><button type="button" disabled={!riverAiShopReady} onClick={() => saveRiverAiShopPreference({ enabled: !riverAiShopEnabled })} className="rounded-full border border-amber-300/40 px-4 py-2 text-xs font-bold text-amber-100 disabled:opacity-40">{riverAiShopEnabled ? 'Disattiva' : 'Attiva'}</button></div>
+            <div className="mt-3 flex flex-wrap items-center gap-2"><label htmlFor="riverai-shop-mode" className="text-xs text-slate-300">Modalità</label><select id="riverai-shop-mode" disabled={!riverAiShopEnabled} value={riverAiShopMode} onChange={(event) => saveRiverAiShopPreference({ diversityMode: event.target.value })} className="rounded-lg border border-slate-700 bg-black px-3 py-2 text-xs text-white"><option value="balanced">Equilibrata</option><option value="explore">Esplora</option><option value="focused">Mirata</option></select><span className="text-[11px] text-slate-400">Preferenze condivise tra ScrollChat, Shop e RS Spons.</span></div><div className="mt-3"><p className="text-xs font-semibold text-slate-300">Categorie da escludere in tutti i servizi compatibili</p><div className="mt-2 flex flex-wrap gap-2">{['moda','tecnologia','gaming','sport','arte','food','viaggi','casa','motori','libri'].map((category) => { const selected = riverAiShopMuted.includes(category); return <button key={category} type="button" disabled={!riverAiShopEnabled} onClick={() => saveRiverAiShopPreference({ mutedCategories: selected ? riverAiShopMuted.filter((item) => item !== category) : [...riverAiShopMuted, category] })} className={`rounded-full border px-3 py-2 text-xs font-semibold ${selected ? 'border-amber-300 bg-amber-300 text-slate-950' : 'border-slate-600 text-slate-200'} disabled:opacity-40`}>{category}</button>; })}</div></div>
+          </div>
           <div id="rs-products-section" className="mb-5 scroll-mt-40 flex items-end justify-between gap-3">
             <div>
               <h2 className="text-2xl font-bold">{t('products')}</h2>
@@ -1606,8 +1669,8 @@ export default function Home() {
             </div>
           ) : (
             <div className="rs-product-waterfall columns-2 gap-2 sm:columns-3 sm:gap-4 lg:columns-4">
-              {prodottiVisibili.map((p) => (
-                <article key={p.id} style={{ borderColor: rsProductBorderColor(p), borderWidth: "2px" }} className="rs-product-card rs-waterfall-item group mb-2 inline-block w-full break-inside-avoid overflow-hidden rounded-2xl border bg-slate-900 align-top transition hover:shadow-md sm:mb-4"><a href={`/prodotto/${encodeURIComponent(p.id)}`} className="block focus:outline-none focus:ring-2 focus:ring-teal-400">
+              {prodottiRiverAI.map((p) => (
+                <article key={p.id} style={{ borderColor: rsProductBorderColor(p), borderWidth: "2px" }} className="rs-product-card rs-waterfall-item group mb-2 inline-block w-full break-inside-avoid overflow-hidden rounded-2xl border bg-slate-900 align-top transition hover:shadow-md sm:mb-4"><a href={`/prodotto/${encodeURIComponent(p.id)}`} onClick={() => { void trackRiverAiShop("product_view", p); }} className="block focus:outline-none focus:ring-2 focus:ring-teal-400">
                   <div className="relative">{p.immagini?.[0] ? <div className="rs-product-media flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-white p-0"><img src={p.immagini[0]} alt={p.titolo || 'Prodotto'} className="h-full w-full scale-[1.3] object-contain transition-transform duration-300 group-hover:scale-[1.35]" /></div> : <div className="flex aspect-[4/3] items-center justify-center bg-white text-xs text-slate-500">Foto non disponibile</div>}
                   {(() => { const tipo = rsProductType(p); const label = tipo === "local" ? "RS LOCAL" : tipo === "river" ? "RIVERSPEND" : tipo === "company" ? "AZIENDA" : "PRIVATO"; const color = tipo === "local" ? "border-red-300 bg-red-100 text-red-950" : tipo === "river" ? "border-blue-300 bg-blue-100 text-blue-950" : tipo === "company" ? "border-amber-300 bg-amber-100 text-amber-950" : "border-green-300 bg-green-100 text-green-950"; return <span className={`absolute left-2 top-2 z-10 rounded-md border px-2.5 py-1 text-[11px] font-extrabold shadow-sm ${color}`}>{label}</span>; })()} {countryFlag(p.paeseOrigine || p.paeseVenditore) && <span className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 bg-white/95 text-lg shadow-sm" title={"Paese: " + (p.paeseOrigine || p.paeseVenditore)} aria-label={"Paese: " + (p.paeseOrigine || p.paeseVenditore)}>{countryFlag(p.paeseOrigine || p.paeseVenditore)}</span>}{p.sponsorizzatoFino && new Date(p.sponsorizzatoFino) > new Date() && <span className="absolute right-2 top-11 rounded-md border border-purple-300 bg-purple-100 px-2 py-1 text-[10px] font-bold text-purple-950">RS Spons</span>}</div>
                   <div className="p-2 sm:p-3">
@@ -1622,7 +1685,7 @@ export default function Home() {
                     type="button"
                     aria-label={carrelloIds.includes(String(p.id)) ? "Aggiungi un'altra unità al carrello" : "Aggiungi al carrello"}
                     aria-pressed={carrelloIds.includes(String(p.id))}
-                    onClick={() => aggiungiAlCarrello(p)}
+                    onClick={() => { void trackRiverAiShop('cart_add', p); aggiungiAlCarrello(p); }}
                     className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-amber-400 bg-amber-300 px-2 py-2 text-center text-sm font-extrabold leading-tight text-amber-950 shadow-sm transition-colors hover:bg-yellow-200"
                   >
                     <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
