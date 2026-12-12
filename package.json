@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev --webpack",
     "build": "next build",
-    "test:scrollchat": "node --test tests/scrollchat-feed.test.js"
+    "test:scrollchat": "node --test tests/scrollchat-feed.test.js",
+    "test:river-ai": "node --test tests/river-ai-personalization.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
