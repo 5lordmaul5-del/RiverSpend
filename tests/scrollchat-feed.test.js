@@ -552,3 +552,19 @@ test('ScrollChat groups use the authenticated Signals group foundation', () => {
   assert.ok(page.includes("filter: 'conversation_id=eq.' + activeGroupId"));
   assert.ok(page.includes('member_role'));
 });
+
+
+test('ScrollChat accepts external HTTPS links and publishes them as separate feed cards', () => {
+  const links = read('supabase/migrations/20261212090000_scrollchat_external_link_sharing.sql');
+  assert.ok(page.includes('async function publishSharedLink()'));
+  assert.ok(page.includes('new URL(raw)'));
+  assert.ok(page.includes("['http:', 'https:'].includes(parsed.protocol)"));
+  assert.ok(page.includes("from('rs_scrollchat_shared_links').insert"));
+  assert.ok(page.includes('Incolla qui il link copiato'));
+  assert.ok(page.includes("post.media_type === 'link'"));
+  assert.ok(page.includes('Apri contenuto'));
+  assert.ok(links.includes('enable row level security'));
+  assert.ok(links.includes('auth.uid() = user_id'));
+  assert.ok(links.includes("url ~* '^https?://'"));
+  assert.ok(links.includes('for select'));
+});
