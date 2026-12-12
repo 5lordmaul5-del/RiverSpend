@@ -766,8 +766,7 @@ export default function ScrollChat() {
         user_id: user.id,
         media_path: path,
         media_type: selectedFile.type.startsWith('video/') ? 'video' : 'image',
-        caption: caption.trim(),
-        category: postCategory || null
+        caption: caption.trim()
       });
       if (insertError) {
         await supabase.storage.from('scrollchat-stories').remove([path]);
