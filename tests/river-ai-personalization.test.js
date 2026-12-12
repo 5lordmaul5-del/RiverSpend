@@ -46,6 +46,10 @@ test('RiverAI is connected to RiverSpendShop products and RS Spons placements', 
   const shop = fs.readFileSync(new URL('../pages/index.js', import.meta.url), 'utf8');
   const sponsorships = fs.readFileSync(new URL('../pages/rs-spons.js', import.meta.url), 'utf8');
   assert.ok(shop.includes('rankRiverAIRecommendations(prodottiVisibili, riverAiShopEvents'));
+  assert.ok(shop.includes("trackRiverAiShop('cart_add', p)"));
+  assert.ok(shop.includes('rankRiverAIRecommendations(laneAds.map'));
+  assert.ok(sponsorships.includes('Pubblicità più pertinenti'));
+  assert.ok(sponsorships.includes('rs_ai_personalization_preferences'));
   assert.ok(shop.includes("eventType: 'impression'"));
   assert.ok(shop.includes("trackRiverAiShop('product_view', p)"));
   assert.ok(shop.includes("trackRiverAiShop('cart_add', p)"));
