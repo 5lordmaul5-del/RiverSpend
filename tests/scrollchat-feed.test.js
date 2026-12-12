@@ -533,3 +533,68 @@ test('RiverMeet organizer can mute a member microphone or camera through authent
   assert.ok(studio.includes('Spegni video'));
   assert.ok(studio.includes('window.confirm('));
 });
+
+test('ScrollChat groups use the authenticated Signals group foundation', () => {
+  for (const feature of [
+    "from('rs_chat_conversation_members')",
+    "from('rs_chat_conversations')",
+    "rpc('signals_create_group'",
+    "rpc('signals_group_add_members'",
+    "rpc('signals_group_leave'",
+    "from('rs_chat_messages').insert",
+    "supabase.channel('scrollchat-group-' + activeGroupId)",
+    "activeSection === 'gruppi' && currentUser"
+  ]) {
+    assert.ok(page.includes(feature), 'Missing group feature: ' + feature);
+  }
+  assert.ok(page.includes('p_member_ids: selectedGroupPeople'));
+  assert.ok(page.includes("eq('conversation_type', 'group')"));
+  assert.ok(page.includes("filter: 'conversation_id=eq.' + activeGroupId"));
+  assert.ok(page.includes('member_role'));
+});
+
+
+test('ScrollChat accepts external HTTPS links and publishes them as separate feed cards', () => {
+  const links = read('supabase/migrations/20261212090000_scrollchat_external_link_sharing.sql');
+  assert.ok(page.includes('async function publishSharedLink()'));
+  assert.ok(page.includes('new URL(raw)'));
+  assert.ok(page.includes("['http:', 'https:'].includes(parsed.protocol)"));
+  assert.ok(page.includes("from('rs_scrollchat_shared_links').insert"));
+  assert.ok(page.includes('Incolla qui il link copiato'));
+  assert.ok(page.includes("post.media_type === 'link'"));
+  assert.ok(page.includes('Apri contenuto'));
+  assert.ok(links.includes('enable row level security'));
+  assert.ok(links.includes('auth.uid() = user_id'));
+  assert.ok(links.includes("url ~* '^https?://'"));
+  assert.ok(links.includes('for select'));
+});
+
+
+test('ScrollChat inbox presents black and gold conversation list with search and new message entry', () => {
+  const page = read('pages/scrollchat.js');
+  assert.ok(page.includes("const [messageSearch, setMessageSearch] = useState('')"));
+  assert.ok(page.includes("const [showNewMessage, setShowNewMessage] = useState(false)"));
+  assert.ok(page.includes('Cerca nelle conversazioni'));
+  assert.ok(page.includes('Nuovo messaggio'));
+  assert.ok(page.includes('I tuoi messaggi'));
+  assert.ok(page.includes('conversationRows'));
+  assert.ok(page.includes("from('rs_scrollchat_messages')"));
+  assert.ok(page.includes('bg-[#090909]'));
+  assert.ok(page.includes('text-amber-300'));
+  assert.ok(page.includes("setActiveSection('gruppi')"));
+});
+
+
+test('ScrollChat opens a private conversation and sends replies inside its thread', () => {
+  const page = read('pages/scrollchat.js');
+  assert.ok(page.includes("const [activeConversationPeerId, setActiveConversationPeerId] = useState('')"));
+  assert.ok(page.includes('async function loadConversationThread('));
+  assert.ok(page.includes('async function sendThreadMessage()'));
+  assert.ok(page.includes("table: 'rs_scrollchat_messages'"));
+  assert.ok(page.includes('setActiveConversationPeerId(item.peerId)'));
+  assert.ok(page.includes('Conversazione privata'));
+  assert.ok(page.includes('Scrivi un messaggio…'));
+  assert.ok(page.includes('onClick={sendThreadMessage}'));
+  assert.ok(page.includes('threadEndRef.current?.scrollIntoView'));
+  assert.ok(page.includes('rs_scrollchat_profiles'));
+});

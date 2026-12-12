@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="ScrollChat">
+<defs>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff7a8"/><stop offset=".22" stop-color="#ffbf00"/><stop offset=".48" stop-color="#fff3a0"/><stop offset=".7" stop-color="#e58a00"/><stop offset="1" stop-color="#fff0a0"/></linearGradient>
+ <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="512" height="512" fill="#050505"/>
+<g fill="none" stroke="url(#gold)" stroke-width="20" stroke-linejoin="round" stroke-linecap="round" filter="url(#glow)">
+ <path d="M92 104 Q92 72 126 72 H354 Q395 72 395 113 V202 L454 163 Q474 150 474 174 V342 Q474 366 454 353 L395 314 V354 Q395 396 354 396 H214 L119 466 Q96 483 96 454 V390 Q92 387 92 354 Z"/>
+ <path d="M218 158 L143 230 L218 302 L150 368" stroke-width="23"/>
+ <path d="M294 158 L219 230 L294 302" stroke-width="23"/>
+</g></svg>
