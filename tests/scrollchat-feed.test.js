@@ -7,6 +7,7 @@ const path = require('node:path');
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const page = read('pages/scrollchat.js');
 const migration = read('supabase/migrations/20261204193000_scrollchat_media_feed.sql');
+const riverAiMigration = read('supabase/migrations/20261212143000_scrollchat_riverai_categories.sql');
 
 test('ScrollChat requires a shared authenticated session before publishing', () => {
   assert.ok(page.includes('supabase.auth.getSession()'));
@@ -608,5 +609,5 @@ test('ScrollChat connects RiverAI personalization with explicit opt-in and user 
   assert.ok(page.includes("Categorie da nascondere"));
   assert.ok(page.includes("Nessun tracciamento delle tue attività su altre app."));
   assert.ok(page.includes("category: postCategory || null"));
-  assert.ok(page.includes("scrollchat_riverai_categories"));
+  assert.ok(riverAiMigration.includes('add column if not exists category'));
 });
