@@ -533,3 +533,22 @@ test('RiverMeet organizer can mute a member microphone or camera through authent
   assert.ok(studio.includes('Spegni video'));
   assert.ok(studio.includes('window.confirm('));
 });
+
+test('ScrollChat groups use the authenticated Signals group foundation', () => {
+  for (const feature of [
+    "from('rs_chat_conversation_members')",
+    "from('rs_chat_conversations')",
+    "rpc('signals_create_group'",
+    "rpc('signals_group_add_members'",
+    "rpc('signals_group_leave'",
+    "from('rs_chat_messages').insert",
+    "supabase.channel('scrollchat-group-' + activeGroupId)",
+    "activeSection === 'gruppi' && currentUser"
+  ]) {
+    assert.ok(page.includes(feature), 'Missing group feature: ' + feature);
+  }
+  assert.ok(page.includes('p_member_ids: selectedGroupPeople'));
+  assert.ok(page.includes("eq('conversation_type', 'group')"));
+  assert.ok(page.includes("filter: 'conversation_id=eq.' + activeGroupId"));
+  assert.ok(page.includes('member_role'));
+});
