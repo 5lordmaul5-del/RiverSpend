@@ -1608,7 +1608,9 @@ export default function Home() {
                 { id:'verde', label:'VERDE · NUOVA FASCIA', direction:'forward', demos:[{id:'demo-plant',color:'verde',title:'Orto & Giardino',detail:'Prodotti green e sostenibili',price:'€ 24,90',image:'🌱',sponsor:'Demo Green'}] }
               ].map(lane => {
                 const laneAds = [...lane.demos, ...rssponsUserAds.filter(ad => ad.color === lane.id || (lane.id === 'giallo' && ad.color === 'album'))];
-                const cards = laneAds.length ? laneAds : lane.demos;
+                const cards = riverAiShopEnabled
+                  ? rankRiverAIRecommendations(laneAds.map((ad) => ({ ...ad, category: ad.category || ad.categoria || ad.targetCategory || '' })), riverAiShopEvents, { diversityMode: riverAiShopMode, mutedCategories: riverAiShopMuted })
+                  : laneAds;
                 return <div key={lane.id} className={'rs-spons-lane rs-spons-lane-' + lane.id}>
                   <div className="mb-1 flex items-center justify-between"><strong className="text-[11px] font-black tracking-wider">{lane.label}</strong><span className="text-[10px] opacity-70">Tocca o passa il dito per esplorare</span></div>
                   <div className="rs-featured-river-window" aria-label={'Fiume ' + lane.id}>
