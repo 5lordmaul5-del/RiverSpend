@@ -57,6 +57,8 @@ export default function ScrollChat() {
   const [preview, setPreview] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
   const [caption, setCaption] = useState('');
+  const [sharedLink, setSharedLink] = useState('');
+  const [sharingLink, setSharingLink] = useState(false);
   const [posts, setPosts] = useState([]);
   const [stories, setStories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -99,7 +101,12 @@ export default function ScrollChat() {
         ...post,
         mediaUrl: supabase.storage.from('scrollchat-media').getPublicUrl(post.media_path).data.publicUrl
       }));
-      setPosts(rows);
+      const { data: linkRows, error: linkError } = await supabase.from('rs_scrollchat_shared_links')
+        .select('id,user_id,url,caption,platform,created_at').order('created_at', { ascending: false }).limit(40);
+      if (linkError && linkError.code !== '42P01' && linkError.code !== 'PGRST205') throw linkError;
+      const combinedRows = [...rows, ...(linkRows || []).map((item) => ({ ...item, media_type: 'link' }))]
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 40);
+      setPosts(combinedRows);
       const { data: sessionData } = await supabase.auth.getSession();
       const user = sessionData?.session?.user || null;
       setCurrentUser(user);
@@ -111,7 +118,7 @@ export default function ScrollChat() {
         const { data: likes } = await supabase.from('rs_scrollchat_likes').select('post_id').eq('user_id', user.id);
         setLikedIds((likes || []).map((row) => row.post_id));
       }
-      const postUserIds = rows.map((post) => post.user_id);
+      const postUserIds = combinedRows.map((post) => post.user_id);
       const postIds = rows.map((post) => post.id);
       if (postIds.length) {
         const [{ data: likeRows }, { data: commentRows }] = await Promise.all([
@@ -513,6 +520,28 @@ export default function ScrollChat() {
     await loadGroups();
   }
 
+  async function publishSharedLink() {
+    const raw = sharedLink.trim();
+    if (!currentUser) { setMessage('Accedi con SpaceSignals per condividere un link.'); return; }
+    let parsed;
+    try { parsed = new URL(raw); } catch { setMessage('Incolla un link completo, ad esempio https://…'); return; }
+    if (!['http:', 'https:'].includes(parsed.protocol)) { setMessage('Sono ammessi solo link HTTP o HTTPS.'); return; }
+    setSharingLink(true);
+    try {
+      const host = parsed.hostname.replace(/^www\\./, '').toLowerCase();
+      const platform = /(^|\\.)youtube\\.com$|(^|\\.)youtu\\.be$/.test(host) ? 'YouTube'
+        : /(^|\\.)facebook\\.com$|(^|\\.)fb\\.watch$/.test(host) ? 'Facebook'
+        : /(^|\\.)tiktok\\.com$/.test(host) ? 'TikTok'
+        : /(^|\\.)instagram\\.com$/.test(host) ? 'Instagram' : host;
+      const { error } = await supabase.from('rs_scrollchat_shared_links').insert({ user_id: currentUser.id, url: parsed.href, platform, caption: '' });
+      if (error) throw error;
+      setSharedLink('');
+      setMessage('Link condiviso nel feed ScrollChat.');
+      await loadFeed();
+    } catch (error) { setMessage(error?.message || 'Condivisione del link non riuscita.'); }
+    finally { setSharingLink(false); }
+  }
+
   async function sharePost(post) {
     const shareUrl = typeof window !== 'undefined' ? window.location.origin + '/scrollchat' : '';
     const shareText = post.caption?.trim() || 'Guarda questo contenuto su ScrollChat by RiverSpend';
@@ -677,6 +706,12 @@ export default function ScrollChat() {
 
   const renderPostCard = (post) => {
     const owner = profiles[post.user_id];
+    if (post.media_type === 'link') return <article key={'link-' + post.id} className="overflow-hidden rounded-2xl border border-cyan-300/20 bg-gradient-to-br from-[#142747] to-[#10162e] p-4">
+      <div className="mb-3 flex items-center justify-between gap-2"><span className="text-xs font-bold uppercase tracking-wider text-cyan-200">Link condiviso · {post.platform || 'Web'}</span><span className="text-[10px] text-slate-400">{formatDate(post.created_at)}</span></div>
+      <p className="mb-3 text-sm font-semibold">{post.caption || 'Contenuto condiviso dalla community'}</p>
+      <a href={post.url} target="_blank" rel="noopener noreferrer" className="block break-all rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-cyan-200 underline">{post.url}</a>
+      <div className="mt-3 flex items-center justify-between"><span className="text-xs text-slate-300">{owner?.display_name || 'Membro ScrollChat'}</span><a href={post.url} target="_blank" rel="noopener noreferrer" className="rounded-full bg-cyan-400 px-4 py-2 text-xs font-extrabold text-slate-950">Apri contenuto ↗</a></div>
+    </article>;
     const ownerName = owner?.display_name || 'Membro ScrollChat';
     const ownerHandle = owner?.handle ? '@' + owner.handle : 'profilo ScrollChat';
     return <article key={post.id} className="relative isolate min-h-[72vh] overflow-hidden rounded-2xl bg-black sm:min-h-[78vh]">
@@ -747,6 +782,11 @@ export default function ScrollChat() {
             <h1 className="text-xl font-black">Per te <span className="text-cyan-300">⌄</span></h1>
             <button type="button" onClick={() => { setActiveSection('notifiche'); loadNotifications(); }} aria-label="Notifiche" className="text-2xl">♡</button>
           </div>
+          <section aria-label="Condividi un link esterno" className="mb-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-3">
+            <label htmlFor="scrollchat-share-link" className="mb-2 block text-sm font-extrabold">Condividi da YouTube, Facebook, TikTok, Instagram e altri siti</label>
+            <div className="flex gap-2"><input id="scrollchat-share-link" type="url" inputMode="url" value={sharedLink} onChange={(event) => setSharedLink(event.target.value)} onPaste={() => setMessage('Link incollato: premi Condividi per pubblicarlo.')} placeholder="Incolla qui il link copiato…" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/30 px-3 py-3 text-sm text-white placeholder:text-slate-400" /><button type="button" disabled={sharingLink || !sharedLink.trim()} onClick={publishSharedLink} className="shrink-0 rounded-xl bg-cyan-400 px-4 py-3 text-xs font-extrabold text-slate-950 disabled:opacity-40">{sharingLink ? 'Condivido…' : 'Condividi'}</button></div>
+            <p className="mt-2 text-[11px] leading-5 text-slate-400">Apri il contenuto sull'altra piattaforma, scegli “Copia link”, torna qui e incollalo. La riproduzione dipende dalle autorizzazioni della piattaforma originale.</p>
+          </section>
           <section aria-label="Storie ScrollChat" className="-mx-4 mb-4 flex gap-4 overflow-x-auto px-4 pb-2">
             <button type="button" onClick={() => { setTab('storie'); fileRef.current?.click(); }} className="flex w-20 shrink-0 flex-col items-center gap-2">
               <span className="grid h-16 w-16 place-items-center rounded-full border-2 border-cyan-300 bg-slate-800 text-3xl">＋</span><span className="text-xs">La tua storia</span>
