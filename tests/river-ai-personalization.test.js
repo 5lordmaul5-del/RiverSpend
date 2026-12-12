@@ -59,7 +59,10 @@ test('ScrollChat feeds new first-party signals back into live ranking and saves 
   assert.ok(scrollchat.includes("setRiverAiEvents((previous) => [{ event_type: eventType"));
   assert.ok(scrollchat.includes("eventType: 'watch'"));
   assert.ok(scrollchat.includes('category: postCategory || null'));
-  assert.ok(scrollchat.includes("eventType: 'comment'"));
+  assert.ok(scrollchat.includes("eventType: 'comment''));
+  const storyInsert = scrollchat.match(/from\('rs_scrollchat_stories'\)\.insert\(\{[\s\S]*?\}\)/);
+  assert.ok(storyInsert, 'Story insert must remain present');
+  assert.doesNotMatch(storyInsert[0], /category:/, 'Stories table has no category column');
 });
 
 test('RiverAI cart-add signals are supported by the shared event schema and scoring', () => {
