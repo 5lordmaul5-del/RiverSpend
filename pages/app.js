@@ -61,7 +61,7 @@ const apps = [
     subtitle: 'La tua app social indipendente',
     description: 'Video brevi, Reel, Storie, creator, community, messaggi privati e gruppi social. ScrollChat è dedicata al social; SpaceSignals resta l’app separata per lavoro, aziende e riunioni.',
     logo: '/icons/scrollchat-gold.svg',
-    href: '/scrollchat-download',
+    href: '/scrollchat/download',
     color: '#7c3aed',
     action: 'Scarica ScrollChat'
   },
