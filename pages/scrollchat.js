@@ -236,6 +236,7 @@ export default function ScrollChat() {
   useEffect(() => { loadFeed(); }, [loadFeed]);
   useEffect(() => { loadStories(); }, [loadStories]);
   useEffect(() => { if (tab === 'storie') loadStories(); }, [tab, loadStories]);
+  useEffect(() => { if (activeSection === 'gruppi' && currentUser) loadGroups(); }, [activeSection, currentUser]);
   useEffect(() => {
     if (!activeGroupId || !currentUser) return;
     loadGroupDetails(activeGroupId);
