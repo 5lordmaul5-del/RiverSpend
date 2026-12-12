@@ -587,10 +587,13 @@ export default function ScrollChat() {
       `}</style>
       <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#090d24] text-white">
         <header className="sticky top-0 z-20 border-b border-white/10 bg-[#090d24]/95 px-4 py-3 backdrop-blur">
-          <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-            <Link href="/riverspace-signals" className="text-sm font-semibold text-cyan-200">← SpaceSignals</Link>
-            <div className="text-center">
-              <div className="text-lg font-black tracking-tight">ScrollChat</div>
+          <div className="relative mx-auto flex max-w-3xl items-center justify-between gap-3">
+            <Link href="/riverspace-signals" aria-label="Torna a SpaceSignals" className="flex min-w-[76px] flex-col items-center justify-center gap-0.5 text-cyan-200">
+              <span aria-hidden="true" className="text-xl leading-5">✧</span>
+              <span className="text-[9px] font-bold tracking-[.04em] leading-3">SpaceSignals</span>
+            </Link>
+            <div className="pointer-events-none absolute left-1/2 top-1/2 w-max -translate-x-1/2 -translate-y-1/2 text-center">
+              <div className="text-xl font-black tracking-tight">ScrollChat</div>
               <div className="text-[10px] font-bold uppercase tracking-[.22em] text-violet-300">by RiverSpend</div>
             </div>
             <button type="button" onClick={() => setToolsMenuOpen((open) => !open)} aria-label="Apri menu ScrollChat" aria-expanded={toolsMenuOpen} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-xl text-amber-200">☰</button>
