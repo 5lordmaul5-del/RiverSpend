@@ -581,7 +581,11 @@ export default function ScrollChat() {
         <meta name="description" content="Video brevi, storie e community RiverSpend." />
         <meta name="theme-color" content="#090d24" />
       </Head>
-      <main className="min-h-screen w-screen max-w-[100vw] overflow-x-hidden bg-[#090d24] text-white">
+      <style jsx global>{`
+        html, body { width: 100%; max-width: 100%; margin: 0; overflow-x: hidden; background: #090d24 !important; }
+        body { min-width: 0; }
+      `}</style>
+      <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#090d24] text-white">
         <header className="sticky top-0 z-20 border-b border-white/10 bg-[#090d24]/95 px-4 py-3 backdrop-blur">
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
             <Link href="/riverspace-signals" className="text-sm font-semibold text-cyan-200">← SpaceSignals</Link>
