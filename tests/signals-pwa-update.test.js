@@ -16,6 +16,9 @@ test('Signals announces a new PWA version and waits for the user to apply it', (
   const app = fs.readFileSync(path.join(__dirname, '..', 'pages', '_app.js'), 'utf8');
   const page = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
   for (const token of ['registration.waiting', "addEventListener('updatefound'", 'registration.update()', 'visibilitychange', 'controllerchange', 'RS_PWA_SKIP_WAITING', 'window.__riverspendApplyPwaUpdate', 'riverspend:pwa-update-available', 'window.location.reload()', 'riversignals:safe-to-update']) assert.ok(app.includes(token), token);
+  assert.ok(app.includes("window.addEventListener('online', onOnline)"));
+  assert.ok(app.includes('10 * 60 * 1000'));
+  assert.ok(app.includes('window.clearInterval(updateCheckInterval)'));
   assert.ok(page.includes('Nuovo aggiornamento Signals disponibile'));
   assert.ok(page.includes('Scarica e aggiorna'));
   assert.ok(page.includes('pwaCanApplyUpdate'));
