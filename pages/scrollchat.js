@@ -34,6 +34,18 @@ export default function ScrollChat() {
   const [messageRecipient, setMessageRecipient] = useState('');
   const [messageText, setMessageText] = useState('');
   const [directMessages, setDirectMessages] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [activeGroupId, setActiveGroupId] = useState('');
+  const [groupMessages, setGroupMessages] = useState([]);
+  const [groupMembers, setGroupMembers] = useState([]);
+  const [groupName, setGroupName] = useState('');
+  const [groupSearch, setGroupSearch] = useState('');
+  const [groupPeople, setGroupPeople] = useState([]);
+  const [selectedGroupPeople, setSelectedGroupPeople] = useState([]);
+  const [loadingGroups, setLoadingGroups] = useState(false);
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [groupMessageText, setGroupMessageText] = useState('');
+  const [sendingGroupMessage, setSendingGroupMessage] = useState(false);
   const [sendingDirectMessage, setSendingDirectMessage] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [reportReason, setReportReason] = useState('contenuto inappropriato');
@@ -224,6 +236,15 @@ export default function ScrollChat() {
   useEffect(() => { loadFeed(); }, [loadFeed]);
   useEffect(() => { loadStories(); }, [loadStories]);
   useEffect(() => { if (tab === 'storie') loadStories(); }, [tab, loadStories]);
+  useEffect(() => {
+    if (!activeGroupId || !currentUser) return;
+    loadGroupDetails(activeGroupId);
+    const channel = supabase.channel('scrollchat-group-' + activeGroupId)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'rs_chat_messages', filter: 'conversation_id=eq.' + activeGroupId }, (payload) => {
+        setGroupMessages((previous) => previous.some((item) => item.id === payload.new.id) ? previous : [...previous, payload.new]);
+      }).subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [activeGroupId, currentUser]);
 
   useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview);
@@ -378,6 +399,117 @@ export default function ScrollChat() {
       await loadDirectMessages();
     } catch (error) { setMessage(error?.message || 'Invio del messaggio non riuscito.'); }
     finally { setSendingDirectMessage(false); }
+  }
+
+  async function loadGroups(selectId = '') {
+    if (!currentUser) { setMessage('Accedi con SpaceSignals per usare i gruppi.'); return; }
+    setLoadingGroups(true);
+    try {
+      const { data: memberships, error: membershipError } = await supabase
+        .from('rs_chat_conversation_members')
+        .select('conversation_id,member_role')
+        .eq('user_id', currentUser.id).is('left_at', null);
+      if (membershipError) throw membershipError;
+      const ids = (memberships || []).map((item) => item.conversation_id);
+      if (!ids.length) { setGroups([]); setActiveGroupId(''); setGroupMessages([]); setGroupMembers([]); return; }
+      const { data, error } = await supabase.from('rs_chat_conversations')
+        .select('id,group_name,created_by,group_created_at,last_message_at')
+        .in('id', ids).eq('conversation_type', 'group')
+        .order('last_message_at', { ascending: false, nullsFirst: false });
+      if (error) throw error;
+      const membershipById = Object.fromEntries((memberships || []).map((item) => [item.conversation_id, item.member_role]));
+      const list = (data || []).map((item) => ({ ...item, my_role: membershipById[item.id] || 'member' }));
+      setGroups(list);
+      const nextId = selectId || (list.some((item) => item.id === activeGroupId) ? activeGroupId : list[0]?.id || '');
+      setActiveGroupId(nextId);
+      if (!nextId) { setGroupMessages([]); setGroupMembers([]); }
+    } catch (error) { setMessage(error?.message || 'Non riesco a caricare i gruppi.'); }
+    finally { setLoadingGroups(false); }
+  }
+
+  async function searchGroupPeople() {
+    const query = groupSearch.trim();
+    if (!currentUser) { setMessage('Accedi con SpaceSignals per cercare partecipanti.'); return; }
+    if (query.length < 2) { setMessage('Scrivi almeno due caratteri per cercare una persona.'); return; }
+    const { data, error } = await supabase.from('profiles')
+      .select('id,display_name').ilike('display_name', '%' + query + '%')
+      .neq('id', currentUser.id).limit(12);
+    if (error) { setMessage('Ricerca persone non disponibile: ' + error.message); return; }
+    setGroupPeople(data || []);
+  }
+
+  async function createGroup() {
+    const name = groupName.trim();
+    if (!currentUser) { setMessage('Accedi con SpaceSignals per creare un gruppo.'); return; }
+    if (name.length < 1 || name.length > 80) { setMessage('Il nome del gruppo deve contenere da 1 a 80 caratteri.'); return; }
+    if (!selectedGroupPeople.length) { setMessage('Seleziona almeno una persona da invitare.'); return; }
+    setCreatingGroup(true);
+    try {
+      const { data, error } = await supabase.rpc('signals_create_group', {
+        p_name: name, p_member_ids: selectedGroupPeople
+      });
+      if (error) throw error;
+      setGroupName('');
+      setGroupSearch('');
+      setGroupPeople([]);
+      setSelectedGroupPeople([]);
+      setMessage('Gruppo creato. Ora puoi iniziare a scrivere.');
+      await loadGroups(data);
+    } catch (error) { setMessage(error?.message || 'Creazione del gruppo non riuscita.'); }
+    finally { setCreatingGroup(false); }
+  }
+
+  async function loadGroupDetails(conversationId) {
+    if (!conversationId || !currentUser) return;
+    const [{ data: messages, error: messageError }, { data: members, error: memberError }] = await Promise.all([
+      supabase.from('rs_chat_messages').select('id,conversation_id,sender_id,body,created_at,message_type')
+        .eq('conversation_id', conversationId).order('created_at', { ascending: true }).limit(100),
+      supabase.from('rs_chat_conversation_members').select('user_id,member_role,joined_at')
+        .eq('conversation_id', conversationId).is('left_at', null)
+    ]);
+    if (messageError) { setMessage('Messaggi del gruppo non disponibili: ' + messageError.message); return; }
+    if (memberError) { setMessage('Elenco partecipanti non disponibile: ' + memberError.message); return; }
+    const ids = [...new Set((members || []).map((item) => item.user_id))];
+    const { data: people } = ids.length ? await supabase.from('profiles').select('id,display_name').in('id', ids) : { data: [] };
+    const names = Object.fromEntries((people || []).map((person) => [person.id, person.display_name || 'Membro']));
+    setGroupMessages(messages || []);
+    setGroupMembers((members || []).map((member) => ({ ...member, display_name: names[member.user_id] || 'Membro' })));
+  }
+
+  async function sendGroupMessage() {
+    const body = groupMessageText.trim();
+    if (!currentUser || !activeGroupId || !body || body.length > 2000 || sendingGroupMessage) return;
+    setSendingGroupMessage(true);
+    try {
+      const { error } = await supabase.from('rs_chat_messages').insert({
+        conversation_id: activeGroupId, sender_id: currentUser.id, body, message_type: 'text'
+      });
+      if (error) throw error;
+      setGroupMessageText('');
+      await loadGroupDetails(activeGroupId);
+    } catch (error) { setMessage(error?.message || 'Invio del messaggio al gruppo non riuscito.'); }
+    finally { setSendingGroupMessage(false); }
+  }
+
+  async function addSelectedGroupMembers() {
+    if (!activeGroupId || !selectedGroupPeople.length) return;
+    const { error } = await supabase.rpc('signals_group_add_members', {
+      p_conversation_id: activeGroupId, p_member_ids: selectedGroupPeople
+    });
+    if (error) { setMessage(error.message || 'Impossibile aggiungere i partecipanti.'); return; }
+    setSelectedGroupPeople([]);
+    setGroupPeople([]);
+    setGroupSearch('');
+    setMessage('Partecipanti aggiunti al gruppo.');
+    await loadGroupDetails(activeGroupId);
+  }
+
+  async function leaveGroup() {
+    if (!activeGroupId) return;
+    const { error } = await supabase.rpc('signals_group_leave', { p_conversation_id: activeGroupId });
+    if (error) { setMessage(error.message || 'Non puoi uscire da questo gruppo.'); return; }
+    setMessage('Hai lasciato il gruppo.');
+    await loadGroups();
   }
 
   async function sharePost(post) {
@@ -708,13 +840,31 @@ export default function ScrollChat() {
           </section>}
           {['enigma','mandala','relax','topsecret'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-violet-300/20 bg-white/[.04] p-4"><p className="text-xs font-bold uppercase tracking-widest text-violet-200">Spazio personale ScrollChat</p><h2 className="mt-1 text-xl font-black">{({enigma:'◇ Enigma',mandala:'✺ Mandala',relax:'☾ Relax',topsecret:'▣ Area Top Secret'})[activeSection]}</h2><p className="mt-2 text-sm leading-6 text-slate-300">{({enigma:'Giochi di logica, enigmi e sfide da condividere.',mandala:'Disegni, colori e attività creative e rilassanti.',relax:'Uno spazio con contenuti per rilassarsi e ritrovare calma.',topsecret:'Area riservata con accesso protetto e impostazioni di privacy avanzate.'})[activeSection]}</p><span className="mt-3 inline-flex rounded-full border border-violet-200/20 px-3 py-1 text-[11px] font-bold text-violet-100">Sezione inserita · contenuti e accessi da completare</span></section>}
           {activeSection === 'live' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><div><h2 className="font-extrabold">🎥 RS Live</h2><p className="mt-1 text-xs text-slate-400">Prepara e gestisci le tue sale</p></div><button type="button" onClick={loadLiveRooms} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><div className="mt-4 rounded-xl border border-cyan-300/15 bg-black/20 p-3"><label className="text-xs font-bold text-cyan-100">Titolo della sala</label><input value={liveTitle} onChange={(event) => setLiveTitle(event.target.value.slice(0,80))} maxLength={80} placeholder="Es. Benvenuti nella mia diretta" className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 p-3 text-sm text-white"/><label className="mt-3 block text-xs font-bold text-cyan-100">Descrizione (facoltativa)</label><textarea value={liveDescription} onChange={(event) => setLiveDescription(event.target.value.slice(0,300))} maxLength={300} rows={2} placeholder="Di cosa parlerai?" className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 p-3 text-sm text-white"/><button type="button" disabled={savingLiveRoom || liveTitle.trim().length < 3} onClick={prepareLiveRoom} className="mt-3 w-full rounded-full bg-cyan-500 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-40">{savingLiveRoom ? 'Preparo…' : 'Prepara sala Live'}</button><p className="mt-2 text-[11px] leading-5 text-amber-200">Nota: questa fase crea la sala e la rende visibile. Audio/video in diretta e spettatori saranno attivati con il server di trasmissione.</p></div><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Sale recenti</h3>{liveRooms.length ? liveRooms.map((room) => <article key={room.id} className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="break-words text-sm font-bold">{room.title}</p>{room.description && <p className="mt-1 text-xs text-slate-300">{room.description}</p>}<p className="mt-2 text-[11px] text-slate-400">{formatDate(room.created_at)} · {room.status === 'live' ? 'Diretta in corso' : room.status === 'scheduled' ? 'Sala preparata' : 'Sala chiusa'}</p></div><span className="shrink-0 rounded-full border border-white/15 px-2 py-1 text-[10px]">{room.status === 'live' ? 'LIVE' : room.status === 'scheduled' ? 'PREPARATA' : 'CHIUSA'}</span></div>{currentUser?.id === room.host_id && room.status !== 'closed' && <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => setSelectedLiveRoom({ ...room, role: 'host' })} className="rounded-full bg-cyan-500 px-3 py-2 text-xs font-extrabold text-slate-950">Avvia diretta</button><button type="button" onClick={() => closeLiveRoom(room)} className="rounded-full border border-rose-300/30 px-3 py-2 text-xs font-bold text-rose-200">Chiudi sala</button></div>}{currentUser?.id !== room.host_id && room.status === 'live' && currentUser?.id !== room.host_id && <button type="button" onClick={() => setSelectedLiveRoom({ ...room, role: 'viewer' })} className="mt-3 rounded-full border border-cyan-300/30 px-3 py-2 text-xs font-bold text-cyan-100">Entra nella sala</button>}{selectedLiveRoom?.id === room.id && <ScrollChatLiveStudio roomId={room.id} role={selectedLiveRoom.role} onClose={() => { setSelectedLiveRoom(null); loadLiveRooms(); }} />}</article>) : <p className="text-sm text-slate-400">Ancora nessuna sala. Puoi preparare la prima.</p>}</div></section>}
-          {['gruppi','posizione','regali','personalizzazione'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4">
-            <p className="text-xs font-bold uppercase tracking-widest text-cyan-200">Strumenti ScrollChat</p>
-            <h2 className="mt-1 text-xl font-black">{({gruppi:'👥 Gruppi',posizione:'⌖ Posizione',regali:'🎁 Regali',personalizzazione:'✦ Personalizzazione'})[activeSection]}</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-300">{({gruppi:'Crea gruppi, invita partecipanti e conversa in uno spazio condiviso. La gestione dei gruppi e dei membri deve ancora essere collegata.',posizione:'Condividi la tua posizione con un contatto o in una conversazione, solo dopo aver dato il consenso. La condivisione della posizione non è ancora attiva.',regali:'Invia regali digitali, sticker e sorprese agli amici. Il catalogo e l’invio dei regali devono ancora essere attivati.',personalizzazione:'Personalizza tema, sfondo, avatar, emoji, suoni e aspetto della tua esperienza ScrollChat. Le preferenze saranno collegate nei prossimi passaggi.'})[activeSection]}</p>
-            <div className="mt-4 grid grid-cols-2 gap-2">{({gruppi:['Crea un gruppo','Invita amici'],posizione:['Condividi posizione','Gestisci permessi'],regali:['Regali digitali','Sticker e GIF'],personalizzazione:['Tema e colori','Avatar ed emoji']})[activeSection].map((item)=><div key={item} className="rounded-xl border border-white/10 bg-black/20 p-3 text-sm font-semibold">{item}<p className="mt-1 text-[10px] font-medium text-amber-200">In preparazione</p></div>)}</div>
-            <span className="mt-4 inline-flex rounded-full border border-amber-200/20 px-3 py-1 text-[11px] font-bold text-amber-100">Schermata inserita · funzione da collegare e collaudare</span>
+          {activeSection === 'gruppi' && <section className="mt-4 space-y-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4">
+            <div className="flex items-center justify-between gap-2"><div><p className="text-xs font-bold uppercase tracking-widest text-cyan-200">ScrollChat Community</p><h2 className="mt-1 text-xl font-black">👥 I tuoi gruppi</h2></div><button type="button" onClick={() => loadGroups()} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div>
+            {!currentUser ? <p className="rounded-xl bg-black/20 p-3 text-sm text-amber-100">Accedi con SpaceSignals per creare e usare i gruppi.</p> : <>
+              <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+                <h3 className="font-bold">Crea un nuovo gruppo</h3>
+                <input value={groupName} onChange={(event) => setGroupName(event.target.value.slice(0,80))} maxLength={80} placeholder="Nome del gruppo" className="mt-3 w-full rounded-xl border border-white/15 bg-slate-950/70 p-3 text-sm text-white" />
+                <div className="mt-2 flex gap-2"><input value={groupSearch} onChange={(event) => setGroupSearch(event.target.value.slice(0,60))} placeholder="Cerca persone per nome" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-slate-950/70 p-3 text-sm text-white" /><button type="button" onClick={searchGroupPeople} className="rounded-xl bg-cyan-700 px-4 text-sm font-bold">Cerca</button></div>
+                {groupPeople.length>0 && <div className="mt-2 space-y-1">{groupPeople.map((person)=><label key={person.id} className="flex items-center gap-2 rounded-lg bg-white/5 p-2 text-sm"><input type="checkbox" checked={selectedGroupPeople.includes(person.id)} onChange={(event)=>setSelectedGroupPeople((prev)=>event.target.checked?[...prev,person.id]:prev.filter((id)=>id!==person.id))} /><span>{person.display_name || 'Membro'}</span></label>)}</div>}
+                <p className="mt-2 text-xs text-slate-400">Seleziona da 1 a 49 persone oltre a te. Massimo 50 partecipanti.</p>
+                <button type="button" disabled={creatingGroup || !groupName.trim() || !selectedGroupPeople.length} onClick={createGroup} className="mt-3 w-full rounded-full bg-cyan-600 px-4 py-3 text-sm font-extrabold disabled:opacity-40">{creatingGroup ? 'Creazione…' : 'Crea gruppo'}</button>
+              </div>
+              <div className="space-y-2"><h3 className="text-sm font-bold">Gruppi a cui partecipi</h3>
+                {loadingGroups ? <p className="text-sm text-slate-400">Caricamento gruppi…</p> : groups.length ? groups.map((group)=><button type="button" key={group.id} onClick={()=>setActiveGroupId(group.id)} className={`w-full rounded-xl border p-3 text-left ${activeGroupId===group.id?'border-cyan-300/60 bg-cyan-300/10':'border-white/10 bg-black/20'}`}><span className="block font-bold">{group.group_name}</span><span className="text-xs text-slate-400">{group.my_role==='owner'?'Creatore':group.my_role==='admin'?'Amministratore':'Partecipante'}</span></button>) : <p className="rounded-xl bg-black/20 p-3 text-sm text-slate-400">Non partecipi ancora a gruppi. Crea il primo qui sopra.</p>}
+              </div>
+              {activeGroupId && <div className="rounded-xl border border-cyan-300/20 bg-black/20 p-3">
+                <div className="flex items-center justify-between gap-2"><h3 className="font-bold">{groups.find((item)=>item.id===activeGroupId)?.group_name || 'Chat di gruppo'}</h3><button type="button" onClick={()=>loadGroupDetails(activeGroupId)} className="text-xs font-bold text-cyan-200">Aggiorna chat</button></div>
+                <div className="mt-3 flex flex-wrap gap-2">{groupMembers.map((member)=><span key={member.user_id} className="rounded-full bg-white/10 px-2 py-1 text-xs">{member.display_name}{member.member_role==='owner'?' · Creatore':member.member_role==='admin'?' · Admin':''}</span>)}</div>
+                {['owner','admin'].includes(groups.find((item)=>item.id===activeGroupId)?.my_role) && <div className="mt-3 border-t border-white/10 pt-3"><p className="text-xs font-bold">Aggiungi partecipanti</p><div className="mt-2 flex gap-2"><input value={groupSearch} onChange={(event)=>setGroupSearch(event.target.value.slice(0,60))} placeholder="Nome della persona" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-slate-950/70 p-2 text-sm text-white"/><button type="button" onClick={searchGroupPeople} className="rounded-xl bg-cyan-700 px-3 text-xs font-bold">Cerca</button></div>{groupPeople.map((person)=><label key={person.id} className="mt-1 flex items-center gap-2 rounded-lg bg-white/5 p-2 text-sm"><input type="checkbox" checked={selectedGroupPeople.includes(person.id)} onChange={(event)=>setSelectedGroupPeople((prev)=>event.target.checked?[...prev,person.id]:prev.filter((id)=>id!==person.id))}/>{person.display_name || 'Membro'}</label>)}{selectedGroupPeople.length>0 && <button type="button" onClick={addSelectedGroupMembers} className="mt-2 rounded-full bg-cyan-700 px-3 py-2 text-xs font-bold">Aggiungi selezionati</button>}</div>}
+                <div className="mt-3 max-h-72 space-y-2 overflow-y-auto rounded-xl bg-slate-950/50 p-2">{groupMessages.length ? groupMessages.map((item)=><article key={item.id} className={`max-w-[90%] rounded-xl p-3 text-sm ${item.sender_id===currentUser.id?'ml-auto bg-cyan-900/70':'bg-white/10'}`}><p className="mb-1 text-[10px] text-cyan-200">{groupMembers.find((member)=>member.user_id===item.sender_id)?.display_name || (item.sender_id===currentUser.id?'Tu':'Membro')} · {formatDate(item.created_at)}</p><p className="whitespace-pre-wrap break-words">{item.body}</p></article>) : <p className="p-3 text-center text-xs text-slate-400">Nessun messaggio. Scrivi il primo!</p>}</div>
+                <div className="mt-2 flex gap-2"><input value={groupMessageText} onChange={(event)=>setGroupMessageText(event.target.value.slice(0,2000))} onKeyDown={(event)=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendGroupMessage();}}} placeholder="Scrivi al gruppo…" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-slate-950/70 p-3 text-sm text-white"/><button type="button" disabled={sendingGroupMessage||!groupMessageText.trim()} onClick={sendGroupMessage} className="rounded-xl bg-violet-600 px-4 text-sm font-bold disabled:opacity-40">{sendingGroupMessage?'…':'Invia'}</button></div>
+                {groups.find((item)=>item.id===activeGroupId)?.my_role!=='owner' && <button type="button" onClick={leaveGroup} className="mt-3 text-xs font-bold text-rose-200">Abbandona gruppo</button>}
+              </div>}
+            </>}
           </section>}
+          {['posizione','regali','personalizzazione'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="text-xl font-black">{({posizione:'⌖ Posizione',regali:'🎁 Regali',personalizzazione:'✦ Personalizzazione'})[activeSection]}</h2><p className="mt-2 text-sm text-slate-300">Questa sezione sarà attivata dopo il completamento e il collaudo dei gruppi.</p></section>}
           {activeSection === 'notifiche' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between"><h2 className="font-extrabold">Centro notifiche</h2><button type="button" onClick={loadNotifications} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><div className="mt-3 space-y-2">{notifications.length ? notifications.map((item) => <article key={item.id} className="rounded-xl bg-black/20 p-3"><p className="text-sm font-bold">{item.kind === 'like' ? '❤️ Nuovo Mi piace' : item.kind === 'follow' ? '👥 Nuovo follower' : item.kind === 'comment' ? '💬 Nuovo commento' : 'Attività ScrollChat'}</p><p className="mt-1 text-xs text-slate-400">{formatDate(item.created_at)}</p></article>) : <p className="text-sm text-slate-400">Nessuna notifica ancora. Premi Aggiorna per controllare.</p>}</div></section>}
           {activeSection === 'messaggi' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-extrabold">Messaggi privati</h2><button type="button" onClick={loadDirectMessages} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><p className="mt-1 text-xs text-slate-400">Invia un messaggio a un profilo ScrollChat tramite nome utente.</p><input value={messageRecipient} onChange={(event) => setMessageRecipient(event.target.value.slice(0,25))} placeholder="Nome utente destinatario" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><textarea value={messageText} onChange={(event) => setMessageText(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Scrivi il tuo messaggio…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><button type="button" disabled={sendingDirectMessage || !messageRecipient.trim() || !messageText.trim()} onClick={sendDirectMessage} className="mt-2 w-full rounded-full bg-violet-600 px-4 py-3 text-sm font-bold disabled:opacity-40">{sendingDirectMessage ? 'Invio…' : 'Invia messaggio'}</button><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Ultimi messaggi del tuo account</h3>{directMessages.length ? directMessages.map((item) => <article key={item.id} className="rounded-xl bg-black/20 p-3"><p className="text-xs text-cyan-200">{item.sender_id === currentUser?.id ? 'Inviato' : 'Ricevuto'} · {formatDate(item.created_at)}</p><p className="mt-1 whitespace-pre-wrap text-sm">{item.body}</p></article>) : <p className="text-xs text-slate-400">Nessun messaggio caricato. Premi Aggiorna per controllare la casella.</p>}</div></section>}
           {activeSection === 'cerca' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="font-bold">Cerca nella community</h2><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cerca persone, profili o didascalie…" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><p className="mt-2 text-xs text-slate-400">I risultati filtrano i contenuti già caricati nel feed.</p></section>}
