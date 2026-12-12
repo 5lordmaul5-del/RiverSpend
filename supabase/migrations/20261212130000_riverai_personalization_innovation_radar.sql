@@ -1,4 +1,6 @@
 -- RiverAI shared personalization and public innovation radar.
+alter table public.rs_ai_personalization_events drop constraint if exists rs_ai_personalization_events_event_type_check;
+alter table public.rs_ai_personalization_events add constraint rs_ai_personalization_events_event_type_check check (event_type in ('impression','watch','skip','like','comment','follow','save','hide','search','product_view','cart_add','purchase','ad_click'));
 -- Schema only: no production database is changed by this migration file.
 create table if not exists public.rs_ai_personalization_preferences (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -17,7 +19,7 @@ create table if not exists public.rs_ai_personalization_events (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   surface text not null check (surface in ('scrollchat','social','shop','rs_spons')),
-  event_type text not null check (event_type in ('impression','watch','skip','like','comment','follow','save','hide','search','product_view','purchase','ad_click')),
+  event_type text not null check (event_type in ('impression','watch','skip','like','comment','follow','save','hide','search','product_view','cart_add','purchase','ad_click')),
   content_id text,
   category text,
   watch_seconds integer not null default 0 check (watch_seconds between 0 and 86400),
