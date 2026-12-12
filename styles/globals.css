@@ -277,7 +277,7 @@ body { background: #f7f3e9; color: #17343a; }
 
 /* River Signals Beam — lightweight CSS energy pulse, no WebGL */
 .signals-beam-stage { position: relative; overflow: hidden; }
-.signals-holo-avatar { width: 42px; height: 42px; display: grid; place-items: center; overflow: hidden; border-radius: 9999px; color: #e8fbff; font-size: 23px; background: radial-gradient(circle at 35% 25%, #1b6b88, #071b31 72%); border: 1px solid rgba(123,235,255,.9); box-shadow: 0 0 9px rgba(41,220,255,.8), inset 0 0 12px rgba(41,220,255,.35); animation: signals-holo-float 3s ease-in-out infinite; }
+.signals-holo-avatar { width: 42px; height: 42px; display: grid; place-items: center; overflow: hidden; border-radius: 9999px; color: #e8fbff; font-size: 23px; background: radial-gradient(circle at 35% 25%, #1b6b88, #071b31 72%); border: 1px solid rgba(123,235,255,.9); box-shadow: 0 0 9px rgba(41,220,255,.8), inset 0 0 12px rgba(41,220,255,.35); animation: none; }
 .signals-holo-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .signals-energy-beam { position: absolute; left: 0; right: 0; top: 50%; height: 3px; transform: translateY(-50%); opacity: .25; background: linear-gradient(90deg, transparent, var(--beam-color), #fff, var(--beam-color), transparent); box-shadow: 0 0 8px var(--beam-color); }
 .signals-energy-beam.is-forward { transform-origin: left center; animation: signals-beam-forward 850ms ease-out both; }
@@ -296,4 +296,89 @@ body { background: #f7f3e9; color: #17343a; }
   animation: none !important;
   transition: none !important;
   scroll-behavior: auto !important;
+}
+
+
+/* SpaceSignals per-device day/night appearance */
+.signals-app[data-theme="dark"] {
+  color-scheme: dark;
+  background: #05090d !important;
+  color: #e8f3f5 !important;
+}
+.signals-app[data-theme="dark"] > section,
+.signals-app[data-theme="dark"] aside,
+.signals-app[data-theme="dark"] aside > div,
+.signals-app[data-theme="dark"] .bg-white {
+  background-color: rgba(16, 43, 56, .84) !important;
+  color: #e8f3f5 !important;
+}
+.signals-app[data-theme="dark"] [class*="bg-slate-50"],
+.signals-app[data-theme="dark"] [class*="bg-slate-100"],
+.signals-app[data-theme="dark"] [class*="bg-teal-50"],
+.signals-app[data-theme="dark"] [class*="bg-cyan-50"] {
+  background-color: #173744 !important;
+}
+.signals-app[data-theme="dark"] [class*="text-slate-800"],
+.signals-app[data-theme="dark"] [class*="text-slate-700"],
+.signals-app[data-theme="dark"] [class*="text-slate-600"],
+.signals-app[data-theme="dark"] [class*="text-slate-500"],
+.signals-app[data-theme="dark"] [class*="text-slate-400"],
+.signals-app[data-theme="dark"] [class*="text-teal-900"],
+.signals-app[data-theme="dark"] [class*="text-teal-800"] {
+  color: #d3e4e9 !important;
+}
+.signals-app[data-theme="dark"] [class*="border-slate-100"],
+.signals-app[data-theme="dark"] [class*="border-slate-200"],
+.signals-app[data-theme="dark"] [class*="border-slate-300"] {
+  border-color: #294957 !important;
+}
+.signals-app[data-theme="dark"] input,
+.signals-app[data-theme="dark"] textarea,
+.signals-app[data-theme="dark"] select {
+  color: #edf7f8 !important;
+  background-color: #0b202b !important;
+  border-color: #365664 !important;
+}
+.signals-app[data-theme="dark"] input::placeholder,
+.signals-app[data-theme="dark"] textarea::placeholder {
+  color: #91aab2 !important;
+}
+
+
+/* SpaceSignals personal texture overlays and accent color */
+.signals-app[data-texture="grid"]::before,
+.signals-app[data-texture="dots"]::before,
+.signals-app[data-texture="lines"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: .14;
+}
+.signals-app[data-texture="grid"]::before {
+  background-image: linear-gradient(rgba(255,255,255,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.35) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.signals-app[data-texture="dots"]::before {
+  background-image: radial-gradient(rgba(255,255,255,.55) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.signals-app[data-texture="lines"]::before {
+  background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.22) 0 1px, transparent 1px 9px);
+}
+.signals-app {
+  position: relative;
+  isolation: isolate;
+}
+.signals-app > * {
+  position: relative;
+  z-index: 1;
+}
+.signals-app button:focus-visible,
+.signals-app input:focus-visible,
+.signals-app textarea:focus-visible,
+.signals-app select:focus-visible {
+  outline: 2px solid var(--signals-accent, #20c6d2);
+  outline-offset: 2px;
 }

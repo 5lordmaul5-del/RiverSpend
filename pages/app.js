@@ -60,7 +60,7 @@ const apps = [
     name: 'ScrollChat by RiverSpend',
     subtitle: 'Video brevi · Storie · Community',
     description: 'Scopri contenuti verticali, condividi momenti e interagisci con la community RiverSpend. Accessibile anche da SpaceSignals.',
-    logo: '/icons/scrollchat.svg',
+    logo: '/icons/scrollchat-192.png?v=20261209-gold-camera',
     href: '/scrollchat',
     color: '#7c3aed',
     action: 'Apri ScrollChat'
@@ -69,8 +69,8 @@ const apps = [
     name: 'SpaceSignals by RiverSpend',
     subtitle: 'Messaggistica RiverSpend · ISSA',
     description: 'SpaceSignals by RiverSpend: chat, chiamate, media, strumenti Morse, ENIGMA e Karma Zen Relax. Le funzioni Premium richiedono lo sblocco dell’account.',
-    logo: '/icons/space-signals-app.svg',
-    href: '/riverspace-signals?install=1&app_version=20261204',
+    logo: '/icons/riverspace-signals-192.svg?v=20261209-gold-logo',
+    href: '/riverspace-signals?install=1&app_version=20261209-gold-logo',
     color: '#0891b2',
     action: 'Installa SpaceSignals'
   },
@@ -78,7 +78,7 @@ const apps = [
     name: 'RiverSSAI 10.0 · Pure Power',
     subtitle: 'Nova e la rete dei 30 specialisti',
     description: 'Nova coordina i tre comandanti RIVER A1B2, RIVER A2C4 e RIVER B2D5 e l’esercito dei 30 specialisti. Apri RiverSSAI e installala sul telefono come app separata. L’accesso resta riservato agli account autorizzati.',
-    logo: '/icons/river-ssai-192.png',
+    logo: '/icons/river-ssai-192.jpg?v=20261209-nova-art',
     href: '/river-ai',
     color: '#087f89',
     action: 'Apri e installa RiverSSAI 10.0'
@@ -87,7 +87,7 @@ const apps = [
     name: 'RiverSpendSocialNetwork',
     subtitle: 'Il social network RiverSpend',
     description: 'Condividi post, notizie, video e link; partecipa alla community e alle conversazioni. Le funzioni social di Signals confluiscono qui.',
-    logo: '/icons/riverspend-social.svg',
+    logo: '/icons/riverspend-social-network-192.jpg?v=20261209-rssn-gold-stars',
     href: '/riverspend-social-network',
     color: '#0f766e',
     action: 'Apri RiverSpend Social'
@@ -203,7 +203,7 @@ export default function RiverSpendApps() {
           <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,230px),1fr))', gap: 16 }}>
             {apps.map((app) => (
               <article key={app.name} style={{ background: 'rgba(255,255,255,.07)', border: '1px solid rgba(103,232,249,.28)', borderRadius: 22, padding: 22, display: 'flex', flexDirection: 'column', minHeight: 270, boxShadow: '0 12px 32px rgba(0,0,0,.18)' }}>
-                <div aria-hidden="true" style={{ width: 88, height: 88, display: 'grid', placeItems: 'center', overflow: 'hidden', borderRadius: 18, background: 'transparent', padding: 0, marginBottom: 16, boxShadow: 'none' }}><img src={app.logo} alt={'Logo ' + app.name} style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: 14 }} /></div>
+                <div aria-hidden="true" style={{ width: 88, height: 88, minWidth: 88, minHeight: 88, flex: '0 0 88px', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 18, background: '#050505', padding: 0, marginBottom: 16, boxShadow: '0 4px 18px rgba(0,0,0,.28)' }}><img src={app.logo} alt={'Logo ' + app.name} width="88" height="88" style={{ display: 'block', width: 88, height: 88, minWidth: 88, minHeight: 88, objectFit: 'contain', objectPosition: 'center', borderRadius: 14, flex: '0 0 88px' }} /></div>
                 <h2 style={{ fontSize: 21, fontWeight: 850, margin: '0 0 5px' }}>{app.name}</h2>
                 <div style={{ color: '#fbbf24', fontWeight: 700, fontSize: 13, marginBottom: 10 }}>{app.subtitle}</div>
                 <p style={{ color: '#cbd5e1', lineHeight: 1.55, fontSize: 14, flexGrow: 1 }}>{app.description}</p>

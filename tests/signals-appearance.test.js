@@ -43,3 +43,15 @@ test('both beam directions fade after the pulse and respect reduced motion', () 
   assert.match(css, /@keyframes signals-beam-reverse[\s\S]*?100% \{[^}]*opacity: 0/);
   assert.match(css, /prefers-reduced-motion: reduce[\s\S]*?signals-energy-beam\.is-reverse \{ animation: none !important; \}/);
 });
+
+test('SpaceSignals profile supports a persistent private cover and WhatsApp-style profile controls', () => {
+  const coverMigration = fs.readFileSync(path.join(root, 'supabase', 'migrations', '20261209110000_signals_profile_cover_image.sql'), 'utf8');
+  assert.match(coverMigration, /add column if not exists cover_path text/i);
+  assert.match(ui, /cover_path,beam_color/);
+  assert.match(ui, /createSignedUrl\(item\.cover_path, 86400\)/);
+  assert.match(ui, /storage\.from\('signals-avatars'\)\.upload\(coverPath/);
+  assert.match(ui, /Cambia immagine di copertina/);
+  assert.match(ui, /Cambia immagine profilo/);
+  assert.match(ui, /Condividi profilo/);
+  assert.match(ui, /RS Spons · Condividi e metti in evidenza/);
+});

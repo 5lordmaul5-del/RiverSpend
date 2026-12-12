@@ -17,7 +17,7 @@ test('message send is idempotent for a sender-scoped client message id',async()=
  const store=createRiverDbSignalsStore({pool});
  const result=await store.sendMessage(principal,{conversationId:CONV,body:'hello',clientMessageId:CLIENT});
  assert.equal(result.duplicate,false);
- assert.deepEqual(pool.calls[0].values,[CONV,USER,'hello','text','{}',CLIENT]);
+ assert.deepEqual(pool.calls[0].values,[CONV,USER,'hello','text',null,null,null,null,'{}',CLIENT]);
  assert.match(pool.calls[0].sql,/ON CONFLICT \(sender_id, client_message_id\)/);
  assert.match(pool.calls[0].sql,/left_at IS NULL/);
 });

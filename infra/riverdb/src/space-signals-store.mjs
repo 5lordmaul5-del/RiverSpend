@@ -104,6 +104,11 @@ export function createRiverDbSignalsStore({ pool }) {
         `SELECT c.id, c.conversation_type, c.group_name, c.created_by,
                 c.created_at, c.updated_at, m.member_role,
                 last_message.created_at AS last_message_at,
+                last_message.body AS last_message_body,
+                last_message.message_type AS last_message_type,
+                last_message.attachment_name AS last_message_attachment_name,
+                last_message.deleted_at AS last_message_deleted_at,
+                last_message.sender_external_subject AS last_message_sender_id,
                 low_identity.subject AS participant_one,
                 high_identity.subject AS participant_two,
                 CASE WHEN c.direct_user_low = $1 THEN high_identity.subject
@@ -112,8 +117,16 @@ export function createRiverDbSignalsStore({ pool }) {
            FROM signals.conversations c
            JOIN signals.conversation_members m ON m.conversation_id = c.id
            LEFT JOIN LATERAL (
-             SELECT msg.created_at FROM signals.messages msg
-              WHERE msg.conversation_id = c.id AND msg.deleted_at IS NULL
+             SELECT msg.created_at,
+                    msg.body,
+                    msg.message_type,
+                    msg.attachment_name,
+                    msg.deleted_at,
+                    sender_identity.subject AS sender_external_subject
+               FROM signals.messages msg
+               LEFT JOIN identity.external_identities sender_identity
+                 ON sender_identity.user_id = msg.sender_id AND sender_identity.provider = 'supabase'
+              WHERE msg.conversation_id = c.id
               ORDER BY msg.created_at DESC, msg.id DESC LIMIT 1
            ) last_message ON true
            LEFT JOIN identity.external_identities low_identity
@@ -445,24 +458,142 @@ export function createRiverDbSignalsStore({ pool }) {
       return result.rows;
     },
 
-    async sendMessage(principal, { conversationId, body, messageType = 'text', metadata = {}, clientMessageId = null }) {
+    async syncMessages(principal, conversationId, { since = null, limit = 500 } = {}) {
       requirePrincipal(principal);
       requireUuid(conversationId, 'invalid_conversation_id');
-      if (typeof body !== 'string' || !body.trim() || body.length > 100000) throw new TypeError('invalid_message_body');
-      if (typeof messageType !== 'string' || messageType.length > 40) throw new TypeError('invalid_message_type');
+      if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new TypeError('invalid_limit');
+      if (since !== null && (typeof since !== 'string' || !Number.isFinite(Date.parse(since)))) {
+        throw new TypeError('invalid_sync_cursor');
+      }
+
+      // Keep a two-minute overlap to recover commits that completed late while
+      // the client was offline. The client merges by message UUID, so replay is safe.
+      const serverClock = await pool.query('SELECT now() AS server_time');
+      const serverTime = serverClock.rows[0]?.server_time || new Date().toISOString();
+      const effectiveSince = since
+        ? new Date(Date.parse(since) - 120000).toISOString()
+        : new Date(Date.parse(serverTime) - 120000).toISOString();
+      const result = await pool.query(
+        `SELECT msg.id, msg.conversation_id, msg.sender_id,
+                sender_identity.subject AS sender_external_subject, msg.body,
+                msg.message_type, msg.attachment_path, msg.attachment_name,
+                msg.attachment_mime, msg.attachment_size, msg.metadata,
+                msg.created_at, msg.edited_at, msg.deleted_at, read_receipt.read_at
+           FROM signals.messages msg
+           LEFT JOIN identity.external_identities sender_identity
+             ON sender_identity.user_id = msg.sender_id AND sender_identity.provider = 'supabase'
+           LEFT JOIN signals.message_reads read_receipt
+             ON read_receipt.message_id = msg.id AND read_receipt.user_id = $2
+          WHERE msg.conversation_id = $1
+            AND EXISTS (
+              SELECT 1 FROM signals.conversation_members cm
+               WHERE cm.conversation_id = msg.conversation_id
+                 AND cm.user_id = $2 AND cm.left_at IS NULL
+            )
+            AND (
+              msg.created_at >= $3::timestamptz
+              OR msg.edited_at >= $3::timestamptz
+              OR msg.deleted_at >= $3::timestamptz
+              OR read_receipt.read_at >= $3::timestamptz
+            )
+          ORDER BY msg.created_at ASC, msg.id ASC
+          LIMIT $4`,
+        [conversationId, principal.userId, effectiveSince, limit]
+      );
+      return { messages: result.rows, serverTime };
+    },
+
+    async isActiveConversationMember(principal, conversationId) {
+      requirePrincipal(principal);
+      requireUuid(conversationId, 'invalid_conversation_id');
+      const result = await pool.query(
+        `SELECT 1 FROM signals.conversation_members
+          WHERE conversation_id = $1 AND user_id = $2 AND left_at IS NULL
+          LIMIT 1`,
+        [conversationId, principal.userId]
+      );
+      return result.rows.length === 1;
+    },
+
+    async getMessageAttachment(principal, messageId) {
+      requirePrincipal(principal);
+      requireUuid(messageId, 'invalid_message_id');
+      const result = await pool.query(
+        `SELECT msg.id, msg.conversation_id, msg.sender_id, msg.attachment_path
+           FROM signals.messages msg
+          WHERE msg.id = $1 AND msg.deleted_at IS NULL
+            AND msg.attachment_path IS NOT NULL
+            AND EXISTS (SELECT 1 FROM signals.conversation_members cm
+                         WHERE cm.conversation_id = msg.conversation_id
+                           AND cm.user_id = $2 AND cm.left_at IS NULL)
+          LIMIT 1`,
+        [messageId, principal.userId]
+      );
+      return result.rows[0] || null;
+    },
+
+    async sendMessage(principal, {
+      conversationId, body, messageType = 'text', metadata = {}, clientMessageId = null,
+      attachmentPath = null, attachmentName = null, attachmentMime = null, attachmentSize = null
+    }) {
+      requirePrincipal(principal);
+      requireUuid(conversationId, 'invalid_conversation_id');
+      const hasAttachment = attachmentPath !== null;
+      if (typeof body !== 'string' || (!body.trim() && !hasAttachment) || body.length > 100000) {
+        throw new TypeError('invalid_message_body');
+      }
+      if (!['text', 'image', 'video', 'audio', 'file', 'sticker'].includes(messageType)) {
+        throw new TypeError('invalid_message_type');
+      }
       if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) throw new TypeError('invalid_message_metadata');
       if (clientMessageId !== null) requireUuid(clientMessageId, 'invalid_client_message_id');
+      if (hasAttachment) {
+        const expectedPrefix = conversationId + '/' + (principal.subject || '') + '/';
+        if (!principal.subject || typeof attachmentPath !== 'string' ||
+            attachmentPath.length > 1024 || !attachmentPath.startsWith(expectedPrefix) ||
+            attachmentPath.split('/').some((segment) => segment === '..' || segment === '.') || attachmentPath.includes('\\') ||
+            /[\x00-\x1f\x7f]/.test(attachmentPath)) {
+          throw new TypeError('invalid_attachment_path');
+        }
+        if (typeof attachmentName !== 'string' || !attachmentName.trim() || attachmentName.length > 160 ||
+            /[\/\\\x00-\x1f\x7f]/.test(attachmentName)) {
+          throw new TypeError('invalid_attachment_name');
+        }
+        if (typeof attachmentMime !== 'string' || !attachmentMime.trim() || attachmentMime.length > 127 ||
+            /[\r\n\x00]/.test(attachmentMime)) {
+          throw new TypeError('invalid_attachment_mime');
+        }
+        if (!Number.isSafeInteger(attachmentSize) || attachmentSize < 1 || attachmentSize > 50 * 1024 * 1024) {
+          throw new TypeError('invalid_attachment_size');
+        }
+        if (messageType === 'image' && (!attachmentMime.startsWith('image/') || attachmentSize > 10 * 1024 * 1024)) {
+          throw new TypeError('invalid_attachment_type_or_size');
+        }
+        if (messageType === 'video' && (!attachmentMime.startsWith('video/') || attachmentSize > 50 * 1024 * 1024)) {
+          throw new TypeError('invalid_attachment_type_or_size');
+        }
+        if (messageType === 'audio' && !attachmentMime.startsWith('audio/')) {
+          throw new TypeError('invalid_attachment_type_or_size');
+        }
+      } else if (attachmentName !== null || attachmentMime !== null || attachmentSize !== null) {
+        throw new TypeError('invalid_attachment_metadata');
+      }
+
       const result = await pool.query(
         `INSERT INTO signals.messages
-          (conversation_id, sender_id, body, message_type, metadata, client_message_id)
-         SELECT $1, $2, $3, $4, $5::jsonb, $6
+          (conversation_id, sender_id, body, message_type, attachment_path,
+           attachment_name, attachment_mime, attachment_size, metadata, client_message_id)
+         SELECT $1, $2, NULLIF($3, ''), $4, $5, $6, $7, $8, $9::jsonb, $10
           WHERE EXISTS (SELECT 1 FROM signals.conversation_members
                          WHERE conversation_id = $1 AND user_id = $2 AND left_at IS NULL)
          ON CONFLICT (sender_id, client_message_id)
            WHERE client_message_id IS NOT NULL
          DO NOTHING
-         RETURNING id, conversation_id, sender_id, body, message_type, metadata, created_at, edited_at, deleted_at`,
-        [conversationId, principal.userId, body.trim(), messageType, JSON.stringify(metadata), clientMessageId]
+         RETURNING id, conversation_id, sender_id, body, message_type,
+                   attachment_path, attachment_name, attachment_mime, attachment_size,
+                   metadata, created_at, edited_at, deleted_at`,
+        [conversationId, principal.userId, body.trim(), messageType, attachmentPath,
+          attachmentName, attachmentMime, attachmentSize, JSON.stringify(metadata), clientMessageId]
       );
       if (result.rows[0]) {
         await pool.query('UPDATE signals.conversations SET updated_at = now() WHERE id = $1', [conversationId]);
@@ -470,7 +601,9 @@ export function createRiverDbSignalsStore({ pool }) {
       }
       if (clientMessageId) {
         const existing = await pool.query(
-          `SELECT id, conversation_id, sender_id, body, message_type, metadata, created_at, edited_at, deleted_at
+          `SELECT id, conversation_id, sender_id, body, message_type,
+                  attachment_path, attachment_name, attachment_mime, attachment_size,
+                  metadata, created_at, edited_at, deleted_at
              FROM signals.messages WHERE sender_id = $1 AND client_message_id = $2`,
           [principal.userId, clientMessageId]
         );

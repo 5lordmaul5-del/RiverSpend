@@ -10,7 +10,27 @@ import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 import { createRiverDbSignalsClient } from '../lib/riverdb/signals-client.mjs';
 import { mapRiverDbConversation, mapRiverDbMessage, mapRiverDbMember, mapRiverDbUnreadCounts } from '../lib/riverdb/signals-view-model.mjs';
 
+function getSignalsWallpaperBackground(customWallpaper, wallpaperPreset, brightness) {
+  const dim = Math.max(0, Math.min(1, (100 - Number(brightness || 78)) / 100));
+  const overlay = 'linear-gradient(rgba(0,0,0,' + dim + '), rgba(0,0,0,' + dim + '))';
+  const presets = {
+    stadium: 'linear-gradient(145deg, rgba(2,8,14,.92), rgba(12,35,48,.84)), radial-gradient(ellipse at 50% 100%, #17634e, #06131b 68%)',
+    dojo: 'linear-gradient(145deg, rgba(2,8,14,.9), rgba(30,12,8,.82)), repeating-linear-gradient(135deg, #392016 0 2px, #120d0b 2px 12px)',
+    ocean: 'linear-gradient(145deg, rgba(2,8,14,.86), rgba(4,38,57,.8)), radial-gradient(ellipse at 30% 20%, #087e8b, #041a2b 75%)',
+    forest: 'linear-gradient(145deg, rgba(2,8,14,.9), rgba(7,28,18,.84)), radial-gradient(ellipse at 70% 20%, #285c3c, #06140d 72%)',
+    plain: 'linear-gradient(145deg, #05090d, #101820)',
+    galaxy: 'radial-gradient(ellipse at 70% 15%, rgba(84,42,130,.34), transparent 45%), radial-gradient(ellipse at 15% 80%, rgba(0,116,140,.22), transparent 42%), linear-gradient(145deg, #05090d, #10101f)'
+  };
+  const background = customWallpaper ? 'linear-gradient(rgba(2,8,14,.78), rgba(2,8,14,.88)), url(' + JSON.stringify(customWallpaper) + ')' : (presets[wallpaperPreset] || presets.galaxy);
+  return overlay + ', ' + background;
+}
+function SignalsAvatar({ appearance, fallback, label }) {
+  return <div className="signals-holo-avatar" title={label}>{appearance?.avatar_kind === 'photo' && appearance?.avatarUrl ? <img src={appearance.avatarUrl} alt={label} /> : <span>{appearance?.avatar_preset || fallback}</span>}</div>;
+}
+
 export default function SpaceSignals() {
+  // TEMPORARY CEO/testing release: premium gates and checkout are disabled on this PR preview.
+  const SIGNALS_TEMPORARY_FREE_ACCESS = true;
   const [user, setUser] = useState(null);
   const riverDbSignalsEnabled = process.env.NEXT_PUBLIC_RIVERDB_SIGNALS_ENABLED === 'true';
   const riverDbSignals = useMemo(() => createRiverDbSignalsClient({ getAccessToken: async () => {
@@ -26,7 +46,22 @@ export default function SpaceSignals() {
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [myAppearance, setMyAppearance] = useState({ avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
   const [avatarFile, setAvatarFile] = useState(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState('');
+  const [coverFile, setCoverFile] = useState(null);
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState('');
   const [appearanceBusy, setAppearanceBusy] = useState(false);
+  useEffect(() => {
+    if (!coverFile) { setCoverPreviewUrl(''); return; }
+    const previewUrl = URL.createObjectURL(coverFile);
+    setCoverPreviewUrl(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [coverFile]);
+  useEffect(() => {
+    if (!avatarFile) { setAvatarPreviewUrl(''); return; }
+    const previewUrl = URL.createObjectURL(avatarFile);
+    setAvatarPreviewUrl(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [avatarFile]);
   const [statuses, setStatuses] = useState([]);
   const [viewStatus, setViewStatus] = useState(null);
   const [statusCaption, setStatusCaption] = useState('');
@@ -49,6 +84,17 @@ export default function SpaceSignals() {
   const [busy, setBusy] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
+  const [stickerCategory, setStickerCategory] = useState('siamesi');
+  const stickerSets = {
+    siamesi:['🐱','😻','😽','😹','😿','😾','🐾','🐈'],
+    felini:['🐈','🐈‍⬛','🦁','🐯','🐅','🐆','😺','😸'],
+    cani:['🐶','🐕','🐩','🦮','🐕‍🦺','🐾','🦴','🐶'],
+    selvatici:['🦁','🐯','🐘','🐼','🦒','🦓','🐻','🦍','🦊','🦝','🦛','🦏'],
+    volatili:['🦅','🦉','🦜','🦚','🦩','🦆','🐧','🐦','🦢','🐤','🪶','🦃'],
+    dinosauri:['🦖','🦕','🥚','🌋','🦴','🦖','🦕','🔥'],
+    fantasy:['🐉','🐲','👹','👺','👾','👻','🧌','🦄','🐉','✨','🔥','💜'],
+    spazio:['🤖','👽','🛸','🚀','🪐','🌌','👾','🛰️','🤖','💫','⭐','🌠']
+  };
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [pwaUpdateAvailable, setPwaUpdateAvailable] = useState(false);
@@ -66,8 +112,15 @@ export default function SpaceSignals() {
   const [moneyReason, setMoneyReason] = useState('');
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [signalsMenuOpen, setSignalsMenuOpen] = useState(false);
+  const [themeMode, setThemeMode] = useState('dark');
+  const [resolvedTheme, setResolvedTheme] = useState('dark');
+  const [customWallpaper, setCustomWallpaper] = useState('');
+  const [wallpaperPreset, setWallpaperPreset] = useState('galaxy');
+  const [appIconFinish, setAppIconFinish] = useState('gold');
+  const [visualSettings, setVisualSettings] = useState({ accent: '#20c6d2', font: 'system', fontSize: 'normal', texture: 'none', brightness: 78 });
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupNameDraft, setGroupNameDraft] = useState('');
+  const [groupInitialMessage, setGroupInitialMessage] = useState('');
   const [groupMemberSearch, setGroupMemberSearch] = useState('');
   const [groupSearchResults, setGroupSearchResults] = useState([]);
   const [groupSelectedIds, setGroupSelectedIds] = useState([]);
@@ -88,6 +141,7 @@ export default function SpaceSignals() {
   const [enigmaConsents, setEnigmaConsents] = useState([]);
   const [enigmaBusy, setEnigmaBusy] = useState(false);
   const [lifetimeUnlocked, setLifetimeUnlocked] = useState(false);
+  const signalsUnlocked = SIGNALS_TEMPORARY_FREE_ACCESS || lifetimeUnlocked;
   const [entitlementReady, setEntitlementReady] = useState(false);
   const [entitlementLoading, setEntitlementLoading] = useState(false);
   const [paymentsAvailable, setPaymentsAvailable] = useState(false);
@@ -95,11 +149,13 @@ export default function SpaceSignals() {
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [upgradeBusy, setUpgradeBusy] = useState(false);
   const [upgradeMessage, setUpgradeMessage] = useState('');
+  const [selectedSignalsPlan, setSelectedSignalsPlan] = useState('silver');
   const upgradeReturnHandledRef = useRef('');
   const recorderRef = useRef(null);
   const messagesEndRef = useRef(null);
   const mediaUrlsRef = useRef({});
   const messageLoadSequenceRef = useRef(0);
+  const riverDbSyncCursorRef = useRef({});
   const pendingMessageIdRef = useRef(null);
   const pendingMessageFingerprintRef = useRef(null);
   const [incomingCall, setIncomingCall] = useState(null);
@@ -119,6 +175,140 @@ export default function SpaceSignals() {
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const remoteAudioRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('racShare') !== '1') return;
+      const raw = window.localStorage.getItem('riverspace-rac-pending-share');
+      if (!raw) return;
+      const payload = JSON.parse(raw);
+      const messages = Array.isArray(payload?.messages) ? payload.messages.slice(0, 20) : [];
+      if (!messages.length) return;
+      const bundle = messages.map((item, index) => {
+        const heading = item.title || 'Messaggio RAC ' + (index + 1);
+        return '👽 ' + heading + '\n' + (item.original || '') + '\nRAC: ' + (item.rac || '');
+      }).join('\n\n');
+      setGroupInitialMessage('MESSAGGI CONDIVISI · RIVER ALIEN CODE\n\n' + bundle);
+      setGroupNameDraft('Condivisione RAC');
+      setGroupDialogOpen(true);
+      setNotice(messages.length + ' messaggi RAC pronti per l’invio a più utenti. Seleziona i destinatari.');
+      window.localStorage.removeItem('riverspace-rac-pending-share');
+      window.history.replaceState({}, '', window.location.pathname);
+    } catch (shareError) {
+      setError('Non è stato possibile recuperare il pacchetto RAC da condividere.');
+    }
+  }, []);
+
+  useEffect(() => {
+    let savedMode = 'dark';
+    try {
+      const stored = window.localStorage.getItem('riverspace-signals-theme');
+      if (['light', 'dark', 'system'].includes(stored)) savedMode = stored;
+      setCustomWallpaper(window.localStorage.getItem('riverspace-signals-wallpaper') || '');
+      const savedWallpaperPreset = window.localStorage.getItem('riverspace-signals-wallpaper-preset');
+      if (['galaxy','stadium','dojo','ocean','forest','plain'].includes(savedWallpaperPreset)) setWallpaperPreset(savedWallpaperPreset);
+      const savedIconFinish = window.localStorage.getItem('riverspace-signals-app-icon');
+      if (['bronze','silver','gold','rose-gold','platinum','diamond','amethyst','ruby','sapphire','emerald','aqua','rainbow','obsidian'].includes(savedIconFinish)) setAppIconFinish(savedIconFinish);
+      const savedVisualSettings = window.localStorage.getItem('riverspace-signals-visual-settings');
+      if (savedVisualSettings) { try { setVisualSettings(v => ({ ...v, ...JSON.parse(savedVisualSettings) })); } catch {} }
+    } catch {}
+    setThemeMode(savedMode);
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const applyTheme = () => setResolvedTheme(savedMode === 'system' ? (media.matches ? 'dark' : 'light') : savedMode);
+    applyTheme();
+    const onSystemThemeChange = () => { if (savedMode === 'system') applyTheme(); };
+    media.addEventListener?.('change', onSystemThemeChange);
+    return () => media.removeEventListener?.('change', onSystemThemeChange);
+  }, []);
+
+  const appIconFinishes = [
+    {id:'bronze',name:'Bronzo',base:'#8c4b24',light:'#f5bd83',dark:'#3b1d12'},
+    {id:'silver',name:'Argento',base:'#aebbc7',light:'#ffffff',dark:'#53616e'},
+    {id:'gold',name:'Oro',base:'#c58b22',light:'#fff0a8',dark:'#67420a'},
+    {id:'rose-gold',name:'Oro rosa',base:'#c77b78',light:'#ffe0d3',dark:'#713b45'},
+    {id:'platinum',name:'Platino',base:'#d8e1e8',light:'#ffffff',dark:'#71808d'},
+    {id:'diamond',name:'Diamante',base:'#8ce8f5',light:'#ffffff',dark:'#286b94'},
+    {id:'amethyst',name:'Ametista',base:'#8748d8',light:'#e6c6ff',dark:'#32105e'},
+    {id:'ruby',name:'Rubino',base:'#d62855',light:'#ffc0d0',dark:'#650d2a'},
+    {id:'sapphire',name:'Zaffiro',base:'#176bd1',light:'#a8dcff',dark:'#08265f'},
+    {id:'emerald',name:'Smeraldo',base:'#159b68',light:'#a8ffd6',dark:'#06452f'},
+    {id:'aqua',name:'Acquamarina',base:'#19b9c5',light:'#c5ffff',dark:'#07546b'},
+    {id:'rainbow',name:'Cristallo arcobaleno',base:'#b17cff',light:'#ffffff',dark:'#235cc4'},
+    {id:'obsidian',name:'Ossidiana',base:'#222832',light:'#cbd5e1',dark:'#05070b'}
+  ];
+  function appIconSvg(finishId) {
+    const f = appIconFinishes.find(item => item.id === finishId) || appIconFinishes[2];
+    const gradient = finishId === 'rainbow' ? '<stop offset="0" stop-color="#ff5c8a"/><stop offset=".33" stop-color="#f8d45c"/><stop offset=".66" stop-color="#55d6c2"/><stop offset="1" stop-color="#8d75ff"/>' : '<stop offset="0" stop-color="' + f.light + '"/><stop offset=".48" stop-color="' + f.base + '"/><stop offset="1" stop-color="' + f.dark + '"/>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' + gradient + '</linearGradient><radialGradient id="shine"><stop stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><filter id="s"><feGaussianBlur stdDeviation="7"/></filter></defs><rect width="512" height="512" rx="112" fill="#07111d"/><rect x="18" y="18" width="476" height="476" rx="100" fill="url(#g)" stroke="#fff" stroke-opacity=".7" stroke-width="8"/><circle cx="180" cy="130" r="180" fill="url(#shine)"/><path d="M105 295 C105 205 171 145 256 145 C341 145 407 205 407 295 C407 375 343 423 256 423 C222 423 192 414 165 396 L105 414 L124 354 C112 336 105 316 105 295Z" fill="#07111d" fill-opacity=".72" stroke="#fff" stroke-width="19" stroke-linejoin="round"/><path d="M169 305 C169 247 206 209 257 209 C307 209 344 247 344 305" fill="none" stroke="url(#g)" stroke-width="26" stroke-linecap="round"/><path d="M198 337 L314 221" stroke="#fff" stroke-width="20" stroke-linecap="round"/><path d="M256 221 L256 337" stroke="#fff" stroke-width="17" stroke-linecap="round" opacity=".92"/><path d="M220 280 L291 280" stroke="#fff" stroke-width="17" stroke-linecap="round" opacity=".92"/><path d="M375 78 L375 137 M346 107 L404 107" stroke="#fff" stroke-width="15" stroke-linecap="round"/><path d="M34 140 Q256 5 478 140" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="9"/></svg>';
+  }
+  function chooseAppIcon(finishId) {
+    setAppIconFinish(finishId);
+    try { window.localStorage.setItem('riverspace-signals-app-icon', finishId); } catch {}
+    setNotice('Finitura icona selezionata. Puoi scaricare l’icona per usarla come collegamento personalizzato.');
+  }
+  function downloadAppIcon() {
+    const svg = appIconSvg(appIconFinish);
+    const blob = new Blob([svg], {type:'image/svg+xml'});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = 'spacesignals-' + appIconFinish + '.svg';
+    document.body.appendChild(link); link.click(); link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function updateVisualSetting(key, value) {
+    setVisualSettings(current => {
+      const next = { ...current, [key]: value };
+      try { window.localStorage.setItem('riverspace-signals-visual-settings', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  }
+  function resetVisualSettings() {
+    const defaults = { accent: '#20c6d2', font: 'system', fontSize: 'normal', texture: 'none', brightness: 78 };
+    setVisualSettings(defaults);
+    try { window.localStorage.setItem('riverspace-signals-visual-settings', JSON.stringify(defaults)); } catch {}
+    setNotice('Aspetto ripristinato ai valori iniziali.');
+  }
+
+  function chooseWallpaperPreset(preset) {
+    if (!['galaxy','stadium','dojo','ocean','forest','plain'].includes(preset)) return;
+    setWallpaperPreset(preset);
+    try { window.localStorage.setItem('riverspace-signals-wallpaper-preset', preset); } catch {}
+    setNotice('Stile dello sfondo aggiornato.');
+  }
+
+  function saveCustomWallpaper(file) {
+    if (!file) return;
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) { setError('Scegli un’immagine JPG, PNG o WebP.'); return; }
+    if (file.size > 3 * 1024 * 1024) { setError('Per lo sfondo scegli un’immagine fino a 3 MB.'); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const dataUrl = String(reader.result || '');
+        window.localStorage.setItem('riverspace-signals-wallpaper', dataUrl);
+        setCustomWallpaper(dataUrl);
+        setNotice('Il tuo sfondo personale è stato applicato su questo dispositivo.');
+      } catch {
+        setError('Immagine troppo grande per la memoria disponibile del dispositivo.');
+      }
+    };
+    reader.onerror = () => setError('Non è stato possibile leggere questa immagine.');
+    reader.readAsDataURL(file);
+  }
+  function clearCustomWallpaper() {
+    try { window.localStorage.removeItem('riverspace-signals-wallpaper'); } catch {}
+    setCustomWallpaper('');
+    setNotice('Sfondo predefinito ripristinato.');
+  }
+
+  const chooseTheme = (mode) => {
+    if (!['light', 'dark', 'system'].includes(mode)) return;
+    setThemeMode(mode);
+    try { window.localStorage.setItem('riverspace-signals-theme', mode); } catch {}
+    if (mode === 'system') setResolvedTheme(window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    else setResolvedTheme(mode);
+  };
 
   const activeConversation = conversations.find(c => c.id === active);
   const otherId = activeConversation && activeConversation.conversation_type !== 'group'
@@ -223,8 +413,8 @@ export default function SpaceSignals() {
       setNotice('Notifiche push Signals attivate su questo dispositivo.');
       await registration.showNotification('SpaceSignals', {
         body: 'Questo dispositivo è pronto a ricevere messaggi e chiamate.',
-        icon: '/icons/space-signals-app.svg',
-        badge: '/icons/space-signals-app.svg',
+        icon: '/icons/riverspace-signals-192.svg?v=20261209-gold-static',
+        badge: '/icons/riverspace-signals-192.svg?v=20261209-gold-static',
         tag: 'signals-notifications-enabled'
       });
     } catch (error) {
@@ -271,10 +461,15 @@ export default function SpaceSignals() {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData?.session?.access_token;
       if (!token || !id) return;
-      const response = await fetch('/api/signals/push/dispatch', {
+      const dispatchUrl = kind === 'riverdb-call'
+        ? '/api/riverdb/signals/call-push-dispatch'
+        : kind === 'riverdb-message'
+          ? '/api/riverdb/signals/message-push-dispatch'
+          : '/api/signals/push/dispatch';
+      const response = await fetch(dispatchUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ kind, id })
+        body: JSON.stringify({ kind: kind === 'riverdb-call' ? 'call' : kind === 'riverdb-message' ? 'message' : kind, id })
       });
       if (!response.ok) {
         const result = await response.json().catch(() => ({}));
@@ -286,6 +481,10 @@ export default function SpaceSignals() {
   }
 
   function openLifetimeUpgrade(feature) {
+    if (SIGNALS_TEMPORARY_FREE_ACCESS) {
+      setNotice((feature ? feature + ': ' : '') + 'Accesso di collaudo temporaneo attivo. Tutte le funzioni sono disponibili senza pagamento.');
+      return;
+    }
     setUpgradeMessage(feature
       ? feature + ' è una funzione Signals Premium. Con 2 € una sola volta sblocchi tutto per sempre.'
       : 'Sblocca per sempre tutte le funzioni avanzate di SpaceSignals con un unico pagamento di 2 €.');
@@ -293,7 +492,7 @@ export default function SpaceSignals() {
   }
 
   function requireLifetimeUnlock(feature) {
-    if (lifetimeUnlocked) return true;
+    if (SIGNALS_TEMPORARY_FREE_ACCESS || lifetimeUnlocked) return true;
     openLifetimeUpgrade(feature);
     return false;
   }
@@ -357,8 +556,39 @@ export default function SpaceSignals() {
     setCameraOff(false);
   }
 
+  async function requestRiverDbCallSignals(method, body, query = {}) {
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const token = sessionData?.session?.access_token;
+    if (!token) throw new Error('Accedi a SpaceSignals per continuare.');
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== null) params.set(key, String(value));
+    const response = await fetch('/api/riverdb/signals/call-signals' + (params.size ? '?' + params.toString() : ''), {
+      method,
+      cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || 'Segnalazione chiamata RiverDB non disponibile.');
+    return result;
+  }
+
   async function sendCallSignal(call, eventType, payload) {
     if (!call?.conversationId || !call?.peerId || !call?.callId) throw new Error('Sessione chiamata non valida.');
+    if (riverDbSignalsEnabled) {
+      const result = await requestRiverDbCallSignals('POST', {
+        conversationId: call.conversationId,
+        callId: call.callId,
+        recipientId: call.peerId,
+        eventType,
+        payload: payload || {}
+      });
+      if (eventType === 'invite' && result?.signal?.id) {
+        void dispatchSignalsPush('riverdb-call', result.signal.id);
+      }
+      return;
+    }
     const signalId = createCallId();
     const { error: signalError } = await supabase.from('rs_chat_call_signals').insert({
       id: signalId,
@@ -453,10 +683,6 @@ export default function SpaceSignals() {
   }
 
   async function startCall(kind) {
-    if (riverDbSignalsEnabled) {
-      setError('Le chiamate audio/video saranno collegate al runtime RiverDB in un passaggio dedicato.');
-      return;
-    }
     if (!user || !activeConversation || activeConversation.conversation_type === 'group' || !otherId) {
       setError('Le chiamate sono disponibili nelle conversazioni private uno-a-uno.');
       return;
@@ -591,8 +817,8 @@ export default function SpaceSignals() {
             incoming.kind === 'video' ? 'Videochiamata SpaceSignals' : 'Chiamata SpaceSignals',
             {
               body: incoming.callerName + ' ti sta chiamando',
-              icon: '/icons/space-signals-app.svg',
-              badge: '/icons/space-signals-app.svg',
+              icon: '/icons/riverspace-signals-192.svg?v=20261209-gold-static',
+              badge: '/icons/riverspace-signals-192.svg?v=20261209-gold-static',
               tag: 'signals-call-' + incoming.callId,
               renotify: true,
               requireInteraction: true,
@@ -641,8 +867,13 @@ export default function SpaceSignals() {
       stopActiveCall(true);
     } finally {
       if (signal.id) {
-        const { error: deleteError } = await supabase.from('rs_chat_call_signals').delete().eq('id', signal.id);
-        if (deleteError) console.warn('Signals call signal cleanup:', deleteError.message);
+        if (riverDbSignalsEnabled) {
+          requestRiverDbCallSignals('DELETE', { signalId: signal.id })
+            .catch(error => console.warn('RiverDB call signal cleanup:', error?.message || error));
+        } else {
+          const { error: deleteError } = await supabase.from('rs_chat_call_signals').delete().eq('id', signal.id);
+          if (deleteError) console.warn('Signals call signal cleanup:', deleteError.message);
+        }
       }
     }
   }
@@ -674,7 +905,30 @@ export default function SpaceSignals() {
 
   useEffect(() => {
     if (!user) return;
-    // Opportunistically prune expired envelopes belonging to this account.
+    if (riverDbSignalsEnabled) {
+      let stopped = false;
+      let polling = false;
+      // Rehydrate short-lived signaling events after a temporary offline period from RiverDB.
+      const pollCallSignals = async () => {
+        if (stopped || polling) return;
+        polling = true;
+        try {
+          const result = await requestRiverDbCallSignals('GET', null, { limit: 50 });
+          for (const signal of result.signals || []) {
+            if (stopped) break;
+            await processCallSignal(signal);
+          }
+        } catch (error) {
+          if (!stopped) setCallError(error?.message || 'Segnalazioni chiamata non disponibili.');
+        } finally {
+          polling = false;
+        }
+      };
+      pollCallSignals();
+      const timer = setInterval(pollCallSignals, 1200);
+      return () => { stopped = true; clearInterval(timer); };
+    }
+    // Legacy Supabase signaling remains available only while RiverDB is disabled.
     supabase.from('rs_chat_call_signals').delete()
       .or('sender_id.eq.' + user.id + ',recipient_id.eq.' + user.id)
       .lt('expires_at', new Date().toISOString())
@@ -684,7 +938,6 @@ export default function SpaceSignals() {
         processCallSignal(payload.new).catch(e => setCallError(e?.message || 'Errore segnalazione chiamata.'));
       }).subscribe(status => {
         if (status !== 'SUBSCRIBED') return;
-        // Rehydrate short-lived signaling events after a temporary offline period.
         supabase.from('rs_chat_call_signals').select('*').eq('recipient_id', user.id)
           .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: true }).limit(50)
           .then(({ data, error: pendingError }) => {
@@ -698,7 +951,7 @@ export default function SpaceSignals() {
           });
       });
     return () => { supabase.removeChannel(channel); };
-  }, [user]);
+  }, [user, riverDbSignalsEnabled]);
 
   useEffect(() => {
     if (localVideoRef.current && localStream) localVideoRef.current.srcObject = localStream;
@@ -715,7 +968,7 @@ export default function SpaceSignals() {
   }, []);
 
   const loadStatuses = useCallback(async () => {
-    if (!lifetimeUnlocked) { setStatuses([]); return; }
+    if (!signalsUnlocked) { setStatuses([]); return; }
     const { data, error: e } = await supabase.from('rs_chat_statuses')
       .select('id,user_id,caption,media_path,media_type,created_at,expires_at')
       .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false });
@@ -765,19 +1018,26 @@ export default function SpaceSignals() {
       offset+=1000;
     }
     const ids = [...rows.map(row => row.id), uid];
-    const { data: appearanceRows, error: appearanceError } = await supabase.from('rs_signals_profile_appearance').select('user_id,avatar_kind,avatar_preset,avatar_path,beam_color').in('user_id', ids);
+    const { data: appearanceRows, error: appearanceError } = await supabase.from('rs_signals_profile_appearance').select('user_id,avatar_kind,avatar_preset,avatar_path,cover_path,beam_color').in('user_id', ids);
     if (appearanceError) throw appearanceError;
     const appearances = await Promise.all((appearanceRows || []).map(async item => {
       let avatarUrl = '';
       if (item.avatar_kind === 'photo' && item.avatar_path) {
-        const { data: signed } = await supabase.storage.from('signals-avatars').createSignedUrl(item.avatar_path, 3600);
+        const { data: signed, error: signedError } = await supabase.storage.from('signals-avatars').createSignedUrl(item.avatar_path, 86400);
+        if (signedError) throw signedError;
         avatarUrl = signed?.signedUrl || '';
       }
-      return [item.user_id, { ...item, avatarUrl }];
+      let coverUrl = '';
+      if (item.cover_path) {
+        const { data: coverSigned, error: coverError } = await supabase.storage.from('signals-avatars').createSignedUrl(item.cover_path, 86400);
+        if (coverError) throw coverError;
+        coverUrl = coverSigned?.signedUrl || '';
+      }
+      return [item.user_id, { ...item, avatarUrl, coverUrl }];
     }));
     const byUser = Object.fromEntries(appearances);
     setProfiles(rows.map(row => ({ ...row, appearance: byUser[row.id] || null })));
-    setMyAppearance(byUser[uid] || { avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
+    setMyAppearance(byUser[uid] || { avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, cover_path: null, coverUrl: '', beam_color: 'cyan' });
   }, []);
   useEffect(() => {
     if ((!groupDialogOpen && !groupManageOpen) || !user) { setGroupSearchResults([]); return; }
@@ -928,11 +1188,22 @@ export default function SpaceSignals() {
         }
       }
       if (message.attachment_path) {
-        const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
-        if (!signedError && signed?.signedUrl) {
+        let signedUrl = '';
+        if (riverDbSignalsEnabled) {
+          try {
+            const signed = await riverDbSignals.getAttachmentUrl(message.id);
+            signedUrl = signed?.url || '';
+          } catch (signedError) {
+            console.warn('Signals RiverDB attachment URL unavailable:', signedError?.message || signedError);
+          }
+        } else {
+          const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
+          if (!signedError) signedUrl = signed?.signedUrl || '';
+        }
+        if (signedUrl) {
           if (message.metadata?.enigma && message.metadata?.enigma_file && conversationsRef.current.find(c => c.id === conversationId)?.conversation_type !== 'group') {
             try {
-              const response = await fetch(signed.signedUrl);
+              const response = await fetch(signedUrl);
               if (!response.ok) throw new Error('Download cifrato non riuscito');
               const encryptedBlob = await response.blob();
               const peerId = message.sender_id === user?.id ? otherIdRef.current : message.sender_id;
@@ -988,14 +1259,27 @@ export default function SpaceSignals() {
 
   async function installApp() {
     if (!installPrompt) {
-      setInstallMessage('L’installazione diretta non è disponibile in questo browser o dispositivo. Puoi comunque usare Signals qui; su un browser compatibile apparirà automaticamente il pulsante di installazione.');
+      const isAndroid = /Android/i.test(navigator.userAgent);
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const isChrome = /Chrome|CriOS/i.test(navigator.userAgent);
+      if (isAndroid && isChrome) {
+        setInstallMessage('Per installare SpaceSignals su Android: apri il menu ⋮ di Chrome (in alto a destra), scegli “Installa app” oppure “Aggiungi a schermata Home”, poi conferma. Non viene scaricato un APK: l’app si installa direttamente dal sito.');
+      } else if (isIOS) {
+        setInstallMessage('Su iPhone/iPad: apri questa pagina in Safari, tocca Condividi e scegli “Aggiungi alla schermata Home”.');
+      } else {
+        setInstallMessage('L’installazione automatica non è disponibile in questo browser. Apri il menu del browser e cerca “Installa app” o “Aggiungi alla schermata Home”. SpaceSignals è una PWA: non viene scaricato un file APK.');
+      }
       return;
     }
-    installPrompt.prompt();
-    const choice = await installPrompt.userChoice;
-    setInstallMessage(choice?.outcome === 'accepted' ? 'Installazione avviata.' : 'Installazione non completata. Puoi riprovare.');
-    setInstallPrompt(null);
-    if (choice?.outcome === 'accepted') setInstallPanelOpen(false);
+    try {
+      installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      setInstallMessage(choice?.outcome === 'accepted' ? 'Installazione avviata. Attendi la conferma del dispositivo.' : 'Installazione non completata. Puoi riprovare.');
+      setInstallPrompt(null);
+      if (choice?.outcome === 'accepted') setInstallPanelOpen(false);
+    } catch (installError) {
+      setInstallMessage('Il browser non ha completato l’installazione. Usa il menu ⋮ di Chrome e scegli “Installa app” o “Aggiungi a schermata Home”.');
+    }
   }
 
   useEffect(() => {
@@ -1042,6 +1326,15 @@ export default function SpaceSignals() {
   }, []);
 
   useEffect(() => {
+    if (SIGNALS_TEMPORARY_FREE_ACCESS && user) {
+      setLifetimeUnlocked(true);
+      setEntitlementReady(true);
+      setEntitlementLoading(false);
+      setPaymentsAvailable(false);
+      setPaymentMessage('Pagamenti temporaneamente disattivati per il collaudo CEO di SpaceSignals.');
+      setUpgradeOpen(false);
+      return;
+    }
     if (!user) {
       stopActiveCall(false);
       incomingCallRef.current = null;
@@ -1100,7 +1393,7 @@ export default function SpaceSignals() {
   }, [user, loadPeople, loadConversations, refreshUnreadCounts]);
 
   useEffect(() => {
-    if (!user || !lifetimeUnlocked) {
+    if (!user || !signalsUnlocked) {
       setDeviceInfo(null);
       setStatuses([]);
       return;
@@ -1170,14 +1463,84 @@ export default function SpaceSignals() {
     if (riverDbSignalsEnabled) {
       setEnigmaConsents([]);
       if (!user) { setMessages([]); return; }
+      let stopped = false;
+      let syncingMessages = false;
+      let initialLoading = Boolean(active);
       const syncRiverDb = () => {
         loadConversations(user.id).catch(e => setError(e.message || 'Aggiornamento conversazioni RiverDB non riuscito.'));
         refreshUnreadCounts(user.id).catch(() => {});
-        if (active) loadMessages(active).catch(e => setError(e.message || 'Aggiornamento messaggi RiverDB non riuscito.'));
+      };
+      const syncActiveMessages = async () => {
+        if (stopped || initialLoading || syncingMessages || !active || document.visibilityState === 'hidden') return;
+        syncingMessages = true;
+        try {
+          const since = riverDbSyncCursorRef.current[active] || null;
+          const result = await riverDbSignals.syncMessages(active, { ...(since ? { since } : {}), limit: 100 });
+          if (stopped) return;
+          const rows = (result.messages || []).map(mapRiverDbMessage);
+          if (rows.length) {
+            if (rows.some(message => message.attachment_path)) {
+              // Attachments need fresh server-signed URLs; use the full hydration path.
+              await loadMessages(active);
+            } else {
+              setMessages(previous => {
+                const byId = new Map(previous.map(message => [message.id, message]));
+                for (const message of rows) byId.set(message.id, { ...byId.get(message.id), ...message });
+                return [...byId.values()].sort((left, right) =>
+                  String(left.created_at || '').localeCompare(String(right.created_at || '')) ||
+                  String(left.id).localeCompare(String(right.id))
+                );
+              });
+            }
+            const incoming = rows.find(message => message.sender_id !== user.id && !message.deleted_at);
+            if (incoming) {
+              setBeamSignal({ id: incoming.id, senderId: incoming.sender_id });
+              setIncomingToast('Nuovo messaggio ricevuto');
+              await riverDbSignals.markConversationRead(active);
+              refreshUnreadCounts(user.id).catch(() => {});
+            }
+            loadConversations(user.id).catch(() => {});
+          }
+          if (result.serverTime) riverDbSyncCursorRef.current[active] = result.serverTime;
+        } catch (e) {
+          if (!stopped) setError(e.message || 'Sincronizzazione messaggi RiverDB temporaneamente non disponibile.');
+        } finally {
+          syncingMessages = false;
+        }
       };
       syncRiverDb();
-      const timer = window.setInterval(syncRiverDb, 5000);
-      return () => window.clearInterval(timer);
+      const loadInitialConversation = async () => {
+        if (active) {
+          try { await loadMessages(active); }
+          catch (e) { if (!stopped) setError(e.message || 'Caricamento cronologia RiverDB non riuscito.'); }
+        }
+        initialLoading = false;
+        if (!stopped) syncActiveMessages();
+      };
+      loadInitialConversation();
+      const listTimer = window.setInterval(syncRiverDb, 5000);
+      const messageTimer = window.setInterval(syncActiveMessages, 1500);
+      const onResume = () => {
+        if (document.visibilityState === 'hidden') return;
+        syncRiverDb();
+        // Retry immediately after the app returns to the foreground or the
+        // browser reports connectivity again. The regular timer remains the
+        // fallback if Android suppresses one of these lifecycle events.
+        syncActiveMessages();
+      };
+      document.addEventListener('visibilitychange', onResume);
+      window.addEventListener('online', onResume);
+      window.addEventListener('pageshow', onResume);
+      window.addEventListener('focus', onResume);
+      return () => {
+        stopped = true;
+        window.clearInterval(listTimer);
+        window.clearInterval(messageTimer);
+        document.removeEventListener('visibilitychange', onResume);
+        window.removeEventListener('online', onResume);
+        window.removeEventListener('pageshow', onResume);
+        window.removeEventListener('focus', onResume);
+      };
     }
     if (!active) { setMessages([]); setEnigmaConsents([]); return; }
     supabase.from('rs_chat_enigma_consents').select('conversation_id,user_id,accepted_at,revoked_at').eq('conversation_id', active)
@@ -1252,8 +1615,8 @@ export default function SpaceSignals() {
         if (typeof document !== 'undefined' && document.visibilityState !== 'visible' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           navigator.serviceWorker?.ready.then(registration => registration.showNotification('SpaceSignals', {
             body: 'Hai ricevuto un nuovo messaggio',
-            icon: '/icons/space-signals-app.svg',
-            badge: '/icons/space-signals-app.svg',
+            icon: '/icons/riverspace-signals-192.svg?v=20261209-gold-static',
+            badge: '/icons/riverspace-signals-192.svg?v=20261209-gold-static',
             tag: 'signals-message-' + msg.id,
             data: { url: '/riverspace-signals' }
           })).catch(() => {});
@@ -1274,7 +1637,10 @@ export default function SpaceSignals() {
       if (!otpSent) {
         const { error: authError } = await supabase.auth.signInWithOtp({
           email: cleanEmail,
-          options: { shouldCreateUser: true }
+          options: {
+            shouldCreateUser: true,
+            emailRedirectTo: window.location.origin + '/riverspace-signals?auth=1'
+          }
         });
         if (authError) throw authError;
         setOtpSent(true);
@@ -1293,6 +1659,30 @@ export default function SpaceSignals() {
       }
     } catch (authError) {
       setError(String(authError?.message || 'Attivazione non riuscita.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resendLoginCode() {
+    if (busy) return;
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) { setError('Inserisci prima la tua email.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const { error: authError } = await supabase.auth.signInWithOtp({
+        email: cleanEmail,
+        options: {
+            shouldCreateUser: true,
+            emailRedirectTo: window.location.origin + '/riverspace-signals?auth=1'
+          }
+      });
+      if (authError) throw authError;
+      setEmailOtp('');
+      setOtpSent(true);
+      setNotice('Nuovo codice richiesto. Controlla Posta in arrivo, Spam e Promozioni. Usa il codice più recente ricevuto.');
+    } catch (authError) {
+      setError(String(authError?.message || 'Non è stato possibile inviare un nuovo codice. Attendi qualche minuto e riprova.'));
     } finally {
       setBusy(false);
     }
@@ -1443,10 +1833,29 @@ export default function SpaceSignals() {
         groupId = data;
       }
       if (!groupId) throw new Error('Il server non ha restituito l’identificativo del gruppo.');
+      if (groupInitialMessage.trim()) {
+        const messageBody = groupInitialMessage.trim();
+        if (riverDbSignalsEnabled) {
+          await riverDbSignals.sendMessage({ conversationId: groupId, body: messageBody, messageType: 'text', metadata: { rac_bundle: true } });
+        } else {
+          const racMessageId = createCallId();
+          const { error: sendError } = await supabase.from('rs_chat_messages').insert({
+            id: racMessageId, conversation_id: groupId, sender_id: user.id, body: messageBody,
+            message_type: 'text', metadata: { rac_bundle: true }
+          });
+          if (sendError) throw sendError;
+          void dispatchSignalsPush('message', racMessageId);
+        }
+      }
       await loadConversations(user.id);
       setActive(groupId);
-      setNotice('Gruppo creato con ' + (groupSelectedIds.length + 1) + ' membri.');
-      setGroupDialogOpen(false); setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]);
+      if (groupInitialMessage.trim()) {
+        await loadMessages(groupId);
+        setNotice('Gruppo creato e messaggi RAC inviati a ' + groupSelectedIds.length + ' destinatari.');
+      } else {
+        setNotice('Gruppo creato con ' + (groupSelectedIds.length + 1) + ' membri.');
+      }
+      setGroupDialogOpen(false); setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupInitialMessage('');
     } catch (e) { setError('Creazione gruppo non riuscita: ' + (e.message || 'errore')); }
     finally { setBusy(false); }
   }
@@ -1499,10 +1908,20 @@ export default function SpaceSignals() {
         if (uploadError) throw uploadError;
         avatarKind = 'photo';
       }
-      const payload = { user_id: user.id, avatar_kind: avatarKind, avatar_preset: myAppearance.avatar_preset || '🌊', avatar_path: avatarKind === 'photo' ? avatarPath : null, beam_color: myAppearance.beam_color || 'cyan', updated_at: new Date().toISOString() };
+      let coverPath = myAppearance.cover_path || null;
+      if (coverFile) {
+        if (!['image/jpeg','image/png','image/webp'].includes(coverFile.type)) throw new Error('La copertina deve essere JPG, PNG o WebP.');
+        if (coverFile.size > 8 * 1024 * 1024) throw new Error('La copertina deve essere inferiore a 8 MB.');
+        const extension = coverFile.type === 'image/png' ? 'png' : coverFile.type === 'image/webp' ? 'webp' : 'jpg';
+        coverPath = user.id + '/cover-' + Date.now() + '.' + extension;
+        const { error: coverUploadError } = await supabase.storage.from('signals-avatars').upload(coverPath, coverFile, { contentType: coverFile.type, upsert: false });
+        if (coverUploadError) throw coverUploadError;
+      }
+      const payload = { user_id: user.id, avatar_kind: avatarKind, avatar_preset: myAppearance.avatar_preset || '🌊', avatar_path: avatarKind === 'photo' ? avatarPath : null, cover_path: coverPath, beam_color: myAppearance.beam_color || 'cyan', updated_at: new Date().toISOString() };
       const { error: saveError } = await supabase.from('rs_signals_profile_appearance').upsert(payload, { onConflict: 'user_id' });
       if (saveError) throw saveError;
       setAvatarFile(null);
+      setCoverFile(null);
       await loadPeople(user.id);
       setNotice('Aspetto Signals salvato.');
       setAvatarDialogOpen(false);
@@ -1531,32 +1950,81 @@ export default function SpaceSignals() {
       return;
     }
     const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'file';
-    if (riverDbSignalsEnabled && (file || enigmaActive || messageType !== 'text')) {
-      setError('Questa modalità RiverDB supporta al momento i messaggi testuali. Allegati ed ENIGMA restano temporaneamente sulla modalità precedente finché il trasferimento sicuro non sarà completato.');
+    if (riverDbSignalsEnabled && enigmaActive) {
+      setError('ENIGMA resta temporaneamente disattivato nel percorso RiverDB finché non completiamo lo scambio chiavi e la cifratura end-to-end.');
       return;
     }
     if (file && ((messageType === 'image' && file.size > 10 * 1024 * 1024) || (messageType === 'video' && file.size > 50 * 1024 * 1024))) {
       setError(messageType === 'image' ? 'Foto troppo grande: limite Signals 10 MB per immagine.' : 'Video troppo grande: limite Signals 50 MB per video.'); return;
     }
-    if (file && !['image','video'].includes(messageType) && !lifetimeUnlocked) { setError('Nel piano gratuito sono consentite solo foto e video.'); openLifetimeUpgrade('Allegati avanzati'); return; }
-    if (!lifetimeUnlocked && !isFreeSignalsMessage({ conversationType: conversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) { setError('Questa funzione è riservata a Signals Premium.'); openLifetimeUpgrade('Questo tipo di messaggio'); return; }
+    if (file && !['image','video'].includes(messageType) && !signalsUnlocked) { setError('Nel piano gratuito sono consentite solo foto e video.'); openLifetimeUpgrade('Allegati avanzati'); return; }
+    if (!signalsUnlocked && !isFreeSignalsMessage({ conversationType: conversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) { setError('Questa funzione è riservata a Signals Premium.'); openLifetimeUpgrade('Questo tipo di messaggio'); return; }
     if (riverDbSignalsEnabled) {
-      setBusy(true); setError('');
-      const sendFingerprint = JSON.stringify([conversationId, body]);
+      setBusy(true); setUploading(Boolean(file)); setError('');
+      const sendFingerprint = JSON.stringify([conversationId, body, file?.name || null, file?.size || null, file?.lastModified || null, file?.type || null]);
       if (pendingMessageFingerprintRef.current !== sendFingerprint) {
         pendingMessageIdRef.current = createCallId();
         pendingMessageFingerprintRef.current = sendFingerprint;
       }
+      let uploadedPath = null;
+      let messageRequestStarted = false;
+      let persisted = false;
+      const safeName = file ? file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) : null;
       try {
-        await riverDbSignals.sendMessage({ conversationId, body, messageType: 'text', clientMessageId: pendingMessageIdRef.current });
+        if (file) {
+          const ticket = await riverDbSignals.createAttachmentUpload({
+            conversationId,
+            messageType,
+            attachmentName: file.name,
+            attachmentMime: file.type || 'application/octet-stream',
+            attachmentSize: file.size
+          });
+          uploadedPath = ticket.path;
+          const { error: uploadError } = await supabase.storage.from('signals-private-media')
+            .uploadToSignedUrl(ticket.path, ticket.token, file, {
+              contentType: file.type || 'application/octet-stream',
+              upsert: false
+            });
+          if (uploadError) throw uploadError;
+        }
+        const storedBody = body || (messageType === 'image' ? 'Immagine' : messageType === 'video' ? 'Video messaggio' : 'Allegato');
+        messageRequestStarted = true;
+        const result = await riverDbSignals.sendMessage({
+          conversationId,
+          body: storedBody,
+          messageType,
+          attachmentPath: uploadedPath,
+          attachmentName: safeName,
+          attachmentMime: file ? (file.type || 'application/octet-stream') : null,
+          attachmentSize: file?.size || null,
+          metadata: file ? { upload_status: 'sent' } : {},
+          clientMessageId: pendingMessageIdRef.current
+        });
+        persisted = true;
+        if (result?.message?.id) void dispatchSignalsPush('riverdb-message', result.message.id);
+        if (uploadedPath && result?.message?.attachment_path !== uploadedPath) {
+          try { await riverDbSignals.deleteAttachmentUpload(conversationId, uploadedPath); }
+          catch (cleanupError) { console.warn('Signals duplicate RiverDB upload cleanup:', cleanupError?.message || cleanupError); }
+          uploadedPath = null;
+        }
         pendingMessageIdRef.current = null;
         pendingMessageFingerprintRef.current = null;
-        setDraft('');
-        setBeamSignal({ id: null, senderId: user.id });
+        setDraft(''); setAttachment(null);
+        setBeamSignal({ id: result?.message?.id || null, senderId: user.id });
         await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
       } catch (sendError) {
-        setError('Invio non riuscito. Il testo resta nel composer: ' + (sendError?.message || 'errore'));
-      } finally { setBusy(false); }
+        // On an ambiguous network/server failure keep the uploaded object: the
+        // message may already have committed and a retry must not lose its file.
+        if (uploadedPath && (!messageRequestStarted || [400, 403, 404, 409].includes(sendError?.status))) {
+          try { await riverDbSignals.deleteAttachmentUpload(conversationId, uploadedPath); }
+          catch (cleanupError) { console.warn('Signals rejected RiverDB upload cleanup:', cleanupError?.message || cleanupError); }
+        }
+        if (persisted) {
+          setNotice('Messaggio inviato e salvato. La chat verrà riallineata appena la connessione sarà disponibile.');
+        } else {
+          setError('Invio non riuscito. Testo e allegato restano nel composer: ' + (sendError?.message || 'errore'));
+        }
+      } finally { setBusy(false); setUploading(false); }
       return;
     }
     setBusy(true); setUploading(Boolean(file)); setError('');
@@ -1762,7 +2230,6 @@ export default function SpaceSignals() {
 
   async function sendMoneyIntent(e) {
     e.preventDefault();
-    if (!requireLifetimeUnlock('Invia e richiedi denaro')) return;
     const amount = Number(String(moneyAmount).replace(',', '.'));
     if (!active || !user || busy || !Number.isFinite(amount) || amount <= 0 || amount > 10000) return;
     const labels = { send: '💸 Proposta di invio denaro', request: '💰 Richiesta di denaro', donate: '🎁 Proposta di donazione', receive_donation: '🙏 Richiesta di donazione' };
@@ -1846,42 +2313,66 @@ export default function SpaceSignals() {
       <meta name="description" content="Messaggi privati SpaceSignals" />
       <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
       <meta name="theme-color" content="#063b4b" />
-      <link rel="icon" href="/icons/space-signals-app.svg" type="image/svg+xml" />
-      <link rel="apple-touch-icon" href="/icons/space-signals-app.svg" />
+      <link rel="icon" href="/icons/riverspace-signals-192.svg?v=20261209-gold-static" type="image/svg+xml" />
+      <link rel="apple-touch-icon" href="/icons/riverspace-signals-192.svg?v=20261209-gold-static" />
     </Head>
     {installPanelOpen && !isInstalled && <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-install-title">
       <section className="w-full max-w-sm rounded-3xl border border-amber-300/70 bg-white p-6 text-center shadow-2xl">
-        <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-teal-50"><img src="/icons/space-signals-app.svg" alt="SpaceSignals" className="h-full w-full object-contain" /></div>
+        <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-teal-50"><img src="/icons/riverspace-signals-192.svg?v=20261209-gold-static" alt="SpaceSignals" className="h-full w-full object-contain" /></div>
         <h2 id="signals-install-title" className="text-2xl font-black text-[#073b4c]">Installa SpaceSignals</h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">Aggiungi Signals al telefono e aprilo dalla sua icona, come una normale app.</p>
-        <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-extrabold text-white shadow-lg">{installPrompt ? 'INSTALLA SPACESIGNALS' : 'VERIFICA INSTALLAZIONE'}</button>
+        <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-extrabold text-white shadow-lg">{installPrompt ? 'INSTALLA SPACESIGNALS' : 'COME INSTALLARE'}</button>
         {installMessage && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{installMessage}</p>}
-        {!installPrompt && <p className="mt-3 text-xs text-slate-500">Se il dispositivo non offre l’installazione automatica, potrai continuare a usare Signals dal sito. La disponibilità dipende dal browser e dal sistema operativo.</p>}
+        {!installPrompt && <p className="mt-3 text-xs text-slate-300">Su Android con Chrome: menu ⋮ → “Installa app” oppure “Aggiungi a schermata Home”. Su iPhone: Safari → Condividi → “Aggiungi alla schermata Home”. SpaceSignals è una web app installabile: questo pulsante non scarica un APK.</p>}
         <button type="button" onClick={() => setInstallPanelOpen(false)} className="mt-4 text-sm font-semibold text-slate-500 underline">Continua sul sito</button>
       </section>
     </div>}
-    <SignalsArea51 open={area51Open && lifetimeUnlocked} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA con il consenso di entrambi.'); }} />
-    <SignalsFieldTools open={fieldToolsOpen && lifetimeUnlocked} onClose={() => setFieldToolsOpen(false)} initialTab={fieldToolsTab} canTalk={Boolean(user && active && lifetimeUnlocked)} onVoiceReady={(file) => {
+    <SignalsArea51 open={area51Open && signalsUnlocked} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA con il consenso di entrambi.'); }} />
+    <SignalsFieldTools open={fieldToolsOpen && signalsUnlocked} onClose={() => setFieldToolsOpen(false)} initialTab={fieldToolsTab} canTalk={Boolean(user && active && signalsUnlocked)} onVoiceReady={(file) => {
       setAttachment(file);
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
-    <main translate="no" className="signals-app flex h-[100dvh] flex-col overflow-hidden bg-[#eaf7f7] text-slate-800">
+    <main translate="no" data-theme={resolvedTheme} data-texture={visualSettings.texture} style={{ fontFamily: visualSettings.font === 'serif' ? 'Georgia, serif' : visualSettings.font === 'mono' ? 'ui-monospace, monospace' : visualSettings.font === 'rounded' ? 'Trebuchet MS, sans-serif' : 'system-ui, sans-serif', fontSize: visualSettings.fontSize === 'large' ? '17px' : visualSettings.fontSize === 'small' ? '14px' : '16px', backgroundImage: getSignalsWallpaperBackground(customWallpaper, wallpaperPreset, visualSettings.brightness), backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'fixed', '--signals-accent': visualSettings.accent }} className="signals-app flex h-[100dvh] flex-col overflow-hidden bg-[#05090d] text-slate-100">
       <header className="shrink-0 bg-[#073b4c] px-3 py-2 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <img src="/icons/space-signals-app.svg" alt="SpaceSignals" className="h-8 w-8 shrink-0 rounded-full bg-white p-1 md:h-10 md:w-10" />
+            <img src="/icons/riverspace-signals-192.svg?v=20261209-gold-static" alt="SpaceSignals" className="h-8 w-8 shrink-0 rounded-full bg-white p-1 md:h-10 md:w-10" />
             <div className="min-w-0"><div className="truncate text-base font-bold tracking-wide md:text-lg">SpaceSignals by RiverSpend</div><div className="truncate text-[10px] text-teal-100 md:text-xs">YOUR SPACE · YOUR SIGNAL</div></div>
           </div>
+          <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
+          {moreMenuOpen && <nav aria-label="Opzioni SpaceSignals" className="absolute right-12 top-12 z-[60] max-h-[75dvh] w-[min(88vw,320px)] overflow-y-auto rounded-2xl border border-slate-200 bg-white py-1 text-sm text-slate-800 shadow-2xl">
+            {activeConversation?.conversation_type === 'group' && <button type="button" onClick={() => { setMoreMenuOpen(false); openGroupManagement(); }} className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left font-semibold hover:bg-teal-50"><span className="text-lg">⚙️</span><span>Gestisci gruppo</span></button>}
+            {[
+              ['🎭','Aspetto e avatar','__APPEARANCE__'],
+              ['👥','Crea gruppo','__CREATE_GROUP__'],
+              ['📱','Collega un dispositivo','Apri Signals sul secondo dispositivo e completa il collegamento ENIGMA.'],
+              ['🛟','Centro assistenza','Centro assistenza SpaceSignals in preparazione.'],
+              ['✉️','Invia un feedback','Feedback SpaceSignals: funzione di invio da collegare.'],
+              ['🛡️','Info sulla privacy','ENIGMA è beta e richiede il consenso di entrambi.'],
+              ['🚩','Segnalazioni persone e canali','Le segnalazioni richiedono ancora un flusso dedicato.'],
+              ['ℹ️','Info App','SpaceSignals · RiverSpend']
+            ].map(([icon,label,detail]) => <button key={label} type="button" onClick={() => { setMoreMenuOpen(false); if (label === 'Aspetto e avatar') setAvatarDialogOpen(true); else if (label === 'Crea gruppo') { if (!requireLifetimeUnlock('Chat di gruppo')) return; setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); } else if (label === 'Collega un dispositivo') { if (!requireLifetimeUnlock('Collegamento dispositivi ENIGMA')) return; setNotice(detail); } else setNotice(detail); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50"><span className="text-lg">{icon}</span><span>{label}{['Crea gruppo','Collega un dispositivo'].includes(label) && !signalsUnlocked ? ' 🔒' : ''}</span></button>)}
+            <button type="button" onClick={() => { setMoreMenuOpen(false); if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50"><span className="text-lg">🚨</span><span>AREA51 · TOP SECRET{signalsUnlocked ? '' : ' 🔒'}</span></button>
+          </nav>}
           <button type="button" onClick={() => setSignalsMenuOpen(v => !v)} aria-label="Apri il menu SpaceSignals" aria-expanded={signalsMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">☰</button>
           {signalsMenuOpen && <nav aria-label="Menu SpaceSignals" className="absolute right-0 top-12 z-50 grid w-[min(88vw,340px)] grid-cols-2 gap-2 rounded-2xl border border-cyan-200/30 bg-[#06283b] p-3 text-sm text-white shadow-2xl">
+            <div className="col-span-2 rounded-xl border border-white/15 bg-white/5 p-2">
+              <div className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-cyan-100">Aspetto SpaceSignals</div>
+              <div className="grid grid-cols-3 gap-1">
+                <button type="button" aria-pressed={themeMode === 'light'} onClick={() => chooseTheme('light')} className={`rounded-lg px-2 py-2 text-xs font-semibold ${themeMode === 'light' ? 'bg-white text-slate-950' : 'bg-slate-950/60 text-white'}`}>☀️ Giorno</button>
+                <button type="button" aria-pressed={themeMode === 'dark'} onClick={() => chooseTheme('dark')} className={`rounded-lg px-2 py-2 text-xs font-semibold ${themeMode === 'dark' ? 'bg-white text-slate-950' : 'bg-slate-950/60 text-white'}`}>🌙 Notte</button>
+                <button type="button" aria-pressed={themeMode === 'system'} onClick={() => chooseTheme('system')} className={`rounded-lg px-2 py-2 text-xs font-semibold ${themeMode === 'system' ? 'bg-white text-slate-950' : 'bg-slate-950/60 text-white'}`}>🔄 Auto</button>
+              </div>
+            </div>
             {user && !pushSubscriptionReady && <button type="button" onClick={() => { enableSignalsNotifications(); setSignalsMenuOpen(false); }} className="col-span-2 rounded-xl border border-red-200/40 bg-red-950/40 px-3 py-3 text-left font-semibold">🔔 {notificationPermission === 'granted' ? 'Completa gli avvisi' : 'Attiva avvisi'}</button>}
-            <button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-[#263b2a] px-3 py-3 text-left font-bold text-amber-100">🚨 AREA51 · TOP SECRET {lifetimeUnlocked ? '' : '🔒'}</button>
-            <button type="button" onClick={() => { if (lifetimeUnlocked) setNotice('Signals Premium è già attivo su questo account.'); else openLifetimeUpgrade(); setSignalsMenuOpen(false); }} className="rounded-xl bg-amber-300 px-3 py-3 text-left font-bold text-slate-900">{lifetimeUnlocked ? '✓ Premium attivo' : '⭐ Signals Premium · 2 €'}</button>
-            <button type="button" onClick={() => { if (activeConversation?.conversation_type === 'group') setNotice('ENIGMA è disponibile solo nelle chat private.'); else if (lifetimeUnlocked && active) (enigmaActive ? disableEnigma() : enableEnigma()); else if (!active) setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); else openLifetimeUpgrade('ENIGMA'); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-amber-50/10 px-3 py-3 text-left font-semibold text-amber-100">🔐 ENIGMA · {enigmaActive ? 'Disattiva' : lifetimeUnlocked ? 'Attiva' : 'Sblocca'}</button>
-            <button type="button" onClick={() => { if (requireLifetimeUnlock('Invia e richiedi denaro')) setMoneyAction('send'); setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">💸 Invia / richiedi denaro</button>
+            <button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-[#263b2a] px-3 py-3 text-left font-bold text-amber-100">🚨 AREA51 · TOP SECRET {signalsUnlocked ? '' : '🔒'}</button>
+            <button type="button" onClick={() => { setNotice('Tutte le funzioni SpaceSignals sono disponibili gratuitamente in questa versione.'); setSignalsMenuOpen(false); }} className="rounded-xl bg-emerald-300 px-3 py-3 text-left font-bold text-slate-900">✓ Tutte le funzioni gratuite</button>
+            <button type="button" onClick={() => { if (activeConversation?.conversation_type === 'group') setNotice('ENIGMA è disponibile solo nelle chat private.'); else if (signalsUnlocked && active) (enigmaActive ? disableEnigma() : enableEnigma()); else if (!active) setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); else openLifetimeUpgrade('ENIGMA'); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-amber-50/10 px-3 py-3 text-left font-semibold text-amber-100">🔐 ENIGMA · {enigmaActive ? 'Disattiva' : signalsUnlocked ? 'Attiva' : 'Sblocca'}</button>
+            <button type="button" onClick={() => { setMoneyAction('send'); setMoreMenuOpen(false); setSignalsMenuOpen(false); if (!active) setNotice('Apri una conversazione per inviare o richiedere denaro. Le opzioni sono disponibili senza Premium.'); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">💸 Invia / richiedi denaro</button>
             <button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('nato'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">🔠 Morse · Walkie</button>
             <button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">📡 Alfabeto Morse</button>
+            <Link href="/river-alien-code" onClick={() => setSignalsMenuOpen(false)} className="col-span-2 rounded-xl border border-cyan-300/50 bg-gradient-to-r from-[#07566a] to-[#26345e] px-3 py-3 font-bold text-white">👽 RIVER ALIEN CODE · RAC</Link>
             <Link href="/scrollchat" onClick={() => setSignalsMenuOpen(false)} className="col-span-2 rounded-xl border border-violet-300/50 bg-gradient-to-r from-violet-700 to-fuchsia-700 px-3 py-3 font-bold text-white">🎬 ScrollChat by RiverSpend · Video e storie</Link>
             <Link href="/karma-zen-relax.html" onClick={() => setSignalsMenuOpen(false)} className="col-span-2 rounded-xl border border-cyan-200/40 bg-gradient-to-r from-[#0c536d] to-[#263b52] px-3 py-3 font-semibold text-cyan-50">🪷 Karma · Zen Relax · Mandala</Link>
             <Link href="/riverworld-live" onClick={() => setSignalsMenuOpen(false)} className="rounded-xl bg-emerald-300 px-3 py-3 font-bold text-slate-900">🌍 Mondo in diretta</Link>
@@ -1922,13 +2413,14 @@ export default function SpaceSignals() {
           <input type="email" required value={email} onChange={e => setEmail(e.target.value)} disabled={otpSent} placeholder="nome@email.com" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600 disabled:bg-slate-50" />
           {otpSent && <><label className="block text-sm font-semibold">Codice di attivazione</label><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}|[0-9]{8}" maxLength={8} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\D/g,'').slice(0,8))} placeholder="12345678" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-center text-2xl tracking-[0.4em] outline-none focus:border-teal-600" /></>}
           <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Attendi…' : otpSent ? 'Attiva e accedi' : 'Invia codice di attivazione'}</button>
+          {otpSent && <button type="button" disabled={busy} onClick={resendLoginCode} className="w-full rounded-xl border border-teal-700 px-4 py-3 text-sm font-semibold text-teal-800 disabled:opacity-50">{busy ? 'Invio…' : '↻ Invia di nuovo il codice'}</button>}
           {otpSent && <button type="button" disabled={busy} onClick={() => { setOtpSent(false); setEmailOtp(''); setNotice('Puoi correggere l’indirizzo email e richiedere un nuovo codice.'); }} className="w-full py-2 text-sm text-teal-800 underline">Cambia email</button>}
         </form>
         <p className="mt-4 text-center text-xs text-slate-500">Il codice viene inviato all’indirizzo email. Dopo l’attivazione, la sessione resta salvata sul dispositivo.</p>
       </section> : <section className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 overflow-hidden bg-white shadow-xl md:grid-cols-[320px_1fr] md:rounded-3xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden md:block' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
-            {lifetimeUnlocked ? (
+            {signalsUnlocked ? (
             <div className="mb-3">
               <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold text-[#073b4c]">Stati · 24 ore</h2><span className="text-[10px] text-slate-400">RiverSpace</span></div>
               <div className="flex gap-4 overflow-x-auto pb-2">
@@ -1963,13 +2455,28 @@ export default function SpaceSignals() {
           </div>
           <div className="p-3">
             <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Le tue conversazioni</div>
-            {conversations.filter(c => lifetimeUnlocked || c.conversation_type !== 'group').map(c => {
+            {conversations.filter(c => signalsUnlocked || c.conversation_type !== 'group').map(c => {
               const id = c.conversation_type === 'group' ? '' : c.participant_one === user.id ? c.participant_two : c.participant_one;
               const person = profiles.find(p => p.id === id);
               const label = c.conversation_type === 'group' ? (c.group_name || 'Gruppo RiverSpace') : (person?.display_name || 'Membro RiverSpend');
+              const lastMessagePreview = c.last_message_deleted_at
+                ? 'Messaggio eliminato'
+                : c.last_message_type === 'image' ? '📷 Foto'
+                : c.last_message_type === 'video' ? '🎥 Video'
+                : c.last_message_type === 'audio' ? '🎙️ Messaggio vocale'
+                : c.last_message_type === 'file' ? ('📎 ' + (c.last_message_attachment_name || 'Documento'))
+                : c.last_message_type === 'sticker' ? '🎨 Sticker'
+                : (c.last_message_body || '').trim();
+              const previewText = lastMessagePreview
+                ? ((c.last_message_sender_id === user.id ? 'Tu: ' : '') + lastMessagePreview)
+                : (c.conversation_type === 'group' ? 'Gruppo RiverSpace' : 'Inizia una conversazione');
+              const lastMessageTime = c.last_message_at
+                ? new Date(c.last_message_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+                : '';
               return <button key={c.id} onClick={() => setActive(c.id)} className={`mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left ${active === c.id ? 'bg-teal-50 ring-1 ring-teal-200' : 'hover:bg-slate-50'}`}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? '👥' : '👤'}</span>
-                <span className="min-w-0"><span className="block truncate font-semibold">{label}</span><span className="text-xs text-slate-500">{c.conversation_type === 'group' ? 'Gruppo · apri conversazione' : 'Apri conversazione'}</span></span>{(unreadCounts[c.id] || 0) > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}
+                <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full border border-cyan-200 bg-teal-100 text-xl shadow-sm">{c.conversation_type === 'group' ? '👥' : person?.appearance?.avatar_kind === 'photo' && person?.appearance?.avatarUrl ? <img key={person.appearance.avatarUrl} src={person.appearance.avatarUrl} alt={`Foto profilo di ${label}`} className="h-full w-full object-cover" /> : (person?.appearance?.avatar_preset || '👤')}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{label}</span><span className="block truncate text-xs text-slate-500">{previewText}</span></span>
+                <span className="flex shrink-0 flex-col items-end gap-1">{lastMessageTime && <time className="text-[10px] text-slate-400">{lastMessageTime}</time>}{(unreadCounts[c.id] || 0) > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}</span>
               </button>;
             })}
             <div className="mb-2 mt-5 text-xs font-bold uppercase tracking-wider text-slate-400">Trova persone</div>
@@ -1984,67 +2491,42 @@ export default function SpaceSignals() {
 
         <div className={`flex min-h-0 flex-col overflow-hidden ${active ? 'flex' : 'hidden md:flex'}`}>
           {active ? <>
-            <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
-              <button onClick={() => setActive('')} className="rounded-lg px-2 py-1 text-xl md:hidden" aria-label="Torna ai contatti">‹</button>
-              <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-full border-2 border-cyan-300 bg-teal-100 text-xl">{otherProfile?.appearance?.avatar_kind === "photo" && otherProfile?.appearance?.avatarUrl ? <img src={otherProfile.appearance.avatarUrl} alt="Avatar contatto" className="h-full w-full object-cover" /> : (otherProfile?.appearance?.avatar_preset || "👤")}</span>
-              <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="text-xs text-emerald-600">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : 'Conversazione privata'}</div></div>
-              <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            <div className="flex min-w-0 items-center gap-2 border-b border-slate-200 px-2 py-3 sm:gap-3 sm:px-4">
+              <button onClick={async () => { setActive(''); if (user?.id) { try { await loadPeople(user.id); } catch (e) { setError('Aggiornamento delle immagini profilo non riuscito: ' + (e?.message || 'errore')); } } }} className="shrink-0 rounded-lg px-2 py-1 text-xl md:hidden" aria-label="Torna ai contatti">‹</button>
+              <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-cyan-300 bg-teal-100 text-xl">{otherProfile?.appearance?.avatar_kind === "photo" && otherProfile?.appearance?.avatarUrl ? <img src={otherProfile.appearance.avatarUrl} alt="Avatar contatto" className="h-full w-full object-cover" /> : (otherProfile?.appearance?.avatar_preset || "👤")}</span>
+              <div className="min-w-0 flex-1"><div className="truncate font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="truncate text-xs text-emerald-600">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : 'Conversazione privata'}</div></div>
+              <div className="ml-auto flex shrink-0 items-center gap-1">
                 {activeConversation?.conversation_type === 'group' ? <button type="button" onClick={() => { if (requireLifetimeUnlock('RiverMeet · videochiamate di gruppo')) setGroupMeetingOpen(true); }} disabled={Boolean(callInfo || incomingCall || groupMeetingOpen)} aria-label="Avvia meeting di gruppo" title="RiverMeet · Videochiamata di gruppo" className="grid h-9 w-9 place-items-center rounded-full bg-cyan-100 text-lg text-cyan-900 disabled:opacity-40">👥</button> : <>
-                  <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-9 w-9 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800 disabled:opacity-40">📞</button>
-                  <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-9 w-9 place-items-center rounded-full bg-teal-50 text-lg text-teal-800 disabled:opacity-40">🎥</button>
+                  <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800 disabled:opacity-40">📞</button>
+                  <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-50 text-lg text-teal-800 disabled:opacity-40">🎥</button>
                 </>}
-                <Link href="/karma-zen-relax.html" className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-[#073b4c] px-2 py-1.5 text-[11px] font-semibold text-white"><img src="/images/karma-zen-animated.svg?v=1" alt="" className="h-6 w-6 rounded-full object-cover" />Karma</Link>
-                <div className="relative">
-                  <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Altre opzioni" aria-expanded={moreMenuOpen} className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 text-xl text-slate-700">⋮</button>
-                  {moreMenuOpen && <div className="absolute right-0 top-11 z-40 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1 text-sm text-slate-800 shadow-2xl">
-                    {activeConversation?.conversation_type === 'group' && <button type="button" onClick={() => { setMoreMenuOpen(false); openGroupManagement(); }} className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left font-semibold hover:bg-teal-50"><span className="text-lg">⚙️</span><span>Gestisci gruppo</span></button>}
-                  {[
-                      ['🎭','Aspetto e avatar','__APPEARANCE__'],
-                      ['👥','Crea gruppo','__CREATE_GROUP__'],
-                      ['📱','Collega un dispositivo','Apri Signals sul secondo dispositivo e completa il collegamento ENIGMA.'],
-                      ['🛟','Centro assistenza','Centro assistenza SpaceSignals in preparazione.'],
-                      ['✉️','Invia un feedback','Feedback SpaceSignals: funzione di invio da collegare.'],
-                      ['🛡️','Info sulla privacy','ENIGMA è beta e richiede il consenso di entrambi.'],
-                      ['🚩','Segnalazioni persone e canali','Le segnalazioni richiedono ancora un flusso dedicato.'],
-                      ['ℹ️','Info App','SpaceSignals · RiverSpend']
-                    ].map(([icon,label,detail]) => <button key={label} type="button" onClick={async () => { setMoreMenuOpen(false); if (label === 'Aspetto e avatar') { setAvatarDialogOpen(true); } else if (label === 'Crea gruppo') { if (!requireLifetimeUnlock('Chat di gruppo')) return; setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); } else if (label === 'Collega un dispositivo') { if (!requireLifetimeUnlock('Collegamento dispositivi ENIGMA')) return; setNotice(detail); } else setNotice(detail); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50"><span className="text-lg">{icon}</span><span>{label}{['Crea gruppo','Collega un dispositivo'].includes(label) && !lifetimeUnlocked ? ' 🔒' : ''}</span></button>)}
-                    <button type="button" onClick={() => { setMoreMenuOpen(false); if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50"><span className="text-lg">🚨</span><span>AREA51 · TOP SECRET{lifetimeUnlocked ? '' : ' 🔒'}</span></button>
-                  </div>}
-                </div>
+                <Link href="/karma-zen-relax.html" className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300/60 bg-[#073b4c] px-1.5 py-1.5 text-[11px] font-semibold text-white sm:px-2"><img src="/images/karma-zen-animated.svg?v=1" alt="" className="h-6 w-6 rounded-full object-cover" />Karma</Link>
+
               </div>
             </div>
 
-            {lifetimeUnlocked && moneyAction && <div className="shrink-0 border-b border-amber-200 bg-amber-50 p-3">
+            {moneyAction && active && <div className="shrink-0 border-b border-amber-200 bg-amber-50 p-3">
               <form onSubmit={sendMoneyIntent} className="mx-auto max-w-xl space-y-2">
-                <div className="flex items-center justify-between gap-2"><strong className="text-sm text-amber-950">{({send:"Invia denaro",request:"Richiedi denaro",donate:"Invia una donazione",receive_donation:"Richiedi una donazione"})[moneyAction]}</strong><button type="button" onClick={() => setMoneyAction("")} className="rounded-full px-2 text-lg text-slate-500" aria-label="Chiudi">×</button></div>
+                <div className="flex items-center justify-between gap-2"><strong className="text-sm text-amber-950">Pagamenti e denaro</strong><button type="button" onClick={() => setMoneyAction("")} className="rounded-full px-2 text-lg text-slate-500" aria-label="Chiudi">×</button></div>
+                <div className="grid grid-cols-2 gap-2">
+                  {[['send','💸 Invia denaro'],['request','💰 Richiedi denaro'],['donate','🎁 Fai una donazione'],['receive_donation','🙏 Richiedi donazione']].map(([value,label]) => <button key={value} type="button" onClick={() => setMoneyAction(value)} aria-pressed={moneyAction===value} className={'rounded-xl border px-3 py-2 text-xs font-bold '+(moneyAction===value?'border-teal-700 bg-teal-100 text-teal-950':'border-amber-200 bg-white text-slate-700')}>{label}</button>)}
+                </div>
                 <div className="grid grid-cols-[110px_1fr] gap-2"><label className="text-xs font-semibold text-slate-700" htmlFor="signals-money-amount">Importo (€)</label><input id="signals-money-amount" type="number" min="0.01" max="10000" step="0.01" required value={moneyAmount} onChange={e => setMoneyAmount(e.target.value)} placeholder="10.00" className="rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm" /></div>
                 <div className="grid grid-cols-[110px_1fr] gap-2"><label className="text-xs font-semibold text-slate-700" htmlFor="signals-money-reason">Causale</label><input id="signals-money-reason" maxLength={120} value={moneyReason} onChange={e => setMoneyReason(e.target.value)} placeholder="Motivo (facoltativo)" className="rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm" /></div>
                 <p className="text-[11px] leading-snug text-amber-900">Questa funzione invia una proposta nella chat. Non trasferisce denaro: il pagamento reale sarà attivato solo dopo il collegamento sicuro del gestore.</p>
                 <div className="flex justify-end"><button type="submit" disabled={busy || !moneyAmount || Number(String(moneyAmount).replace(",", ".")) <= 0} className="rounded-lg bg-[#087e8b] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busy ? "Invio…" : "Invia nella chat"}</button></div>
               </form>
             </div>}
-            {activeConversation?.conversation_type !== 'group' && <div className="signals-beam-stage shrink-0 border-b border-cyan-100 bg-[#061d31] px-4 py-3" aria-label="Collegamento energetico Signals">
-              {(() => {
-                const selfColor = ({ red: '#ff334f', blue: '#268cff', green: '#35e58c', yellow: '#ffd43b', cyan: '#25eaff' })[myAppearance.beam_color] || '#25eaff';
-                const peerColor = ({ red: '#ff334f', blue: '#268cff', green: '#35e58c', yellow: '#ffd43b', cyan: '#25eaff' })[otherProfile?.appearance?.beam_color] || '#25eaff';
-                const fromSelf = beamSignal?.senderId === user?.id;
-                const beamColor = fromSelf ? selfColor : peerColor;
-                const senderName = beamSignal ? (fromSelf ? 'Tu' : (otherProfile?.display_name || 'Contatto')) : 'Pronto';
-                const Avatar = ({ appearance, fallback, label }) => <div className="signals-holo-avatar" title={label}>{appearance?.avatar_kind === 'photo' && appearance?.avatarUrl ? <img src={appearance.avatarUrl} alt={label} /> : <span>{appearance?.avatar_preset || fallback}</span>}</div>;
-                return <div className="flex items-center gap-3">
-                  <div className="flex w-12 shrink-0 flex-col items-center gap-1"><Avatar appearance={myAppearance} fallback="🌊" label="Il tuo avatar" /><span className="text-[9px] text-cyan-100">TU</span></div>
-                  <div className="relative flex h-12 min-w-0 flex-1 items-center">
-                    <div className={`signals-energy-beam ${beamSignal ? (fromSelf ? 'is-forward' : 'is-reverse') : ''}`} style={{ '--beam-color': beamColor }} key={beamSignal?.id || 'idle'} />
-                    <span className="relative z-10 mx-auto rounded-full border border-cyan-200/20 bg-[#061d31]/90 px-2 py-1 text-[9px] font-semibold tracking-widest text-cyan-100">{beamSignal ? `✦ ${senderName} ha inviato un segnale` : 'RIVER SIGNALS BEAM'}</span>
-                  </div>
-                  <div className="flex w-12 shrink-0 flex-col items-center gap-1"><Avatar appearance={otherProfile?.appearance} fallback="✨" label={otherProfile?.display_name || 'Contatto'} /><span className="max-w-12 truncate text-[9px] text-cyan-100">CONTATTO</span></div>
-                </div>;
-              })()}
-            </div>}
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f4fafa] p-3 md:p-4">
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
-              {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
+              {messages.map(m => {
+                const mine = m.sender_id === user.id;
+                const senderProfile = profiles.find(profile => profile.id === m.sender_id);
+                const senderAppearance = mine ? myAppearance : senderProfile?.appearance;
+                const senderLabel = mine ? 'Tu' : (senderProfile?.display_name || 'Contatto');
+                return <div key={m.id} className={`flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}`}>
+                {!mine && <div className="mb-1 shrink-0 scale-75 origin-bottom"><SignalsAvatar appearance={senderAppearance} fallback="✨" label={senderLabel} /></div>}
+                <div className={`max-w-[78%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[68%] ${mine ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
                   {m.metadata?.upload_status === 'uploading' && <div className="mb-2 text-xs opacity-80">⏳ Invio del file in corso…</div>}
                   {m.metadata?.upload_status === 'failed' && <div className="mb-2 text-xs text-red-600">⚠️ Invio del file non riuscito<div className="mt-1"><button type="button" onClick={() => removeFailedAttachmentMessage(m)} className="rounded-lg border border-red-300 px-2 py-1 text-xs font-semibold underline">Rimuovi messaggio non riuscito</button></div></div>}
                   {m.message_type === 'sticker' && <div className="py-1 text-center text-6xl">{m.displayBody || m.body}</div>}
@@ -2055,14 +2537,17 @@ export default function SpaceSignals() {
                   {m.deleted_at ? <p className="whitespace-pre-wrap break-words text-sm italic opacity-75">Questo messaggio è stato eliminato</p> : <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || m.body}</p>}
                   <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{m.edited_at ? 'Modificato · ' : ''}{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}{m.sender_id === user.id && !m.deleted_at && m.message_type === 'text' && !m.metadata?.enigma && <><button type="button" onClick={() => { setEditingMessage(m); setDraft(m.body || ''); }} className="ml-2 underline">Modifica</button><button type="button" onClick={() => deleteOwnMessage(m)} className="ml-2 underline">Elimina</button></>}</div>
                 </div>
-              </div>)}
+                {mine && <div className="mb-1 shrink-0 scale-75 origin-bottom"><SignalsAvatar appearance={senderAppearance} fallback="🌊" label={senderLabel} /></div>}
+              </div>;
+              })}
+              <div ref={messagesEndRef} aria-hidden="true" />
             </div>
             {editingMessage && <div className="flex items-center justify-between border-t border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950"><span>Modifica messaggio</span><button type="button" onClick={() => { setEditingMessage(null); setDraft(''); }} className="font-semibold underline">Annulla</button></div>}
             <form onSubmit={sendMessage} className="relative flex items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
-              <button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
+              <div className="flex shrink-0 flex-col items-center gap-1"><button type="button" onClick={() => { if (requireLifetimeUnlock('RiverSSAI dentro Signals')) setAssistantOpen(v => !v); }} aria-label="Apri Nova · RiverSSAI" title={signalsUnlocked ? 'Nova · RiverSSAI' : 'Nova · RiverSSAI · Premium'} className="grid h-8 w-8 place-items-center rounded-full border border-amber-300 bg-[#073b4c] text-lg text-white shadow-md">{signalsUnlocked ? '🤖' : '🔒'}</button><button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button></div>
               {attachMenuOpen && <div className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
                 <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">🖼️ <span>Foto e video<input type="file" accept="image/*,video/*" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
-                {lifetimeUnlocked ? <>
+                {signalsUnlocked ? <>
                   <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">📄 <span>Documenti<input type="file" accept=".pdf,.txt,.doc,.docx,.xls,.xlsx" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
                   <button type="button" onClick={() => { setAttachMenuOpen(false); setStickerOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎨 Sticker</button>
                   <button type="button" onClick={() => { setAttachMenuOpen(false); sendLocation(); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">📍 Posizione GPS</button>
@@ -2071,7 +2556,21 @@ export default function SpaceSignals() {
                 <button type="button" onClick={() => { setAttachMenuOpen(false); setEmojiOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">😊 Emoji</button>
                 <button type="button" onClick={() => startMediaRecording("video")} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎥 Registra video</button>
               </div>}
-              {stickerOpen && lifetimeUnlocked && <div className="absolute bottom-16 left-2 z-20 grid w-[min(320px,calc(100vw-24px))] grid-cols-3 gap-2 rounded-2xl border bg-white p-3 shadow-xl"><div className="col-span-3 flex items-center justify-between text-sm font-semibold"><span>Sticker RiverSpace</span><button type="button" onClick={() => setStickerOpen(false)}>✕</button></div>{['🌊','🐠','🪷','💎','🚀','💚','🌟','🎁','🤗','❤️','🔥','👏','🥳','🦋','🐬'].map((x,i) => <button key={i} type="button" onClick={() => sendSticker(x)} className="grid aspect-square place-items-center rounded-xl bg-teal-50 text-5xl">{x}</button>)}</div>}
+              {stickerOpen && signalsUnlocked && <div className="absolute bottom-16 left-2 z-30 w-[min(360px,calc(100vw-24px))] rounded-2xl border border-teal-200 bg-white p-3 shadow-2xl">
+                <div className="mb-3 flex items-center justify-between"><div><div className="text-sm font-black text-[#073b4c]">RiverSpend™ Sticker Store</div><div className="text-[11px] text-slate-500">Scegli una collezione e invia il personaggio</div></div><button type="button" onClick={() => setStickerOpen(false)} aria-label="Chiudi sticker" className="rounded-full px-2 py-1 text-lg text-slate-500 hover:bg-slate-100">✕</button></div>
+                <div className="mb-3 flex gap-2 overflow-x-auto pb-1">{[
+                  {id:'siamesi',label:'Siamese',icon:'🐱'},
+                  {id:'felini',label:'Gatti',icon:'🐈'},
+                  {id:'cani',label:'Cani',icon:'🐶'},
+                  {id:'selvatici',label:'Selvatici',icon:'🦁'},
+                  {id:'volatili',label:'Volatili',icon:'🦜'},
+                  {id:'dinosauri',label:'Dinosauri',icon:'🦖'},
+                  {id:'fantasy',label:'Draghi & mostri',icon:'🐉'},
+                  {id:'spazio',label:'Robot & spazio',icon:'🤖'}
+                ].map(pack => <button key={pack.id} type="button" onClick={() => setStickerCategory(pack.id)} aria-pressed={stickerCategory===pack.id} className={'shrink-0 rounded-full border px-3 py-2 text-xs font-bold '+(stickerCategory===pack.id?'border-teal-700 bg-teal-700 text-white':'border-slate-200 bg-slate-50 text-slate-700')}>{pack.icon} {pack.label}</button>)}</div>
+                <div className="grid max-h-56 grid-cols-4 gap-2 overflow-y-auto">{(stickerSets[stickerCategory] || []).map((x,i) => <button key={stickerCategory+'-'+i} type="button" onClick={() => sendSticker(x)} aria-label={'Invia sticker '+x} className="grid aspect-square place-items-center rounded-xl border border-teal-100 bg-gradient-to-br from-cyan-50 to-white text-4xl shadow-sm transition hover:scale-105 hover:border-teal-400">{x}</button>)}</div>
+                <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[10px] leading-relaxed text-amber-900">Catalogo iniziale RiverSpend™: questi sono sticker emoji già inviabili. Le illustrazioni originali dei personaggi e i pacchetti grafici scaricabili saranno aggiunti come contenuti separati.</div>
+              </div>}
               {emojiOpen && <div className="absolute bottom-16 left-3 z-10 grid max-h-64 grid-cols-5 gap-1 overflow-y-auto rounded-2xl border bg-white p-3 shadow-xl">{['😀','😃','😄','😁','😆','😅','😂','🤣','🥹','😊','😇','🙂','😉','😍','🥰','😘','😋','😎','🤩','🥳','🤗','🤔','🙄','😴','😭','😡','🤯','😱','😌','🤝','🙏','👏','👍','👎','👌','✌️','🤞','💪','👋','❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','💕','💞','💖','💘','💝','🔥','✨','⭐','🌟','🎉','🎊','🎁','🌈','☀️','🌙','🌊','🪷','🌺','🌸','🌻','🍀','🐠','🐬','🦋','🚀','💎','💬','📍','🎵'].map(x => <button key={x} type="button" onClick={() => addEmoji(x)} className="rounded-lg p-1.5 text-3xl hover:bg-slate-100">{x}</button>)}</div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
@@ -2085,14 +2584,70 @@ export default function SpaceSignals() {
       </section>}
 
       {avatarDialogOpen && user && <div className="fixed inset-0 z-[140] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-avatar-title">
-        <section className="w-full max-w-md overflow-hidden rounded-3xl border border-cyan-300/60 bg-[#071f31] text-white shadow-2xl">
-          <header className="flex items-center justify-between border-b border-cyan-200/20 px-5 py-4"><div><h2 id="signals-avatar-title" className="text-lg font-black">Il mio ologramma</h2><p className="text-xs text-cyan-100/70">La tua identità visiva in SpaceSignals</p></div><button type="button" onClick={() => setAvatarDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
-          <div className="space-y-4 p-5">
+        <section className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-cyan-300/60 bg-[#071f31] text-white shadow-2xl">
+          <header className="flex shrink-0 items-center justify-between border-b border-cyan-200/20 px-5 py-4"><div><h2 id="signals-avatar-title" className="text-lg font-black">Il mio profilo</h2><p className="text-xs text-cyan-100/70">La tua identità su SpaceSignals</p></div><button type="button" onClick={() => setAvatarDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
+          <div className="overflow-y-auto">
+          <div className="space-y-4 p-4">
+            <div className="relative overflow-hidden rounded-2xl border border-cyan-200/20 bg-[#06131f]">
+              <label className="relative block h-44 cursor-pointer sm:h-56" title="Cambia immagine di copertina">
+                {coverPreviewUrl || myAppearance.coverUrl ? <img src={coverPreviewUrl || myAppearance.coverUrl} alt="Copertina profilo" className="h-full w-full object-cover" /> : <div className="grid h-full w-full place-items-center bg-[radial-gradient(ellipse_at_70%_20%,#087e8b,#06131f_70%)] text-center"><div><div className="text-4xl">🌊</div><div className="mt-2 text-sm font-bold text-cyan-100">La tua copertina SpaceSignals</div><div className="text-xs text-cyan-100/70">Aggiungi una foto panoramica</div></div></div>}
+                <span className="absolute bottom-3 right-3 grid h-10 w-10 place-items-center rounded-full border-2 border-[#071f31] bg-white text-xl text-slate-900 shadow-lg">📷</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Cambia immagine di copertina" onChange={e => setCoverFile(e.target.files?.[0] || null)} />
+              </label>
+              <div className="flex flex-col items-center px-4 pb-4 text-center">
+                <label className="-mt-12 relative block h-24 w-24 cursor-pointer" title="Cambia immagine profilo">
+                  <span className="grid h-24 w-24 place-items-center overflow-hidden rounded-full border-4 border-[#071f31] bg-teal-900 text-4xl shadow-xl">{avatarPreviewUrl || (myAppearance.avatar_kind === 'photo' && myAppearance.avatarUrl) ? <img src={avatarPreviewUrl || myAppearance.avatarUrl} alt="Foto profilo" className="h-full w-full object-cover" /> : (myAppearance.avatar_preset || '🌊')}</span>
+                  <span className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full border-2 border-[#071f31] bg-white text-base text-slate-900 shadow-lg">📷</span>
+                  <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Cambia immagine profilo" onChange={e => { const file=e.target.files?.[0] || null; setAvatarFile(file); if(file) setMyAppearance(v=>({...v,avatar_kind:'photo'})); }} />
+                </label>
+                <h3 className="mt-3 text-xl font-black">{user.user_metadata?.full_name || user.user_metadata?.display_name || user.user_metadata?.name || user.email?.split('@')[0] || 'Membro SpaceSignals'}</h3>
+                <p className="text-sm text-cyan-100/70">@{user.user_metadata?.username || user.email?.split('@')[0] || 'utente'}</p>
+                <div className="mt-4 grid w-full grid-cols-2 gap-2">
+                  <button type="button" onClick={async () => { const shareData={title:'SpaceSignals by RiverSpend',text:'Sono su SpaceSignals. Entra anche tu nel mio spazio!',url:window.location.href}; try { if(navigator.share) await navigator.share(shareData); else { await navigator.clipboard.writeText(shareData.url); setNotice('Link SpaceSignals copiato.'); } } catch(e) { if(e?.name!=='AbortError') setError('Condivisione non riuscita.'); } }} className="rounded-xl bg-cyan-300 px-3 py-3 text-sm font-black text-[#052638]">↗ Condividi profilo</button>
+                  <button type="button" onClick={() => setNotice('RS Spons: la condivisione del profilo è pronta; la promozione sponsorizzata sarà collegata al servizio RS Spons.')} className="rounded-xl border border-amber-300/60 bg-amber-300/10 px-3 py-3 text-sm font-bold text-amber-200">📣 RS Spons</button>
+                </div>
+              </div>
+            </div>
+            <div className="rounded-2xl border border-amber-300/30 bg-gradient-to-r from-emerald-950 to-[#092d35] p-4">
+              <div className="text-sm font-black text-emerald-200">RS Spons · Condividi e metti in evidenza</div>
+              <p className="mt-1 text-xs leading-relaxed text-emerald-50/80">Condividi il tuo profilo SpaceSignals e prepara contenuti da promuovere nella rete RiverSpend.</p>
+              <button type="button" onClick={async () => { const data={title:'SpaceSignals by RiverSpend',text:'Scopri il mio profilo SpaceSignals su RiverSpend',url:window.location.href}; try { if(navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(data.url); setNotice('Link copiato: puoi condividerlo.'); } } catch(e) { if(e?.name!=='AbortError') setError('Condivisione non riuscita.'); } }} className="mt-3 rounded-lg bg-emerald-400 px-4 py-2 text-sm font-black text-emerald-950">Condividi con RS Spons</button>
+            </div>
+          </div>
+          <div className="rounded-2xl border border-amber-200/30 bg-black/20 p-3">
+              <div className="mb-2 text-xs font-bold uppercase tracking-wider text-amber-100">Collezione icone SpaceSignals</div>
+              <div className="mb-3 flex items-center gap-3"><div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl shadow-xl" style={{background:'linear-gradient(145deg,' + (appIconFinishes.find(x=>x.id===appIconFinish)?.light || '#fff') + ',' + (appIconFinishes.find(x=>x.id===appIconFinish)?.base || '#c58b22') + ',' + (appIconFinishes.find(x=>x.id===appIconFinish)?.dark || '#67420a') + ')'}}><span className="text-4xl font-black text-white drop-shadow-lg">SS</span></div><div><div className="font-bold">{appIconFinishes.find(x=>x.id===appIconFinish)?.name || 'Oro'}</div><p className="text-xs text-cyan-100/70">Seleziona una finitura e scarica la tua icona.</p></div></div>
+              <div className="grid grid-cols-3 gap-2">{appIconFinishes.map(item => <button key={item.id} type="button" onClick={() => chooseAppIcon(item.id)} aria-pressed={appIconFinish===item.id} className={'rounded-xl border p-2 text-left '+(appIconFinish===item.id?'border-white ring-2 ring-cyan-300':'border-white/15')}><span className="mx-auto mb-1 grid h-10 w-10 place-items-center rounded-xl text-lg font-black text-white shadow" style={{background:'linear-gradient(145deg,'+item.light+','+item.base+','+item.dark+')'}}>SS</span><span className="block text-[11px]">{item.name}</span></button>)}</div>
+              <button type="button" onClick={downloadAppIcon} className="mt-3 w-full rounded-xl bg-amber-300 px-3 py-2 text-sm font-black text-slate-950">Scarica icona {appIconFinishes.find(x=>x.id===appIconFinish)?.name}</button>
+              <p className="mt-2 text-[10px] leading-relaxed text-cyan-100/60">Nota: il download crea un’icona personalizzata. Android non permette a una normale pagina web di sostituire automaticamente l’icona dell’app già installata; per applicarla al launcher può servire creare un nuovo collegamento o aggiornare/reinstallare l’app.</p>
+            </div>
+            <div className="space-y-4 p-5"><div className="rounded-2xl border border-cyan-200/30 bg-white/5 p-3">
+              <div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Scegli uno stile di sfondo</div>
+              <div className="grid grid-cols-3 gap-2">
+                {[{id:'galaxy',name:'Galassia',style:{backgroundImage:'radial-gradient(circle at 70% 20%,#8b5cf6,#10101f 65%)'}},{id:'stadium',name:'Stadio',style:{backgroundImage:'linear-gradient(160deg,#102d28,#07131a 70%)'}},{id:'dojo',name:'Dojo',style:{backgroundImage:'repeating-linear-gradient(135deg,#59331d 0 3px,#17100c 3px 12px)'}},{id:'ocean',name:'Oceano',style:{backgroundImage:'linear-gradient(145deg,#087e8b,#041a2b)'}},{id:'forest',name:'Foresta',style:{backgroundImage:'linear-gradient(145deg,#285c3c,#06140d)'}},{id:'plain',name:'Nero',style:{backgroundImage:'linear-gradient(145deg,#05090d,#101820)'}}].map(item => <button key={item.id} type="button" onClick={() => chooseWallpaperPreset(item.id)} aria-pressed={wallpaperPreset === item.id && !customWallpaper} className={'h-16 rounded-xl border p-2 text-left text-xs font-bold text-white shadow ' + (wallpaperPreset === item.id && !customWallpaper ? 'border-white ring-2 ring-cyan-300' : 'border-white/20')} style={item.style}>{item.name}</button>)}
+              </div>
+              <div className="my-3 border-t border-white/10 pt-3">
+              <div className="mb-3 text-xs font-bold uppercase tracking-wider text-cyan-100">Colori, luce e caratteri</div>
+              <div className="mb-3"><div className="mb-2 text-xs text-cyan-100/80">Colore principale</div><div className="flex flex-wrap gap-2">{[{v:'#20c6d2',n:'Acqua'},{v:'#ffffff',n:'Bianco'},{v:'#f5c451',n:'Oro'},{v:'#e879f9',n:'Viola'},{v:'#fb7185',n:'Corallo'},{v:'#4ade80',n:'Verde'},{v:'#60a5fa',n:'Blu'}].map(x => <button key={x.v} type="button" onClick={() => updateVisualSetting('accent',x.v)} aria-label={x.n} aria-pressed={visualSettings.accent===x.v} className={'h-8 w-8 rounded-full border-2 '+(visualSettings.accent===x.v?'border-white ring-2 ring-cyan-300':'border-white/30')} style={{background:x.v}} />)}</div></div>
+              <label className="mb-3 block text-xs text-cyan-100/80">Intensità illuminazione · {visualSettings.brightness}%<input type="range" min="35" max="100" value={visualSettings.brightness} onChange={e => updateVisualSetting('brightness',Number(e.target.value))} className="mt-2 w-full" /></label>
+              <div className="mb-3"><div className="mb-2 text-xs text-cyan-100/80">Carattere</div><div className="grid grid-cols-2 gap-2">{[{v:'system',n:'Moderno'},{v:'serif',n:'Elegante'},{v:'mono',n:'Tecnologico'},{v:'rounded',n:'Morbido'}].map(x => <button key={x.v} type="button" onClick={() => updateVisualSetting('font',x.v)} className={'rounded-lg border px-3 py-2 text-xs '+(visualSettings.font===x.v?'border-white bg-white text-slate-950':'border-white/20 bg-white/5 text-white')}>{x.n}</button>)}</div></div>
+              <div className="mb-3"><div className="mb-2 text-xs text-cyan-100/80">Dimensione lettere</div><div className="grid grid-cols-3 gap-2">{[{v:'small',n:'Piccole'},{v:'normal',n:'Normali'},{v:'large',n:'Grandi'}].map(x => <button key={x.v} type="button" onClick={() => updateVisualSetting('fontSize',x.v)} className={'rounded-lg border px-2 py-2 text-xs '+(visualSettings.fontSize===x.v?'border-white bg-white text-slate-950':'border-white/20 bg-white/5 text-white')}>{x.n}</button>)}</div></div>
+              <div className="mb-2 text-xs text-cyan-100/80">Texture</div><div className="grid grid-cols-2 gap-2">{[{v:'none',n:'Pulita'},{v:'grid',n:'Griglia'},{v:'dots',n:'Punti'},{v:'lines',n:'Linee'}].map(x => <button key={x.v} type="button" onClick={() => updateVisualSetting('texture',x.v)} className={'rounded-lg border px-2 py-2 text-xs '+(visualSettings.texture===x.v?'border-white bg-white text-slate-950':'border-white/20 bg-white/5 text-white')}>{x.n}</button>)}</div>
+              <button type="button" onClick={resetVisualSettings} className="mt-3 text-xs text-cyan-100 underline">Ripristina impostazioni</button>
+            </div><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Sfondo personale</div>
+              <p className="mb-3 text-xs text-cyan-100/70">Scegli lo stemma della tua squadra, un’immagine di arti marziali, un paesaggio o qualsiasi immagine che ti rappresenta.</p>
+              {customWallpaper && <div className="mb-3 h-24 rounded-xl border border-white/20 bg-cover bg-center" style={{backgroundImage: 'url("' + customWallpaper + '")'}} />}
+              <label className="block cursor-pointer rounded-xl border border-dashed border-cyan-200/50 bg-white/10 p-3 text-sm font-semibold">🖼️ Scegli immagine per lo sfondo<input type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-xs" onChange={e => saveCustomWallpaper(e.target.files?.[0] || null)} /></label>
+              <div className="mt-2 text-[11px] text-cyan-100/60">JPG, PNG o WebP · massimo 3 MB · salvato solo su questo dispositivo</div>
+              {customWallpaper && <button type="button" onClick={clearCustomWallpaper} className="mt-2 rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold text-white">Rimuovi sfondo personale</button>}
+            </div>
+            <div className="text-xs text-cyan-100/70">Foto profilo e copertina vengono salvate sul tuo account e mostrate agli altri contatti.</div>
             <div><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Scegli un avatar</div><div className="grid grid-cols-6 gap-2">{['🌊','🦊','🐺','🦁','🐉','🦅','🤖','👩‍🚀','🧑‍🚀','🧙','🦋','🐬'].map(icon => <button key={icon} type="button" onClick={() => { setMyAppearance(v => ({ ...v, avatar_kind: 'preset', avatar_preset: icon })); setAvatarFile(null); }} aria-pressed={myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon} className={'grid aspect-square place-items-center rounded-xl border text-3xl ' + (myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon ? 'border-cyan-300 bg-cyan-300/20' : 'border-white/15 bg-white/5')}>{icon}</button>)}</div></div>
-            <label className="block rounded-xl border border-dashed border-cyan-200/40 bg-white/5 p-3 text-sm"><span className="font-semibold">📷 Usa una tua foto</span><span className="mt-1 block text-xs text-cyan-100/70">JPG, PNG o WebP · massimo 5 MB</span><input type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-xs" onChange={e => { const file = e.target.files?.[0] || null; setAvatarFile(file); if (file) setMyAppearance(v => ({ ...v, avatar_kind: 'photo' })); }} /></label>
+
             {avatarFile && <p className="text-xs text-cyan-100">Foto selezionata: {avatarFile.name}</p>}
             <div><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Colore del tuo raggio</div><div className="grid grid-cols-4 gap-2">{[{id:'red',label:'Rosso',color:'#ef4444'},{id:'blue',label:'Blu',color:'#3b82f6'},{id:'green',label:'Verde',color:'#22c55e'},{id:'yellow',label:'Giallo',color:'#facc15'}].map(item => <button key={item.id} type="button" onClick={() => setMyAppearance(v => ({ ...v, beam_color: item.id }))} className={'rounded-xl border px-2 py-2 text-xs font-bold ' + (myAppearance.beam_color === item.id ? 'border-white bg-white/15' : 'border-white/15 bg-white/5')}><span className="mx-auto mb-1 block h-4 w-4 rounded-full" style={{background:item.color,boxShadow:'0 0 12px '+item.color}} />{item.label}</button>)}</div></div>
             <button type="button" disabled={appearanceBusy} onClick={saveSignalsAppearance} className="w-full rounded-xl bg-cyan-300 px-4 py-3 font-black text-[#052638] disabled:opacity-50">{appearanceBusy ? 'Salvataggio…' : 'Salva il mio aspetto'}</button>
+          </div>
           </div>
         </section>
       </div>}
@@ -2134,8 +2689,7 @@ export default function SpaceSignals() {
           <p className="pb-3 text-xs text-white/60">{new Date(viewStatus.created_at).toLocaleString('it-IT')}</p>
         </div>
       </div>}
-      {user && <div className="fixed bottom-20 right-4 z-30 flex flex-col items-end gap-2">
-        {assistantOpen && lifetimeUnlocked && <section className="flex max-h-[70dvh] w-[min(92vw,360px)] flex-col overflow-hidden rounded-2xl border border-amber-300/70 bg-white shadow-2xl">
+      {user && assistantOpen && signalsUnlocked && <div className="fixed bottom-24 left-3 right-3 z-40 flex justify-end pointer-events-none"><div className="pointer-events-auto">{assistantOpen && signalsUnlocked && <section className="flex max-h-[70dvh] w-[min(92vw,360px)] flex-col overflow-hidden rounded-2xl border border-amber-300/70 bg-white shadow-2xl">
           <header className="flex items-center justify-between gap-2 bg-[#073b4c] px-3 py-3 text-white"><div><strong className="text-sm">Nova · RiverSSAI</strong><div className="text-[10px] text-teal-100">Assistente leggero integrato in Signals</div></div><button type="button" onClick={() => setAssistantOpen(false)} aria-label="Chiudi assistente" className="text-2xl">×</button></header>
           <div className="min-h-24 flex-1 space-y-2 overflow-y-auto bg-[#f4fafa] p-3">
             {!assistantMessages.length && <p className="rounded-xl bg-white p-3 text-xs leading-relaxed text-slate-600">Ciao! Sono Nova · RiverSSAI. Posso aiutarti a scrivere, tradurre o riassumere testi e a orientarti in Signals. Non posso amministrare RiverSpend né accedere alle tue chat private.</p>}
@@ -2148,10 +2702,8 @@ export default function SpaceSignals() {
             <button type="submit" disabled={assistantBusy || !assistantDraft.trim()} className="rounded-xl bg-[#087e8b] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Invia</button>
           </form>
           <div className="flex items-center justify-between px-3 pb-2 text-[10px] text-slate-500"><span>Versione Base · risposte AI reali se il provider è configurato</span><Link href="/river-ai" className="font-semibold text-teal-800 underline">RiverSSAI 10.0</Link></div>
-        </section>}
-        <button type="button" onClick={() => { if (requireLifetimeUnlock('RiverSSAI dentro Signals')) setAssistantOpen(v => !v); }} aria-label="Apri Nova · RiverSSAI" title={lifetimeUnlocked ? 'Nova · RiverSSAI' : 'Nova · RiverSSAI · Premium'} className="grid h-12 w-12 place-items-center rounded-full border-2 border-amber-300 bg-[#073b4c] text-2xl text-white shadow-xl">{lifetimeUnlocked ? '🤖' : '🔒'}</button>
-      </div>}
-      {groupManageOpen && lifetimeUnlocked && activeConversation?.conversation_type === 'group' && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-manage-title">
+        </section>}</div></div>}
+      {groupManageOpen && signalsUnlocked && activeConversation?.conversation_type === 'group' && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-manage-title">
         <section className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
           <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-manage-title" className="font-bold">Gestisci {activeConversation.group_name || 'gruppo'}</h2><button type="button" onClick={() => setGroupManageOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
           <div className="overflow-y-auto p-4 space-y-3">
@@ -2186,10 +2738,10 @@ export default function SpaceSignals() {
           <footer className="flex justify-end border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupManageOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Chiudi</button></footer>
         </section>
       </div>}
-      {groupDialogOpen && lifetimeUnlocked && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-title">
+      {groupDialogOpen && signalsUnlocked && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-title">
         <section className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
           <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-title" className="font-bold">Crea gruppo RiverSpace</h2><button type="button" onClick={() => setGroupDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
-          <div className="space-y-3 overflow-y-auto p-4">
+          <div className="space-y-3 overflow-y-auto p-4">{groupInitialMessage && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950"><strong>Pacchetto RAC pronto</strong><p className="mt-1 whitespace-pre-wrap break-words">{groupInitialMessage}</p><button type="button" onClick={() => setGroupInitialMessage('')} className="mt-2 underline">Rimuovi messaggi RAC</button></div>}
             <input value={groupNameDraft} onChange={e => setGroupNameDraft(e.target.value)} maxLength={80} placeholder="Nome gruppo (max 80 caratteri)" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
             <input value={groupMemberSearch} onChange={e => setGroupMemberSearch(e.target.value)} placeholder="Cerca membri per nome…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
             <div className="text-xs font-semibold text-teal-800">Selezionati: {groupSelectedIds.length} · totale gruppo: {groupSelectedIds.length+1}</div>
@@ -2203,16 +2755,21 @@ export default function SpaceSignals() {
             </div>
             <p className="text-xs text-slate-500">La ricerca mostra fino a 100 risultati per volta. Puoi cambiare ricerca e mantenere le selezioni; il provisioning non impone un limite numerico artificiale ai membri.</p>
           </div>
-          <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : 'Crea gruppo'}</button></footer>
+          <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : groupInitialMessage.trim() ? 'Crea gruppo e invia RAC' : 'Crea gruppo'}</button></footer>
         </section>
       </div>}
-      {upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
+      {!SIGNALS_TEMPORARY_FREE_ACCESS && upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
         <section className="w-full max-w-md rounded-3xl border border-amber-300 bg-white p-6 shadow-2xl">
           <div className="text-4xl">🌊</div>
-          <h2 id="signals-upgrade-title" className="mt-2 text-2xl font-black text-[#073b4c]">Signals Premium · per sempre</h2>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600">Il piano gratuito resta sempre disponibile: chat private uno-a-uno, testo, foto e video.</p>
+          <h2 id="signals-upgrade-title" className="mt-2 text-2xl font-black text-[#073b4c]">Scegli il tuo piano RiverSignals</h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">Quattro livelli pensati per esigenze diverse. I nuovi abbonamenti sono in preparazione: prezzi, rinnovi e attivazione saranno disponibili solo dopo il collegamento del sistema di pagamento e dei relativi permessi.</p>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            {[{id:'bronze',name:'Bronzo',sub:'Essential',color:'#9b592f',features:'Chat e personalizzazione essenziale'},{id:'silver',name:'Argento',sub:'Advanced',color:'#aebbc7',features:'Temi, sfondi e più strumenti'},{id:'gold',name:'Oro',sub:'Expert',color:'#c99a32',features:'Broadcast e funzioni professionali'},{id:'diamond',name:'Diamond',sub:'Max',color:'#77d8ee',features:'Tutte le funzioni e vantaggi esclusivi'}].map(plan => <button key={plan.id} type="button" onClick={() => setSelectedSignalsPlan(plan.id)} aria-pressed={selectedSignalsPlan===plan.id} className={'rounded-2xl border p-3 text-left '+(selectedSignalsPlan===plan.id?'border-cyan-600 bg-cyan-50 ring-2 ring-cyan-200':'border-slate-200 bg-white')}><span className="mb-2 grid h-9 w-9 place-items-center rounded-xl text-sm font-black text-white shadow" style={{background:'linear-gradient(145deg,#fff,'+plan.color+',#263746)'}}>{plan.id==='diamond'?'♦':plan.name[0]}</span><span className="block font-black text-slate-900">{plan.name}</span><span className="block text-[11px] font-semibold text-slate-500">{plan.sub}</span><span className="mt-2 block text-[11px] leading-snug text-slate-600">{plan.features}</span><span className="mt-2 inline-block rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">In preparazione</span></button>)}
+          </div>
+          <div className="mt-3 rounded-xl border border-cyan-100 bg-cyan-50 p-3 text-xs leading-relaxed text-cyan-950">Piano selezionato: <strong>{({bronze:'River Bronze',silver:'River Silver',gold:'River Gold',diamond:'River Diamond'})[selectedSignalsPlan]}</strong>. La selezione non avvia pagamenti né modifica il tuo account.</div>
           <div className="mt-4 rounded-2xl bg-amber-50 p-4">
-            <div className="text-3xl font-black text-amber-950">2 € <span className="text-sm font-semibold">una volta sola</span></div>
+            <div className="text-sm font-black text-amber-950">Opzione attualmente disponibile</div>
+            <div className="text-3xl font-black text-amber-950">2 € <span className="text-sm font-semibold">una volta sola · licenza a vita</span></div>
             <div className="mt-1 text-xs leading-relaxed text-amber-900">Sblocca a vita tutte le funzioni Premium: chat di gruppo e anonime, Morse, ENIGMA, Gift, invio e ricezione denaro tramite provider abilitati, River AI, giochi e nuove funzioni future. Nessun abbonamento e nessun rinnovo.</div>
           </div>
           <ul className="mt-4 space-y-1.5 text-sm text-slate-700">
@@ -2224,7 +2781,7 @@ export default function SpaceSignals() {
           </ul>
           {upgradeMessage && <p role="status" className="mt-3 rounded-xl bg-slate-100 p-3 text-xs text-slate-700">{upgradeMessage}</p>}
           {!paymentsAvailable && <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{paymentMessage || 'Il pagamento non è ancora attivato sul conto RiverSpend.'}</p>}
-          <button type="button" disabled={upgradeBusy || entitlementLoading || !paymentsAvailable} onClick={beginLifetimePurchase} className="mt-4 w-full rounded-xl bg-[#073b4c] px-4 py-3 font-black text-white disabled:opacity-50">{upgradeBusy ? 'Apro il pagamento…' : !paymentsAvailable ? 'Pagamento non ancora disponibile' : 'Sblocca Signals per 2 € con PayPal'}</button>
+          <button type="button" disabled={upgradeBusy || entitlementLoading || !paymentsAvailable} onClick={beginLifetimePurchase} className="mt-4 w-full rounded-xl bg-[#073b4c] px-4 py-3 font-black text-white disabled:opacity-50">{upgradeBusy ? 'Apro il pagamento…' : !paymentsAvailable ? 'Pagamento non ancora disponibile' : 'Acquista licenza a vita · 2 € con PayPal'}</button>
           <p className="mt-2 text-center text-[10px] leading-relaxed text-slate-500">Licenza associata al tuo account RiverSpend, non al telefono. L’accesso Premium si attiva solo dopo la conferma del pagamento.</p>
           <button type="button" onClick={() => setUpgradeOpen(false)} className="mt-3 w-full py-2 text-sm font-semibold text-slate-500">Continua con Signals gratis</button>
         </section>
