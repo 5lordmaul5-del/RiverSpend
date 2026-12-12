@@ -753,29 +753,29 @@ export default function ScrollChat() {
       <Head>
         <title>ScrollChat by RiverSpend</title>
         <meta name="description" content="Video brevi, storie e community RiverSpend." />
-        <meta name="theme-color" content="#090d24" />
+        <meta name="theme-color" content="#050505" />
         <link rel="manifest" href="/manifest-scrollchat.json" />
         <link rel="icon" href="/icons/scrollchat-gold.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/icons/scrollchat-gold.svg" />
       </Head>
       <style jsx global>{`
-        html, body { width: 100%; max-width: 100%; margin: 0; overflow-x: hidden; background: #090d24 !important; }
+        html, body { width: 100%; max-width: 100%; margin: 0; overflow-x: hidden; background: #050505 !important; }
         body { min-width: 0; }
       `}</style>
-      <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#090d24] text-white">
-        <header className="sticky top-0 z-20 border-b border-white/10 bg-[#090d24]/95 px-4 py-3 backdrop-blur">
+      <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#050505] text-white">
+        <header className="sticky top-0 z-20 border-b border-white/10 bg-[#050505]/95 px-4 py-3 backdrop-blur">
           <div className="relative mx-auto flex max-w-3xl items-center justify-between gap-3">
             <div className="flex min-w-[76px] items-center gap-2" aria-label="ScrollChat">
               <img src="/icons/scrollchat-gold.svg" alt="" className="h-10 w-10 rounded-xl object-contain" />
             </div>
             <div className="pointer-events-none absolute left-1/2 top-1/2 w-max -translate-x-1/2 -translate-y-1/2 text-center">
-              <div className="text-xl font-black tracking-tight">ScrollChat</div>
+              <div className="text-xl font-black tracking-tight text-amber-300" style={{ textShadow: "0 0 14px rgba(245,190,45,.38)" }}>ScrollChat</div>
               <div className="text-[10px] font-bold uppercase tracking-[.22em] text-amber-300">YOUR SOCIAL FLOW</div>
             </div>
             <button type="button" onClick={() => setToolsMenuOpen((open) => !open)} aria-label="Apri menu ScrollChat" aria-expanded={toolsMenuOpen} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-xl text-amber-200">☰</button>
           </div>
         </header>
-        {toolsMenuOpen && <div className="fixed inset-x-3 top-[68px] z-40 mx-auto max-w-3xl rounded-2xl border border-white/15 bg-[#111936] p-3 shadow-2xl">
+        {toolsMenuOpen && <div className="fixed inset-x-3 top-[68px] z-40 mx-auto max-w-3xl rounded-2xl border border-white/15 bg-[#111111] p-3 shadow-2xl">
           <div className="mb-2 flex items-center justify-between"><strong className="text-sm">Menu ScrollChat</strong><button type="button" onClick={() => setToolsMenuOpen(false)} aria-label="Chiudi menu" className="rounded-full px-3 py-1 text-lg text-slate-300">×</button></div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {[
@@ -870,7 +870,7 @@ export default function ScrollChat() {
             </div>}
           </section>}
           <div aria-label="Sezioni ScrollChat" className="sr-only" />
-          {activeSection === 'creator' && <section className="mt-4 space-y-4 rounded-2xl border border-fuchsia-300/25 bg-gradient-to-br from-fuchsia-950/60 via-[#111936] to-cyan-950/50 p-4">
+          {activeSection === 'creator' && <section className="mt-4 space-y-4 rounded-2xl border border-fuchsia-300/25 bg-gradient-to-br from-fuchsia-950/60 via-[#111111] to-cyan-950/50 p-4">
             <div className="flex items-center justify-between gap-2"><div><p className="text-xs font-black uppercase tracking-[.2em] text-fuchsia-200">ScrollChat Premium</p><h2 className="mt-1 text-2xl font-black">✦ Creator Studio</h2><p className="mt-1 text-sm text-slate-300">Più strumenti per creare contenuti originali e professionali.</p></div><span className="rounded-full border border-amber-200/30 bg-amber-300/10 px-3 py-1 text-xs font-extrabold text-amber-100">A pagamento</span></div>
             <div className="grid grid-cols-2 gap-3">
               {[
