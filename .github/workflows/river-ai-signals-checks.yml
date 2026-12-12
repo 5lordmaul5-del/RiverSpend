@@ -1,6 +1,9 @@
 name: RiverAI SpaceSignals checks
 
 on:
+  push:
+    branches:
+      - feat/riverai-spacesignals-personalization
   pull_request:
     paths:
       - "lib/river-ai-personalization.js"
