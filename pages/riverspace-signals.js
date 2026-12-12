@@ -1312,17 +1312,31 @@ export default function SpaceSignals() {
       setUser(session?.user || null);
       setAuthReady(true);
     });
+    // Never leave the app trapped forever on "Ripristino della sessione…".
+    // If browser storage/locks stall getSession, release the login screen and show a
+    // recoverable error; a later Supabase auth event can still restore the real user.
+    let restoreFinished = false;
+    const restoreTimeout = window.setTimeout(() => {
+      if (!alive || authEventReceived || restoreFinished) return;
+      restoreFinished = true;
+      setError('Il ripristino della sessione sta impiegando troppo tempo. Puoi accedere con il link email; riproveremo a ripristinare la sessione.');
+      setAuthReady(true);
+    }, 8000);
     supabase.auth.getSession().then(({ data, error: sessionError }) => {
-      if (!alive || authEventReceived) return;
+      if (!alive || authEventReceived || restoreFinished) return;
+      restoreFinished = true;
+      window.clearTimeout(restoreTimeout);
       if (sessionError) setError('Ripristino sessione non riuscito: ' + sessionError.message);
       setUser(data?.session?.user || null);
       setAuthReady(true);
     }).catch(error => {
-      if (!alive || authEventReceived) return;
+      if (!alive || authEventReceived || restoreFinished) return;
+      restoreFinished = true;
+      window.clearTimeout(restoreTimeout);
       setError('Non riesco a ripristinare la sessione: ' + (error?.message || 'errore sconosciuto'));
       setAuthReady(true);
     });
-    return () => { alive = false; listener?.subscription?.unsubscribe(); };
+    return () => { alive = false; window.clearTimeout(restoreTimeout); listener?.subscription?.unsubscribe(); };
   }, []);
 
   useEffect(() => {
