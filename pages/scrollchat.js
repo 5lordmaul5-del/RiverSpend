@@ -754,6 +754,7 @@ export default function ScrollChat() {
         <title>ScrollChat by RiverSpend</title>
         <meta name="description" content="Video brevi, storie e community RiverSpend." />
         <meta name="theme-color" content="#090d24" />
+        <link rel="manifest" href="/manifest-scrollchat.json" />
         <link rel="icon" href="/icons/scrollchat-gold.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/icons/scrollchat-gold.svg" />
       </Head>
