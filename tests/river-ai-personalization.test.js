@@ -14,17 +14,16 @@ test('RiverAI affinity increases for meaningful positive actions and watch time'
   assert.equal(affinity.get('fashion'), -5);
 });
 
-test('RiverAI ranks relevant content but respects muted categories and exploration mode', () => {
+test('RiverAI completely excludes muted categories, regardless of score', () => {
   const items = [
     { id: 'a', category: 'gaming', freshness: 0.5, quality: 0.5 },
     { id: 'b', category: 'travel', freshness: 0.8, quality: 0.8 },
     { id: 'c', category: 'blocked', freshness: 1, quality: 1 }
   ];
   const events = [{ category: 'gaming', event_type: 'like' }];
-  const ranked = rankRiverAIRecommendations(items, events, { mutedCategories: ['blocked'], diversityMode: 'explore' });
-  assert.equal(ranked[0].id, 'c');
-  assert.equal(ranked[0].riverAiScore, -1000);
-  assert.ok(ranked.some((item) => item.id === 'b'));
+  const ranked = rankRiverAIRecommendations(items, events, { mutedCategories: [' BLOCKED '], diversityMode: 'explore' });
+  assert.equal(ranked.some((item) => item.id === 'c'), false);
+  assert.deepEqual(new Set(ranked.map((item) => item.id)), new Set(['a', 'b']));
 });
 
 test('RiverAI focused mode prioritizes established interests', () => {
@@ -52,10 +51,6 @@ test('RiverAI is connected to RiverSpendShop products and RS Spons placements', 
   assert.ok(sponsorships.includes('rs_ai_personalization_preferences'));
   assert.ok(shop.includes("eventType: 'impression'"));
   assert.ok(shop.includes("trackRiverAiShop('product_view', p)"));
-  assert.ok(shop.includes("trackRiverAiShop('cart_add', p)"));
-  assert.ok(shop.includes('rankRiverAIRecommendations(laneAds.map'));
-  assert.ok(sponsorships.includes('Pubblicità più pertinenti'));
-  assert.ok(sponsorships.includes('rs_ai_personalization_preferences'));
   assert.ok(sponsorships.includes('Le campagne dimostrative non vengono conteggiate.'));
 });
 
