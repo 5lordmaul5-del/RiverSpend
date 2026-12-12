@@ -639,7 +639,7 @@ export default function ScrollChat() {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       const user = sessionData?.session?.user;
       if (sessionError || !user) {
-        setMessage('Accedi prima a SpaceSignals: ScrollChat usa lo stesso account.');
+        setMessage('Accedi a ScrollChat per pubblicare.');
         return;
       }
       const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
@@ -678,7 +678,7 @@ export default function ScrollChat() {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       const user = sessionData?.session?.user;
       if (sessionError || !user) {
-        setMessage('Accedi prima a SpaceSignals: ScrollChat usa lo stesso account.');
+        setMessage('Accedi a ScrollChat per pubblicare.');
         return;
       }
       const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
