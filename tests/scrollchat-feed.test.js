@@ -598,3 +598,15 @@ test('ScrollChat opens a private conversation and sends replies inside its threa
   assert.ok(page.includes('threadEndRef.current?.scrollIntoView'));
   assert.ok(page.includes('rs_scrollchat_profiles'));
 });
+
+test('ScrollChat connects RiverAI personalization with explicit opt-in and user controls', () => {
+  assert.ok(page.includes("rankRiverAIRecommendations(baseVisiblePosts"));
+  assert.ok(page.includes("recordRiverAIEvent(supabase"));
+  assert.ok(page.includes("rs_ai_personalization_preferences"));
+  assert.ok(page.includes("enabled: !riverAiEnabled"));
+  assert.ok(page.includes("value=\"explore\""));
+  assert.ok(page.includes("Categorie da nascondere"));
+  assert.ok(page.includes("Nessun tracciamento delle tue attività su altre app."));
+  assert.ok(page.includes("category: postCategory || null"));
+  assert.ok(page.includes("scrollchat_riverai_categories"));
+});
