@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { buildCategoryAffinity, rankRiverAIRecommendations } from '../lib/river-ai-personalization.js';
+import { buildCategoryAffinity, normalizeRiverAICategory, rankRiverAIRecommendations } from '../lib/river-ai-personalization.js';
 import { isAllowedInnovationSource, validateInnovationFinding } from '../lib/river-ai-innovation-radar.js';
 
 test('RiverAI affinity increases for meaningful positive actions and watch time', () => {
@@ -77,4 +77,19 @@ test('RiverAI cart-add signals are supported by the shared event schema and scor
   const migration = fs.readFileSync(new URL('../supabase/migrations/20261212130000_riverai_personalization_innovation_radar.sql', import.meta.url), 'utf8');
   assert.ok(moduleSource.includes('cart_add: 1.8'));
   assert.ok(migration.includes("'cart_add'"));
+});
+
+test('RiverAI normalizes category aliases across ScrollChat, Shop and RS Spons', () => {
+  assert.equal(normalizeRiverAICategory('Abbigliamento'), 'moda');
+  assert.equal(normalizeRiverAICategory('technology'), 'tecnologia');
+  const affinity = buildCategoryAffinity([
+    { category: 'Abbigliamento', event_type: 'like' },
+    { category: 'fashion', event_type: 'watch', watch_seconds: 30 }
+  ]);
+  assert.equal(affinity.get('moda'), 4);
+  const ranked = rankRiverAIRecommendations([
+    { id: 'fashion-item', category: 'Fashion' },
+    { id: 'tech-item', category: 'Elettronica' }
+  ], [], { mutedCategories: ['tecnologia'] });
+  assert.deepEqual(ranked.map((item) => item.id), ['fashion-item']);
 });
