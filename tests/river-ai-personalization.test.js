@@ -92,4 +92,10 @@ test('RiverAI normalizes category aliases across ScrollChat, Shop and RS Spons',
     { id: 'tech-item', category: 'Elettronica' }
   ], [], { mutedCategories: ['tecnologia'] });
   assert.deepEqual(ranked.map((item) => item.id), ['fashion-item']);
+  const mutedFashion = rankRiverAIRecommendations([
+    { id: 'fashion-alias', category: 'Fashion' },
+    { id: 'clothing-alias', category: 'Abbigliamento' },
+    { id: 'tech-item', category: 'Elettronica' }
+  ], [], { mutedCategories: ['moda'] });
+  assert.deepEqual(mutedFashion.map((item) => item.id), ['tech-item']);
 });
