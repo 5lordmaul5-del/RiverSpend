@@ -221,7 +221,8 @@ export default function ScrollChat() {
     };
   }, [loadFeed, clearAccountScopedState]);
 
-  useEffect(() => { loadFeed(); loadStories(); }, [loadFeed, loadStories]);
+  useEffect(() => { loadFeed(); }, [loadFeed]);
+  useEffect(() => { loadStories(); }, [loadStories]);
   useEffect(() => { if (tab === 'storie') loadStories(); }, [tab, loadStories]);
 
   useEffect(() => () => {
@@ -566,6 +567,7 @@ export default function ScrollChat() {
         <time className="mt-1 block text-[10px] text-slate-300">{formatDate(post.created_at)}</time>
         {currentUser && currentUser.id !== post.user_id && <div className="mt-2 flex gap-3 text-xs"><button type="button" onClick={() => reportPost(post)}>Segnala</button><button type="button" onClick={() => blockProfile(post.user_id)}>Blocca</button></div>}
       </div>
+      <div className="sr-only">{(comments[post.id] || []).map((comment) => <span key={comment.id}>{profiles[comment.user_id]?.display_name || 'Membro'}: {comment.body}</span>)}</div>
       <div id={'scrollchat-comments-' + post.id} className="absolute bottom-0 left-0 right-0 z-20 translate-y-full bg-[#090d18] p-3">
         <div className="flex gap-2"><input aria-label="Scrivi un commento" value={commentDrafts[post.id] || ''} onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value.slice(0,500) }))} maxLength={500} placeholder="Aggiungi un commento…" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/20 p-2 text-xs text-white" /><button onClick={() => addComment(post.id)} className="rounded-xl bg-violet-600 px-3 text-xs font-bold">Invia</button></div>
       </div>
