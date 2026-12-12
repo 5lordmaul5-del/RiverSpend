@@ -1,0 +1,24 @@
+name: RiverAI SpaceSignals checks
+
+on:
+  pull_request:
+    paths:
+      - "lib/river-ai-personalization.js"
+      - "pages/riverspace-signals.js"
+      - "supabase/migrations/20261212190000_riverai_spacesignals_personalization.sql"
+      - "tests/river-ai-signals.test.js"
+      - ".github/workflows/river-ai-signals-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  riverai-signals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test RiverAI SpaceSignals integration
+        run: npm run test:river-ai-signals
