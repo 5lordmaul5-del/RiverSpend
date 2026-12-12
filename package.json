@@ -8,7 +8,8 @@
     "test:scrollchat": "node --test tests/scrollchat-feed.test.js",
     "riverdb:migrate": "node infra/riverdb/src/migrate.mjs",
     "riverdb:audit-migrations": "node infra/riverdb/src/audit-migration-ledger.mjs",
-    "riverdb:provision-runtime-role": "node infra/riverdb/src/provision-runtime-role.mjs"
+    "riverdb:provision-runtime-role": "node infra/riverdb/src/provision-runtime-role.mjs",
+    "test:river-ai-signals": "node --test tests/river-ai-signals.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
