@@ -137,8 +137,8 @@ export default function RsSponsPage() {
 
           <section className="mt-7 rounded-2xl border border-amber-300/50 bg-slate-950 p-5 text-white sm:p-6" aria-labelledby="riverai-spons-title">
             <p className="text-xs font-black uppercase tracking-[0.2em] text-amber-300">RiverAI · RS Spons</p>
-            <h2 id="riverai-spons-title" className="mt-2 text-xl font-extrabold">Annunci più pertinenti, con preferenze RiverAI condivise</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-300">Se attivi la personalizzazione, RiverAI potrà usare le tue interazioni sui servizi RiverSpend per ordinare campagne RiverSpend approvate in base ai tuoi interessi. Non osserva quello che fai su Amazon, Meta, TikTok o altre app.</p>
+            <h2 id="riverai-spons-title" className="mt-2 text-xl font-extrabold">Pubblicità più pertinenti, con preferenze RiverAI condivise</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-300">Se attivi la personalizzazione, RiverAI potrà usare le tue interazioni sui servizi RiverSpend per ordinare campagne RiverSpend approvate in base ai tuoi interessi e mostrarti pubblicità più pertinenti. Non osserva quello che fai su Amazon, Meta, TikTok o altre app.</p>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 p-3">
               <div><strong className="text-sm">Personalizzazione RiverAI</strong><p className="mt-1 text-xs text-slate-400">La scelta è facoltativa, condivisa con gli altri servizi RiverSpend e revocabile in qualsiasi momento.</p></div>
               <button type="button" disabled={!riverAiAdsReady || riverAiAdsSaving} onClick={() => saveRiverAiAds({ enabled: !riverAiAdsEnabled })} className="rounded-full bg-amber-300 px-4 py-2 text-xs font-extrabold text-slate-950 disabled:opacity-40">{riverAiAdsSaving ? 'Salvo…' : riverAiAdsEnabled ? 'Disattiva' : 'Attiva'}</button>
