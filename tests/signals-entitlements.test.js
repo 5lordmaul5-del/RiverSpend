@@ -61,14 +61,20 @@ test('la chat base e le chiamate audio/video restano gratuite', () => {
 });
 
 
-test('Signals account activation sends and verifies an eight-digit email OTP', () => {
+test('Signals requests a direct SpaceSignals magic link without manual OTP entry', () => {
   const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
-  assert.match(ui, /supabase\.auth\.signInWithOtp\([\s\S]*shouldCreateUser: true/);
-  assert.match(ui, /supabase\.auth\.verifyOtp\([\s\S]*type: 'email'/);
-  assert.match(ui, /setOtpSent\(true\)/);
-  assert.match(ui, /\^\\d\{8\}\$/);
+  assert.ok(ui.includes('supabase.auth.signInWithOtp({'));
+  assert.ok(ui.includes('emailRedirectTo: callbackUrl.toString()'));
+  assert.ok(ui.includes("new URL('/auth/callback', window.location.origin)"));
+  assert.ok(ui.includes('Invia link di accesso'));
+  assert.ok(ui.includes('non devi copiare alcun codice'));
+  assert.ok(!ui.includes('pattern="[0-9]{8}"'));
+  const callback = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'auth', 'callback.js'), 'utf8');
+  assert.ok(callback.includes('supabase.auth.verifyOtp({ token_hash: tokenHash, type })'));
+  assert.ok(callback.includes('supabase.auth.exchangeCodeForSession(code)'));
+  assert.ok(callback.includes('supabase.auth.getSession()'));
+  assert.ok(callback.includes("router.replace('/riverspace-signals')"));
 });
-
 
 test('Signals audio/video call controls are free and invoke WebRTC', () => {
   const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
