@@ -24,6 +24,8 @@ jobs:
         run: |
           test -f pages/riverspace-signals.js
           test -f pages/auth/callback.js
+          ! grep -Fq "destination: '/spacesignals-in-aggiornamento'" next.config.js
+          grep -Fq "router.replace('/riverspace-signals')" pages/auth/callback.js
           grep -Fq 'emailRedirectTo: callbackUrl.toString()' pages/riverspace-signals.js
           grep -Fq 'Invia link di accesso' pages/riverspace-signals.js
           ! grep -Fq 'pattern="[0-9]{8}"' pages/riverspace-signals.js
