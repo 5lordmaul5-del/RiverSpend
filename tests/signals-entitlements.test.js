@@ -65,7 +65,7 @@ test('Signals requests a direct SpaceSignals magic link without manual OTP entry
   const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
   assert.ok(ui.includes('supabase.auth.signInWithOtp({'));
   assert.ok(ui.includes('emailRedirectTo: callbackUrl.toString()'));
-  assert.ok(ui.includes("new URL('/auth/callback', window.location.origin)"));
+  assert.ok(ui.includes("new URL('/auth/callback', 'https://www.riverspend.com')"));
   assert.ok(ui.includes('Invia link di accesso'));
   assert.ok(ui.includes('non devi copiare alcun codice'));
   assert.ok(!ui.includes('pattern="[0-9]{8}"'));
