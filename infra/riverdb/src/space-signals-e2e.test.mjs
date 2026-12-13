@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import { createRiverDbSignalsStore } from './space-signals-store.mjs';
+import { createRiverDbSignalsCallStore } from './space-signals-call-store.mjs';
 import { createSignalsHandler } from './space-signals-handler.mjs';
 
 const { Pool } = pg;
@@ -417,6 +418,184 @@ test('three-account SpaceSignals group lifecycle enforces roles, membership and 
       await pool.query('DELETE FROM signals.conversations WHERE id = $1', [groupId]);
     }
     if (users.length) await pool.query('DELETE FROM identity.users WHERE id = ANY($1::uuid[])', [users]);
+    await pool.end();
+  }
+});
+
+
+test('two-account SpaceSignals WebRTC signaling round trip enforces membership and acknowledgements', {
+  skip: !connectionString && 'RIVERDB_DATABASE_URL is required for the isolated PostgreSQL integration test'
+}, async () => {
+  const pool = new Pool({ connectionString, max: 3 });
+  const baseStore = createRiverDbSignalsStore({ pool });
+  const callStore = createRiverDbSignalsCallStore({ pool });
+  const store = Object.freeze({ ...baseStore, ...callStore });
+  const subjectA = 'riverdb-call-a-' + crypto.randomUUID();
+  const subjectB = 'riverdb-call-b-' + crypto.randomUUID();
+  const subjectOutsider = 'riverdb-call-outsider-' + crypto.randomUUID();
+  const allowedSubjects = new Set([subjectA, subjectB, subjectOutsider]);
+  const users = [];
+  let conversationId;
+
+  const handler = createSignalsHandler({
+    authenticate: async (req) => {
+      const id = req.headers['x-riverdb-test-subject'];
+      return allowedSubjects.has(id) ? { user: { id } } : { user: null, error: 'test_identity_required' };
+    },
+    getStore: async () => store,
+    resolveContact: async ({ subject }) => {
+      if (!allowedSubjects.has(subject)) return null;
+      return (await store.resolveIdentity({ provider: 'supabase', subject })).userId;
+    },
+    mapError: (error) => ({
+      status: error?.code === '42501' ? 403 : error?.code === '23503' ? 404 : 500,
+      message: error?.message || 'isolated_call_test_error'
+    })
+  });
+
+  try {
+    for (const subject of [subjectA, subjectB, subjectOutsider]) {
+      users.push((await store.resolveIdentity({ provider: 'supabase', subject })).userId);
+    }
+    const created = await request(handler, subjectA, 'POST', 'direct', { otherUserId: subjectB });
+    assert.equal(created.statusCode, 201);
+    conversationId = created.body.conversation.id;
+
+    const invite = await request(handler, subjectA, 'POST', 'call-signals', {
+      conversationId, callId: crypto.randomUUID(), recipientId: subjectB,
+      eventType: 'invite', payload: { kind: 'video' }
+    });
+    assert.equal(invite.statusCode, 201);
+    assert.equal(invite.body.signal.event_type, 'invite');
+
+    const receivedInvite = await request(handler, subjectB, 'GET', 'call-signals');
+    assert.equal(receivedInvite.statusCode, 200);
+    assert.equal(receivedInvite.body.signals.length, 1);
+    assert.equal(receivedInvite.body.signals[0].id, invite.body.signal.id);
+    assert.equal(receivedInvite.body.signals[0].sender_id, subjectA);
+    assert.ok(new Date(receivedInvite.body.signals[0].expires_at).getTime() > Date.now());
+
+    const acknowledged = await request(handler, subjectB, 'DELETE', 'call-signals', {
+      signalId: invite.body.signal.id
+    });
+    assert.equal(acknowledged.statusCode, 200);
+    assert.equal(acknowledged.body.deleted, true);
+    const emptyInbox = await request(handler, subjectB, 'GET', 'call-signals');
+    assert.deepEqual(emptyInbox.body.signals, []);
+
+    const answer = await request(handler, subjectB, 'POST', 'call-signals', {
+      conversationId, callId: invite.body.signal.call_id, recipientId: subjectA,
+      eventType: 'answer', payload: { sdp: { type: 'answer', sdp: 'test-sdp' } }
+    });
+    assert.equal(answer.statusCode, 201);
+    const receivedAnswer = await request(handler, subjectA, 'GET', 'call-signals');
+    assert.equal(receivedAnswer.body.signals[0].event_type, 'answer');
+    assert.equal(receivedAnswer.body.signals[0].sender_id, subjectB);
+
+    const outsiderSignal = await request(handler, subjectOutsider, 'POST', 'call-signals', {
+      conversationId, callId: invite.body.signal.call_id, recipientId: subjectA,
+      eventType: 'ice', payload: { candidate: { candidate: 'unauthorized' } }
+    });
+    assert.equal(outsiderSignal.statusCode, 403);
+
+    const wrongRecipientAck = await request(handler, subjectB, 'DELETE', 'call-signals', {
+      signalId: answer.body.signal.id
+    });
+    assert.equal(wrongRecipientAck.statusCode, 200);
+    assert.equal(wrongRecipientAck.body.deleted, false);
+  } finally {
+    if (conversationId) {
+      await pool.query("UPDATE signals.conversation_members SET member_role = 'admin' WHERE conversation_id = $1 AND member_role = 'owner'", [conversationId]);
+      await pool.query('DELETE FROM signals.conversations WHERE id = $1', [conversationId]);
+    }
+    if (users.length) await pool.query('DELETE FROM identity.users WHERE id = ANY($1::uuid[])', [users]);
+    await pool.end();
+  }
+});
+
+test('two-account SpaceSignals attachment metadata round trip enforces sender namespace', {
+  skip: !connectionString && 'RIVERDB_DATABASE_URL is required for the isolated PostgreSQL integration test'
+}, async () => {
+  const pool = new Pool({ connectionString, max: 3 });
+  const store = Object.freeze({ ...createRiverDbSignalsStore({ pool }), ...createRiverDbSignalsCallStore({ pool }) });
+  const subjectA = 'riverdb-attachment-a-' + crypto.randomUUID();
+  const subjectB = 'riverdb-attachment-b-' + crypto.randomUUID();
+  const allowedSubjects = new Set([subjectA, subjectB]);
+  let userA;
+  let userB;
+  let conversationId;
+  const handler = createSignalsHandler({
+    authenticate: async (req) => {
+      const id = req.headers['x-riverdb-test-subject'];
+      return allowedSubjects.has(id) ? { user: { id } } : { user: null, error: 'test_identity_required' };
+    },
+    getStore: async () => store,
+    resolveContact: async ({ subject }) => {
+      if (!allowedSubjects.has(subject)) return null;
+      return (await store.resolveIdentity({ provider: 'supabase', subject })).userId;
+    },
+    mapError: (error) => ({
+      status: error?.code === '42501' ? 403 : 400,
+      message: error?.code || 'isolated_attachment_test_error'
+    })
+  });
+
+  try {
+    userA = (await store.resolveIdentity({ provider: 'supabase', subject: subjectA })).userId;
+    userB = (await store.resolveIdentity({ provider: 'supabase', subject: subjectB })).userId;
+    const created = await request(handler, subjectA, 'POST', 'direct', { otherUserId: subjectB });
+    assert.equal(created.statusCode, 201);
+    conversationId = created.body.conversation.id;
+
+    const attachmentPath = conversationId + '/' + subjectA + '/photo.webp';
+    const sent = await request(handler, subjectA, 'POST', 'messages', {
+      conversationId,
+      body: 'Foto di prova',
+      messageType: 'image',
+      attachmentPath,
+      attachmentName: 'photo.webp',
+      attachmentMime: 'image/webp',
+      attachmentSize: 2048,
+      metadata: { upload_status: 'sent' },
+      clientMessageId: crypto.randomUUID()
+    });
+    assert.equal(sent.statusCode, 201);
+    assert.equal(sent.body.message.attachment_path, attachmentPath);
+    assert.equal(sent.body.message.attachment_mime, 'image/webp');
+    const pushRecipients = await store.getMessagePushRecipientsForSender(
+      { authenticated: true, userId: userA, subject: subjectA },
+      sent.body.message.id
+    );
+    assert.deepEqual(pushRecipients.map(row => row.recipient_subject), [subjectB]);
+
+    const received = await request(handler, subjectB, 'GET', 'messages', {}, { conversationId });
+    assert.equal(received.statusCode, 200);
+    assert.equal(received.body.messages.length, 1);
+    assert.equal(received.body.messages[0].sender_external_subject, subjectA);
+    assert.equal(received.body.messages[0].attachment_path, attachmentPath);
+    assert.equal(received.body.messages[0].attachment_name, 'photo.webp');
+    assert.equal(received.body.messages[0].attachment_size, '2048');
+
+    const spoofed = await request(handler, subjectB, 'POST', 'messages', {
+      conversationId,
+      body: 'Allegato non autorizzato',
+      messageType: 'image',
+      attachmentPath: conversationId + '/' + subjectA + '/not-mine.webp',
+      attachmentName: 'not-mine.webp',
+      attachmentMime: 'image/webp',
+      attachmentSize: 2048,
+      clientMessageId: crypto.randomUUID()
+    });
+    assert.equal(spoofed.statusCode, 400);
+    const afterSpoof = await store.listMessages({ authenticated: true, userId: userB }, conversationId);
+    assert.equal(afterSpoof.length, 1);
+  } finally {
+    if (conversationId) {
+      await pool.query("UPDATE signals.conversation_members SET member_role = 'admin' WHERE conversation_id = $1 AND member_role = 'owner'", [conversationId]);
+      await pool.query('DELETE FROM signals.conversations WHERE id = $1', [conversationId]);
+    }
+    const ids = [userA, userB].filter(Boolean);
+    if (ids.length) await pool.query('DELETE FROM identity.users WHERE id = ANY($1::uuid[])', [ids]);
     await pool.end();
   }
 });

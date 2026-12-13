@@ -15,7 +15,7 @@ const APP_MANIFESTS = [
   { match: '/park', href: '/manifest-park.json', color: '#0891b2' },
   { match: '/rs-control-center', href: '/manifest-panelcontrol.json', color: '#0f172a' },
   { match: '/riverssbank', href: '/manifest-riverssbank.json', color: '#063b4a' },
-  { match: '/riverspace-signals', href: '/manifest-signals.json?v=20261205', color: '#073b4c' },
+  { match: '/riverspace-signals', href: '/manifest-signals.json?v=20261209-gold-static', color: '#073b4c' },
 ];
 
 export default function App({ Component, pageProps }) {
@@ -29,6 +29,7 @@ export default function App({ Component, pageProps }) {
   useEffect(() => {
     let disposed = false;
     let registrationCleanup = null;
+    let updateCheckInterval = null;
     let activeRegistration = null;
     const captureInstall = (event) => {
       event.preventDefault();
@@ -91,6 +92,11 @@ export default function App({ Component, pageProps }) {
           });
         });
         checkForUpdate(registration);
+        const onOnline = () => checkForUpdate(registration);
+        window.addEventListener('online', onOnline);
+        updateCheckInterval = window.setInterval(() => {
+          if (document.visibilityState === 'visible') checkForUpdate(registration);
+        }, 10 * 60 * 1000);
         const onVisible = () => {
           if (document.visibilityState === 'visible') checkForUpdate(registration);
         };
@@ -98,6 +104,8 @@ export default function App({ Component, pageProps }) {
         router.events.on('routeChangeComplete', reloadWhenSafe);
         registrationCleanup = () => {
           document.removeEventListener('visibilitychange', onVisible);
+          window.removeEventListener('online', onOnline);
+          if (updateCheckInterval) window.clearInterval(updateCheckInterval);
           router.events.off('routeChangeComplete', reloadWhenSafe);
         };
       }).catch((error) => console.warn('RiverSpend service worker registration failed:', error));

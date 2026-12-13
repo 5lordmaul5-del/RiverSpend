@@ -1,5 +1,7 @@
-export function createSignalsHandler({ authenticate, getStore, mapError, resolveContact = null }) {
-  if (typeof authenticate !== 'function' || typeof getStore !== 'function' || typeof mapError !== 'function' || (resolveContact !== null && typeof resolveContact !== 'function')) {
+import { randomUUID } from 'node:crypto';
+
+export function createSignalsHandler({ authenticate, getStore, mapError, resolveContact = null, getStorageAdmin = null }) {
+  if (typeof authenticate !== 'function' || typeof getStore !== 'function' || typeof mapError !== 'function' || (resolveContact !== null && typeof resolveContact !== 'function') || (getStorageAdmin !== null && typeof getStorageAdmin !== 'function')) {
     throw new TypeError('riverdb_signals_handler_dependencies_required');
   }
 
@@ -17,7 +19,7 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
 
   return async function handler(req, res) {
     const action = Array.isArray(req.query?.action) ? req.query.action.join('/') : req.query?.action;
-    const allowed = { conversations: ['GET'], direct: ['POST'], groups: ['POST'], members: ['GET', 'POST'], member: ['DELETE', 'PATCH'], leave: ['POST'], ownership: ['POST'], messages: ['GET', 'POST'], message: ['PATCH', 'DELETE'], read: ['POST'], 'read-conversation': ['POST'], unread: ['GET'] };
+    const allowed = { conversations: ['GET'], direct: ['POST'], groups: ['POST'], members: ['GET', 'POST'], member: ['DELETE', 'PATCH'], leave: ['POST'], ownership: ['POST'], messages: ['GET', 'POST'], message: ['PATCH', 'DELETE'], read: ['POST'], 'read-conversation': ['POST'], unread: ['GET'], 'call-signals': ['GET', 'POST', 'DELETE'], 'attachment-upload': ['POST'], 'attachment-url': ['POST'], 'attachment-delete': ['POST'] };
     if (!allowed[action]) return reply(res, 404, { error: 'Endpoint non trovato.' });
     if (!allowed[action].includes(req.method)) {
       res.setHeader('Allow', allowed[action].join(', '));
@@ -36,7 +38,102 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
       const store = await getStore();
       // Identity is derived only from the verified server-side auth result.
       const identity = await store.resolveIdentity({ provider: 'supabase', subject: auth.user.id });
-      const principal = { authenticated: true, userId: identity.userId };
+      const principal = { authenticated: true, userId: identity.userId, subject: auth.user.id };
+
+      if (action === 'attachment-upload') {
+        if (!getStorageAdmin) return reply(res, 503, { error: 'Archivio allegati non configurato.' });
+        const conversationId = req.body?.conversationId;
+        const messageType = req.body?.messageType;
+        const attachmentName = req.body?.attachmentName;
+        const attachmentMime = req.body?.attachmentMime;
+        const attachmentSize = req.body?.attachmentSize;
+        if (typeof conversationId !== 'string' || typeof attachmentName !== 'string' ||
+            !attachmentName.trim() || attachmentName.length > 160 ||
+            /[\/\\\x00-\x1f\x7f]/.test(attachmentName) ||
+            typeof attachmentMime !== 'string' || !attachmentMime.trim() ||
+            attachmentMime.length > 127 || /[\r\n\x00]/.test(attachmentMime) ||
+            !Number.isSafeInteger(attachmentSize) || attachmentSize < 1 ||
+            attachmentSize > 50 * 1024 * 1024 ||
+            !['image', 'video', 'audio', 'file'].includes(messageType)) {
+          return reply(res, 400, { error: 'Dati allegato non validi.' });
+        }
+        if (messageType === 'image' && (!attachmentMime.startsWith('image/') || attachmentSize > 10 * 1024 * 1024)) {
+          return reply(res, 400, { error: 'Foto non valida o superiore a 10 MB.' });
+        }
+        if (messageType === 'video' && !attachmentMime.startsWith('video/')) {
+          return reply(res, 400, { error: 'Video non valido.' });
+        }
+        if (messageType === 'audio' && !attachmentMime.startsWith('audio/')) {
+          return reply(res, 400, { error: 'Audio non valido.' });
+        }
+        if (!await store.isActiveConversationMember(principal, conversationId)) {
+          return reply(res, 403, { error: 'Non hai accesso a questa conversazione.' });
+        }
+        const safeName = attachmentName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100);
+        const objectPath = conversationId + '/' + auth.user.id + '/' + randomUUID() + '-' + safeName;
+        const admin = await getStorageAdmin();
+        const { data, error } = await admin.storage.from('signals-private-media')
+          .createSignedUploadUrl(objectPath, { upsert: false });
+        if (error || !data?.token) throw error || new Error('signed_upload_ticket_missing');
+        return reply(res, 200, { path: objectPath, token: data.token });
+      }
+
+      if (action === 'attachment-url') {
+        if (!getStorageAdmin) return reply(res, 503, { error: 'Archivio allegati non configurato.' });
+        const attachment = await store.getMessageAttachment(principal, req.body?.messageId);
+        if (!attachment) return reply(res, 404, { error: 'Allegato non trovato.' });
+        const admin = await getStorageAdmin();
+        const { data, error } = await admin.storage.from('signals-private-media')
+          .createSignedUrl(attachment.attachment_path, 900);
+        if (error || !data?.signedUrl) throw error || new Error('signed_download_url_missing');
+        return reply(res, 200, { url: data.signedUrl, expiresIn: 900 });
+      }
+
+      if (action === 'attachment-delete') {
+        if (!getStorageAdmin) return reply(res, 503, { error: 'Archivio allegati non configurato.' });
+        const conversationId = req.body?.conversationId;
+        const objectPath = req.body?.path;
+        const prefix = typeof conversationId === 'string' ? conversationId + '/' + auth.user.id + '/' : '';
+        if (!prefix || typeof objectPath !== 'string' || !objectPath.startsWith(prefix) ||
+            objectPath.length > 1024 || objectPath.split('/').some((part) => part === '..' || part === '.') ||
+            objectPath.includes('\\') || /[\x00-\x1f\x7f]/.test(objectPath)) {
+          return reply(res, 400, { error: 'Percorso allegato non valido.' });
+        }
+        if (!await store.isActiveConversationMember(principal, conversationId)) {
+          return reply(res, 403, { error: 'Non hai accesso a questa conversazione.' });
+        }
+        const admin = await getStorageAdmin();
+        const { error } = await admin.storage.from('signals-private-media').remove([objectPath]);
+        if (error) throw error;
+        return reply(res, 200, { deleted: true });
+      }
+
+      if (action === 'call-signals' && req.method === 'GET') {
+        const limit = parseLimit(req.query?.limit);
+        if (!limit) return reply(res, 400, { error: 'Limite non valido.' });
+        const signals = await store.listCallSignals(principal, { limit });
+        return reply(res, 200, { signals });
+      }
+
+      if (action === 'call-signals' && req.method === 'POST') {
+        const recipientId = resolveContact
+          ? await resolveContact({ subject: req.body?.recipientId, requester: auth.user })
+          : req.body?.recipientId;
+        if (!recipientId) return reply(res, 404, { error: 'Contatto RiverSpend non trovato.' });
+        const signal = await store.sendCallSignal(principal, {
+          conversationId: req.body?.conversationId,
+          callId: req.body?.callId,
+          recipientId,
+          eventType: req.body?.eventType,
+          payload: req.body?.payload || {}
+        });
+        return reply(res, 201, { signal });
+      }
+
+      if (action === 'call-signals' && req.method === 'DELETE') {
+        const result = await store.deleteCallSignal(principal, req.body?.signalId);
+        return reply(res, 200, result);
+      }
 
       if (action === 'direct') {
         const externalSubject = req.body?.otherUserId;
@@ -126,8 +223,13 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
       if (action === 'messages' && req.method === 'GET') {
         const conversationId = typeof req.query?.conversationId === 'string' ? req.query.conversationId : '';
         const before = typeof req.query?.before === 'string' ? req.query.before : null;
+        const since = typeof req.query?.since === 'string' ? req.query.since : null;
         const limit = parseLimit(req.query?.limit);
         if (!conversationId || !limit) return reply(res, 400, { error: 'Conversazione o limite non valido.' });
+        if (since !== null) {
+          const synced = await store.syncMessages(principal, conversationId, { since, limit: Math.min(limit, 500) });
+          return reply(res, 200, synced);
+        }
         const messages = await store.listMessages(principal, conversationId, { limit, before });
         return reply(res, 200, { messages });
       }
@@ -138,7 +240,11 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
           body: req.body?.body,
           messageType: req.body?.messageType || 'text',
           metadata: req.body?.metadata || {},
-          clientMessageId: req.body?.clientMessageId || null
+          clientMessageId: req.body?.clientMessageId || null,
+          attachmentPath: req.body?.attachmentPath ?? null,
+          attachmentName: req.body?.attachmentName ?? null,
+          attachmentMime: req.body?.attachmentMime ?? null,
+          attachmentSize: req.body?.attachmentSize ?? null
         });
         return reply(res, 201, { message });
       }
@@ -149,7 +255,19 @@ export function createSignalsHandler({ authenticate, getStore, mapError, resolve
       }
 
       if (action === 'message' && req.method === 'DELETE') {
+        const attachment = getStorageAdmin
+          ? await store.getMessageAttachment(principal, req.body?.messageId)
+          : null;
         const message = await store.deleteMessage(principal, req.body?.messageId);
+        if (attachment?.attachment_path && getStorageAdmin) {
+          try {
+            const admin = await getStorageAdmin();
+            const { error } = await admin.storage.from('signals-private-media').remove([attachment.attachment_path]);
+            if (error) console.warn('RiverDB attachment cleanup:', error?.message || 'storage_remove_failed');
+          } catch (cleanupError) {
+            console.warn('RiverDB attachment cleanup:', cleanupError?.message || 'storage_remove_failed');
+          }
+        }
         return reply(res, 200, { message });
       }
 

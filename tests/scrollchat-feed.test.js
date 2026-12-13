@@ -353,12 +353,24 @@ test('ScrollChat private messaging UI uses authenticated owner-scoped database o
   assert.ok(page.includes('async function loadDirectMessages()'));
   assert.ok(page.includes('async function sendDirectMessage()'));
   assert.ok(page.includes("from('rs_scrollchat_messages')"));
+  assert.ok(page.includes("event: 'INSERT'"));
+  assert.ok(page.includes("table: 'rs_scrollchat_messages'"));
+  assert.ok(page.includes(".subscribe((status) =>"));
+  assert.ok(page.includes('supabase.removeChannel(channel)'));
   assert.ok(page.includes("eq('handle', handle)"));
   assert.ok(migration.includes('auth.uid() = sender_id or auth.uid() = recipient_id'));
   assert.ok(migration.includes('auth.uid() = sender_id and sender_id <> recipient_id'));
   assert.ok(migration.includes('char_length(body) between 1 and 2000'));
 });
 
+
+test('ScrollChat private message Realtime migration is guarded and idempotent', () => {
+  const migration = read('supabase/migrations/20261209150000_scrollchat_private_messages_realtime.sql');
+  assert.ok(migration.includes("pubname = 'supabase_realtime'"));
+  assert.ok(migration.includes("raise exception 'Required publication supabase_realtime does not exist'"));
+  assert.ok(migration.includes("tablename = 'rs_scrollchat_messages'"));
+  assert.ok(migration.includes('alter publication supabase_realtime add table public.rs_scrollchat_messages'));
+});
 
 test('ScrollChat moderation actions and notification inbox have owner-scoped database policies', () => {
   const page = read('pages/scrollchat.js');
@@ -385,7 +397,7 @@ test('ScrollChat Live room preparation is owner-scoped and clearly separate from
   assert.ok(page.includes('async function prepareLiveRoom()'));
   assert.ok(page.includes('async function closeLiveRoom(room)'));
   assert.ok(page.includes("from('rs_scrollchat_live_rooms').insert"));
-  assert.ok(page.includes('La trasmissione video sarà attivata'));
+  assert.ok(page.includes('Premi “Avvia diretta” per aprire audio e video con LiveKit.'));
   assert.ok(migration.includes('auth.uid() = host_id'));
   assert.ok(migration.includes("status = 'scheduled'"));
   assert.ok(migration.includes("status = 'closed'"));
@@ -527,4 +539,21 @@ test('RiverMeet organizer can mute a member microphone or camera through authent
   assert.ok(studio.includes('Spegni mic'));
   assert.ok(studio.includes('Spegni video'));
   assert.ok(studio.includes('window.confirm('));
+});
+
+
+test('ScrollChat Live room database lifecycle accepts the active state used by the LiveKit API', () => {
+  const migration = read('supabase/migrations/20261209130000_scrollchat_live_room_status.sql');
+  const lifecycleApi = read('pages/api/scrollchat/live-state.js');
+  assert.ok(migration.includes("check (status in ('scheduled', 'live', 'closed'))"));
+  assert.ok(lifecycleApi.includes("? { status: 'live', closed_at: null }"));
+  assert.ok(lifecycleApi.includes(" : { status: 'closed', closed_at: new Date().toISOString() }"));
+});
+
+
+test('ScrollChat Live UI describes the already integrated LiveKit broadcast flow', () => {
+  const page = read('pages/scrollchat.js');
+  assert.ok(page.includes('Premi “Avvia diretta” per aprire audio e video con LiveKit.'));
+  assert.ok(page.includes('Gli altri utenti potranno entrare quando risulterai LIVE.'));
+  assert.ok(!page.includes('saranno attivati con il server di trasmissione'));
 });
