@@ -116,7 +116,7 @@ test('tester access is a server-managed allowlist and disables checkout for test
     require('node:path').join(__dirname, '..', 'pages', 'api', 'signals', 'entitlement.js'),
     'utf8'
   );
-  assert.match(api, /from\\('signals_testers'\\)/);
+  assert.match(api, /from\('signals_testers'\)/);
   assert.match(api, /unlocked: isTester \\|\\| Boolean\\(data\\)/);
   assert.match(api, /paymentsAvailable: isTester \\? false/);
 });
