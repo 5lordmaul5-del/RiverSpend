@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase } from '../../lib/supabase';
+import { supabase } from '../../../lib/supabase';
 export default function AuthCallback(){
  const router=useRouter();const [message,setMessage]=useState('Verifica del link di accesso…');
  useEffect(()=>{let live=true;(async()=>{try{const url=new URL(window.location.href);const code=url.searchParams.get('code');if(code){const {error}=await supabase.auth.exchangeCodeForSession(code);if(error)throw error;}const {data,error}=await supabase.auth.getSession();if(error)throw error;if(!data.session)throw new Error('Link non valido o scaduto. Torna a SpaceSignals e richiedi un nuovo link.');if(live){setMessage('Accesso verificato. Apro SpaceSignals…');router.replace('/');}}catch(e){if(live)setMessage(e.message||'Errore durante l’accesso.');}})();return()=>{live=false};},[router]);
