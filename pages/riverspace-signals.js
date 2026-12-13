@@ -1196,7 +1196,7 @@ export default function SpaceSignals() {
     if (!cleanEmail) { setError('Inserisci la tua email.'); return; }
     setBusy(true); setError(''); setNotice('');
     try {
-      const callbackUrl = new URL('/auth/callback', window.location.origin);
+      const callbackUrl = new URL('/auth/callback', 'https://www.riverspend.com');
       callbackUrl.searchParams.set('next', '/riverspace-signals');
       const { error: authError } = await supabase.auth.signInWithOtp({
         email: cleanEmail,
