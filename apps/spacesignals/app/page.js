@@ -1,29 +1,49 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { supabase } from '../lib/supabase';
+import { useEffect, useRef, useState } from 'react';
+
+const initialChats = [
+ {id:'team',title:'RiverSpend Team',kind:'group',subtitle:'Spazio di lavoro',messages:[
+  {id:1,sender:'NOVA',body:'Benvenuto in SpaceSignals. Questa è l’anteprima libera: puoi esplorare l’interfaccia e provare i messaggi.',time:'09:40'},
+  {id:2,sender:'Elena',body:'Qui potremo organizzare conversazioni, gruppi e riunioni.',time:'09:42'}
+ ]},
+ {id:'nova',title:'NOVA · Assistente',kind:'direct',subtitle:'Assistente RiverSSAI',messages:[
+  {id:3,sender:'NOVA',body:'Sono pronta. Scrivi un messaggio per provare la chat dimostrativa.',time:'10:05'}
+ ]},
+ {id:'idee',title:'Idee e progetti',kind:'group',subtitle:'Gruppo dimostrativo',messages:[
+  {id:4,sender:'Marco',body:'Raccogliamo qui le idee per i prossimi sviluppi.',time:'Ieri'}
+ ]}
+];
 
 export default function Home() {
- const [session,setSession]=useState(null),[email,setEmail]=useState(''),[name,setName]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
- const [chats,setChats]=useState([]),[active,setActive]=useState(null),[messages,setMessages]=useState([]),[draft,setDraft]=useState('');
- const [search,setSearch]=useState(''),[people,setPeople]=useState([]),[tab,setTab]=useState('chat');
+ const [chats,setChats]=useState(initialChats),[active,setActive]=useState('team');
+ const [draft,setDraft]=useState(''),[tab,setTab]=useState('chat'),[notice,setNotice]=useState('');
+ const [search,setSearch]=useState('');
  const endRef=useRef(null);
- useEffect(()=>{supabase.auth.getSession().then(({data})=>setSession(data.session));const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s));return()=>subscription.unsubscribe();},[]);
- useEffect(()=>{if(!session)return;const u=session.user;const n=u.user_metadata?.display_name||u.email?.split('@')[0]||'Membro';setName(n);supabase.from('ss_profiles').upsert({user_id:u.id,display_name:n},{onConflict:'user_id'});loadChats();},[session]);
- async function loadChats(){if(!session)return;const {data:ms}=await supabase.from('ss_members').select('conversation_id').eq('user_id',session.user.id);const ids=(ms||[]).map(x=>x.conversation_id);if(!ids.length){setChats([]);return;}const {data}=await supabase.from('ss_conversations').select('*').in('id',ids).order('updated_at',{ascending:false});setChats(data||[]);}
- useEffect(()=>{if(!active)return;loadMessages();const ch=supabase.channel('ss-messages-'+active).on('postgres_changes',{event:'INSERT',schema:'public',table:'ss_messages',filter:'conversation_id=eq.'+active},payload=>setMessages(old=>old.some(m=>m.id===payload.new.id)?old:[...old,payload.new])).subscribe();return()=>{supabase.removeChannel(ch);};},[active]);
- async function loadMessages(){const {data,error}=await supabase.from('ss_messages').select('*').eq('conversation_id',active).is('deleted_at',null).order('created_at',{ascending:true}).limit(150);if(error)setNotice(error.message);else setMessages(data||[]);}
- useEffect(()=>{endRef.current?.scrollIntoView({behavior:'smooth'});},[messages]);
- async function sendLink(e){e.preventDefault();setBusy(true);setNotice('');const {error}=await supabase.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin+'/auth/callback',shouldCreateUser:true,data:{display_name:email.split('@')[0]}}});setNotice(error?error.message:'Link di accesso inviato. Aprilo dalla stessa email sul telefono: non devi copiare codici.');setBusy(false);}
- async function searchPeople(v){setSearch(v);if(v.trim().length<2){setPeople([]);return;}const {data}=await supabase.from('ss_profiles').select('user_id,display_name').ilike('display_name','%'+v.trim()+'%').neq('user_id',session.user.id).limit(12);setPeople(data||[]);}
- async function openDirect(p){const {data,error}=await supabase.rpc('ss_create_direct',{other_user:p.user_id});if(error){setNotice(error.message);return;}await loadChats();setActive(data);setTab('chat');setSearch('');setPeople([]);}
- async function sendMessage(e){e.preventDefault();if(!draft.trim()||!active)return;const body=draft.trim();setDraft('');const {error}=await supabase.from('ss_messages').insert({conversation_id:active,sender_id:session.user.id,body,message_type:'text'});if(error){setDraft(body);setNotice(error.message);}}
- async function signOut(){await supabase.auth.signOut();setActive(null);setChats([]);}
- if(!session)return <main className="login"><div className="login-card"><div className="logo">✦</div><div className="eyebrow">RIVERSPEND · COMMUNICATION</div><h1>SpaceSignals</h1><p>Uno spazio unico per messaggi, gruppi, riunioni e lavoro condiviso.</p><form onSubmit={sendLink}><label>La tua email</label><input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="nome@email.com"/><button disabled={busy}>{busy?'Invio…':'Accedi con link email'}</button></form>{notice&&<p className="notice">{notice}</p>}<small>Accesso protetto · Sessione persistente · RiverSpend</small></div></main>;
  const current=chats.find(c=>c.id===active);
- return <main className="shell"><header><div className="brand"><span>✦</span><div><b>SpaceSignals</b><small>by RiverSpend</small></div></div><div className="user"><span>{name}</span><button className="ghost" onClick={signOut}>Esci</button></div></header>
- <section className="layout"><aside className="sidebar"><div className="side-head"><h2>Messaggi</h2><button className="new" onClick={()=>setTab('new')}>＋</button></div><div className="tabs"><button className={tab==='chat'?'selected':''} onClick={()=>setTab('chat')}>Chat</button><button className={tab==='new'?'selected':''} onClick={()=>setTab('new')}>Nuova chat</button></div>
- {tab==='new'?<div className="searchbox"><input value={search} onChange={e=>searchPeople(e.target.value)} placeholder="Cerca una persona…"/>{people.map(p=><button className="person" key={p.user_id} onClick={()=>openDirect(p)}><span className="avatar">{(p.display_name||'M').slice(0,1).toUpperCase()}</span><span>{p.display_name}</span><b>›</b></button>)}</div>:<div className="chatlist">{chats.map(c=><button key={c.id} className={'chatitem '+(active===c.id?'active':'')} onClick={()=>setActive(c.id)}><span className="avatar">{c.kind==='group'?'◎':'◉'}</span><span><b>{c.title||'Chat privata'}</b><small>{c.kind==='group'?'Gruppo':'Conversazione privata'}</small></span></button>)}{!chats.length&&<p className="empty">Le tue conversazioni appariranno qui. Avvia una nuova chat.</p>}</div>}
- <div className="side-footer"><span className="online-dot"/> Connessione protetta</div></aside>
- <section className="conversation">{current?<><div className="conv-head"><div><h2>{current.title||'Chat privata'}</h2><small>Messaggi in tempo reale</small></div><span className="secure">● Attiva</span></div><div className="messages">{messages.map(m=><div key={m.id} className={'message '+(m.sender_id===session.user.id?'mine':'')}><p>{m.body}</p><small>{new Date(m.created_at).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}</small></div>)}<div ref={endRef}/></div><form className="composer" onSubmit={sendMessage}><input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Scrivi un messaggio…" /><button disabled={!draft.trim()}>Invia ↑</button></form></>:<div className="welcome"><div className="orb">✦</div><h2>Le connessioni prendono forma.</h2><p>Seleziona una conversazione o avvia una nuova chat.</p><button onClick={()=>setTab('new')}>＋ Nuova conversazione</button></div>}</section></section>{notice&&<div className="toast" onClick={()=>setNotice('')}>{notice}　×</div>}<footer>SpaceSignals V2 · Ambiente isolato di collaudo</footer></main>;
+ useEffect(()=>{endRef.current?.scrollIntoView({behavior:'smooth'});},[active,chats]);
+ function sendMessage(e){
+  e.preventDefault();
+  const body=draft.trim();
+  if(!body||!active)return;
+  setChats(old=>old.map(c=>c.id===active?{...c,messages:[...c.messages,{id:Date.now(),sender:'Tu',body,time:new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}]}:c));
+  setDraft('');
+ }
+ function createChat(){
+  const title=search.trim();
+  if(!title){setNotice('Scrivi un nome per creare una conversazione dimostrativa.');return;}
+  const id='demo-'+Date.now();
+  setChats(old=>[{id,title,kind:'direct',subtitle:'Conversazione dimostrativa',messages:[{id:Date.now()+1,sender:'NOVA',body:'Conversazione di prova pronta. Puoi inviare messaggi in questa anteprima.',time:new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}]},...old]);
+  setActive(id);setSearch('');setTab('chat');setNotice('');
+ }
+ return <main className="shell">
+  <header><div className="brand"><span>✦</span><div><b>SpaceSignals</b><small>by RiverSpend</small></div></div><div className="user"><span>Accesso libero</span><span className="ghost">Anteprima</span></div></header>
+  <section className="layout"><aside className="sidebar"><div className="side-head"><h2>Messaggi</h2><button className="new" onClick={()=>setTab('new')}>＋</button></div>
+   <div className="tabs"><button className={tab==='chat'?'selected':''} onClick={()=>setTab('chat')}>Chat</button><button className={tab==='new'?'selected':''} onClick={()=>setTab('new')}>Nuova chat</button></div>
+   {tab==='new'?<div className="searchbox"><input value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')createChat();}} placeholder="Nome della conversazione…"/><button className="welcome button" onClick={createChat}>Crea conversazione</button></div>:<div className="chatlist">{chats.map(c=><button key={c.id} className={'chatitem '+(active===c.id?'active':'')} onClick={()=>setActive(c.id)}><span className="avatar">{c.kind==='group'?'◎':'◉'}</span><span><b>{c.title}</b><small>{c.subtitle}</small></span></button>)}</div>}
+   <div className="side-footer"><span className="online-dot"/> Modalità libera dimostrativa</div>
+  </aside>
+  <section className="conversation">{current?<><div className="conv-head"><div><h2>{current.title}</h2><small>{current.subtitle}</small></div><span className="secure">● Demo locale</span></div><div className="messages">{current.messages.map(m=><div key={m.id} className={'message '+(m.sender==='Tu'?'mine':'')}><p>{m.body}</p><small>{m.sender} · {m.time}</small></div>)}<div ref={endRef}/></div><form className="composer" onSubmit={sendMessage}><input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Scrivi un messaggio di prova…"/><button disabled={!draft.trim()}>Invia ↑</button></form></>:<div className="welcome"><div className="orb">✦</div><h2>Le connessioni prendono forma.</h2><p>Seleziona una conversazione o avviane una nuova.</p><button onClick={()=>setTab('new')}>＋ Nuova conversazione</button></div>}</section></section>
+  {notice&&<div className="toast" onClick={()=>setNotice('')}>{notice}　×</div>}
+  <footer>SpaceSignals V2 · Anteprima libera · Messaggi dimostrativi non inviati</footer>
+ </main>;
 }
