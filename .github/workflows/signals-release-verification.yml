@@ -47,4 +47,6 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.invalid
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-only-placeholder
-        run: npm run build
+        run: |
+          npm run build
+          node -e "const m=require('./.next/server/pages-manifest.json'); if (!m['/riverspace-signals']) { console.error('SpaceSignals route missing from production pages manifest'); process.exit(1); } if (!m['/auth/callback']) { console.error('Auth callback missing from production pages manifest'); process.exit(1); } console.log('SpaceSignals and auth callback routes present in production manifest.');"
