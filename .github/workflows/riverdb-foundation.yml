@@ -39,6 +39,8 @@ jobs:
           node-version: 24
       - name: Install Node.js dependencies for adapter and API tests
         run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Test RiverAI SpaceSignals integration
+        run: npm run test:river-ai-signals
       - name: Test browser-to-server Signals API client contract
         run: node --test infra/riverdb/src/signals-client.test.mjs
       - name: Test RiverDB-to-SpaceSignals browser view model adapter
