@@ -101,3 +101,22 @@ test('Morse and ENIGMA have visible, mobile-wrapping entry points', () => {
   assert.match(ui, /Apri una chat privata per attivare ENIGMA/);
   assert.match(ui, /requireLifetimeUnlock\('Morse e Walkie'\)/);
 });
+
+
+test('tester access is a server-managed allowlist and disables checkout for testers', () => {
+  const migration = require('node:fs').readFileSync(
+    require('node:path').join(__dirname, '..', 'supabase', 'migrations', '20261213170000_signals_tester_access_no_payments.sql'),
+    'utf8'
+  );
+  assert.ok(migration.includes('create table if not exists public.signals_testers'));
+  assert.ok(migration.includes('references auth.users(id) on delete cascade'));
+  assert.ok(migration.includes('revoke all on public.signals_testers from anon, authenticated'));
+  assert.ok(migration.includes('t.active = true'));
+  const api = require('node:fs').readFileSync(
+    require('node:path').join(__dirname, '..', 'pages', 'api', 'signals', 'entitlement.js'),
+    'utf8'
+  );
+  assert.ok(api.includes("from('signals_testers')"));
+  assert.ok(api.includes('unlocked: isTester || Boolean(data)'));
+  assert.ok(api.includes('paymentsAvailable: isTester ? false'));
+});
