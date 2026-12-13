@@ -962,8 +962,6 @@ export default function SpaceSignals() {
 
   useEffect(() => {
     let alive = true;
-    // Restore the saved device session. Do not let a late getSession response
-    // overwrite a newer SIGNED_IN / TOKEN_REFRESHED event from Supabase.
     let authEventReceived = false;
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!alive) return;
@@ -971,16 +969,27 @@ export default function SpaceSignals() {
       setUser(session?.user || null);
       setAuthReady(true);
     });
-    supabase.auth.getSession().then(({ data, error: sessionError }) => {
-      if (!alive || authEventReceived) return;
-      if (sessionError) setError('Ripristino sessione non riuscito: ' + sessionError.message);
-      setUser(data?.session?.user || null);
-      setAuthReady(true);
-    }).catch(error => {
-      if (!alive || authEventReceived) return;
-      setError('Non riesco a ripristinare la sessione: ' + (error?.message || 'errore sconosciuto'));
-      setAuthReady(true);
-    });
+    (async () => {
+      try {
+        const { data: current, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!alive || authEventReceived) return;
+        if (current?.session?.user) {
+          setUser(current.session.user);
+          setAuthReady(true);
+          return;
+        }
+        const { data, error: guestError } = await supabase.auth.signInAnonymously();
+        if (guestError) throw guestError;
+        if (!alive || authEventReceived) return;
+        setUser(data?.user || data?.session?.user || null);
+        setAuthReady(true);
+      } catch (guestError) {
+        if (!alive || authEventReceived) return;
+        setError('Accesso ospite non disponibile: abilita Anonymous Sign-Ins in Supabase Auth. ' + (guestError?.message || ''));
+        setAuthReady(true);
+      }
+    })();
     return () => { alive = false; listener?.subscription?.unsubscribe(); };
   }, []);
 
@@ -1189,29 +1198,6 @@ export default function SpaceSignals() {
 
   useEffect(() => { if (!incomingToast) return; const id = setTimeout(() => setIncomingToast(''), 5000); return () => clearTimeout(id); }, [incomingToast]);
 
-  async function sendLogin(e) {
-    e.preventDefault();
-    if (busy) return;
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail) { setError('Inserisci la tua email.'); return; }
-    setBusy(true); setError(''); setNotice('');
-    try {
-      const callbackUrl = new URL('/auth/callback', 'https://www.riverspend.com');
-      callbackUrl.searchParams.set('next', '/riverspace-signals');
-      const { error: authError } = await supabase.auth.signInWithOtp({
-        email: cleanEmail,
-        options: { shouldCreateUser: true, emailRedirectTo: callbackUrl.toString() }
-      });
-      if (authError) throw authError;
-      setOtpSent(true);
-      setEmailOtp('');
-      setNotice('Link di accesso inviato. Apri il pulsante “Entra in SpaceSignals” nella mail: entrerai direttamente nell’app, senza copiare codici.');
-    } catch (authError) {
-      setError(String(authError?.message || 'Non è stato possibile inviare il link. Controlla l’indirizzo e riprova.'));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function startChat(person) {
     if (!user || !person?.id || person.id === user.id || busy) return;
@@ -1674,18 +1660,10 @@ export default function SpaceSignals() {
       {error && <div role="alert" className="mx-auto mt-3 max-w-6xl rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
       {notice && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
 
-      {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Ripristino della sessione…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 shadow-lg">
-        <div className="mb-5 text-center text-5xl">💬</div>
-        <h1 className="text-center text-2xl font-bold text-[#073b4c]">Entra in Signals</h1>
-        <p className="mt-2 text-center text-sm text-slate-600">Accedi con la tua email per inviare e ricevere messaggi privati.</p>
-        <form onSubmit={sendLogin} className="mt-6 space-y-3">
-          <label className="block text-sm font-semibold">La tua email</label>
-          <input type="email" required value={email} onChange={e => setEmail(e.target.value)} disabled={busy || otpSent} placeholder="nome@email.com" className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600 disabled:bg-slate-50" />
-          <button disabled={busy} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Attendi…' : otpSent ? 'Invia di nuovo il link' : 'Invia link di accesso'}</button>
-          {otpSent && <button type="button" disabled={busy} onClick={() => { setOtpSent(false); setEmailOtp(''); setNotice('Puoi correggere l’indirizzo email e richiedere un nuovo link.'); }} className="w-full py-2 text-sm text-teal-800 underline">Cambia email</button>}
-        </form>
-
-        <p className="mt-4 text-center text-xs text-slate-500">{otpSent ? 'Controlla Posta in arrivo, Spam e Promozioni. Apri il link “Entra in SpaceSignals”: non devi copiare alcun codice.' : 'Riceverai un link sicuro per entrare direttamente in SpaceSignals. La sessione resta salvata sul dispositivo.'}</p>
+      {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center shadow-lg">
+        <div className="mb-4 text-5xl">💬</div>
+        <h1 className="text-xl font-bold text-[#073b4c]">SpaceSignals</h1>
+        <p className="mt-2 text-sm text-slate-600">Accesso ospite temporaneamente non disponibile. Riprova tra poco.</p>
       </section> : <section className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 overflow-hidden bg-white shadow-xl md:grid-cols-[320px_1fr] md:rounded-3xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden md:block' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
