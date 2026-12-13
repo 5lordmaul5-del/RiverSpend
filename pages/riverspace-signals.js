@@ -963,8 +963,12 @@ export default function SpaceSignals() {
   useEffect(() => {
     let alive = true;
     let authEventReceived = false;
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!alive) return;
+      // Supabase emits INITIAL_SESSION with a null session before the
+      // anonymous sign-in attempt completes. Do not let that initial event
+      // suppress signInAnonymously() below.
+      if (event === 'INITIAL_SESSION' && !session?.user) return;
       authEventReceived = true;
       setUser(session?.user || null);
       setAuthReady(true);
