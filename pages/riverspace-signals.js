@@ -1058,6 +1058,7 @@ export default function SpaceSignals() {
         if (!alive || authEventReceived) return;
         setError('Impossibile verificare la sessione: ' + (sessionError?.message || 'Riprova.'));
         setAuthReady(true);
+      }
     })();
     return () => { alive = false; listener?.subscription?.unsubscribe(); };
   }, []);
