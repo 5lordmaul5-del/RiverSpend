@@ -9,6 +9,9 @@ export default function RiverAI() {
   const [token, setToken] = useState("");
   const [messages, setMessages] = useState([]);
   const [storageKey, setStorageKey] = useState("");
+  const [conversationId, setConversationId] = useState("");
+  const [ownerId, setOwnerId] = useState("");
+  const [historyStatus, setHistoryStatus] = useState("checking");
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -51,6 +54,8 @@ export default function RiverAI() {
       if (!session?.access_token) {
         setToken("");
         setStorageKey("");
+        setConversationId("");
+        setOwnerId("");
         setMessages([]);
         setAccess("login");
         return;
@@ -64,6 +69,8 @@ export default function RiverAI() {
         if (response.status === 403 || response.status === 401) {
           setToken("");
           setStorageKey("");
+          setConversationId("");
+          setOwnerId("");
           setMessages([]);
           setAccess("denied");
           return;
@@ -71,12 +78,21 @@ export default function RiverAI() {
         if (!response.ok) throw new Error("Verifica dei permessi non disponibile.");
         const key = `${STORAGE_KEY}:${session.user.id}`;
         let saved = [];
+        let activeConversationId = "";
         try {
-          const parsed = JSON.parse(localStorage.getItem(key) || "[]");
-          if (Array.isArray(parsed)) saved = parsed.slice(-40);
-        } catch {}
+          const { data: conversation, error: historyError } = await supabase.from("river_ai_conversations").select("id,messages").eq("user_id", session.user.id).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+          if (!historyError && conversation) { saved = Array.isArray(conversation.messages) ? conversation.messages.slice(-40) : []; activeConversationId = conversation.id; setHistoryStatus("cloud"); }
+          else if (historyError) setHistoryStatus("local");
+        } catch { setHistoryStatus("local"); }
+        if (!activeConversationId) {
+          try { const parsed = JSON.parse(localStorage.getItem(key) || "[]"); if (Array.isArray(parsed)) saved = parsed.slice(-40); } catch {}
+          activeConversationId = window.crypto?.randomUUID?.() || "";
+          setHistoryStatus("local");
+        }
         setMessages(saved);
         setStorageKey(key);
+        setConversationId(activeConversationId);
+        setOwnerId(session.user.id);
         setToken(session.access_token);
         setAccess("ready");
         try {
@@ -100,11 +116,18 @@ export default function RiverAI() {
   }, []);
 
   useEffect(() => {
-    if (storageKey) {
-      try { localStorage.setItem(storageKey, JSON.stringify(messages.slice(-40))); } catch {}
+    if (storageKey) { try { localStorage.setItem(storageKey, JSON.stringify(messages.slice(-40))); } catch {} }
+    if (ownerId && conversationId && messages.length) {
+      const timer = setTimeout(async () => {
+        const firstUserMessage = messages.find((item) => item.role === "user")?.content || "Nuova conversazione";
+        const { error: saveError } = await supabase.from("river_ai_conversations").upsert({ id: conversationId, user_id: ownerId, title: firstUserMessage.slice(0, 160), messages: messages.slice(-40), updated_at: new Date().toISOString() }, { onConflict: "id" });
+        setHistoryStatus(saveError ? "local" : "cloud");
+      }, 650);
+      endRef.current?.scrollIntoView({ behavior: "smooth" });
+      return () => clearTimeout(timer);
     }
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, busy, storageKey]);
+  }, [messages, busy, storageKey, ownerId, conversationId]);
 
   async function requestLogin(event) {
     event?.preventDefault();
@@ -155,8 +178,10 @@ export default function RiverAI() {
   }
 
   function newChat() {
-    if (!window.confirm("Vuoi iniziare una nuova conversazione? La cronologia salvata su questo dispositivo verrà cancellata.")) return;
+    if (!window.confirm("Vuoi iniziare una nuova conversazione? La conversazione attuale resterà nella cronologia.")) return;
     setMessages([]);
+    setConversationId(window.crypto?.randomUUID?.() || "");
+    setHistoryStatus("local");
     setError("");
   }
 
@@ -199,6 +224,9 @@ export default function RiverAI() {
          <>
           <div role="status" aria-live="polite" style={{padding:"10px 18px",background:runtimeStatus==="ready"?"#effaf5":"#fff8e6",color:runtimeStatus==="ready"?"#166534":"#805b13",fontSize:13,borderBottom:"1px solid #e3eeee"}}>
             {runtimeStatus==="checking" ? "Verifica collegamento con il motore Nova…" : runtimeStatus==="ready" ? "✓ Motore RiverSSAI raggiungibile e pronto." : "⚠ Motore RiverSSAI non ancora raggiungibile dalla versione web."}
+          </div>
+          <div role="status" aria-live="polite" style={{padding:"7px 18px",background:historyStatus==="cloud"?"#effaf5":"#f5f7f8",color:historyStatus==="cloud"?"#166534":"#64748b",fontSize:12,borderBottom:"1px solid #e3eeee"}}>
+            {historyStatus==="checking" ? "Verifica cronologia…" : historyStatus==="cloud" ? "Cronologia salvata nel cloud RiverSpend." : "Cronologia locale su questo dispositivo: sincronizzazione cloud non disponibile."}
           </div>
           <div style={{padding:"12px 18px",background:"#f0fbfa",borderBottom:"1px solid #dceeee",fontSize:12,lineHeight:1.5,color:"#42636a"}}>
             Scegli il collaboratore specializzato. Gli agenti condividono la regia di Nova e la memoria privata. La rete dispone di 30 specialisti. Quando scegli la Squadra Ultra, Nova seleziona prima le competenze più pertinenti alla tua richiesta e coordina gruppi da 2, 4, 8, 10, 20 o 30 specialisti; il sistema li elabora a piccoli gruppi e Nova integra i risultati. La capacità effettiva dipende dai limiti del servizio e dalle risorse disponibili. Le azioni esterne restano protette da approvazione.
