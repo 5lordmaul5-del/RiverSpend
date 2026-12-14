@@ -1,6 +1,6 @@
-import test from "node:test";
-import assert from "node:assert/strict";
-import { calculateRiverPaySandbox } from "../lib/riverpay/sandbox.js";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { calculateRiverPaySandbox } = require("../lib/riverpay/sandbox");
 
 test("ripartisce il subtotale e mantiene la spedizione separata per il corriere", () => {
   const result = calculateRiverPaySandbox({
