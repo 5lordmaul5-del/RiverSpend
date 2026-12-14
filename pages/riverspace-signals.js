@@ -12,6 +12,12 @@ import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
+  const [splashVisible, setSplashVisible] = useState(true);
+  useEffect(() => {
+    if (!authReady) return;
+    const timer = setTimeout(() => setSplashVisible(false), 1800);
+    return () => clearTimeout(timer);
+  }, [authReady]);
   const [email, setEmail] = useState('');
   const [emailOtp, setEmailOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
@@ -1700,6 +1706,16 @@ export default function SpaceSignals() {
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
+    {(!authReady || splashVisible) && <div role="status" aria-live="polite" aria-label="Caricamento SpaceSignals" className="fixed inset-0 z-[200] flex flex-col items-center justify-center bg-[#0b141a] text-white">
+      <div className="relative mb-7 grid h-32 w-32 place-items-center">
+        <div className="absolute inset-0 rounded-[2rem] border border-cyan-300/30 shadow-[0_0_55px_rgba(34,211,238,0.18)]" />
+        <div className="absolute inset-2 animate-pulse rounded-[1.65rem] bg-cyan-400/10" />
+        <img src="/icons/space-signals-app.svg" alt="Logo SpaceSignals" className="relative h-28 w-28 rounded-3xl object-contain drop-shadow-[0_0_22px_rgba(34,211,238,0.28)]" />
+      </div>
+      <div className="text-2xl font-black tracking-[0.16em]">SpaceSignals</div>
+      <div className="mt-2 text-xs font-medium tracking-[0.22em] text-cyan-100/65">BY RIVERSPEND</div>
+      <div className="mt-8 h-1 w-28 overflow-hidden rounded-full bg-white/10"><div className="h-full w-1/2 animate-pulse rounded-full bg-cyan-300" /></div>
+    </div>}
     <main ref={appShellRef} translate="no" className="signals-whatsapp-theme fixed inset-x-0 top-0 z-0 flex flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ height: "100dvh", left: 0, right: 0 }}>
       <header className="shrink-0 bg-[#0b141a] px-3 py-3 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
@@ -1753,7 +1769,7 @@ export default function SpaceSignals() {
       {error && <div role="alert" className="mx-auto mt-3 max-w-6xl rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
       {notice && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
 
-      {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center shadow-lg">
+      {!authReady || splashVisible ? null : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center shadow-lg">
         <div className="mb-4 text-5xl">💬</div>
         <h1 className="text-xl font-bold text-[#073b4c]">SpaceSignals</h1>
         <p className="mt-2 text-sm text-slate-600">Accesso ospite temporaneamente non disponibile. Riprova tra poco.</p>
