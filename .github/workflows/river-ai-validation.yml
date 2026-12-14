@@ -31,6 +31,8 @@ jobs:
           node-version: "22"
       - name: Validate registry and specialist routing
         run: node scripts/river-ai/validate-runtime.mjs
+      - name: Test account-isolated Nova memory
+        run: node --test tests/riverSSAI/standaloneMemoryIsolation.test.mjs
       - name: Validate JavaScript syntax
         run: |
           node --check server/river-ai-standalone.mjs
