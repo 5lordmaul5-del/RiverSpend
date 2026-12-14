@@ -1213,12 +1213,41 @@ export default function SpaceSignals() {
   useEffect(() => {
     const container = messagesContainerRef.current;
     if (!container) return;
-    // Keep the newest message visible inside the chat's own scroll area.
-    // The app shell/header stay fixed while only the conversation moves.
-    const frame = requestAnimationFrame(() => {
-      container.scrollTop = container.scrollHeight;
-    });
-    return () => cancelAnimationFrame(frame);
+
+    // Follow every new message inside the conversation pane, never by
+    // scrolling the page or moving the fixed contact header.
+    let frame = 0;
+    const scrollToLatest = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        container.scrollTop = container.scrollHeight;
+      });
+    };
+
+    scrollToLatest();
+
+    // Message text, media previews and the mobile keyboard can change the
+    // content height after React has rendered. Observe those layout changes
+    // so the newest received message remains visible.
+    const content = container.firstElementChild;
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(scrollToLatest)
+      : null;
+    resizeObserver?.observe(container);
+    if (content) resizeObserver?.observe(content);
+
+    // Capture image/video load events because they can expand a message
+    // after the initial scroll has already happened.
+    container.addEventListener('load', scrollToLatest, true);
+    const viewport = typeof window !== 'undefined' ? window.visualViewport : null;
+    viewport?.addEventListener('resize', scrollToLatest);
+
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      resizeObserver?.disconnect();
+      container.removeEventListener('load', scrollToLatest, true);
+      viewport?.removeEventListener('resize', scrollToLatest);
+    };
   }, [messages, active]);
 
   useEffect(() => () => {
