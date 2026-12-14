@@ -1,4 +1,5 @@
 name: Signals Nova local runtime checks
+# Keep this contract workflow active for every change to the shared Nova gateway.
 
 on:
   push:
