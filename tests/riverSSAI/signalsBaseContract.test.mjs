@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = (path) => readFile(new URL("../../" + path, import.meta.url), "utf8");
+
+test("SpaceSignals routes authenticated Nova requests to the shared RiverSSAI core", async () => {
+  const route = await read("pages/api/river-ai/signals-base.js");
+  assert.match(route, /process\.env\.RIVER_AI_BACKEND === "standalone"/);
+  assert.match(route, /RIVER_AI_STANDALONE_URL/);
+  assert.match(route, /RIVER_AI_ADMIN_TOKEN/);
+  assert.match(route, /"\/v1\/chat"/);
+  assert.match(route, /agent: "nova"/);
+  assert.match(route, /admin\.auth\.getUser\(userToken\)/);
+  assert.match(route, /Authorization: "Bearer " \+ runtimeToken/);
+  assert.match(route, /Nessun provider esterno verrà usato/);
+});
+
+test("SpaceSignals exposes authenticated runtime readiness without returning server credentials", async () => {
+  const route = await read("pages/api/river-ai/signals-ready.js");
+  assert.match(route, /admin\.auth\.getUser\(userToken\)/);
+  assert.match(route, /new URL\("\/ready", runtimeUrl\)/);
+  assert.match(route, /Cache-Control/);
+  assert.doesNotMatch(route, /RIVER_AI_ADMIN_TOKEN.*res\.json/s);
+});
+
+test("SpaceSignals UI displays the result of the Nova readiness check", async () => {
+  const page = await read("pages/riverspace-signals.js");
+  assert.match(page, /fetch\('\/api\/river-ai\/signals-ready'/);
+  assert.match(page, /Nucleo RiverSSAI raggiungibile/);
+  assert.match(page, /Nucleo RiverSSAI non raggiungibile/);
+  assert.match(page, /fetch\('\/api\/river-ai\/signals-base'/);
+});
+
+test("CEO authorization uses trusted server metadata or a server allowlist, never a hardcoded user id", async () => {
+  const helper = await read("lib/river-ai-owner.js");
+  assert.match(helper, /app_metadata/);
+  assert.match(helper, /RIVERSPEND_OWNER_USER_ID/);
+  assert.doesNotMatch(helper, /dd579cdd-5365-4973-ab58-ef6579f97f73/);
+  assert.match(helper, /Not the RiverSpend owner/);
+});
