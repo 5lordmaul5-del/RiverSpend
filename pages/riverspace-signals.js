@@ -83,6 +83,7 @@ export default function SpaceSignals() {
   const [assistantMessages, setAssistantMessages] = useState([]);
   const [assistantDraft, setAssistantDraft] = useState('');
   const [assistantBusy, setAssistantBusy] = useState(false);
+  const [assistantRuntimeStatus, setAssistantRuntimeStatus] = useState('unknown');
   const [assistantError, setAssistantError] = useState('');
   const [fieldToolsOpen, setFieldToolsOpen] = useState(false);
   const [fieldToolsTab, setFieldToolsTab] = useState('nato');
@@ -1683,6 +1684,29 @@ export default function SpaceSignals() {
     await Promise.all([loadMessages(active), loadConversations(user.id)]);
   }
 
+  useEffect(() => {
+    if (!assistantOpen || !user) return;
+    let alive = true;
+    setAssistantRuntimeStatus('checking');
+    void (async () => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData?.session?.access_token;
+        if (!token) throw new Error('Sessione non attiva');
+        const response = await fetch('/api/river-ai/signals-ready', {
+          method: 'GET',
+          headers: { Authorization: 'Bearer ' + token },
+          cache: 'no-store'
+        });
+        const status = await response.json().catch(() => ({}));
+        if (alive) setAssistantRuntimeStatus(status.ok === true ? 'ready' : 'unavailable');
+      } catch {
+        if (alive) setAssistantRuntimeStatus('unavailable');
+      }
+    })();
+    return () => { alive = false; };
+  }, [assistantOpen, user]);
+
   async function sendAssistantMessage(e) {
     e?.preventDefault?.();
     if (!requireLifetimeUnlock('RiverSSAI dentro Signals')) return;
@@ -2019,7 +2043,7 @@ export default function SpaceSignals() {
       </div>}
       {user && <div className="fixed bottom-20 right-4 z-30 flex flex-col items-end gap-2">
         {assistantOpen && lifetimeUnlocked && <section className="flex max-h-[70dvh] w-[min(92vw,360px)] flex-col overflow-hidden rounded-2xl border border-amber-300/70 bg-white shadow-2xl">
-          <header className="flex items-center justify-between gap-2 bg-[#073b4c] px-3 py-3 text-white"><div><strong className="text-sm">Nova · RiverSSAI</strong><div className="text-[10px] text-teal-100">Assistente leggero integrato in Signals</div></div><button type="button" onClick={() => setAssistantOpen(false)} aria-label="Chiudi assistente" className="text-2xl">×</button></header>
+          <header className="flex items-center justify-between gap-2 bg-[#073b4c] px-3 py-3 text-white"><div><strong className="text-sm">Nova · RiverSSAI</strong><div className="text-[10px] text-teal-100">{assistantRuntimeStatus === 'checking' ? 'Verifica collegamento Nova…' : assistantRuntimeStatus === 'ready' ? '● Nucleo RiverSSAI raggiungibile' : '○ Nucleo RiverSSAI non raggiungibile'}</div></div><button type="button" onClick={() => setAssistantOpen(false)} aria-label="Chiudi assistente" className="text-2xl">×</button></header>
           <div className="min-h-24 flex-1 space-y-2 overflow-y-auto bg-[#f4fafa] p-3">
             {!assistantMessages.length && <p className="rounded-xl bg-white p-3 text-xs leading-relaxed text-slate-600">Ciao! Sono Nova · RiverSSAI. Posso aiutarti a scrivere, tradurre o riassumere testi e a orientarti in Signals. Non posso amministrare RiverSpend né accedere alle tue chat private.</p>}
             {assistantMessages.map((message, index) => <div key={index} className={'max-w-[92%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-xs leading-relaxed ' + (message.role === 'user' ? 'ml-auto bg-[#087e8b] text-white' : 'bg-white text-slate-700 shadow-sm')}>{message.content}</div>)}
