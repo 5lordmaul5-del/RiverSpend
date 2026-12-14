@@ -287,3 +287,35 @@ body { background: #f7f3e9; color: #17343a; }
 @keyframes signals-beam-reverse { 0% { transform: translateY(-50%) scaleX(.04); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-50%) scaleX(1); opacity: 0; } }
 @keyframes signals-holo-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .signals-holo-avatar, .signals-energy-beam.is-forward, .signals-energy-beam.is-reverse { animation: none !important; } }
+
+
+/* SpaceSignals: WhatsApp-inspired dark interface */
+.signals-whatsapp-theme { background:#0b141a !important; color:#e9edef !important; }
+.signals-whatsapp-theme > header { background:#0b141a !important; border-bottom:1px solid #202c33; box-shadow:none !important; }
+.signals-whatsapp-theme [class*="bg-[#eaf7f7]"],
+.signals-whatsapp-theme [class*="bg-[#f4fafa]"],
+.signals-whatsapp-theme [class*="bg-white"],
+.signals-whatsapp-theme [class*="bg-slate-50"],
+.signals-whatsapp-theme [class*="bg-slate-100"] { background-color:#111b21 !important; color:#e9edef !important; }
+.signals-whatsapp-theme [class*="bg-[#073b4c]"],
+.signals-whatsapp-theme [class*="bg-[#06283b]"],
+.signals-whatsapp-theme [class*="bg-[#061d31]"],
+.signals-whatsapp-theme [class*="bg-[#071f31]"],
+.signals-whatsapp-theme [class*="bg-[#041d28]"] { background-color:#0b141a !important; color:#e9edef !important; }
+.signals-whatsapp-theme [class*="text-slate-800"],
+.signals-whatsapp-theme [class*="text-slate-700"],
+.signals-whatsapp-theme [class*="text-[#073b4c]"] { color:#e9edef !important; }
+.signals-whatsapp-theme [class*="text-slate-600"],
+.signals-whatsapp-theme [class*="text-slate-500"],
+.signals-whatsapp-theme [class*="text-slate-400"] { color:#aebac1 !important; }
+.signals-whatsapp-theme [class*="border-slate-200"],
+.signals-whatsapp-theme [class*="border-slate-100"] { border-color:#26343d !important; }
+.signals-whatsapp-theme [class*="bg-[#087e8b]"] { background-color:#005c4b !important; }
+.signals-whatsapp-theme textarea,
+.signals-whatsapp-theme input { background:#202c33 !important; color:#e9edef !important; border-color:#2a3942 !important; }
+.signals-whatsapp-theme textarea::placeholder,
+.signals-whatsapp-theme input::placeholder { color:#8696a0 !important; }
+.signals-whatsapp-theme form { background:#0b141a !important; border-color:#26343d !important; }
+.signals-whatsapp-theme [class*="bg-teal-50"],
+.signals-whatsapp-theme [class*="bg-cyan-50"] { background:#202c33 !important; color:#e9edef !important; }
+.signals-whatsapp-theme nav { background:#111b21 !important; color:#e9edef !important; border-color:#26343d !important; }
