@@ -533,3 +533,26 @@ test('RiverMeet organizer can mute a member microphone or camera through authent
   assert.ok(studio.includes('Spegni video'));
   assert.ok(studio.includes('window.confirm('));
 });
+
+test('ScrollChat accepts HTTPS links and previews supported external media safely', () => {
+  assert.ok(page.includes('function getExternalMedia(value)'));
+  assert.ok(page.includes("url.protocol !== 'https:'"));
+  assert.ok(page.includes('youtube-nocookie.com/embed/'));
+  assert.ok(page.includes("kind: 'image'"));
+  assert.ok(page.includes("kind: 'video'"));
+  assert.ok(page.includes('noopener noreferrer nofollow'));
+  assert.ok(page.includes('scrollchat-external-link'));
+  assert.ok(page.includes('media_url: external?.href || null'));
+  assert.ok(page.includes("select('id,user_id,media_path,media_url,media_type,caption,created_at')"));
+});
+
+test('ScrollChat external media migration preserves uploaded posts and enforces HTTPS link records', () => {
+  const external = read('supabase/migrations/20261214103000_scrollchat_external_media_links.sql');
+  assert.ok(external.includes('alter column media_path drop not null'));
+  assert.ok(external.includes('add column if not exists media_url text'));
+  assert.ok(external.includes("check (media_type in ('image','video','link'))"));
+  assert.ok(external.includes('(media_path is not null and media_url is null)'));
+  assert.ok(external.includes('(media_path is null and media_url is not null)'));
+  assert.ok(external.includes("media_url ~ '^https://'"));
+  assert.ok(external.includes('char_length(media_url) between 9 and 2048'));
+});
