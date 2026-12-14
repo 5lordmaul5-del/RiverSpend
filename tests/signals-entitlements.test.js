@@ -96,3 +96,21 @@ test('Morse and ENIGMA have visible, mobile-wrapping entry points', () => {
   assert.match(ui, /Apri una chat privata per attivare ENIGMA/);
   assert.match(ui, /requireLifetimeUnlock\('Morse e Walkie'\)/);
 });
+
+
+test('SpaceSignals chat keeps auto-scroll inside the message pane and cleans up observers', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const start = ui.indexOf('const container = messagesContainerRef.current;');
+  const end = ui.indexOf('}, [messages, active]);', start);
+  assert.ok(start >= 0 && end > start, 'chat scroll effect must exist');
+  const effect = ui.slice(start, end);
+  assert.match(effect, /container\\.scrollTop = container\\.scrollHeight/);
+  assert.match(effect, /new ResizeObserver\\(scrollToLatest\\)/);
+  assert.match(effect, /new MutationObserver\\(scrollToLatest\\)/);
+  assert.match(effect, /childList: true, subtree: true, characterData: true/);
+  assert.match(effect, /viewport\\?\\.addEventListener\\('resize', scrollToLatest\\)/);
+  assert.match(effect, /resizeObserver\\?\\.disconnect\\(\\)/);
+  assert.match(effect, /mutationObserver\\?\\.disconnect\\(\\)/);
+});
