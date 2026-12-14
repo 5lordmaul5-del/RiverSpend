@@ -1459,9 +1459,50 @@ export default function SpaceSignals() {
     }, 1700);
   }
 
-  async function sendMessage(e) {
-    e.preventDefault();
-    const body = draft.trim(), file = attachment, conversationId = active, conversation = activeConversation;
+  async function uploadSignalsMediaWithProgress(path, file, messageId, initialMetadata) {
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const accessToken = sessionData?.session?.access_token;
+    if (!accessToken) throw new Error('Sessione scaduta: accedi di nuovo a SpaceSignals.');
+    const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    if (!projectUrl || !publishableKey) throw new Error('Configurazione archivio media non disponibile.');
+    const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+    const endpoint = projectUrl.replace(/\/$/, '') + '/storage/v1/object/signals-private-media/' + encodedPath;
+    await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', endpoint);
+      xhr.setRequestHeader('apikey', publishableKey);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + accessToken);
+      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+      xhr.setRequestHeader('x-upsert', 'false');
+      let lastSavedProgress = -10;
+      xhr.upload.onprogress = event => {
+        if (!event.lengthComputable || !event.total) return;
+        const progress = Math.min(99, Math.round((event.loaded / event.total) * 100));
+        setMessages(previous => previous.map(item => item.id === messageId ? { ...item, metadata: { ...item.metadata, upload_status: 'uploading', upload_progress: progress } } : item));
+        if (progress >= lastSavedProgress + 10) {
+          lastSavedProgress = progress;
+          void supabase.from('rs_chat_messages').update({ metadata: { ...initialMetadata, upload_status: 'uploading', upload_progress: progress } }).eq('id', messageId).eq('sender_id', user.id);
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) resolve();
+        else {
+          let detail = 'HTTP ' + xhr.status;
+          try { detail = JSON.parse(xhr.responseText)?.message || detail; } catch {}
+          reject(new Error(detail));
+        }
+      };
+      xhr.onerror = () => reject(new Error('Connessione interrotta durante il caricamento.'));
+      xhr.onabort = () => reject(new Error('Caricamento annullato.'));
+      xhr.send(file);
+    });
+  }
+
+  async function sendMessage(e, selectedFile = attachment) {
+    e?.preventDefault();
+    const body = draft.trim(), file = selectedFile, conversationId = active, conversation = activeConversation;
     if ((!body && !file) || !conversationId || !user || busy) return;
     const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'file';
     if (file && ((messageType === 'image' && file.size > 10 * 1024 * 1024) || (messageType === 'video' && file.size > 50 * 1024 * 1024))) {
@@ -1470,12 +1511,13 @@ export default function SpaceSignals() {
     if (file && !['image','video'].includes(messageType) && !lifetimeUnlocked) { setError('Nel piano gratuito sono consentite solo foto e video.'); openLifetimeUpgrade('Allegati avanzati'); return; }
     if (!lifetimeUnlocked && !isFreeSignalsMessage({ conversationType: conversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) { setError('Questa funzione è riservata a Signals Premium.'); openLifetimeUpgrade('Questo tipo di messaggio'); return; }
     setBusy(true); setUploading(Boolean(file)); setError('');
-    let storedBody = body || (messageType === 'image' ? 'Immagine' : 'Video messaggio'), uploadFile = file;
-    let messageMetadata = file ? { upload_status: 'uploading' } : {};
+    let storedBody = body || (messageType === 'image' ? 'Immagine' : messageType === 'video' ? 'Video messaggio' : (file?.name || 'File'));
+    let uploadFile = file;
+    let messageMetadata = file ? { upload_status: 'uploading', upload_progress: 0 } : {};
     let storedName = file?.name || null, storedMime = file?.type || null, storedSize = file?.size || null;
-    let uploadedPath = null;
+    let messageId = null, placeholderCreated = false, uploadedPath = null;
     const safeName = file ? file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) : null;
-    const attachmentPath = file ? conversationId + '/' + user.id + '/' + crypto.randomUUID() + '-' + safeName : null;
+    const attachmentPath = file ? conversationId + '/' + user.id + '/' + createCallId() + '-' + safeName : null;
     try {
       if (enigmaActive) {
         const { data: peerKeys, error: peerKeyError } = await supabase.from('rs_chat_device_keys').select('device_id').eq('user_id', otherId).order('updated_at', { ascending: false });
@@ -1483,41 +1525,50 @@ export default function SpaceSignals() {
         const peerDeviceId = peerKeys?.[0]?.device_id;
         if (!peerDeviceId) throw new Error('Il destinatario deve aprire Signals su un dispositivo per configurare ENIGMA.');
         storedBody = await encryptEnigmaText(supabase, user.id, conversationId, otherId, peerDeviceId, storedBody);
-        messageMetadata = { enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId };
+        messageMetadata = { ...messageMetadata, enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId };
         if (file) {
           const encrypted = await encryptEnigmaFile(supabase, user.id, conversationId, otherId, peerDeviceId, file);
           uploadFile = new File([encrypted.blob], 'enigma.bin', { type: 'application/octet-stream' });
           messageMetadata.enigma_file = encrypted.envelope; storedName = 'enigma.bin'; storedMime = uploadFile.type; storedSize = uploadFile.size;
         }
       }
-      // Upload first: never create a visible message pointing to a missing object.
-      if (file) {
-        const { error: uploadError } = await supabase.storage.from('signals-private-media').upload(attachmentPath, uploadFile, { contentType: uploadFile.type || 'application/octet-stream', upsert: false });
-        if (uploadError) throw uploadError;
-        uploadedPath = attachmentPath;
-      }
-      const messageId = createCallId();
+      messageId = createCallId();
       const { error: insertError } = await supabase.from('rs_chat_messages').insert({
-        id: messageId,
-        conversation_id: conversationId, sender_id: user.id, body: storedBody,
-        message_type: messageType, attachment_path: uploadedPath,
-        attachment_name: storedName, attachment_mime: storedMime,
-        attachment_size: storedSize, metadata: file ? { ...messageMetadata, upload_status: 'sent' } : messageMetadata
+        id: messageId, conversation_id: conversationId, sender_id: user.id, body: storedBody,
+        message_type: messageType, attachment_path: null, attachment_name: storedName,
+        attachment_mime: storedMime, attachment_size: storedSize, metadata: messageMetadata
       });
       if (insertError) throw insertError;
+      placeholderCreated = true;
+      setDraft(''); setAttachment(null);
+      setMessages(previous => [...previous, { id: messageId, conversation_id: conversationId, sender_id: user.id, body: storedBody, message_type: messageType, attachment_path: null, attachment_name: storedName, attachment_mime: storedMime, attachment_size: storedSize, metadata: messageMetadata, created_at: new Date().toISOString() }]);
+      await loadConversations(user.id);
+      if (file) {
+        await uploadSignalsMediaWithProgress(attachmentPath, uploadFile, messageId, messageMetadata);
+        const sentMetadata = { ...messageMetadata, upload_status: 'sent', upload_progress: 100 };
+        const { error: finalizeError } = await supabase.from('rs_chat_messages').update({ attachment_path: attachmentPath, metadata: sentMetadata }).eq('id', messageId).eq('sender_id', user.id);
+        if (finalizeError) throw finalizeError;
+        uploadedPath = attachmentPath;
+        setMessages(previous => previous.map(item => item.id === messageId ? { ...item, attachment_path: attachmentPath, metadata: sentMetadata } : item));
+      }
       void dispatchSignalsPush('message', messageId);
       setBeamSignal({ id: messageId, senderId: user.id });
-      setDraft(''); setAttachment(null);
       await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
     } catch (sendError) {
+      if (placeholderCreated && messageId) {
+        const failedMetadata = { ...messageMetadata, upload_status: 'failed' };
+        const { error: statusError } = await supabase.from('rs_chat_messages').update({ attachment_path: null, metadata: failedMetadata }).eq('id', messageId).eq('sender_id', user.id);
+        if (statusError) console.warn('Signals upload status update:', statusError.message);
+        setMessages(previous => previous.map(item => item.id === messageId ? { ...item, attachment_path: null, metadata: failedMetadata } : item));
+        await loadMessages(conversationId);
+      }
       if (uploadedPath) {
         const { error: cleanupError } = await supabase.storage.from('signals-private-media').remove([uploadedPath]);
         if (cleanupError) console.warn('Signals orphan media cleanup:', cleanupError.message);
       }
-      setError('Invio non riuscito. Testo e allegato restano nel composer: ' + (sendError?.message || 'errore'));
+      setError('Caricamento non riuscito: ' + (sendError?.message || 'verifica la connessione.'));
     } finally { setBusy(false); setUploading(false); }
   }
-
   async function removeFailedAttachmentMessage(message) {
     if (!user || message?.sender_id !== user.id || message?.metadata?.upload_status !== 'failed') return;
     if (!window.confirm('Rimuovere il messaggio con allegato non caricato?')) return;
@@ -1857,7 +1908,7 @@ export default function SpaceSignals() {
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
               {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
-                  {m.metadata?.upload_status === 'uploading' && <div className="mb-2 text-xs opacity-80">⏳ Invio del file in corso…</div>}
+                  {m.metadata?.upload_status === 'uploading' && <div className="mb-2 min-w-36 text-xs opacity-90"><div className="mb-1 flex justify-between gap-3"><span>⏳ Caricamento…</span><span>{Math.max(0, Math.min(99, Number(m.metadata?.upload_progress) || 0))}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-black/15"><div className="h-full rounded-full bg-current transition-[width]" style={{ width: Math.max(0, Math.min(99, Number(m.metadata?.upload_progress) || 0)) + '%' }} /></div></div>}
                   {m.metadata?.upload_status === 'failed' && <div className="mb-2 text-xs text-red-600">⚠️ Invio del file non riuscito<div className="mt-1"><button type="button" onClick={() => removeFailedAttachmentMessage(m)} className="rounded-lg border border-red-300 px-2 py-1 text-xs font-semibold underline">Rimuovi messaggio non riuscito</button></div></div>}
                   {m.message_type === 'sticker' && <div className="py-1 text-center text-6xl">{m.displayBody || m.body}</div>}
                   {m.message_type === 'image' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer"><img src={mediaUrls[m.id]} alt={m.attachment_name || 'Immagine condivisa'} className="mb-2 max-h-64 max-w-full rounded-xl object-contain" /></a>}
@@ -1872,7 +1923,7 @@ export default function SpaceSignals() {
             <form onSubmit={sendMessage} className="relative flex shrink-0 items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
               <button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
               {attachMenuOpen && <div className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
-                <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">🖼️ <span>Foto e video<input type="file" accept="image/*,video/*" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
+                <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">🖼️ <span>Foto e video<input type="file" accept="image/*,video/*" className="hidden" onChange={e => { const selected = e.target.files?.[0]; setAttachMenuOpen(false); e.target.value = ''; if (selected) void sendMessage(null, selected); }} /></span></label>
                 {lifetimeUnlocked ? <>
                   <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">📄 <span>Documenti<input type="file" accept=".pdf,.txt,.doc,.docx,.xls,.xlsx" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
                   <button type="button" onClick={() => { setAttachMenuOpen(false); setStickerOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎨 Sticker</button>

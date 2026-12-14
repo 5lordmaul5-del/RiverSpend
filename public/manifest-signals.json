@@ -1,19 +1,20 @@
 {
-  "id": "/riverspace-signals",
+  "id": "/riverspace-signals-app",
   "name": "SpaceSignals by RiverSpend",
   "short_name": "SpaceSignals",
-  "description": "SpaceSignals by RiverSpend: chat, chiamate, media, strumenti Morse, ENIGMA e Karma Zen Relax.",
-  "start_url": "/riverspace-signals?app_version=20261208",
-  "scope": "/",
+  "description": "App indipendente SpaceSignals: messaggi, chiamate e notifiche private.",
+  "start_url": "/riverspace-signals?app_version=20261214",
+  "scope": "/riverspace-signals",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#06172b",
-  "theme_color": "#063b63",
+  "background_color": "#0b141a",
+  "theme_color": "#0b141a",
   "lang": "it",
   "icons": [
     {
-      "src": "/icons/space-signals-app.svg?v=20261208",
-      "sizes": "512x512",
+      "src": "/icons/space-signals-app.svg?v=20261214",
+      "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     }
