@@ -38,15 +38,15 @@ export default async function handler(req, res) {
     return json(res, 405, { error: "Metodo non consentito." });
   }
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceKey) return json(res, 503, { error: "Verifica della sessione SpaceSignals non configurata." });
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseKey) return json(res, 503, { error: "Verifica della sessione SpaceSignals non configurata." });
 
   const authorization = req.headers.authorization || "";
   const userToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!userToken) return json(res, 401, { error: "Accedi a SpaceSignals per usare Nova." });
 
-  const admin = createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
-  const { data, error } = await admin.auth.getUser(userToken);
+  const authClient = createClient(supabaseUrl, supabaseKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  const { data, error } = await authClient.auth.getUser(userToken);
   if (error || !data?.user) return json(res, 401, { error: "Sessione non valida. Accedi di nuovo a SpaceSignals." });
   if (!allowRequest(data.user.id)) {
     res.setHeader("Retry-After", "3");
