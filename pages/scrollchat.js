@@ -540,7 +540,7 @@ export default function ScrollChat() {
         setMessage('Accedi prima a SpaceSignals: ScrollChat usa lo stesso account.');
         return;
       }
-      let mediaType = external?.kind || null;
+      let mediaType = external?.kind === 'youtube' ? 'link' : external?.kind || null;
       if (selectedFile) {
         const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
         uploadedPath = user.id + '/' + crypto.randomUUID() + '.' + extension;
