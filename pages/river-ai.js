@@ -24,7 +24,7 @@ export default function RiverAI() {
   const endRef = useRef(null);
   const sendLock = useRef(false);
   const [novaSpeaking, setNovaSpeaking] = useState(false);
-  const speakingTimerRef = useRef(null);
+  const speakingTimerRef = useRef(null);\n  useEffect(() => () => { if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current); }, []);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/river-ai/sw.js", { scope: "/river-ai", updateViaCache: "none" }).then(registration => registration.update()).catch(() => {});
@@ -314,6 +314,21 @@ export default function RiverAI() {
         padding: 8px 14px; text-align: center; background: #effafa;
         border-bottom: 1px solid #dceeee; color: #52727a; font-size: 11px; line-height: 1.4;
       }
+
+      .nova-avatar-stage { position:relative; width:100%; min-height:142px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; isolation:isolate; }
+      .nova-avatar-aura { position:absolute; width:142px; height:118px; border-radius:50%; background:radial-gradient(ellipse,#39d8ff55 0%,#1d91c633 48%,transparent 72%); filter:blur(8px); animation:nova-aura-breathe 3.2s ease-in-out infinite; }
+      .nova-avatar-frame { position:relative; z-index:1; width:118px; height:118px; overflow:hidden; border-radius:24px; border:2px solid #e8c66b; background:#061b32; box-shadow:0 0 0 3px #55dfff35,0 0 25px #20c9ef55,0 8px 22px #0007; animation:nova-robot-idle 3.8s ease-in-out infinite; }
+      .nova-avatar-frame img { display:block; width:100%; height:100%; object-fit:cover; }
+      .nova-avatar-mouth { position:absolute; left:42%; top:39.5%; width:17%; height:2.2%; border-radius:50% 50% 60% 60%; background:#03101e; box-shadow:0 0 4px #51dfff99; transform:scaleY(.7); transform-origin:center; }
+      .nova-avatar-speaking .nova-avatar-frame { animation:nova-robot-talk 1.15s ease-in-out infinite; }
+      .nova-avatar-speaking .nova-avatar-mouth { animation:nova-mouth-talk .22s ease-in-out infinite alternate; }
+      .nova-avatar-status { position:relative; z-index:2; color:#f3d88e; font-size:9px; font-weight:900; letter-spacing:1.6px; text-shadow:0 1px 5px #001; }
+      .nova-message-avatar { width:36px; height:36px; flex:0 0 36px; overflow:hidden; border-radius:11px; border:1px solid #d5b65e; background:#061b32; box-shadow:0 0 9px #20c9ef44; }
+      .nova-message-avatar img { width:100%; height:100%; display:block; object-fit:cover; }
+      @keyframes nova-robot-idle { 0%,100% { transform:translateY(0) rotate(0); } 50% { transform:translateY(-3px) rotate(-.6deg); } }
+      @keyframes nova-robot-talk { 0%,100% { transform:translateY(0) rotate(0) scale(1); } 50% { transform:translateY(-3px) rotate(.6deg) scale(1.015); } }
+      @keyframes nova-mouth-talk { from { transform:scaleY(.7); } to { transform:scaleY(3.1); } }
+      @keyframes nova-aura-breathe { 0%,100% { opacity:.55; transform:scale(.94); } 50% { opacity:1; transform:scale(1.08); } }
       .nova-chat-panel {
         min-height: 178px; padding: 8px 12px 12px; border-bottom: 1px solid #d5eaec;
         background: radial-gradient(ellipse at 50% 20%,#e6fbff 0%,#f7fcfd 68%,#fff 100%);
@@ -431,12 +446,12 @@ export default function RiverAI() {
       .river-ai-shell > div[style*="padding:9px 14px"] label { font-size:12px; }
       .river-ai-shell > div[style*="padding:9px 14px"] select { padding:8px !important; font-size:12px !important; }
       .nova-chat-panel { flex:0 0 auto; min-height:0; padding:5px 10px 8px; background:#fff; border-bottom:1px solid #eef1f3; color:#172b37; }
-      .nova-chat-panel .nova-orb-stage { height:68px; width:160px; }
-      .nova-chat-panel .nova-orb { width:48px; height:48px; }
-      .nova-chat-panel .nova-orb-label { font-size:10px; letter-spacing:1px; }
-      .nova-chat-panel .nova-halo-one { width:68px; height:68px; }
-      .nova-chat-panel .nova-halo-two { width:82px; height:82px; }
-      .nova-chat-panel .nova-orbit { width:112px; height:40px; }
+      .nova-chat-panel .nova-avatar-stage { min-height:82px; gap:2px; }\n      .nova-chat-panel .nova-avatar-frame { width:68px; height:68px; border-radius:15px; }\n      .nova-chat-panel .nova-avatar-status { font-size:8px; letter-spacing:1px; }
+
+
+
+
+
       .nova-chat-panel .nova-core-title { color:#087f89; font-size:11px; letter-spacing:1px; }
       .nova-chat-panel .nova-core-subtitle { margin-top:2px; color:#6a7c86; font-size:10px; }
       .nova-chat-panel .nova-core-network { display:none; }
