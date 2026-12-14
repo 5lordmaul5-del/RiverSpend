@@ -543,6 +543,7 @@ test('ScrollChat accepts HTTPS links and previews supported external media safel
   assert.ok(page.includes('noopener noreferrer nofollow'));
   assert.ok(page.includes('scrollchat-external-link'));
   assert.ok(page.includes('media_url: external?.href || null'));
+  assert.ok(page.includes("external?.kind === 'youtube' ? 'link' : external?.kind || null"));
   assert.ok(page.includes("select('id,user_id,media_path,media_url,media_type,caption,created_at')"));
 });
 
