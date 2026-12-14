@@ -221,6 +221,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 400, { error: "Dimensione squadra non valida. Valori ammessi: 2, 4, 8, 10, 20 o 30." });
     }
 
+    // SpaceSignals passes the verified Supabase user id; legacy owner calls remain isolated.
     const ownerId = body.ownerId === undefined ? "owner" : String(body.ownerId);
     if (ownerId !== "owner" && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
       return send(res, 400, { error: "Identificativo account non valido." });
