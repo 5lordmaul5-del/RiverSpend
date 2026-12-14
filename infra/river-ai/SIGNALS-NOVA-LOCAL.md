@@ -51,3 +51,15 @@ Un gateway ospitato su Vercel non può raggiungere il localhost del computer del
 Questa integrazione rende locale il motore AI di Nova, ma non elimina ancora la dipendenza di Signals da Supabase per account, messaggi, realtime e allegati. L'autenticazione utente sarà migrata a RiverCloud in una fase separata e con test di migrazione.
 
 Il runtime deve essere avviato e collaudato sulla macchina che ospiterà Signals prima di dichiarare Nova operativa per gli utenti. La build dell'app da sola non dimostra che Ollama sia attivo o raggiungibile.
+
+
+## SpaceSignals collegata al nucleo RiverSSAI condiviso
+
+La route `/api/river-ai/signals-base` supporta due modalità esplicite:
+
+- **Nucleo condiviso:** `RIVER_AI_BACKEND=standalone`, `RIVER_AI_STANDALONE_URL` e `RIVER_AI_ADMIN_TOKEN`. SpaceSignals inoltra le richieste a `POST /v1/chat` del nucleo indipendente. Il token amministratore resta esclusivamente lato server.
+- **Runtime locale Signals precedente:** se la modalità standalone non è selezionata, restano disponibili `RIVER_SSAI_SIGNALS_URL` e `RIVER_SSAI_SIGNALS_TOKEN` verso `/v1/signals/chat`.
+
+La route `GET /api/river-ai/signals-ready` verifica la sessione utente e interroga `/ready` del runtime. L'indicatore verde significa soltanto che il runtime dichiara il modello pronto; il collaudo completo richiede anche una richiesta chat reale e una risposta valida.
+
+Per le API amministrative, l'identità CEO non è più codificata nel repository. L'autorizzazione richiede un ruolo in `app_metadata` gestito esclusivamente lato server (`owner`, `ceo` o `riverspend_owner`) oppure la variabile server-only `RIVERSPEND_OWNER_USER_ID`. Senza una di queste prove, l'accesso amministrativo viene negato. Non usare mai un prefisso `NEXT_PUBLIC_` per questa variabile.
