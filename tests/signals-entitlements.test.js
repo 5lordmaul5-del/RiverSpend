@@ -114,3 +114,17 @@ test('SpaceSignals chat keeps auto-scroll inside the message pane and cleans up 
   assert.match(effect, /resizeObserver\?\.disconnect\(\)/);
   assert.match(effect, /mutationObserver\?\.disconnect\(\)/);
 });
+
+
+test('SpaceSignals auth callback exchanges magic-link tokens and confirms a persisted session', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const callback = fs.readFileSync(path.join(__dirname, '..', 'pages', 'auth', 'callback.js'), 'utf8');
+  assert.match(callback, /params\.get\('token_hash'\)/);
+  assert.match(callback, /supabase\.auth\.verifyOtp\(\{ token_hash: tokenHash, type \}\)/);
+  assert.match(callback, /params\.get\('code'\)/);
+  assert.match(callback, /supabase\.auth\.exchangeCodeForSession\(code\)/);
+  assert.match(callback, /supabase\.auth\.getSession\(\)/);
+  assert.match(callback, /if \(!data\?\.session\)/);
+  assert.match(callback, /router\.replace\('\/riverspace-signals'\)/);
+});
