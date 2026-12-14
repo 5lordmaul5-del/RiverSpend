@@ -62,15 +62,20 @@ test('lifetime purchase capture is account-scoped, amount-verified and idempoten
   assert.match(api, /signals-lifetime-capture-/);
 });
 
-test('send path uploads before message persistence, cleans failed uploads and preserves composer on error', () => {
+test('photo and video messages appear before upload, expose real progress and preserve failed state', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
-  const start = ui.indexOf('async function sendMessage(e)');
+  const start = ui.indexOf('async function sendMessage(e, selectedFile = attachment)');
   const end = ui.indexOf('async function removeFailedAttachmentMessage(message)', start);
   const send = ui.slice(start, end);
-  assert.ok(send.indexOf(".storage.from('signals-private-media').upload") < send.indexOf(".from('rs_chat_messages').insert"));
-  assert.match(send, /\.storage\.from\('signals-private-media'\)\.remove\(\[uploadedPath\]\)/);
+  assert.ok(send.indexOf(".from('rs_chat_messages').insert") < send.indexOf('uploadSignalsMediaWithProgress(attachmentPath'));
+  assert.match(send, /uploadSignalsMediaWithProgress/);
+  assert.match(send, /xhr\.upload\.onprogress/);
+  assert.match(send, /upload_progress: progress/);
+  assert.match(send, /upload_status: 'sent'/);
+  assert.match(send, /upload_status: 'failed'/);
+  assert.match(ui, /if \(selected\) void sendMessage\(null, selected\)/);
+  assert.match(ui, /Caricamento…/);
   assert.match(send, /setDraft\(''\); setAttachment\(null\)/);
-  assert.match(send, /Testo e allegato restano nel composer/);
 });
 
 test('direct chat creation guards duplicate taps and opens server-confirmed chat before sidebar refresh', () => {
