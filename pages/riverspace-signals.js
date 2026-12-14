@@ -994,6 +994,25 @@ export default function SpaceSignals() {
     if (choice?.outcome === 'accepted') setInstallPanelOpen(false);
   }
 
+  async function sendSignalsMagicLink(event) {
+    event?.preventDefault?.();
+    const address = email.trim();
+    if (!address) { setError('Inserisci il tuo indirizzo email per ricevere il link di accesso.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const redirectTo = new URL('/riverspace-signals?auth_return=1', window.location.origin).toString();
+      const { error: signInError } = await supabase.auth.signInWithOtp({
+        email: address,
+        options: { emailRedirectTo: redirectTo, shouldCreateUser: true }
+      });
+      if (signInError) throw signInError;
+      setOtpSent(true);
+      setNotice('Link di accesso inviato. Apri l’email su questo dispositivo e tocca il pulsante per entrare in SpaceSignals.');
+    } catch (signInError) {
+      setError(signInError?.message || 'Non è stato possibile inviare il link. Riprova.');
+    } finally { setBusy(false); }
+  }
+
   useEffect(() => {
     if (!authReady || typeof window === 'undefined') return;
     const url = new URL(window.location.href);
@@ -1018,10 +1037,6 @@ export default function SpaceSignals() {
     let authEventReceived = false;
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!alive) return;
-      // Supabase emits INITIAL_SESSION with a null session before the
-      // anonymous sign-in attempt completes. Do not let that initial event
-      // suppress signInAnonymously() below.
-      if (event === 'INITIAL_SESSION' && !session?.user) return;
       authEventReceived = true;
       setUser(session?.user || null);
       setAuthReady(true);
@@ -1036,14 +1051,12 @@ export default function SpaceSignals() {
           setAuthReady(true);
           return;
         }
-        const { data, error: guestError } = await supabase.auth.signInAnonymously();
-        if (guestError) throw guestError;
+        // No automatic guest account: use the secure email magic-link flow.
         if (!alive || authEventReceived) return;
-        setUser(data?.user || data?.session?.user || null);
         setAuthReady(true);
-      } catch (guestError) {
+      } catch (sessionError) {
         if (!alive || authEventReceived) return;
-        setError('Accesso ospite non disponibile: abilita Anonymous Sign-Ins in Supabase Auth. ' + (guestError?.message || ''));
+        setError('Impossibile verificare la sessione: ' + (sessionError?.message || 'Riprova.'));
         setAuthReady(true);
       }
     })();
@@ -1213,12 +1226,45 @@ export default function SpaceSignals() {
   useEffect(() => {
     const container = messagesContainerRef.current;
     if (!container) return;
-    // Keep the newest message visible inside the chat's own scroll area.
-    // The app shell/header stay fixed while only the conversation moves.
-    const frame = requestAnimationFrame(() => {
-      container.scrollTop = container.scrollHeight;
-    });
-    return () => cancelAnimationFrame(frame);
+
+    // Keep the scroll inside the message pane; the app header and contact
+    // controls must never move with the conversation.
+    let frame = 0;
+    const scrollToLatest = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        container.scrollTop = container.scrollHeight;
+      });
+    };
+
+    // Observe the actual message list, including every newly inserted
+    // message. The container itself has a fixed height, so observing only
+    // its first child misses later messages and incoming content.
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(scrollToLatest)
+      : null;
+    resizeObserver?.observe(container);
+    Array.from(container.children).forEach(child => resizeObserver?.observe(child));
+
+    // React may insert a new message without changing the first child's
+    // dimensions. MutationObserver catches that case immediately.
+    const mutationObserver = typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(scrollToLatest)
+      : null;
+    mutationObserver?.observe(container, { childList: true, subtree: true, characterData: true });
+
+    scrollToLatest();
+    container.addEventListener('load', scrollToLatest, true);
+    const viewport = typeof window !== 'undefined' ? window.visualViewport : null;
+    viewport?.addEventListener('resize', scrollToLatest);
+
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+      container.removeEventListener('load', scrollToLatest, true);
+      viewport?.removeEventListener('resize', scrollToLatest);
+    };
   }, [messages, active]);
 
   useEffect(() => () => {
@@ -1772,7 +1818,13 @@ export default function SpaceSignals() {
       {!authReady || splashVisible ? null : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center shadow-lg">
         <div className="mb-4 text-5xl">💬</div>
         <h1 className="text-xl font-bold text-[#073b4c]">SpaceSignals</h1>
-        <p className="mt-2 text-sm text-slate-600">Accesso ospite temporaneamente non disponibile. Riprova tra poco.</p>
+        <p className="mt-2 text-sm text-slate-600">Accedi in modo sicuro con il link che riceverai via email. Non serve copiare codici.</p>
+        <form onSubmit={sendSignalsMagicLink} className="mt-6 space-y-3 text-left">
+          <label htmlFor="signals-login-email" className="block text-sm font-semibold text-slate-700">Indirizzo email</label>
+          <input id="signals-login-email" type="email" autoComplete="email" required value={email} onChange={event => { setEmail(event.target.value); setOtpSent(false); }} placeholder="nome@esempio.it" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" />
+          <button type="submit" disabled={busy} className="w-full rounded-xl bg-[#073b4c] px-4 py-3 font-bold text-white disabled:opacity-60">{busy ? 'Invio in corso…' : otpSent ? 'Invia di nuovo il link' : 'Ricevi il link di accesso'}</button>
+        </form>
+        <p className="mt-3 text-xs text-slate-500">Se non trovi l’email, controlla anche la cartella Spam.</p>
       </section> : <section className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 overflow-hidden bg-white shadow-xl md:grid-cols-[320px_1fr] md:rounded-3xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden md:block' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
