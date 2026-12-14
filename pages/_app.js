@@ -69,7 +69,10 @@ export default function App({ Component, pageProps }) {
     window.addEventListener('riversignals:safe-to-update', onSignalsSafe);
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
-      navigator.serviceWorker.register('/sw.js', { scope: '/' }).then((registration) => {
+      const isScrollChatRoute = window.location.pathname === '/scrollchat' || window.location.pathname.startsWith('/scrollchat/');
+      const serviceWorkerPath = isScrollChatRoute ? '/scrollchat-sw.js' : '/sw.js';
+      const serviceWorkerScope = isScrollChatRoute ? '/scrollchat' : '/';
+      navigator.serviceWorker.register(serviceWorkerPath, { scope: serviceWorkerScope }).then((registration) => {
         if (disposed) return;
         activeRegistration = registration;
         window.__riverspendApplyPwaUpdate = () => {

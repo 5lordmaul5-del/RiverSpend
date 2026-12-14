@@ -4,7 +4,14 @@ on:
   pull_request:
     paths:
       - 'pages/scrollchat.js'
+      - 'pages/index.js'
+      - 'pages/riverspend-social-network.js'
+      - 'pages/rs-spons.js'
+      - 'lib/river-ai-personalization.js'
+      - 'lib/river-ai-innovation-radar.js'
+      - 'tests/river-ai-personalization.test.js'
       - 'tests/scrollchat-feed.test.js'
+      - 'supabase/migrations/*riverai*.sql'
       - 'supabase/migrations/*scrollchat*.sql'
       - 'supabase/functions/scrollchat-story-cleanup/**'
       - 'supabase/config.toml'
@@ -16,7 +23,14 @@ on:
       - 'feat/scrollchat-riverspend-integration-2026-12-04'
     paths:
       - 'pages/scrollchat.js'
+      - 'pages/index.js'
+      - 'pages/riverspend-social-network.js'
+      - 'pages/rs-spons.js'
+      - 'lib/river-ai-personalization.js'
+      - 'lib/river-ai-innovation-radar.js'
+      - 'tests/river-ai-personalization.test.js'
       - 'tests/scrollchat-feed.test.js'
+      - 'supabase/migrations/*riverai*.sql'
       - 'supabase/migrations/*scrollchat*.sql'
       - 'supabase/functions/scrollchat-story-cleanup/**'
       - 'supabase/config.toml'
@@ -39,3 +53,5 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Run ScrollChat tests
         run: npm run test:scrollchat
+      - name: Run RiverAI personalization and innovation tests
+        run: npm run test:river-ai

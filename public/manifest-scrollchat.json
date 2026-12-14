@@ -4,7 +4,7 @@
   "description": "Video brevi, storie e community RiverSpend.",
   "id": "/scrollchat",
   "start_url": "/scrollchat?source=pwa",
-  "scope": "/",
+  "scope": "/scrollchat",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#090d24",
@@ -16,16 +16,10 @@
   ],
   "icons": [
     {
-      "src": "/icons/scrollchat-192.svg?v=2",
-      "sizes": "192x192",
+      "src": "/icons/scrollchat-gold.svg",
+      "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
-      "src": "/icons/scrollchat-512.svg?v=2",
-      "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }

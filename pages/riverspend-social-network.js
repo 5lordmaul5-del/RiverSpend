@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Head from 'next/head';
 import { supabase } from '../lib/supabase';
+import { rankRiverAIRecommendations, recordRiverAIEvent } from '../lib/river-ai-personalization';
 
 const TYPES = [
   { id: 'post', label: 'Post', icon: '✍️' },
@@ -58,6 +59,14 @@ export default function RiverSpendSocialNetwork() {
   const [commentDrafts, setCommentDrafts] = useState({});
   const [openComments, setOpenComments] = useState({});
   const [busyLike, setBusyLike] = useState('');
+  const [postCategory, setPostCategory] = useState('');
+  const [riverAiEnabled, setRiverAiEnabled] = useState(false);
+  const [riverAiMode, setRiverAiMode] = useState('balanced');
+  const [riverAiMuted, setRiverAiMuted] = useState([]);
+  const [riverAiEvents, setRiverAiEvents] = useState([]);
+  const [riverAiReady, setRiverAiReady] = useState(false);
+  const recordedSocialImpressions = useRef(new Set());
+  const pendingSocialImpressions = useRef(new Set());
 
   const loadFeed = useCallback(async () => {
     setLoading(true);
@@ -104,6 +113,88 @@ export default function RiverSpendSocialNetwork() {
   }, [loadFeed]);
 
   const visiblePosts = useMemo(() => filter === 'all' ? posts : posts.filter(p => p.post_type === filter), [posts, filter]);
+  const rankedVisiblePosts = useMemo(() => riverAiEnabled
+    ? rankRiverAIRecommendations(visiblePosts, riverAiEvents, { diversityMode: riverAiMode, mutedCategories: riverAiMuted })
+    : visiblePosts, [visiblePosts, riverAiEnabled, riverAiEvents, riverAiMode, riverAiMuted]);
+
+  useEffect(() => {
+    let active = true;
+    setRiverAiReady(false);
+    if (!user?.id) {
+      setRiverAiEnabled(false);
+      setRiverAiEvents([]);
+      setRiverAiReady(true);
+      return () => { active = false; };
+    }
+    (async () => {
+      const { data: preference, error: preferenceError } = await supabase
+        .from('rs_ai_personalization_preferences')
+        .select('enabled,diversity_mode,muted_categories')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (!active) return;
+      if (preferenceError) { setRiverAiReady(true); return; }
+      setRiverAiEnabled(Boolean(preference?.enabled));
+      setRiverAiMode(preference?.diversity_mode || 'balanced');
+      setRiverAiMuted(preference?.muted_categories || []);
+      if (preference?.enabled) {
+        const { data: events } = await supabase.from('rs_ai_personalization_events')
+          .select('event_type,category,watch_seconds,created_at')
+          .eq('user_id', user.id).order('created_at', { ascending: false }).limit(200);
+        if (active) setRiverAiEvents(events || []);
+      } else setRiverAiEvents([]);
+      if (active) setRiverAiReady(true);
+    })();
+    return () => { active = false; };
+  }, [user?.id]);
+
+  async function saveRiverAiPreference(next = {}) {
+    if (!user?.id) return;
+    const enabled = next.enabled ?? riverAiEnabled;
+    const diversityMode = next.diversityMode ?? riverAiMode;
+    const mutedCategories = next.mutedCategories ?? riverAiMuted;
+    const { error: saveError } = await supabase.from('rs_ai_personalization_preferences').upsert({
+      user_id: user.id, enabled, diversity_mode: diversityMode,
+      muted_categories: mutedCategories, updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' });
+    if (saveError) return setError('Non riesco a salvare le preferenze RiverAI: ' + saveError.message);
+    setRiverAiEnabled(enabled);
+    setRiverAiMode(diversityMode);
+    setRiverAiMuted(mutedCategories);
+    if (!enabled) setRiverAiEvents([]);
+  }
+
+  async function trackSocialRiverAI(eventType, post) {
+    if (!riverAiEnabled || !user?.id) return;
+    const result = await recordRiverAIEvent(supabase, {
+      userId: user.id, surface: 'social', eventType,
+      contentId: post?.id || null, category: post?.category || null
+    });
+    if (result.recorded) setRiverAiEvents(current => [{ event_type: eventType, category: post?.category || null, watch_seconds: 0 }, ...current].slice(0, 200));
+  }
+
+  useEffect(() => {
+    if (!riverAiEnabled || !user?.id) return;
+    let active = true;
+    (async () => {
+      for (const post of rankedVisiblePosts.slice(0, 20)) {
+        const id = String(post.id);
+        if (recordedSocialImpressions.current.has(id) || pendingSocialImpressions.current.has(id)) continue;
+        pendingSocialImpressions.current.add(id);
+        const result = await recordRiverAIEvent(supabase, {
+          userId: user.id, surface: 'social', eventType: 'impression',
+          contentId: post.id, category: post.category || null
+        });
+        pendingSocialImpressions.current.delete(id);
+        if (!active) return;
+        if (result.recorded) {
+          recordedSocialImpressions.current.add(id);
+          setRiverAiEvents(current => [{ event_type: 'impression', category: post.category || null, watch_seconds: 0 }, ...current].slice(0, 200));
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, [rankedVisiblePosts, riverAiEnabled, user?.id]);
 
   async function sendMagicLink(e) {
     e.preventDefault();
@@ -133,6 +224,7 @@ export default function RiverSpendSocialNetwork() {
     const { error: insertError } = await supabase.from('rs_social_posts').insert({
       user_id: user.id,
       post_type: kind,
+      category: postCategory || null,
       title: title.trim(),
       body: body.trim(),
       external_url: url || null,
@@ -140,7 +232,7 @@ export default function RiverSpendSocialNetwork() {
     });
     setSaving(false);
     if (insertError) return setError(insertError.message);
-    setTitle(''); setBody(''); setExternalUrl(''); setPreviewImage(''); setKind('post');
+    setTitle(''); setBody(''); setExternalUrl(''); setPreviewImage(''); setKind('post'); setPostCategory('');
     setNotice('Pubblicato! Il tuo contenuto è ora nel feed RiverSpend.');
     await loadFeed();
   }
@@ -156,6 +248,7 @@ export default function RiverSpendSocialNetwork() {
     setBusyLike('');
     if (result.error) return setError(result.error.message);
     setLikes(current => exists ? current.filter(l => !(l.post_id === postId && l.user_id === user.id)) : [...current, { post_id: postId, user_id: user.id }]);
+    if (!exists) void trackSocialRiverAI('like', posts.find(post => post.id === postId));
   }
 
   async function addComment(postId) {
@@ -164,6 +257,7 @@ export default function RiverSpendSocialNetwork() {
     if (!text) return;
     const { error: commentError } = await supabase.from('rs_social_comments').insert({ post_id: postId, user_id: user.id, body: text });
     if (commentError) return setError(commentError.message);
+    void trackSocialRiverAI('comment', posts.find(post => post.id === postId));
     setCommentDrafts(current => ({ ...current, [postId]: '' }));
     setOpenComments(current => ({ ...current, [postId]: true }));
     const { data } = await supabase.from('rs_social_comments').select('id,post_id,user_id,body,created_at').eq('post_id', postId).order('created_at', { ascending: true });
@@ -232,6 +326,8 @@ export default function RiverSpendSocialNetwork() {
           {user && <form onSubmit={publish} className="mb-5 rounded-2xl border border-teal-100 bg-white p-4 shadow-sm sm:p-5">
             <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-black">Crea un contenuto</h2><span className="max-w-[48%] truncate rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-900">{user.email}</span></div>
             <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{TYPES.map(t => <button key={t.id} type="button" onClick={() => setKind(t.id)} className={`rounded-xl border px-3 py-3 text-sm font-bold ${kind === t.id ? 'border-teal-700 bg-teal-700 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>{t.icon} {t.label}</button>)}</div>
+            <label className="mb-2 mt-1 block text-xs font-bold text-slate-600" htmlFor="river-social-category">Categoria per i suggerimenti RiverAI (facoltativa)</label>
+            <select id="river-social-category" value={postCategory} onChange={e => setPostCategory(e.target.value)} className="mb-3 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"><option value="">Nessuna categoria</option><option value="moda">Moda</option><option value="tecnologia">Tecnologia</option><option value="gaming">Gaming</option><option value="sport">Sport</option><option value="arte">Arte</option><option value="food">Food</option><option value="viaggi">Viaggi</option><option value="casa">Casa</option><option value="motori">Motori</option><option value="libri">Libri</option></select>
             <input value={title} onChange={e => setTitle(e.target.value)} maxLength={180} placeholder="Titolo (facoltativo)" className="mb-3 w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600" />
             <textarea value={body} onChange={e => setBody(e.target.value)} maxLength={5000} rows={4} placeholder="Che cosa vuoi condividere? Aggiungi contesto, commenti o una notizia..." className="w-full resize-y rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600" />
             <input value={externalUrl} onChange={e => setExternalUrl(e.target.value)} placeholder={kind === 'video' ? 'Link video YouTube o video esterno (https://...)' : kind === 'news' ? 'Link della notizia (https://...)' : 'Link esterno (facoltativo, https://...)'} inputMode="url" className="mt-3 w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-teal-600" />
@@ -239,16 +335,17 @@ export default function RiverSpendSocialNetwork() {
             <div className="mt-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><p className="text-xs text-slate-500">Condividi solo contenuti che hai il diritto di pubblicare. I link esterni restano attribuiti alla fonte.</p><button disabled={saving} type="submit" className="rounded-xl bg-teal-700 px-6 py-3 font-black text-white disabled:opacity-50">{saving ? 'Pubblicazione…' : '🌊 Pubblica nel Fiume'}</button></div>
           </form>}
 
+          {user && <section className="mb-4 rounded-2xl border border-amber-200 bg-white p-4 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-black text-slate-900">✦ RiverAI · I tuoi suggerimenti Social</h2><p className="mt-1 text-xs text-slate-600">Personalizzazione facoltativa con segnali dei servizi RiverSpend collegati. Nessun tracciamento delle tue attività su altre app.</p></div><button type="button" disabled={!riverAiReady} onClick={() => saveRiverAiPreference({ enabled: !riverAiEnabled })} className="rounded-full border border-amber-400 px-4 py-2 text-xs font-bold text-amber-900 disabled:opacity-40">{riverAiEnabled ? 'Disattiva' : 'Attiva'}</button></div><div className="mt-3 flex flex-wrap items-center gap-2"><label htmlFor="river-social-ai-mode" className="text-xs font-semibold text-slate-600">Modalità</label><select id="river-social-ai-mode" disabled={!riverAiEnabled} value={riverAiMode} onChange={e => saveRiverAiPreference({ diversityMode: e.target.value })} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"><option value="balanced">Equilibrata</option><option value="explore">Esplora</option><option value="focused">Mirata</option></select><span className="text-xs text-slate-500">Preferenze condivise con gli altri servizi compatibili.</span></div><div className="mt-3"><p className="text-xs font-semibold text-slate-600">Categorie da escludere</p><div className="mt-2 flex flex-wrap gap-2">{['moda','tecnologia','gaming','sport','arte','food','viaggi','casa','motori','libri'].map(category => { const selected = riverAiMuted.includes(category); return <button key={category} type="button" disabled={!riverAiEnabled} onClick={() => saveRiverAiPreference({ mutedCategories: selected ? riverAiMuted.filter(item => item !== category) : [...riverAiMuted, category] })} className={`rounded-full border px-3 py-2 text-xs font-semibold ${selected ? 'border-amber-400 bg-amber-100 text-amber-950' : 'border-slate-200 text-slate-700'} disabled:opacity-40`}>{category}</button>; })}</div></div></section>}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-black">Il Fiume dei contenuti</h2><div className="flex flex-wrap gap-1 rounded-xl bg-white p-1 shadow-sm">{[{id:'all',label:'Tutti'},{id:'post',label:'Post'},{id:'news',label:'Notizie'},{id:'video',label:'Video'},{id:'link',label:'Link'}].map(f=><button key={f.id} onClick={()=>setFilter(f.id)} className={`rounded-lg px-3 py-2 text-xs font-bold ${filter===f.id?'bg-teal-700 text-white':'text-slate-600'}`}>{f.label}</button>)}</div></div>
 
-          {loading ? <div className="rounded-2xl bg-white p-8 text-center text-slate-600">Caricamento del feed…</div> : error && posts.length===0 ? <div className="rounded-2xl bg-white p-6 text-sm text-slate-600">Il feed non è disponibile. Controlla la configurazione del database e riprova.</div> : visiblePosts.length===0 ? <div className="rounded-2xl border border-dashed border-teal-200 bg-white p-8 text-center"><div className="text-3xl">🌊</div><h3 className="mt-2 font-bold">Il Fiume è pronto a scorrere</h3><p className="mt-1 text-sm text-slate-600">Non ci sono ancora contenuti in questa sezione. Sii il primo a condividere una notizia o un video.</p></div> : <div className="space-y-4">{visiblePosts.map(post=>{
+          {loading ? <div className="rounded-2xl bg-white p-8 text-center text-slate-600">Caricamento del feed…</div> : error && posts.length===0 ? <div className="rounded-2xl bg-white p-6 text-sm text-slate-600">Il feed non è disponibile. Controlla la configurazione del database e riprova.</div> : visiblePosts.length===0 ? <div className="rounded-2xl border border-dashed border-teal-200 bg-white p-8 text-center"><div className="text-3xl">🌊</div><h3 className="mt-2 font-bold">Il Fiume è pronto a scorrere</h3><p className="mt-1 text-sm text-slate-600">Non ci sono ancora contenuti in questa sezione. Sii il primo a condividere una notizia o un video.</p></div> : <div className="space-y-4">{rankedVisiblePosts.map(post=>{
             const postLikes=likes.filter(l=>l.post_id===post.id);
             const postComments=comments.filter(c=>c.post_id===post.id);
             const liked=!!user && postLikes.some(l=>l.user_id===user.id);
             const embed=videoEmbed(post.external_url);
             const outbound=safeUrl(post.external_url||'');
             return <article key={post.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex items-start justify-between gap-3 p-4 pb-2"><div className="flex min-w-0 items-center gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-teal-600 to-cyan-500 text-lg font-black text-white">{post.post_type==='news'?'📰':post.post_type==='video'?'▶️':post.post_type==='link'?'🔗':'≈'}</div><div className="min-w-0"><p className="truncate font-extrabold">{displayName(post)}</p><p className="text-xs text-slate-500">{TYPES.find(t=>t.id===post.post_type)?.icon} {TYPES.find(t=>t.id===post.post_type)?.label} · {new Date(post.created_at).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'})}</p></div></div>{user?.id===post.user_id && <button onClick={()=>removePost(post)} className="rounded-lg px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">Elimina</button>}</div>
+              <div className="flex items-start justify-between gap-3 p-4 pb-2"><div className="flex min-w-0 items-center gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-teal-600 to-cyan-500 text-lg font-black text-white">{post.post_type==='news'?'📰':post.post_type==='video'?'▶️':post.post_type==='link'?'🔗':'≈'}</div><div className="min-w-0"><p className="truncate font-extrabold">{displayName(post)}</p><p className="text-xs text-slate-500">{TYPES.find(t=>t.id===post.post_type)?.icon} {TYPES.find(t=>t.id===post.post_type)?.label}{post.category ? ' · ' + post.category : ''} · {new Date(post.created_at).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'})}</p></div></div>{user?.id===post.user_id && <button onClick={()=>removePost(post)} className="rounded-lg px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">Elimina</button>}</div>
               <div className="px-4 pb-4">{post.title && <h3 className="mb-2 text-lg font-black">{post.title}</h3>}{post.body && <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{post.body}</p>}</div>
               {post.preview_image_url && safeUrl(post.preview_image_url) && <img src={safeUrl(post.preview_image_url)} alt={post.title||'Anteprima del contenuto'} loading="lazy" className="max-h-[480px] w-full bg-slate-100 object-contain" />}
               {embed && <div className="aspect-video w-full bg-black"><iframe src={embed} title={post.title||'Video condiviso'} loading="lazy" className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>}
