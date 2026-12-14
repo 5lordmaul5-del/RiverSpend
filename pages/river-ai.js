@@ -24,7 +24,8 @@ export default function RiverAI() {
   const endRef = useRef(null);
   const sendLock = useRef(false);
   const [novaSpeaking, setNovaSpeaking] = useState(false);
-  const speakingTimerRef = useRef(null);\n  useEffect(() => () => { if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current); }, []);
+  const speakingTimerRef = useRef(null);
+  useEffect(() => () => { if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current); }, []);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/river-ai/sw.js", { scope: "/river-ai", updateViaCache: "none" }).then(registration => registration.update()).catch(() => {});
@@ -446,7 +447,8 @@ export default function RiverAI() {
       .river-ai-shell > div[style*="padding:9px 14px"] label { font-size:12px; }
       .river-ai-shell > div[style*="padding:9px 14px"] select { padding:8px !important; font-size:12px !important; }
       .nova-chat-panel { flex:0 0 auto; min-height:0; padding:5px 10px 8px; background:#fff; border-bottom:1px solid #eef1f3; color:#172b37; }
-      .nova-chat-panel .nova-avatar-stage { min-height:82px; gap:2px; }\n      .nova-chat-panel .nova-avatar-frame { width:68px; height:68px; border-radius:15px; }\n      .nova-chat-panel .nova-avatar-status { font-size:8px; letter-spacing:1px; }
+      .nova-chat-panel .nova-avatar-stage { min-height:82px; gap:2px; }
+      .nova-chat-panel .nova-avatar-frame { width:68px; height:68px; border-radius:15px; }\n      .nova-chat-panel .nova-avatar-status { font-size:8px; letter-spacing:1px; }
 
 
 
