@@ -35,7 +35,12 @@ export default async function handler(req, res) {
   }
 
   try {
-    const response = await fetch(endpoint, { method: "GET", signal: AbortSignal.timeout(8000), cache: "no-store" });
+    const response = await fetch(endpoint, {
+      method: "GET",
+      headers: { authorization: "Bearer " + runtimeToken },
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store"
+    });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || payload.ok !== true) {
       return json(res, 503, { ok: false, status: payload.status || "model-unavailable", provider: payload.provider || "unknown", model: payload.model || "unknown" });
