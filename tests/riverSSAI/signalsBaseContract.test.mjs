@@ -11,6 +11,7 @@ test("SpaceSignals routes authenticated Nova requests to the shared RiverSSAI co
   assert.match(route, /RIVER_AI_ADMIN_TOKEN/);
   assert.match(route, /"\/v1\/chat"/);
   assert.match(route, /agent: "nova"/);
+  assert.match(route, /ownerId: data\.user\.id/);
   assert.match(route, /admin\.auth\.getUser\(userToken\)/);
   assert.match(route, /Authorization: "Bearer " \+ runtimeToken/);
   assert.match(route, /Nessun provider esterno verrà usato/);
