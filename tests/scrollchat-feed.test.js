@@ -557,3 +557,14 @@ test('ScrollChat external media migration preserves uploaded posts and enforces 
   assert.ok(external.includes("media_url ~ '^https://'"));
   assert.ok(external.includes('char_length(media_url) between 9 and 2048'));
 });
+
+test('ScrollChat supports resumable 2GB video uploads and authenticated downloads', () => {
+  assert.ok(page.includes('const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024'));
+  assert.ok(page.includes('/storage/v1/upload/resumable'));
+  assert.ok(page.includes("'Tus-Resumable': '1.0.0'"));
+  assert.ok(page.includes("'Upload-Offset': String(offset)"));
+  assert.ok(page.includes("Content-Type: 'application/offset+octet-stream'"));
+  assert.ok(page.includes('setUploadProgress'));
+  assert.ok(page.includes('createSignedUrl(post.media_path, 60, { download: true })'));
+  assert.ok(page.includes('Scarica video'));
+});
