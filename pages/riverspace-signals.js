@@ -15,7 +15,7 @@ export default function SpaceSignals() {
   const [splashVisible, setSplashVisible] = useState(true);
   useEffect(() => {
     if (!authReady) return;
-    const timer = setTimeout(() => setSplashVisible(false), 700);
+    const timer = setTimeout(() => setSplashVisible(false), 1800);
     return () => clearTimeout(timer);
   }, [authReady]);
   const [email, setEmail] = useState('');
