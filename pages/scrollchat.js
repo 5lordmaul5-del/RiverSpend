@@ -16,6 +16,22 @@ const SPONS_AUDIENCE_LABELS = {
   food: 'Cucina e food',
   viaggi: 'Viaggi e tempo libero'
 };
+function getExternalMedia(value) {
+  try {
+    const url = new URL(String(value || '').trim());
+    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    const host = url.hostname.toLowerCase().replace(/^www\\./, '');
+    const youtubeId = host === 'youtu.be' ? url.pathname.slice(1).split('/')[0]
+      : ['youtube.com','m.youtube.com','music.youtube.com'].includes(host)
+        ? (url.pathname === '/watch' ? url.searchParams.get('v') : url.pathname.match(/^\\/(?:embed|shorts|live)\\/([^/?]+)/)?.[1]) : null;
+    if (youtubeId && /^[a-zA-Z0-9_-]{11}$/.test(youtubeId)) return { kind: 'youtube', embedUrl: 'https://www.youtube-nocookie.com/embed/' + youtubeId, href: url.href };
+    const path = url.pathname.toLowerCase();
+    if (/\\.(?:jpe?g|png|webp|gif|avif)$/.test(path)) return { kind: 'image', href: url.href };
+    if (/\\.(?:mp4|webm|mov|m4v|ogv)$/.test(path)) return { kind: 'video', href: url.href };
+    return { kind: 'link', href: url.href, host };
+  } catch { return null; }
+}
+
 const ALLOWED_TYPES = new Set([
   'image/jpeg', 'image/png', 'image/webp', 'image/gif',
   'video/mp4', 'video/webm', 'video/quicktime'
@@ -43,6 +59,7 @@ export default function ScrollChat() {
   const [selectedLiveRoom, setSelectedLiveRoom] = useState(null);
   const [preview, setPreview] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
+  const [linkUrl, setLinkUrl] = useState('');
   const [caption, setCaption] = useState('');
   const [posts, setPosts] = useState([]);
   const [stories, setStories] = useState([]);
@@ -74,7 +91,7 @@ export default function ScrollChat() {
     try {
     const { data, error } = await supabase
       .from('rs_scrollchat_posts')
-      .select('id,user_id,media_path,media_type,caption,created_at')
+      .select('id,user_id,media_path,media_url,media_type,caption,created_at')
       .order('created_at', { ascending: false })
       .limit(40);
     if (error) {
@@ -84,7 +101,7 @@ export default function ScrollChat() {
     } else {
       const rows = (data || []).map((post) => ({
         ...post,
-        mediaUrl: supabase.storage.from('scrollchat-media').getPublicUrl(post.media_path).data.publicUrl
+        mediaUrl: post.media_path ? supabase.storage.from('scrollchat-media').getPublicUrl(post.media_path).data.publicUrl : null
       }));
       setPosts(rows);
       const { data: sessionData } = await supabase.auth.getSession();
@@ -180,6 +197,7 @@ export default function ScrollChat() {
     setSponsDraftReady(false);
     setPreview('');
     setSelectedFile(null);
+    setLinkUrl('');
     setCaption('');
     if (fileRef.current) fileRef.current.value = '';
   }, []);
@@ -244,6 +262,7 @@ export default function ScrollChat() {
     if (preview) URL.revokeObjectURL(preview);
     setPreview(URL.createObjectURL(file));
     setSelectedFile(file);
+    setLinkUrl('');
     setMessage('');
   }
 
@@ -501,9 +520,19 @@ export default function ScrollChat() {
   }
 
   async function publishPost() {
-    if (!selectedFile || publishing) return;
+    const external = linkUrl.trim() ? getExternalMedia(linkUrl) : null;
+    if ((!selectedFile && !external) || publishing) return;
+    if (tab === 'storie' && !selectedFile) {
+      setMessage('Per le Storie usa il caricamento di una foto o di un video dal telefono.');
+      return;
+    }
+    if (linkUrl.trim() && !external) {
+      setMessage('Inserisci un link HTTPS valido, senza credenziali nell’indirizzo.');
+      return;
+    }
     setPublishing(true);
     setMessage('');
+    let uploadedPath = null;
     try {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       const user = sessionData?.session?.user;
@@ -511,24 +540,30 @@ export default function ScrollChat() {
         setMessage('Accedi prima a SpaceSignals: ScrollChat usa lo stesso account.');
         return;
       }
-      const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
-      const path = user.id + '/' + crypto.randomUUID() + '.' + extension;
-      const { error: uploadError } = await supabase.storage
-        .from('scrollchat-media')
-        .upload(path, selectedFile, { contentType: selectedFile.type, upsert: false });
-      if (uploadError) throw uploadError;
+      let mediaType = external?.kind || null;
+      if (selectedFile) {
+        const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
+        uploadedPath = user.id + '/' + crypto.randomUUID() + '.' + extension;
+        const { error: uploadError } = await supabase.storage
+          .from('scrollchat-media')
+          .upload(uploadedPath, selectedFile, { contentType: selectedFile.type, upsert: false });
+        if (uploadError) throw uploadError;
+        mediaType = selectedFile.type.startsWith('video/') ? 'video' : 'image';
+      }
       const { error: insertError } = await supabase.from('rs_scrollchat_posts').insert({
         user_id: user.id,
-        media_path: path,
-        media_type: selectedFile.type.startsWith('video/') ? 'video' : 'image',
+        media_path: uploadedPath,
+        media_url: external?.href || null,
+        media_type: mediaType,
         caption: caption.trim()
       });
       if (insertError) {
-        await supabase.storage.from('scrollchat-media').remove([path]);
+        if (uploadedPath) await supabase.storage.from('scrollchat-media').remove([uploadedPath]);
         throw insertError;
       }
       setPreview('');
       setSelectedFile(null);
+      setLinkUrl('');
       setCaption('');
       if (fileRef.current) fileRef.current.value = '';
       setMessage('Contenuto pubblicato nel feed ScrollChat.');
@@ -544,12 +579,13 @@ export default function ScrollChat() {
     const owner = profiles[post.user_id];
     const ownerName = owner?.display_name || 'Membro ScrollChat';
     const ownerHandle = owner?.handle ? '@' + owner.handle : 'profilo non configurato';
+    const externalMedia = post.media_url ? getExternalMedia(post.media_url) : null;
     return <article key={post.id} className="overflow-hidden rounded-3xl border border-white/10 bg-white/[.04]">
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0"><div className="truncate text-sm font-bold">{ownerName}</div><div className="text-xs text-slate-400">{ownerHandle}</div><time className="text-[11px] text-slate-500">{formatDate(post.created_at)}</time></div>
         {currentUser && currentUser.id !== post.user_id && <button onClick={() => toggleFollow(post.user_id)} className="shrink-0 rounded-full border border-violet-300/30 px-3 py-2 text-xs font-bold text-violet-200">{followedIds.includes(post.user_id) ? 'Seguito ✓' : '＋ Segui'}</button>}
       </div>
-      {post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline className="max-h-[70vh] w-full bg-black" /> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />}
+      {post.media_path ? (post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline className="max-h-[70vh] w-full bg-black" /> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />) : externalMedia?.kind === 'youtube' ? <iframe src={externalMedia.embedUrl} title="Video YouTube condiviso su ScrollChat" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-video w-full bg-black" /> : externalMedia?.kind === 'image' ? <img src={externalMedia.href} alt={post.caption || 'Foto condivisa su ScrollChat'} loading="lazy" referrerPolicy="no-referrer" className="max-h-[70vh] w-full bg-black object-contain" /> : externalMedia?.kind === 'video' ? <video src={externalMedia.href} controls playsInline preload="metadata" className="max-h-[70vh] w-full bg-black" /> : <a href={post.media_url} target="_blank" rel="noopener noreferrer nofollow" className="m-4 flex items-center justify-between gap-3 rounded-xl border border-cyan-300/20 bg-cyan-400/5 p-4 text-sm text-cyan-100"><span className="min-w-0 break-all">🔗 Apri contenuto esterno · {externalMedia?.host || 'link'}</span><span>↗</span></a>}
       {post.caption && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
       <div className="border-t border-white/10 px-4 py-3">
         {currentUser && currentUser.id !== post.user_id && <div className="mb-2 flex flex-wrap gap-3 text-xs"><button type="button" onClick={() => reportPost(post)} className="text-amber-200">Segnala</button><button type="button" onClick={() => blockProfile(post.user_id)} className="text-rose-200">Blocca profilo</button></div>}
@@ -588,6 +624,8 @@ export default function ScrollChat() {
             <p className="mt-2 max-w-xl text-sm leading-6 text-slate-200">Video verticali e foto nel feed della community RiverSpend, con lo stesso account SpaceSignals.</p>
             <button onClick={() => fileRef.current?.click()} className="mt-5 rounded-full bg-white px-5 py-3 text-sm font-extrabold text-violet-950">＋ Crea un contenuto</button>
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={chooseMedia} />
+            <label htmlFor="scrollchat-external-link" className="mt-3 block text-xs font-semibold text-cyan-100">Oppure incolla un link a foto o video</label>
+            <input id="scrollchat-external-link" type="url" inputMode="url" maxLength={2048} value={linkUrl} onChange={(event) => { setLinkUrl(event.target.value.slice(0,2048)); if (event.target.value.trim()) { setSelectedFile(null); if (preview) URL.revokeObjectURL(preview); setPreview(''); if (fileRef.current) fileRef.current.value = ''; } }} placeholder="https://… (YouTube, TikTok, Instagram o file diretto)" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white placeholder:text-slate-400" />
           </div>
           {currentUser && <section className="mt-5 rounded-2xl border border-white/10 bg-white/[.04] p-4">
             <h2 className="text-sm font-extrabold">Il tuo profilo ScrollChat</h2>
@@ -675,13 +713,13 @@ export default function ScrollChat() {
               <button key={key} onClick={() => setTab(key)} className={`rounded-xl px-2 py-3 text-sm font-bold ${tab===key?'bg-violet-600 text-white':'text-slate-300'}`}>{label}</button>
             )}
           </nav>
-          {preview && <section className="mt-5 rounded-2xl border border-violet-300/30 bg-white/5 p-4">
-            <div className="mb-3 flex items-center justify-between gap-2"><strong className="text-sm">Anteprima contenuto</strong><button onClick={() => { URL.revokeObjectURL(preview); setPreview(''); setSelectedFile(null); setCaption(''); if(fileRef.current) fileRef.current.value=''; }} className="text-sm text-rose-200">Rimuovi</button></div>
-            {selectedFile?.type.startsWith('video/') ? <video src={preview} controls playsInline className="max-h-[55vh] w-full rounded-xl bg-black" /> : <img src={preview} alt="Anteprima del contenuto" className="max-h-[55vh] w-full rounded-xl object-contain" />}
+          {(preview || linkUrl.trim()) && <section className="mt-5 rounded-2xl border border-violet-300/30 bg-white/5 p-4">
+            <div className="mb-3 flex items-center justify-between gap-2"><strong className="text-sm">Anteprima contenuto</strong><button onClick={() => { if (preview) URL.revokeObjectURL(preview); setPreview(''); setSelectedFile(null); setLinkUrl(''); setCaption(''); if(fileRef.current) fileRef.current.value=''; }} className="text-sm text-rose-200">Rimuovi</button></div>
+            {selectedFile?.type.startsWith('video/') ? <video src={preview} controls playsInline className="max-h-[55vh] w-full rounded-xl bg-black" /> : selectedFile ? <img src={preview} alt="Anteprima del contenuto" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'youtube' ? <iframe src={getExternalMedia(linkUrl).embedUrl} title="Anteprima YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-video w-full rounded-xl bg-black" /> : getExternalMedia(linkUrl)?.kind === 'image' ? <img src={getExternalMedia(linkUrl).href} alt="Anteprima della foto collegata" referrerPolicy="no-referrer" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'video' ? <video src={getExternalMedia(linkUrl).href} controls playsInline preload="metadata" className="max-h-[55vh] w-full rounded-xl bg-black" /> : <p className="rounded-xl bg-black/20 p-4 text-sm text-cyan-100">Link esterno: l’anteprima dipende dal sito. Nel post sarà disponibile un collegamento sicuro.</p>}
             <label className="mt-3 block text-sm font-semibold" htmlFor="scrollchat-caption">Didascalia</label>
             <textarea id="scrollchat-caption" value={caption} onChange={(event) => setCaption(event.target.value.slice(0,500))} maxLength={500} rows={3} placeholder="Scrivi qualcosa..." className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white placeholder:text-slate-400" />
-            <p className="mt-1 text-right text-xs text-slate-400">{caption.length}/500 · Foto max 15 MB · Video max 100 MB</p>
-            <button disabled={publishing} onClick={tab === 'storie' ? publishStory : publishPost} className="mt-3 w-full rounded-full bg-violet-500 px-5 py-3 text-sm font-extrabold disabled:opacity-50">{publishing ? 'Pubblicazione…' : tab === 'storie' ? 'Pubblica la Storia' : 'Pubblica nel feed'}</button>
+            <p className="mt-1 text-right text-xs text-slate-400">{caption.length}/500 · Foto max 15 MB · Video max 100 MB · Link HTTPS</p>
+            <button disabled={publishing || (!selectedFile && !linkUrl.trim()) || (tab === 'storie' && !selectedFile)} onClick={tab === 'storie' ? publishStory : publishPost} className="mt-3 w-full rounded-full bg-violet-500 px-5 py-3 text-sm font-extrabold disabled:opacity-50">{publishing ? 'Pubblicazione…' : tab === 'storie' ? 'Pubblica la Storia' : 'Pubblica nel feed'}</button>
           </section>}
           {message && <p role="status" className="mt-4 rounded-xl border border-white/10 bg-white/10 p-3 text-sm text-cyan-100">{message}</p>}
           {tab === 'seguiti' ? <section className="mt-5 space-y-4">
