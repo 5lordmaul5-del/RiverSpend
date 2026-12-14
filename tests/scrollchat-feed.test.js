@@ -45,7 +45,7 @@ test('ScrollChat clears account-specific UI state when a different user signs in
 test('ScrollChat validates media types and upload size', () => {
   assert.ok(page.includes('const ALLOWED_TYPES = new Set'));
   assert.ok(page.includes('MAX_IMAGE_BYTES = 15 * 1024 * 1024'));
-  assert.ok(page.includes('MAX_VIDEO_BYTES = 100 * 1024 * 1024'));
+  assert.ok(page.includes('MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024'));
   assert.ok(page.includes('ALLOWED_TYPES.has(file.type)'));
 });
 
@@ -563,7 +563,7 @@ test('ScrollChat supports resumable 2GB video uploads and authenticated download
   assert.ok(page.includes('/storage/v1/upload/resumable'));
   assert.ok(page.includes("'Tus-Resumable': '1.0.0'"));
   assert.ok(page.includes("'Upload-Offset': String(offset)"));
-  assert.ok(page.includes("Content-Type: 'application/offset+octet-stream'"));
+  assert.ok(page.includes("'Content-Type': 'application/offset+octet-stream'"));
   assert.ok(page.includes('setUploadProgress'));
   assert.ok(page.includes('createSignedUrl(post.media_path, 60, { download: true })'));
   assert.ok(page.includes('Scarica video'));
