@@ -11,14 +11,14 @@ export default async function handler(req, res) {
     return json(res, 405, { ok: false, error: "Metodo non consentito." });
   }
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const authorization = req.headers.authorization || "";
   const userToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-  if (!supabaseUrl || !serviceKey) return json(res, 503, { ok: false, status: "auth-not-configured" });
+  if (!supabaseUrl || !supabaseKey) return json(res, 503, { ok: false, status: "auth-not-configured" });
   if (!userToken) return json(res, 401, { ok: false, status: "login-required" });
 
-  const admin = createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
-  const { data, error } = await admin.auth.getUser(userToken);
+  const authClient = createClient(supabaseUrl, supabaseKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  const { data, error } = await authClient.auth.getUser(userToken);
   if (error || !data?.user) return json(res, 401, { ok: false, status: "invalid-session" });
 
   const sharedCore = process.env.RIVER_AI_BACKEND === "standalone";
