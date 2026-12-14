@@ -8,19 +8,23 @@ test("SpaceSignals routes authenticated Nova requests to the shared RiverSSAI co
   const route = await read("pages/api/river-ai/signals-base.js");
   assert.match(route, /process\.env\.RIVER_AI_BACKEND === "standalone"/);
   assert.match(route, /RIVER_AI_STANDALONE_URL/);
+  assert.match(route, /NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
+  assert.doesNotMatch(route, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(route, /RIVER_AI_ADMIN_TOKEN/);
   assert.match(route, /"\/v1\/chat"/);
   assert.match(route, /agent: "nova"/);
   assert.match(route, /ownerId: data\.user\.id/);
-  assert.match(route, /admin\.auth\.getUser\(userToken\)/);
+  assert.match(route, /authClient\.auth\.getUser\(userToken\)/);
   assert.match(route, /Authorization: "Bearer " \+ runtimeToken/);
   assert.match(route, /Nessun provider esterno verrà usato/);
 });
 
 test("SpaceSignals exposes authenticated runtime readiness without returning server credentials", async () => {
   const route = await read("pages/api/river-ai/signals-ready.js");
-  assert.match(route, /admin\.auth\.getUser\(userToken\)/);
+  assert.match(route, /authClient\.auth\.getUser\(userToken\)/);
   assert.match(route, /new URL\("\/ready", runtimeUrl\)/);
+  assert.match(route, /NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
+  assert.doesNotMatch(route, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(route, /Cache-Control/);
   assert.doesNotMatch(route, /RIVER_AI_ADMIN_TOKEN.*res\.json/s);
 });
