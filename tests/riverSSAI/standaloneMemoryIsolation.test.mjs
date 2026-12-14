@@ -9,4 +9,7 @@ test("standalone Nova scopes memory reads and writes to the authenticated owner 
   assert.match(runtime, /\[ownerId\]/);
   assert.match(runtime, /INSERT INTO river_ai_memories\(owner_id,title,content,category,source\)/);
   assert.doesNotMatch(runtime, /WHERE owner_id='owner'/);
+  assert.match(runtime, /\["\/health", "\/ready"\]\.includes\(url\.pathname\) && !authorized\(req\)/);
+  const compose = await readFile(new URL("../../infra/river-ai/docker-compose.yml", import.meta.url), "utf8");
+  assert.match(compose, /authorization:'Bearer '\+process\.env\.RIVER_AI_ADMIN_TOKEN/);
 });
