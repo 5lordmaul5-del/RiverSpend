@@ -1763,16 +1763,16 @@ export default function SpaceSignals() {
 
         <div className={`flex min-h-0 flex-col overflow-hidden ${active ? 'flex' : 'hidden md:flex'}`}>
           {active ? <>
-            <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
-              <button onClick={() => setActive('')} className="rounded-lg px-2 py-1 text-xl md:hidden" aria-label="Torna ai contatti">‹</button>
-              <span className="grid h-10 w-10 min-w-10 shrink-0 flex-none place-items-center overflow-hidden rounded-full border-2 border-cyan-300 bg-teal-100 text-xl">{otherProfile?.appearance?.avatar_kind === "photo" && otherProfile?.appearance?.avatarUrl ? <img src={otherProfile.appearance.avatarUrl} alt="Avatar contatto" className="block h-full w-full object-cover" /> : (otherProfile?.appearance?.avatar_preset || "👤")}</span>
+            <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-1.5">
+              <button onClick={() => setActive('')} className="rounded-lg px-1 py-0.5 text-lg md:hidden" aria-label="Torna ai contatti">‹</button>
+              <span className="grid h-8 w-8 min-w-8 shrink-0 flex-none place-items-center overflow-hidden rounded-full border-2 border-cyan-300 bg-teal-100 text-lg">{otherProfile?.appearance?.avatar_kind === "photo" && otherProfile?.appearance?.avatarUrl ? <img src={otherProfile.appearance.avatarUrl} alt="Avatar contatto" className="block h-full w-full object-cover" /> : (otherProfile?.appearance?.avatar_preset || "👤")}</span>
               <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="text-xs text-emerald-400">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : peerTyping ? 'sta scrivendo…' : 'Conversazione privata'}</div></div>
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                {activeConversation?.conversation_type === 'group' ? <button type="button" onClick={() => { if (requireLifetimeUnlock('RiverMeet · videochiamate di gruppo')) setGroupMeetingOpen(true); }} disabled={Boolean(callInfo || incomingCall || groupMeetingOpen)} aria-label="Avvia meeting di gruppo" title="RiverMeet · Videochiamata di gruppo" className="grid h-9 w-9 place-items-center rounded-full bg-cyan-100 text-lg text-cyan-900 disabled:opacity-40">👥</button> : <>
-                  <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-9 w-9 place-items-center rounded-full bg-emerald-50 text-lg text-emerald-800 disabled:opacity-40">📞</button>
-                  <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-9 w-9 place-items-center rounded-full bg-teal-50 text-lg text-teal-800 disabled:opacity-40">🎥</button>
+                {activeConversation?.conversation_type === 'group' ? <button type="button" onClick={() => { if (requireLifetimeUnlock('RiverMeet · videochiamate di gruppo')) setGroupMeetingOpen(true); }} disabled={Boolean(callInfo || incomingCall || groupMeetingOpen)} aria-label="Avvia meeting di gruppo" title="RiverMeet · Videochiamata di gruppo" className="grid h-8 w-8 place-items-center rounded-full bg-cyan-100 text-base text-cyan-900 disabled:opacity-40">👥</button> : <>
+                  <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-8 w-8 place-items-center rounded-full bg-emerald-50 text-base text-emerald-800 disabled:opacity-40">📞</button>
+                  <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-8 w-8 place-items-center rounded-full bg-teal-50 text-base text-teal-800 disabled:opacity-40">🎥</button>
                 </>}
-                <Link href="/karma-zen-relax.html" className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-[#073b4c] px-2 py-1.5 text-[11px] font-semibold text-white"><img src="/images/karma-zen-animated.svg?v=1" alt="" className="h-6 w-6 rounded-full object-cover" />Karma</Link>
+                <Link href="/karma-zen-relax.html" className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-[#073b4c] px-1.5 py-1 text-[10px] font-semibold text-white"><img src="/images/karma-zen-animated.svg?v=1" alt="" className="h-5 w-5 rounded-full object-cover" />Karma</Link>
                               </div>
             </div>
 
@@ -1786,7 +1786,7 @@ export default function SpaceSignals() {
                 <div className="flex justify-end"><button type="submit" disabled={busy || !moneyAmount || Number(String(moneyAmount).replace(",", ".")) <= 0} className="rounded-lg bg-[#087e8b] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busy ? "Invio…" : "Invia nella chat"}</button></div>
               </form>
             </div>}
-            {activeConversation?.conversation_type !== 'group' && <div className="signals-beam-stage shrink-0 border-b border-cyan-100 bg-[#061d31] px-4 py-3" aria-label="Collegamento energetico Signals">
+            {activeConversation?.conversation_type !== 'group' && <div className="signals-beam-stage signals-beam-compact shrink-0 border-b border-cyan-100 bg-[#061d31] px-2 py-1" aria-label="Collegamento energetico Signals">
               {(() => {
                 const selfColor = ({ red: '#ff334f', blue: '#268cff', green: '#35e58c', yellow: '#ffd43b', cyan: '#25eaff' })[myAppearance.beam_color] || '#25eaff';
                 const peerColor = ({ red: '#ff334f', blue: '#268cff', green: '#35e58c', yellow: '#ffd43b', cyan: '#25eaff' })[otherProfile?.appearance?.beam_color] || '#25eaff';
@@ -1794,13 +1794,13 @@ export default function SpaceSignals() {
                 const beamColor = fromSelf ? selfColor : peerColor;
                 const senderName = beamSignal ? (fromSelf ? 'Tu' : (otherProfile?.display_name || 'Contatto')) : 'Pronto';
                 const Avatar = ({ appearance, fallback, label }) => <div className="signals-holo-avatar" title={label}>{appearance?.avatar_kind === 'photo' && appearance?.avatarUrl ? <img src={appearance.avatarUrl} alt={label} /> : <span>{appearance?.avatar_preset || fallback}</span>}</div>;
-                return <div className="flex items-center gap-3">
-                  <div className="flex w-12 shrink-0 flex-col items-center gap-1"><Avatar appearance={myAppearance} fallback="🌊" label="Il tuo avatar" /><span className="text-[9px] text-cyan-100">TU</span></div>
-                  <div className="signals-energy-orbit-wrap relative flex h-16 min-w-0 flex-1 items-center justify-center">
+                return <div className="flex items-center gap-2">
+                  <div className="flex w-9 shrink-0 flex-col items-center gap-0.5"><Avatar appearance={myAppearance} fallback="🌊" label="Il tuo avatar" /><span className="text-[9px] text-cyan-100">TU</span></div>
+                  <div className="signals-energy-orbit-wrap relative flex h-10 min-w-0 flex-1 items-center justify-center">
                     <div className={`signals-energy-orbit ${beamSignal ? (fromSelf ? 'is-forward' : 'is-reverse') : ''}`} style={{ '--beam-color': beamColor }} key={beamSignal?.id || 'idle'} />
                     <span className="relative z-10 rounded-full border border-cyan-200/20 bg-[#0b141a]/95 px-2 py-1 text-[9px] font-semibold tracking-widest text-cyan-100">{beamSignal ? `✦ ${senderName}` : 'SIGNALS BEAM'}</span>
                   </div>
-                  <div className="flex w-12 shrink-0 flex-col items-center gap-1"><Avatar appearance={otherProfile?.appearance} fallback="✨" label={otherProfile?.display_name || 'Contatto'} /><span className="max-w-12 truncate text-[9px] text-cyan-100">CONTATTO</span></div>
+                  <div className="flex w-9 shrink-0 flex-col items-center gap-0.5"><Avatar appearance={otherProfile?.appearance} fallback="✨" label={otherProfile?.display_name || 'Contatto'} /><span className="max-w-12 truncate text-[9px] text-cyan-100">CONTATTO</span></div>
                 </div>;
               })()}
             </div>}
