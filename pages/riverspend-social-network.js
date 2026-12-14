@@ -63,14 +63,20 @@ export default function RiverSpendSocialNetwork() {
     setLoading(true);
     setError('');
     try {
-      const [{ data: postRows, error: postError }, { data: likeRows, error: likeError }, { data: commentRows, error: commentError }] = await Promise.all([
-        supabase.from('rs_social_posts').select('*').order('created_at', { ascending: false }).limit(100),
+      // Il feed principale non deve sparire se likes o commenti hanno un problema.
+      const { data: postRows, error: postError } = await supabase
+        .from('rs_social_posts')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (postError) throw postError;
+
+      const [likesResult, commentsResult] = await Promise.all([
         supabase.from('rs_social_likes').select('post_id,user_id'),
         supabase.from('rs_social_comments').select('id,post_id,user_id,body,created_at').order('created_at', { ascending: true }).limit(500),
       ]);
-      if (postError) throw postError;
-      if (likeError) throw likeError;
-      if (commentError) throw commentError;
+      const likeRows = likesResult.error ? [] : (likesResult.data || []);
+      const commentRows = commentsResult.error ? [] : (commentsResult.data || []);
       const ids = [...new Set((postRows || []).map(p => p.user_id).filter(Boolean))];
       let profiles = [];
       if (ids.length) {
@@ -80,7 +86,10 @@ export default function RiverSpendSocialNetwork() {
       const names = Object.fromEntries(profiles.map(p => [p.id, p.display_name]));
       setPosts((postRows || []).map(p => ({ ...p, author_name: names[p.user_id] || '' })));
       setLikes(likeRows || []);
-      setComments((commentRows || []).map(c => ({ ...c, author_name: names[c.user_id] || '' })));
+      setComments(commentRows.map(c => ({ ...c, author_name: names[c.user_id] || '' })));
+      if (likesResult.error || commentsResult.error) {
+        setError('Feed caricato. Alcuni Mi piace o commenti non sono temporaneamente disponibili.');
+      }
     } catch (e) {
       setError(e?.message || 'Non riesco a caricare il feed. Verifica la connessione e riprova.');
     } finally {
@@ -185,7 +194,7 @@ export default function RiverSpendSocialNetwork() {
   return (
     <>
     <Head>
-      <title>RiverSpaceSignals · RiverSpend</title>
+      <title>RiverSpend Social Network · RiverSpend</title>
       <meta name="theme-color" content="#082f45" />
       <link rel="icon" href="/icons/riverspend-social.svg" type="image/svg+xml" />
       <link rel="apple-touch-icon" href="/icons/riverspend-social.svg" />
