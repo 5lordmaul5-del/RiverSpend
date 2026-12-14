@@ -1227,8 +1227,8 @@ export default function SpaceSignals() {
     const container = messagesContainerRef.current;
     if (!container) return;
 
-    // Follow every new message inside the conversation pane, never by
-    // scrolling the page or moving the fixed contact header.
+    // Keep the scroll inside the message pane; the app header and contact
+    // controls must never move with the conversation.
     let frame = 0;
     const scrollToLatest = () => {
       if (frame) cancelAnimationFrame(frame);
@@ -1237,20 +1237,23 @@ export default function SpaceSignals() {
       });
     };
 
-    scrollToLatest();
-
-    // Message text, media previews and the mobile keyboard can change the
-    // content height after React has rendered. Observe those layout changes
-    // so the newest received message remains visible.
-    const content = container.firstElementChild;
+    // Observe the actual message list, including every newly inserted
+    // message. The container itself has a fixed height, so observing only
+    // its first child misses later messages and incoming content.
     const resizeObserver = typeof ResizeObserver !== 'undefined'
       ? new ResizeObserver(scrollToLatest)
       : null;
     resizeObserver?.observe(container);
-    if (content) resizeObserver?.observe(content);
+    Array.from(container.children).forEach(child => resizeObserver?.observe(child));
 
-    // Capture image/video load events because they can expand a message
-    // after the initial scroll has already happened.
+    // React may insert a new message without changing the first child's
+    // dimensions. MutationObserver catches that case immediately.
+    const mutationObserver = typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(scrollToLatest)
+      : null;
+    mutationObserver?.observe(container, { childList: true, subtree: true, characterData: true });
+
+    scrollToLatest();
     container.addEventListener('load', scrollToLatest, true);
     const viewport = typeof window !== 'undefined' ? window.visualViewport : null;
     viewport?.addEventListener('resize', scrollToLatest);
@@ -1258,6 +1261,7 @@ export default function SpaceSignals() {
     return () => {
       if (frame) cancelAnimationFrame(frame);
       resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
       container.removeEventListener('load', scrollToLatest, true);
       viewport?.removeEventListener('resize', scrollToLatest);
     };
