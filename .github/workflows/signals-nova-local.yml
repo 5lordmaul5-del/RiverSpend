@@ -33,6 +33,7 @@ on:
       - "public/sw.js"
       - "supabase/migrations/**"
       - ".github/workflows/signals-nova-local.yml"
+      - ".github/workflows/signals-release-verification.yml"
 
 jobs:
   signals-nova-contract:
