@@ -15,11 +15,12 @@ test('PWA service worker supports immediate activation of a new release', () => 
 test('Signals announces a new PWA version and waits for the user to apply it', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'pages', '_app.js'), 'utf8');
   const page = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'manifest-signals.json'), 'utf8'));
   for (const token of ['registration.waiting', "addEventListener('updatefound'", 'registration.update()', 'visibilitychange', 'controllerchange', 'RS_PWA_SKIP_WAITING', 'window.__riverspendApplyPwaUpdate', 'riverspend:pwa-update-available', 'window.location.reload()', 'riversignals:safe-to-update']) assert.ok(app.includes(token), token);
   assert.ok(page.includes('Nuovo aggiornamento Signals disponibile'));
   assert.ok(page.includes('Scarica e aggiorna'));
   assert.ok(page.includes('pwaCanApplyUpdate'));
-  assert.ok(page.includes('SpaceSignals by RiverSpend'));
+  assert.equal(manifest.name, 'SpaceSignals');
   assert.ok(page.includes('aria-label="Menu SpaceSignals"'));
   assert.ok(page.includes('/icons/space-signals-app.svg'));
   assert.doesNotMatch(app, /registration\.waiting\.postMessage\(\{ type: 'RS_PWA_SKIP_WAITING' \}\);\s*\}\s*registration\.addEventListener/);
