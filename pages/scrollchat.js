@@ -5,7 +5,8 @@ import { supabase } from '../lib/supabase';
 import ScrollChatLiveStudio from '../components/ScrollChatLiveStudio';
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
-const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
+const TUS_CHUNK_BYTES = 6 * 1024 * 1024;
 const SPONS_AUDIENCE_LABELS = {
   automatico: 'Consigliato da River AI',
   moda: 'Moda e lifestyle',
@@ -16,6 +17,62 @@ const SPONS_AUDIENCE_LABELS = {
   food: 'Cucina e food',
   viaggi: 'Viaggi e tempo libero'
 };
+function encodeTusMetadata(value) {
+  return btoa(unescape(encodeURIComponent(String(value))));
+}
+
+async function uploadScrollChatVideoTus(file, objectPath, accessToken, onProgress) {
+  const endpoint = `${supabase.supabaseUrl}/storage/v1/upload/resumable`;
+  const fingerprint = `scrollchat-tus:${objectPath}:${file.size}:${file.lastModified}`;
+  let uploadUrl = window.localStorage.getItem(fingerprint);
+  const authHeaders = { apikey: supabase.supabaseKey, Authorization: `Bearer ${accessToken}`, 'Tus-Resumable': '1.0.0' };
+  if (!uploadUrl) {
+    const metadata = [
+      `bucketName ${encodeTusMetadata('scrollchat-media')}`,
+      `objectName ${encodeTusMetadata(objectPath)}`,
+      `contentType ${encodeTusMetadata(file.type)}`,
+      `cacheControl ${encodeTusMetadata('3600')}`
+    ].join(',');
+    const created = await fetch(endpoint, { method: 'POST', headers: { ...authHeaders, 'Upload-Length': String(file.size), 'Upload-Metadata': metadata, 'x-upsert': 'false' } });
+    if (!created.ok) throw new Error(`Avvio caricamento video non riuscito (${created.status}).`);
+    const location = created.headers.get('Location');
+    if (!location) throw new Error('Il servizio Storage non ha restituito la sessione di caricamento.');
+    uploadUrl = new URL(location, endpoint).toString();
+    window.localStorage.setItem(fingerprint, uploadUrl);
+  }
+  let retries = 0;
+  while (true) {
+    const head = await fetch(uploadUrl, { method: 'HEAD', headers: authHeaders });
+    if (!head.ok) {
+      if (head.status === 404 || head.status === 410) window.localStorage.removeItem(fingerprint);
+      throw new Error(`Ripresa caricamento non riuscita (${head.status}).`);
+    }
+    const offset = Number(head.headers.get('Upload-Offset') || 0);
+    const total = Number(head.headers.get('Upload-Length') || file.size);
+    if (offset >= total) break;
+    const chunk = file.slice(offset, Math.min(offset + TUS_CHUNK_BYTES, file.size));
+    try {
+      await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PATCH', uploadUrl);
+        Object.entries({ ...authHeaders, 'Upload-Offset': String(offset), 'Content-Type': 'application/offset+octet-stream' }).forEach(([key, value]) => xhr.setRequestHeader(key, value));
+        xhr.upload.onprogress = (event) => { if (event.lengthComputable) onProgress(Math.min(99, Math.round(((offset + event.loaded) / file.size) * 100))); };
+        xhr.onload = () => xhr.status === 204 ? resolve() : reject(new Error(`Blocco video rifiutato (${xhr.status}).`));
+        xhr.onerror = () => reject(new Error('Connessione interrotta durante il caricamento.'));
+        xhr.onabort = () => reject(new Error('Caricamento interrotto.'));
+        xhr.send(chunk);
+      });
+      retries = 0;
+    } catch (error) {
+      retries += 1;
+      if (retries > 5) throw error;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * (2 ** retries), 15000)));
+    }
+  }
+  window.localStorage.removeItem(fingerprint);
+  onProgress(100);
+}
+
 function getExternalMedia(value) {
   try {
     const url = new URL(String(value || '').trim());
@@ -65,6 +122,7 @@ export default function ScrollChat() {
   const [stories, setStories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [message, setMessage] = useState('');
   const [currentUser, setCurrentUser] = useState(null);
   const [profile, setProfile] = useState({ handle: '', display_name: '', bio: '' });
@@ -255,7 +313,7 @@ export default function ScrollChat() {
     }
     const max = file.type.startsWith('video/') ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
     if (file.size > max) {
-      setMessage(file.type.startsWith('video/') ? 'Il video supera il limite di 100 MB.' : 'La foto supera il limite di 15 MB.');
+      setMessage(file.type.startsWith('video/') ? 'Il video supera il limite di 2 GB.' : 'La foto supera il limite di 15 MB.');
       event.target.value = '';
       return;
     }
@@ -544,10 +602,15 @@ export default function ScrollChat() {
       if (selectedFile) {
         const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
         uploadedPath = user.id + '/' + crypto.randomUUID() + '.' + extension;
-        const { error: uploadError } = await supabase.storage
-          .from('scrollchat-media')
-          .upload(uploadedPath, selectedFile, { contentType: selectedFile.type, upsert: false });
-        if (uploadError) throw uploadError;
+        if (selectedFile.type.startsWith('video/') && selectedFile.size > 6 * 1024 * 1024) {
+          if (!sessionData.session.access_token) throw new Error('Sessione non valida: accedi di nuovo.');
+          await uploadScrollChatVideoTus(selectedFile, uploadedPath, sessionData.session.access_token, setUploadProgress);
+        } else {
+          const { error: uploadError } = await supabase.storage
+            .from('scrollchat-media')
+            .upload(uploadedPath, selectedFile, { contentType: selectedFile.type, upsert: false });
+          if (uploadError) throw uploadError;
+        }
         mediaType = selectedFile.type.startsWith('video/') ? 'video' : 'image';
       }
       const { error: insertError } = await supabase.from('rs_scrollchat_posts').insert({
@@ -586,6 +649,7 @@ export default function ScrollChat() {
         {currentUser && currentUser.id !== post.user_id && <button onClick={() => toggleFollow(post.user_id)} className="shrink-0 rounded-full border border-violet-300/30 px-3 py-2 text-xs font-bold text-violet-200">{followedIds.includes(post.user_id) ? 'Seguito ✓' : '＋ Segui'}</button>}
       </div>
       {post.media_path ? (post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline className="max-h-[70vh] w-full bg-black" /> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />) : externalMedia?.kind === 'youtube' ? <iframe src={externalMedia.embedUrl} title="Video YouTube condiviso su ScrollChat" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-video w-full bg-black" /> : externalMedia?.kind === 'image' ? <img src={externalMedia.href} alt={post.caption || 'Foto condivisa su ScrollChat'} loading="lazy" referrerPolicy="no-referrer" className="max-h-[70vh] w-full bg-black object-contain" /> : externalMedia?.kind === 'video' ? <video src={externalMedia.href} controls playsInline preload="metadata" className="max-h-[70vh] w-full bg-black" /> : <a href={post.media_url} target="_blank" rel="noopener noreferrer nofollow" className="m-4 flex items-center justify-between gap-3 rounded-xl border border-cyan-300/20 bg-cyan-400/5 p-4 text-sm text-cyan-100"><span className="min-w-0 break-all">🔗 Apri contenuto esterno · {externalMedia?.host || 'link'}</span><span>↗</span></a>}
+      {post.media_path && post.media_type === 'video' && <div className="px-4 pb-3"><button type="button" onClick={async () => { const { data, error } = await supabase.storage.from('scrollchat-media').createSignedUrl(post.media_path, 60, { download: true }); if (error || !data?.signedUrl) { setMessage('Download non disponibile. Riprova.'); return; } window.location.assign(data.signedUrl); }} className="rounded-full border border-cyan-300/30 px-4 py-2 text-sm font-bold text-cyan-100">⬇ Scarica video</button></div>}
       {post.caption && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
       <div className="border-t border-white/10 px-4 py-3">
         {currentUser && currentUser.id !== post.user_id && <div className="mb-2 flex flex-wrap gap-3 text-xs"><button type="button" onClick={() => reportPost(post)} className="text-amber-200">Segnala</button><button type="button" onClick={() => blockProfile(post.user_id)} className="text-rose-200">Blocca profilo</button></div>}
@@ -718,7 +782,8 @@ export default function ScrollChat() {
             {selectedFile?.type.startsWith('video/') ? <video src={preview} controls playsInline className="max-h-[55vh] w-full rounded-xl bg-black" /> : selectedFile ? <img src={preview} alt="Anteprima del contenuto" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'youtube' ? <iframe src={getExternalMedia(linkUrl).embedUrl} title="Anteprima YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-video w-full rounded-xl bg-black" /> : getExternalMedia(linkUrl)?.kind === 'image' ? <img src={getExternalMedia(linkUrl).href} alt="Anteprima della foto collegata" referrerPolicy="no-referrer" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'video' ? <video src={getExternalMedia(linkUrl).href} controls playsInline preload="metadata" className="max-h-[55vh] w-full rounded-xl bg-black" /> : <p className="rounded-xl bg-black/20 p-4 text-sm text-cyan-100">Link esterno: l’anteprima dipende dal sito. Nel post sarà disponibile un collegamento sicuro.</p>}
             <label className="mt-3 block text-sm font-semibold" htmlFor="scrollchat-caption">Didascalia</label>
             <textarea id="scrollchat-caption" value={caption} onChange={(event) => setCaption(event.target.value.slice(0,500))} maxLength={500} rows={3} placeholder="Scrivi qualcosa..." className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white placeholder:text-slate-400" />
-            <p className="mt-1 text-right text-xs text-slate-400">{caption.length}/500 · Foto max 15 MB · Video max 100 MB · Link HTTPS</p>
+            <p className="mt-1 text-right text-xs text-slate-400">{caption.length}/500 · Foto max 15 MB · Video max 2 GB · Link HTTPS</p>
+            {publishing && selectedFile?.type.startsWith('video/') && <div className="mt-3" role="status" aria-live="polite"><div className="mb-1 flex justify-between text-xs text-slate-300"><span>Caricamento video</span><span>{uploadProgress}%</span></div><div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-400 transition-all" style={{ width: `${uploadProgress}%` }} /></div><p className="mt-1 text-xs text-slate-400">Trasferimento a blocchi con ripresa dopo interruzioni.</p></div>}
             <button disabled={publishing || (!selectedFile && !linkUrl.trim()) || (tab === 'storie' && !selectedFile)} onClick={tab === 'storie' ? publishStory : publishPost} className="mt-3 w-full rounded-full bg-violet-500 px-5 py-3 text-sm font-extrabold disabled:opacity-50">{publishing ? 'Pubblicazione…' : tab === 'storie' ? 'Pubblica la Storia' : 'Pubblica nel feed'}</button>
           </section>}
           {message && <p role="status" className="mt-4 rounded-xl border border-white/10 bg-white/10 p-3 text-sm text-cyan-100">{message}</p>}
