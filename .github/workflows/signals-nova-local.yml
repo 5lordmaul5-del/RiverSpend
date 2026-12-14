@@ -10,6 +10,9 @@ on:
       - "lib/riverSSAI/signalsGateway.mjs"
       - "server/river-ssai-signals.mjs"
       - "pages/api/river-ai/signals-base.js"
+      - "pages/api/river-ai/signals-ready.js"
+      - "lib/river-ai-owner.js"
+      - "tests/riverSSAI/signalsBaseContract.test.mjs"
       - "pages/riverspace-signals.js"
       - "tests/riverSSAI/signalsGateway.test.mjs"
       - "tests/signals-direct-provisioning.test.js"
@@ -47,12 +50,13 @@ jobs:
       - name: Check API route syntax
         run: |
           node --check pages/api/river-ai/signals-base.js
+          node --check pages/api/river-ai/signals-ready.js
           node --check pages/api/signals/push/key.js
           node --check pages/api/signals/push/subscribe.js
           node --check pages/api/signals/push/dispatch.js
           node --check scripts/generate-signals-vapid.mjs
       - name: Test isolated Nova request contract
-        run: node --test tests/riverSSAI/signalsGateway.test.mjs tests/riverSSAI/signalsRuntime.test.mjs
+        run: node --test tests/riverSSAI/signalsGateway.test.mjs tests/riverSSAI/signalsRuntime.test.mjs tests/riverSSAI/signalsBaseContract.test.mjs
       - name: Test Signals release contracts and migrations
         run: node --test tests/signals-direct-provisioning.test.js tests/signals-entitlements.test.js tests/signals-freemium-migration.test.js tests/signals-pwa-update.test.js tests/signals-webrtc-contract.test.js tests/signals-web-push.test.js
       - name: Install application dependencies
