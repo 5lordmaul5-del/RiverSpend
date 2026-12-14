@@ -23,6 +23,7 @@ test("SpaceSignals exposes authenticated runtime readiness without returning ser
   const route = await read("pages/api/river-ai/signals-ready.js");
   assert.match(route, /authClient\.auth\.getUser\(userToken\)/);
   assert.match(route, /new URL\("\/ready", runtimeUrl\)/);
+  assert.match(route, /headers: \{ authorization: "Bearer " \+ runtimeToken \}/);
   assert.match(route, /NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
   assert.doesNotMatch(route, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(route, /Cache-Control/);
