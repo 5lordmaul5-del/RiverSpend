@@ -1684,6 +1684,10 @@ export default function SpaceSignals() {
         <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-teal-50"><img src="/icons/space-signals-app.svg" alt="SpaceSignals" className="h-full w-full object-contain" /></div>
         <h2 id="signals-install-title" className="text-2xl font-black text-[#073b4c]">Installa SpaceSignals</h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">Aggiungi Signals al telefono e aprilo dalla sua icona, come una normale app.</p>
+        <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-left">
+          <div className="flex items-center gap-2 text-sm font-extrabold text-emerald-900"><span aria-hidden="true">🛡️</span> Installazione dal sito ufficiale RiverSpend</div>
+          <p className="mt-1 text-xs leading-relaxed text-emerald-900">SpaceSignals si installa direttamente tramite le funzioni del telefono: non devi scaricare APK o programmi da siti sconosciuti. Il dispositivo applica i propri controlli di sicurezza. Come per qualsiasi app o servizio online, non è corretto promettere rischio virus pari a zero.</p>
+        </div>
         <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-extrabold text-white shadow-lg">{installPrompt ? 'INSTALLA SPACESIGNALS' : 'VERIFICA INSTALLAZIONE'}</button>
         {installMessage && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{installMessage}</p>}
         {!installPrompt && <p className="mt-3 text-xs text-slate-500">Se il dispositivo non offre l’installazione automatica, potrai continuare a usare Signals dal sito. La disponibilità dipende dal browser e dal sistema operativo.</p>}
