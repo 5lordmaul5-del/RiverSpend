@@ -311,6 +311,93 @@ body {
 .rs-park-card small{font-size:11px;color:#67818a}
 @media(min-width:700px){.rs-project-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.rs-park-cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
+  
+  /* RIVERSPEND SHOP — identità visiva River / acqua / oro */
+  :root {
+    --rs-ink: #103443;
+    --rs-deep: #073b50;
+    --rs-river: #087f8c;
+    --rs-water: #12b8bd;
+    --rs-water-soft: #e5f7f5;
+    --rs-gold: #d3a33b;
+    --rs-coral: #e45b55;
+    --rs-paper: #f7fbf8;
+    --rs-line: #cfe5df;
+  }
+
+  body { color: var(--rs-ink); background: var(--rs-paper); }
+  #opening { background: linear-gradient(145deg, var(--rs-deep), var(--rs-river) 58%, var(--rs-water)); }
+  #opening-image { filter: saturate(1.06) contrast(1.02); }
+  #home { background: linear-gradient(180deg, #eaf8f5 0%, var(--rs-paper) 38%, #fff 100%); }
+  .rs-header {
+    background: rgba(7, 59, 80, .97);
+    border-bottom: 1px solid rgba(211,163,59,.55);
+    box-shadow: 0 5px 18px rgba(7,59,80,.18);
+  }
+  .rs-header button {
+    background: rgba(18,184,189,.16);
+    color: #e8ffff;
+    border: 1px solid rgba(255,255,255,.13);
+  }
+  .rs-logo-image {
+    filter: drop-shadow(0 2px 5px rgba(0,0,0,.18));
+    max-height: 52px;
+  }
+  .rs-shop-tab span { color: var(--rs-deep); }
+  .rs-shop-tab em { color: var(--rs-gold); }
+  .rs-actions button {
+    background: linear-gradient(115deg, var(--rs-deep), var(--rs-river) 68%, var(--rs-water));
+    box-shadow: 0 5px 16px rgba(8,127,140,.22);
+  }
+  .rs-actions button:last-child {
+    background: linear-gradient(115deg, #bd8b28, var(--rs-gold));
+    color: #173642;
+    box-shadow: 0 5px 16px rgba(211,163,59,.22);
+  }
+  .rs-areas button {
+    background: #fff;
+    color: var(--rs-deep);
+    border: 1px solid #b9dcd5;
+    box-shadow: 0 2px 8px rgba(7,59,80,.06);
+  }
+  .rs-areas button.active {
+    background: var(--rs-deep);
+    border-color: var(--rs-deep);
+    color: #fff;
+  }
+  .rs-products h1, .rs-media-heading, .rs-project-heading { color: var(--rs-deep); }
+  .rs-products p, .rs-media-intro, .rs-project-intro { color: #58777a; }
+  .rs-media-hub, .rs-project-hub {
+    background: linear-gradient(145deg, #e5f7f5 0%, #f7fbf8 58%, #fff8e9 100%);
+    border-color: var(--rs-line);
+  }
+  .rs-media-card, .rs-project-card, .rs-park-card {
+    border-color: var(--rs-line);
+    box-shadow: 0 9px 26px rgba(7,59,80,.09);
+  }
+  .rs-stream-banner { background: radial-gradient(circle at 85% 10%, #35d4cf 0, transparent 36%), linear-gradient(125deg, #073b50, #087f8c 62%, #12b8bd); }
+  .rs-broadcast-banner { background: radial-gradient(circle at 85% 10%, #f2cf79 0, transparent 32%), linear-gradient(125deg, #073b50, #087f8c 62%, #12b8bd); }
+  .rs-media-point, .rs-project-tags span { background: var(--rs-water-soft); color: var(--rs-deep); }
+  .rs-media-point strong { color: var(--rs-river); }
+  .rs-media-button, .rs-project-btn { background: linear-gradient(110deg, var(--rs-deep), var(--rs-river)); }
+  .rs-media-button.gold, .rs-project-btn.gold {
+    background: linear-gradient(110deg, #bd8b28, #e7c56e);
+    color: #173642;
+  }
+  .rs-project-art { background: linear-gradient(135deg, var(--rs-deep), var(--rs-river) 60%, var(--rs-water)); }
+  .rs-park-art { background: linear-gradient(135deg, var(--rs-deep), var(--rs-river), var(--rs-water)); }
+  .rs-media-subpanel, .rs-project-panel { background: #f5fbf9; border-color: var(--rs-line); }
+  .rs-media-status { background: var(--rs-water-soft); color: var(--rs-deep); }
+  .rs-media-pay { border-color: #ead9a9; background: #fff8e8; color: #70551b; }
+  button { transition: filter .18s ease, transform .18s ease, box-shadow .18s ease; }
+  button:active { transform: translateY(1px); }
+  @media (max-width: 420px) {
+    .rs-header { padding-inline: 10px; gap: 8px; }
+    .rs-logo-image { width: min(100%, 205px); height: 50px; }
+    .rs-actions { gap: 9px; padding: 14px 12px; }
+    .rs-areas { padding-inline: 12px; }
+  }
+
   </style>
 </head>
 
