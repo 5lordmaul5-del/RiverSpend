@@ -296,7 +296,7 @@ export default function RiverAI() {
             </div>}
             {messages.map((message,index)=><div key={index} className={message.role === "assistant" ? "nova-message nova-message-assistant" : "nova-message nova-message-user"} style={{display:"flex",justifyContent:message.role==="user"?"flex-end":"flex-start",alignItems:"flex-end",gap:8,margin:"12px 0"}}>
               {message.role === "assistant" && <div className="nova-message-avatar"><img src="/images/river-ssai-nova.jpg" alt="Nova" /></div>}
-              <div style={{maxWidth:"88%",padding:"12px 14px",borderRadius:16,background:message.role==="user"?"#087f89":"#f0f5f6",color:message.role==="user"?"#fff":"#193c43",whiteSpace:"pre-wrap",lineHeight:1.55,overflowWrap:"anywhere"}}>{message.content.split(/(\\*\\*[^*]+\\*\\*)/g).map((part, partIndex) => part.startsWith("**") && part.endsWith("**") ? <strong key={partIndex}>{part.slice(2, -2)}</strong> : <span key={partIndex}>{part}</span>)}</div>
+              <div style={{maxWidth:"88%",padding:"12px 14px",borderRadius:16,background:message.role==="user"?"#087f89":"#f0f5f6",color:message.role==="user"?"#fff":"#193c43",whiteSpace:"pre-wrap",lineHeight:1.55,overflowWrap:"anywhere"}}>{message.content.split(/(\*\*[^*]+\*\*)/g).map((part, partIndex) => part.startsWith("**") && part.endsWith("**") ? <strong key={partIndex}>{part.slice(2, -2)}</strong> : <span key={partIndex}>{part}</span>)}</div>
             </div>)}
             {busy && <div style={{color:"#54757b",fontSize:13,padding:8}}>River AI sta pensando…</div>}
             <div ref={endRef}/>
@@ -448,12 +448,8 @@ export default function RiverAI() {
       .river-ai-shell > div[style*="padding:9px 14px"] select { padding:8px !important; font-size:12px !important; }
       .nova-chat-panel { flex:0 0 auto; min-height:0; padding:5px 10px 8px; background:#fff; border-bottom:1px solid #eef1f3; color:#172b37; }
       .nova-chat-panel .nova-avatar-stage { min-height:82px; gap:2px; }
-      .nova-chat-panel .nova-avatar-frame { width:68px; height:68px; border-radius:15px; }\n      .nova-chat-panel .nova-avatar-status { font-size:8px; letter-spacing:1px; }
-
-
-
-
-
+      .nova-chat-panel .nova-avatar-frame { width:68px; height:68px; border-radius:15px; }
+      .nova-chat-panel .nova-avatar-status { font-size:8px; letter-spacing:1px; }
       .nova-chat-panel .nova-core-title { color:#087f89; font-size:11px; letter-spacing:1px; }
       .nova-chat-panel .nova-core-subtitle { margin-top:2px; color:#6a7c86; font-size:10px; }
       .nova-chat-panel .nova-core-network { display:none; }
