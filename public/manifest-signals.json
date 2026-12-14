@@ -1,6 +1,6 @@
 {
   "id": "/riverspace-signals-app",
-  "name": "SpaceSignals",
+  "name": "SpaceSignals by RiverSpend",
   "short_name": "SpaceSignals",
   "description": "App indipendente SpaceSignals: messaggi, chiamate e notifiche private.",
   "start_url": "/riverspace-signals?app_version=20261214",
