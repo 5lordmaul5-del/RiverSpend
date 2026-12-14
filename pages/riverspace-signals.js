@@ -1000,7 +1000,7 @@ export default function SpaceSignals() {
     if (!address) { setError('Inserisci il tuo indirizzo email per ricevere il link di accesso.'); return; }
     setBusy(true); setError(''); setNotice('');
     try {
-      const redirectTo = new URL('/auth/callback', window.location.origin).toString();
+      const redirectTo = new URL('/riverspace-signals?auth_return=1', window.location.origin).toString();
       const { error: signInError } = await supabase.auth.signInWithOtp({
         email: address,
         options: { emailRedirectTo: redirectTo, shouldCreateUser: true }
