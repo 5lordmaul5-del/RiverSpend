@@ -95,6 +95,7 @@ export default function SpaceSignals() {
   const upgradeReturnHandledRef = useRef('');
   const recorderRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const messagesContainerRef = useRef(null);
   const appShellRef = useRef(null);
   useEffect(() => {
     const shell = appShellRef.current;
@@ -1204,8 +1205,15 @@ export default function SpaceSignals() {
   }, [active, loadMessages, user?.id]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages]);
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    // Keep the newest message visible inside the chat's own scroll area.
+    // The app shell/header stay fixed while only the conversation moves.
+    const frame = requestAnimationFrame(() => {
+      container.scrollTop = container.scrollHeight;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [messages, active]);
 
   useEffect(() => () => {
     Object.values(mediaUrlsRef.current).forEach(url => {
@@ -1845,7 +1853,7 @@ export default function SpaceSignals() {
                 </div>;
               })()}
             </div>}
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f4fafa] p-3 md:p-4">
+            <div ref={messagesContainerRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f4fafa] p-3 md:p-4">
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
               {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
