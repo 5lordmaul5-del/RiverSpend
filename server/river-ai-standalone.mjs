@@ -116,6 +116,11 @@ const MASTER_KNOWLEDGE_CONTEXT = MASTER_KNOWLEDGE
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", "http://localhost");
+  // Health endpoints are exposed through a temporary tunnel during remote testing;
+  // require the same server-only bearer token as every other runtime endpoint.
+  if (["/health", "/ready"].includes(url.pathname) && !authorized(req)) {
+    return send(res, 401, { error: "Accesso amministratore non valido." });
+  }
   if (req.method === "GET" && url.pathname === "/health") {
     try {
       await pool.query("SELECT 1");
