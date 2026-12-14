@@ -70,7 +70,7 @@ export default async function handler(req, res) {
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + runtimeToken },
-      body: JSON.stringify(sharedCore ? { messages, agent: "nova", teamSize: 1 } : { messages }),
+      body: JSON.stringify(sharedCore ? { messages, agent: "nova", teamSize: 1, ownerId: data.user.id } : { messages }),
       signal: AbortSignal.timeout(95000),
       cache: "no-store"
     });
