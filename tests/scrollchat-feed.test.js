@@ -50,7 +50,7 @@ test('ScrollChat validates media types and upload size', () => {
 });
 
 test('ScrollChat cleans up uploaded media when post creation fails', () => {
-  assert.ok(page.includes("supabase.storage.from('scrollchat-media').remove([path])"));
+  assert.ok(page.includes("supabase.storage.from('scrollchat-media').remove([uploadedPath])"));
 });
 
 test('Feed migration binds post records and storage paths to their owner', () => {
