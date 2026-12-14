@@ -221,8 +221,14 @@ const server = http.createServer(async (req, res) => {
       return send(res, 400, { error: "Dimensione squadra non valida. Valori ammessi: 2, 4, 8, 10, 20 o 30." });
     }
 
+    const ownerId = body.ownerId === undefined ? "owner" : String(body.ownerId);
+    if (ownerId !== "owner" && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+      return send(res, 400, { error: "Identificativo account non valido." });
+    }
+
     const memoryResult = await pool.query(
-      "SELECT title,content,category FROM river_ai_memories WHERE owner_id='owner' ORDER BY created_at DESC LIMIT 8"
+      "SELECT title,content,category FROM river_ai_memories WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 8",
+      [ownerId]
     );
     const memoryText = memoryResult.rows
       .map((m) => "[" + m.category + "] " + m.title + ": " + m.content.slice(0, 300))
@@ -267,8 +273,8 @@ const server = http.createServer(async (req, res) => {
 
     const last = safe[safe.length - 1].content;
     await pool.query(
-      "INSERT INTO river_ai_memories(title,content,category,source) VALUES($1,$2,$3,$4),($5,$6,$7,$8)",
-      ["Messaggio utente", last, "conversation", "river-ai-chat", "Risposta Nova", answer.slice(0, 4000), "conversation", "river-ai-chat"]
+      "INSERT INTO river_ai_memories(owner_id,title,content,category,source) VALUES($1,$2,$3,$4,$5),($1,$6,$7,$8,$9)",
+      [ownerId, "Messaggio utente", last, "conversation", "river-ai-chat", "Risposta Nova", answer.slice(0, 4000), "conversation", "river-ai-chat"]
     );
     await pool.query(
       "INSERT INTO river_ai_audit(action,status,details) VALUES($1,$2,$3)",
