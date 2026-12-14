@@ -1151,8 +1151,16 @@ export default function SpaceSignals() {
         if (payload.eventType === 'INSERT' && payload.new?.id) setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
         loadMessages(active).catch(e => setError(e.message));
       }).subscribe();
-    return () => { supabase.removeChannel(channel); supabase.removeChannel(consentChannel); };
-  }, [active, loadMessages]);
+    return () => {
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+      if (typingSendTimerRef.current) clearTimeout(typingSendTimerRef.current);
+      typingChannelRef.current = null;
+      setPeerTyping(false);
+      supabase.removeChannel(typingChannel);
+      supabase.removeChannel(channel);
+      supabase.removeChannel(consentChannel);
+    };
+  }, [active, loadMessages, user?.id]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
