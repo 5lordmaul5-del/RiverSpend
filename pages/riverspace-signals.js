@@ -95,6 +95,34 @@ export default function SpaceSignals() {
   const upgradeReturnHandledRef = useRef('');
   const recorderRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const appShellRef = useRef(null);
+  useEffect(() => {
+    const shell = appShellRef.current;
+    if (!shell || typeof window === 'undefined') return;
+    const updateVisibleViewport = () => {
+      const viewport = window.visualViewport;
+      const height = viewport?.height || window.innerHeight;
+      const offsetTop = viewport?.offsetTop || 0;
+      shell.style.height = `${height}px`;
+      shell.style.top = `${offsetTop}px`;
+    };
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    updateVisibleViewport();
+    window.addEventListener('resize', updateVisibleViewport);
+    window.visualViewport?.addEventListener('resize', updateVisibleViewport);
+    window.visualViewport?.addEventListener('scroll', updateVisibleViewport);
+    return () => {
+      window.removeEventListener('resize', updateVisibleViewport);
+      window.visualViewport?.removeEventListener('resize', updateVisibleViewport);
+      window.visualViewport?.removeEventListener('scroll', updateVisibleViewport);
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+    };
+  }, []);
+
   const mediaUrlsRef = useRef({});
   const [incomingCall, setIncomingCall] = useState(null);
   const [callInfo, setCallInfo] = useState(null);
@@ -1647,7 +1675,7 @@ export default function SpaceSignals() {
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
-    <main translate="no" className="signals-whatsapp-theme flex h-[100dvh] flex-col overflow-hidden bg-[#0b141a] text-[#e9edef]">
+    <main ref={appShellRef} translate="no" className="signals-whatsapp-theme fixed inset-x-0 top-0 z-0 flex flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ height: "100dvh", left: 0, right: 0 }}>
       <header className="shrink-0 bg-[#0b141a] px-3 py-3 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="min-w-0 flex-1"><div className="truncate text-2xl font-bold tracking-tight text-[#f1f3f4]">SpaceSignals</div></div>
@@ -1763,7 +1791,7 @@ export default function SpaceSignals() {
 
         <div className={`flex min-h-0 flex-col overflow-hidden ${active ? 'flex' : 'hidden md:flex'}`}>
           {active ? <>
-            <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-1.5">
+            <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 px-3 py-1.5">
               <button onClick={() => setActive('')} className="rounded-lg px-1 py-0.5 text-lg md:hidden" aria-label="Torna ai contatti">‹</button>
               <span className="grid h-8 w-8 min-w-8 shrink-0 flex-none place-items-center overflow-hidden rounded-full border-2 border-cyan-300 bg-teal-100 text-lg">{otherProfile?.appearance?.avatar_kind === "photo" && otherProfile?.appearance?.avatarUrl ? <img src={otherProfile.appearance.avatarUrl} alt="Avatar contatto" className="block h-full w-full object-cover" /> : (otherProfile?.appearance?.avatar_preset || "👤")}</span>
               <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="text-xs text-emerald-400">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : peerTyping ? 'sta scrivendo…' : 'Conversazione privata'}</div></div>
@@ -1820,7 +1848,7 @@ export default function SpaceSignals() {
                 </div>
               </div>)}
             </div>
-            <form onSubmit={sendMessage} className="relative flex items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
+            <form onSubmit={sendMessage} className="relative flex shrink-0 items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
               <button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
               {attachMenuOpen && <div className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
                 <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">🖼️ <span>Foto e video<input type="file" accept="image/*,video/*" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
