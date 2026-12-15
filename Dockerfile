@@ -1,8 +1,9 @@
 # Multi-stage production image for RiverSpend.
+# CI uses npm install because the repository lockfile currently needs regeneration.
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm install --no-audit --no-fund
 
 FROM node:22-alpine AS builder
 WORKDIR /app
