@@ -1,6 +1,7 @@
 import Head from "next/head";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
+import UltronAiWorkspace from "../components/UltronAiWorkspace";
 
 const FUNCTION_URL = process.env.NEXT_PUBLIC_SUPABASE_URL + "/functions/v1/river-control-api";
 
@@ -203,6 +204,11 @@ export default function RiverControl() {
               <p style={{ color: "#9db9c5", fontSize: 12, lineHeight: 1.5, marginBottom: 0 }}>Stato attuale: il comando può essere registrato nella coda. La modifica reale dell'app, il collaudo e la pubblicazione automatica non sono ancora collegati.</p>
             </form>
           )}
+
+          <section style={{ marginBottom: 24 }}>
+            <h2 style={heading}>Intelligenza artificiale · Sala di lavoro</h2>
+            <UltronAiWorkspace session={session} />
+          </section>
 
           <section style={{ marginBottom: 24 }}>
             <h2 style={heading}>Moduli interni RiverControl</h2>
