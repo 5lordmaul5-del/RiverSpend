@@ -46,7 +46,7 @@ async function uploadScrollChatVideoTus(file, objectPath, accessToken, onProgres
       const candidate = new URL(value, endpoint);
       const base = new URL(endpoint);
       if (candidate.origin !== base.origin || candidate.username || candidate.password ||
-          !candidate.pathname.startsWith('/storage/v1/upload/resumable')) return null;
+          !(candidate.pathname === '/storage/v1/upload/resumable' || candidate.pathname.startsWith('/storage/v1/upload/resumable/'))) return null;
       return candidate.toString();
     } catch { return null; }
   };
