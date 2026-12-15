@@ -1,35 +1,73 @@
 import Head from "next/head";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 
 const FUNCTION_URL = process.env.NEXT_PUBLIC_SUPABASE_URL + "/functions/v1/river-control-api";
 
 const applications = [
-  ["RiverSpendShop", "Marketplace e negozio"],
-  ["SpaceSignals", "Messaggistica e community"],
-  ["ScrollChat", "Social e video"],
-  ["RiverSSAI", "Intelligenza artificiale Nova"]
+  { slug: "riverspendshop", name: "RiverSpendShop", subtitle: "Marketplace e negozio", icon: "🛍️" },
+  { slug: "spacesignals", name: "SpaceSignals", subtitle: "Messaggi e community", icon: "✉️" },
+  { slug: "scrollchat", name: "ScrollChat", subtitle: "Social, video e chat", icon: "💬" },
+  { slug: "riverssai", name: "RiverSSAI", subtitle: "Intelligenza artificiale", icon: "🧠" }
 ];
 
+const tasks = {
+  riverspendshop: [
+    ["Crea una promozione", "Prepara una promozione con titolo, descrizione, prodotti, sconto e anteprima."],
+    ["Cambia la facciata", "Rivedi la schermata iniziale, colori, immagini e disposizione."],
+    ["Modifica i pulsanti", "Rivedi testi, forma, colore, posizione e azione dei pulsanti."],
+    ["Aggiungi una funzione", "Proponi e prepara una nuova funzione per il negozio."],
+    ["Prodotti e categorie", "Modifica schede prodotto, categorie, foto e filtri."],
+    ["Altro", "Analizza la mia richiesta e proponi come realizzarla."]
+  ],
+  spacesignals: [
+    ["Cambia la facciata", "Rivedi schermata, intestazione, colori e immagini."],
+    ["Modifica i pulsanti", "Modifica testi, icone, posizione e azioni dei pulsanti."],
+    ["Chat e conversazioni", "Migliora messaggi, elenco chat, notifiche e scorrimento."],
+    ["Foto e video", "Migliora caricamento, visualizzazione e invio di file."],
+    ["Aggiungi una funzione", "Proponi e prepara una nuova funzione per SpaceSignals."],
+    ["Altro", "Analizza la mia richiesta e proponi come realizzarla."]
+  ],
+  scrollchat: [
+    ["Cambia la facciata", "Rivedi schermata iniziale, colori, immagini e layout."],
+    ["Modifica i pulsanti", "Cambia testo, icona, forma, posizione e azione dei pulsanti."],
+    ["Aggiungi una nuova opzione", "Progetta e prepara una nuova opzione o funzione di ScrollChat."],
+    ["Video e feed", "Modifica feed, scorrimento, video e suggerimenti."],
+    ["Profilo e impostazioni", "Modifica profilo, menu e impostazioni."],
+    ["Altro", "Analizza la mia richiesta e proponi come realizzarla."]
+  ],
+  riverssai: [
+    ["Migliora Ultron", "Aggiungi capacità, strumenti e competenze a RiverSSAI/Ultron."],
+    ["Collega un'app", "Prepara il collegamento operativo a un'app RiverSpend."],
+    ["Modifica la facciata", "Rivedi interfaccia, pulsanti e conversazione."],
+    ["Memoria e conoscenza", "Progetta memoria, contesto e gestione delle conoscenze."],
+    ["Altro", "Analizza la mia richiesta e proponi come realizzarla."]
+  ]
+};
+
 const modules = [
-  ["RiverCode", "Codice, file e versioni"],
-  ["RiverDatabase", "Dati, utenti e archivi"],
-  ["RiverCloud", "Server e archiviazione"],
-  ["RiverDeploy", "Pubblicazione di siti e app"],
-  ["RiverSecurity", "Accessi e protezione"],
-  ["RiverMonitor", "Stato, errori e verifiche"],
-  ["RiverAPI", "Collegamenti tra servizi"]
+  ["RiverCode", "Codice e versioni"],
+  ["RiverDatabase", "Dati e archivi"],
+  ["RiverCloud", "Server e file"],
+  ["RiverDeploy", "Pubblicazione"],
+  ["RiverSecurity", "Sicurezza e ruoli"],
+  ["RiverMonitor", "Controllo e verifiche"],
+  ["RiverAPI", "Collegamenti"]
 ];
 
 export default function RiverControl() {
   const [session, setSession] = useState(null);
   const [apps, setApps] = useState([]);
   const [operations, setOperations] = useState([]);
-  const [appId, setAppId] = useState("");
+  const [selectedApp, setSelectedApp] = useState("");
+  const [selectedTask, setSelectedTask] = useState("");
   const [instruction, setInstruction] = useState("");
-  const [type, setType] = useState("change_request");
   const [status, setStatus] = useState("Pannello pronto. Verifica automatica del collegamento in corso...");
   const [busy, setBusy] = useState(false);
+
+  const selectedApplication = applications.find((app) => app.slug === selectedApp);
+  const taskOptions = useMemo(() => tasks[selectedApp] || [], [selectedApp]);
+  const registeredApp = apps.find((app) => app.slug === selectedApp);
 
   async function load(token) {
     const response = await fetch(FUNCTION_URL, { headers: { Authorization: "Bearer " + token } });
@@ -37,7 +75,7 @@ export default function RiverControl() {
     if (!response.ok) throw new Error(data.error || "Collegamento al registro RiverControl non riuscito.");
     setApps(data.apps || []);
     setOperations(data.operations || []);
-    setStatus("Collegamento al registro RiverControl attivo · " + (data.apps || []).length + " applicazioni registrate");
+    setStatus("Registro collegato · " + (data.apps || []).length + " applicazioni presenti");
   }
 
   useEffect(() => {
@@ -47,7 +85,7 @@ export default function RiverControl() {
       const current = data?.session;
       setSession(current || null);
       if (!current?.access_token) {
-        setStatus("Pannello disponibile. Le funzioni amministrative si attiveranno quando sarà presente la sessione RiverSpend autorizzata.");
+        setStatus("Pannello disponibile. Le azioni amministrative attendono la sessione RiverSpend autorizzata.");
         return;
       }
       try { await load(current.access_token); } catch (error) { setStatus(error.message); }
@@ -59,27 +97,43 @@ export default function RiverControl() {
       else {
         setApps([]);
         setOperations([]);
-        setStatus("Pannello sempre disponibile. Sessione amministrativa non presente: comandi in pausa.");
+        setStatus("Pannello disponibile. Sessione amministrativa non presente: invio comandi in pausa.");
       }
     });
     return () => { alive = false; listener?.subscription?.unsubscribe(); };
   }, []);
 
+  function chooseApp(slug) {
+    setSelectedApp(slug);
+    setSelectedTask("");
+    setInstruction("");
+  }
+
+  function chooseTask(label, detail) {
+    setSelectedTask(label);
+    setInstruction(selectedApplication ? selectedApplication.name + ": " + detail : detail);
+  }
+
   async function submit(event) {
     event.preventDefault();
     if (!session?.access_token || !instruction.trim() || busy) return;
     setBusy(true);
-    setStatus("Invio richiesta...");
+    setStatus("Registrazione del comando...");
     try {
       const response = await fetch(FUNCTION_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-        body: JSON.stringify({ instruction: instruction.trim(), operation_type: type, app_id: appId || null })
+        body: JSON.stringify({
+          instruction: instruction.trim(),
+          operation_type: selectedTask === "Crea una promozione" ? "change_request" : "change_request",
+          app_id: registeredApp?.id || null
+        })
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Richiesta non registrata.");
       setInstruction("");
-      setStatus("Richiesta registrata. Il motore di esecuzione non è ancora collegato.");
+      setSelectedTask("");
+      setStatus("Comando registrato nella coda. Ultron non lo ha ancora eseguito: il motore operativo è da collegare.");
       await load(session.access_token);
     } catch (error) { setStatus(error.message); }
     finally { setBusy(false); }
@@ -87,59 +141,86 @@ export default function RiverControl() {
 
   return (
     <>
-      <Head><title>RiverControl AI | RiverSpend</title><meta name="description" content="Cabina di regia RiverSpend per RiverSSAI e le applicazioni dell'ecosistema." /></Head>
-      <main style={{ minHeight: "100vh", background: "linear-gradient(160deg,#041c2b,#092d3b 55%,#071426)", color: "#e8fbff", padding: "24px 16px 48px" }}>
-        <div style={{ maxWidth: 900, margin: "0 auto" }}>
+      <Head><title>RiverControl · Ultron | RiverSpend</title><meta name="description" content="Scegli un'applicazione e guida Ultron con comandi e opzioni in italiano." /></Head>
+      <main style={{ minHeight: "100vh", background: "linear-gradient(160deg,#041c2b,#092d3b 55%,#071426)", color: "#e8fbff", padding: "20px 14px 48px" }}>
+        <div style={{ maxWidth: 920, margin: "0 auto" }}>
           <a href="/app" style={{ color: "#65dfd0", textDecoration: "none" }}>← Le app RiverSpend</a>
-          <header style={{ padding: "24px 0 18px" }}>
+          <header style={{ padding: "22px 0 16px" }}>
             <div style={{ color: "#eabf56", letterSpacing: 3, fontWeight: 800, fontSize: 12 }}>YOUR SHOP • YOUR FLOW</div>
-            <h1 style={{ fontSize: "clamp(34px,7vw,52px)", margin: "8px 0" }}>RiverControl</h1>
-            <p style={{ color: "#b7d1dc", lineHeight: 1.6 }}>La cabina di regia dell'ecosistema. Un solo pannello per controllare applicazioni, codice, database, cloud e pubblicazioni.</p>
+            <h1 style={{ fontSize: "clamp(34px,7vw,50px)", margin: "8px 0" }}>RiverControl</h1>
+            <p style={{ color: "#b7d1dc", lineHeight: 1.6, marginBottom: 0 }}>La cabina di regia. Scegli l'app: Ultron ti guiderà con le operazioni disponibili.</p>
           </header>
 
-          <section style={{ border: "1px solid #286273", background: "rgba(9,43,57,.8)", borderRadius: 18, padding: 18, marginBottom: 20 }}>
-            <strong>Stato del sistema</strong>
+          <section style={{ ...panel, marginBottom: 20 }}>
+            <strong>Stato del collegamento</strong>
             <p role="status" aria-live="polite" style={{ color: "#75e0cc", marginBottom: 0 }}>{status}</p>
           </section>
 
-          <section style={{ marginBottom: 24 }}>
-            <h2>Applicazioni da amministrare</h2>
-            <div style={grid}>
-              {applications.map(([name, description]) => {
-                const registered = apps.some((app) => app.name === name || app.display_name === name);
-                return <article key={name} style={tile}><strong>{name}</strong><p style={muted}>{description}</p><small style={{ color: registered ? "#75e0cc" : "#eabf56" }}>{registered ? "Registrata nel database" : "Integrazione progressiva"}</small></article>;
-              })}
+          <section style={{ marginBottom: 22 }}>
+            <h2 style={heading}>1. Su quale applicazione vuoi lavorare?</h2>
+            <div style={appGrid}>
+              {applications.map((app) => (
+                <button key={app.slug} type="button" onClick={() => chooseApp(app.slug)} aria-pressed={selectedApp === app.slug}
+                  style={{ ...appTile, borderColor: selectedApp === app.slug ? "#69e4d0" : "#286273", background: selectedApp === app.slug ? "rgba(25,105,104,.48)" : "rgba(9,43,57,.8)" }}>
+                  <span style={{ fontSize: 28 }}>{app.icon}</span>
+                  <strong>{app.name}</strong>
+                  <small style={muted}>{app.subtitle}</small>
+                  <small style={{ color: selectedApp === app.slug ? "#75e0cc" : "#eabf56" }}>{selectedApp === app.slug ? "Selezionata" : "Seleziona"}</small>
+                </button>
+              ))}
             </div>
           </section>
 
+          {selectedApplication && (
+            <section style={{ ...panel, marginBottom: 22 }}>
+              <div style={{ color: "#eabf56", fontSize: 12, fontWeight: 800, letterSpacing: 1 }}>ULTRON · {selectedApplication.name.toUpperCase()}</div>
+              <h2 style={{ ...heading, marginTop: 8 }}>2. Cosa vuoi fare?</h2>
+              <p style={muted}>Scegli un'opzione. Puoi anche scrivere una richiesta diversa.</p>
+              <div style={taskGrid}>
+                {taskOptions.map(([label, detail]) => (
+                  <button type="button" key={label} onClick={() => chooseTask(label, detail)}
+                    style={{ ...taskButton, borderColor: selectedTask === label ? "#69e4d0" : "#397183", background: selectedTask === label ? "rgba(25,105,104,.5)" : "#071e2b" }}>
+                    <strong>{label}</strong>
+                    <span style={{ color: "#a9c5cf", fontSize: 12, lineHeight: 1.4 }}>{detail}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {selectedApplication && (
+            <form onSubmit={submit} style={{ ...panel, marginBottom: 22 }}>
+              <h2 style={{ ...heading, marginTop: 0 }}>3. Spiega a Ultron cosa desideri</h2>
+              <p style={muted}>Puoi precisare colori, testi, posizione dei pulsanti, immagini o comportamento. Ultron dovrà mostrarti una proposta prima di applicare modifiche.</p>
+              <textarea value={instruction} onChange={(e) => setInstruction(e.target.value)} maxLength={4000} rows={5}
+                placeholder={"Esempio: " + selectedApplication.name + ", cambia il colore del pulsante principale in turchese e spostalo in alto..."}
+                style={{ ...field, resize: "vertical" }} disabled={!session} />
+              <button type="submit" disabled={!session || busy || !instruction.trim()}
+                style={{ ...primaryButton, opacity: !session || busy || !instruction.trim() ? .55 : 1 }}>
+                {busy ? "Invio comando..." : "Invia comando a Ultron"}
+              </button>
+              {!session && <p style={{ color: "#eabf56", fontSize: 12, lineHeight: 1.5, marginBottom: 0 }}>Le opzioni sono consultabili. Per registrare il comando serve la sessione RiverSpend autorizzata già presente sul dispositivo; non viene aperto un nuovo login.</p>}
+              <p style={{ color: "#9db9c5", fontSize: 12, lineHeight: 1.5, marginBottom: 0 }}>Stato attuale: il comando può essere registrato nella coda. La modifica reale dell'app, il collaudo e la pubblicazione automatica non sono ancora collegati.</p>
+            </form>
+          )}
+
           <section style={{ marginBottom: 24 }}>
-            <h2>Moduli RiverControl</h2>
-            <div style={grid}>
-              {modules.map(([name, description]) => <article key={name} style={tile}><strong>{name}</strong><p style={muted}>{description}</p><small style={{ color: "#eabf56" }}>Da collegare e collaudare</small></article>)}
+            <h2 style={heading}>Moduli interni RiverControl</h2>
+            <div style={moduleGrid}>
+              {modules.map(([name, description]) => <div key={name} style={moduleTile}><strong>{name}</strong><small style={muted}>{description}</small></div>)}
             </div>
           </section>
 
-          <form onSubmit={submit} style={{ border: "1px solid #286273", background: "rgba(9,43,57,.8)", borderRadius: 18, padding: 18 }}>
-            <h2 style={{ marginTop: 0 }}>Comandi a RiverSSAI</h2>
-            <p style={muted}>Scrivi in italiano cosa vuoi realizzare. Per ora il sistema può registrare la richiesta quando è disponibile una sessione autorizzata; l'esecuzione automatica di modifiche e deploy è ancora da integrare.</p>
-            <label style={{ display: "block", marginBottom: 8 }}>Applicazione</label>
-            <select value={appId} onChange={(e) => setAppId(e.target.value)} style={field} disabled={!session}>
-              <option value="">Seleziona un'applicazione</option>
-              {apps.map((app) => <option key={app.id} value={app.id}>{app.display_name}</option>)}
-            </select>
-            <label style={{ display: "block", margin: "14px 0 8px" }}>Operazione</label>
-            <select value={type} onChange={(e) => setType(e.target.value)} style={field} disabled={!session}>
-              <option value="change_request">Modifica un'app</option><option value="edit_code">Modifica codice</option><option value="change_media">Cambia immagine o media</option><option value="create_app">Crea una nuova app</option><option value="create_site">Crea un sito internet</option><option value="add_language">Aggiungi una lingua</option><option value="configure_domain">Configura un dominio</option><option value="upload_media">Carica file o video</option>
-            </select>
-            <label style={{ display: "block", margin: "14px 0 8px" }}>Comando</label>
-            <textarea value={instruction} onChange={(e) => setInstruction(e.target.value)} maxLength={4000} rows={4} placeholder="Esempio: prepara il pannello di gestione di SpaceSignals..." style={{ ...field, resize: "vertical" }} disabled={!session} />
-            <button disabled={!session || busy || !instruction.trim()} style={{ marginTop: 14, width: "100%", border: 0, borderRadius: 12, padding: 15, background: !session || busy ? "#526d78" : "#62dfc9", color: "#052331", fontWeight: 900, fontSize: 16 }}>{!session ? "Comandi in attesa del collegamento" : busy ? "Invio..." : "Registra richiesta"}</button>
-            {!session && <p style={{ color: "#eabf56", fontSize: 12, lineHeight: 1.5, marginBottom: 0 }}>Non compare una schermata di accesso separata. Il pannello resta visibile; i comandi amministrativi rimangono in pausa finché non viene riconosciuta la sessione RiverSpend già autorizzata.</p>}
-          </form>
-
-          <section style={{ marginTop: 22 }}>
-            <h2>Registro richieste</h2>
-            {!session ? <p style={muted}>Il registro personale si caricherà automaticamente quando il collegamento autorizzato sarà disponibile.</p> : operations.length === 0 ? <p style={muted}>Nessuna richiesta registrata.</p> : operations.map((op) => <article key={op.id} style={{ border: "1px solid #286273", borderRadius: 14, padding: 14, marginBottom: 10, background: "rgba(9,43,57,.65)" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><strong>{op.instruction}</strong><span style={{ color: "#eabf56", whiteSpace: "nowrap" }}>{op.status}</span></div><small style={{ color: "#9db9c5" }}>{new Date(op.created_at).toLocaleString("it-IT")}</small></article>)}
+          <section>
+            <h2 style={heading}>Registro dei comandi</h2>
+            {!session ? <p style={muted}>Il registro personale si caricherà con la sessione autorizzata.</p> : operations.length === 0 ? <p style={muted}>Nessun comando registrato.</p> : operations.map((op) => (
+              <article key={op.id} style={{ ...tile, marginBottom: 10 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                  <strong>{op.instruction}</strong><span style={{ color: "#eabf56" }}>{op.status}</span>
+                </div>
+                <small style={{ color: "#9db9c5" }}>{new Date(op.created_at).toLocaleString("it-IT")}</small>
+              </article>
+            ))}
           </section>
         </div>
       </main>
@@ -147,7 +228,15 @@ export default function RiverControl() {
   );
 }
 
-const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12 };
-const tile = { border: "1px solid #286273", background: "rgba(9,43,57,.7)", borderRadius: 14, padding: 16 };
-const muted = { color: "#b7d1dc", lineHeight: 1.5, fontSize: 14 };
+const panel = { border: "1px solid #286273", background: "rgba(9,43,57,.82)", borderRadius: 18, padding: 18 };
+const heading = { fontSize: 21, margin: "0 0 14px" };
+const muted = { color: "#b7d1dc", lineHeight: 1.5, fontSize: 13 };
+const appGrid = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 10 };
+const appTile = { minHeight: 142, border: "1px solid", borderRadius: 15, padding: 14, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 7, color: "#effcff", textAlign: "left", cursor: "pointer" };
+const taskGrid = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 10 };
+const taskButton = { minHeight: 88, border: "1px solid", borderRadius: 12, padding: 13, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 7, color: "#effcff", textAlign: "left", cursor: "pointer" };
+const moduleGrid = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(135px,1fr))", gap: 9 };
+const moduleTile = { border: "1px solid #286273", background: "rgba(9,43,57,.65)", borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", gap: 5 };
+const tile = { border: "1px solid #286273", background: "rgba(9,43,57,.65)", borderRadius: 14, padding: 14 };
 const field = { display: "block", width: "100%", boxSizing: "border-box", border: "1px solid #397183", borderRadius: 10, padding: 12, background: "#071e2b", color: "#effcff", fontSize: 16 };
+const primaryButton = { marginTop: 14, width: "100%", border: 0, borderRadius: 12, padding: 15, background: "#62dfc9", color: "#052331", fontWeight: 900, fontSize: 16, cursor: "pointer" };
