@@ -16,7 +16,7 @@ BEGIN
     RAISE EXCEPTION 'invalid post content';
   END IF;
   UPDATE public.rs_social_posts
-     SET title=nullif(btrim(coalesce(p_title,'')),''), body=btrim(coalesce(p_body,'')), edited_at=now()
+     SET title=btrim(coalesce(p_title,'')), body=btrim(coalesce(p_body,'')), edited_at=now()
    WHERE id=p_post_id AND user_id=v_uid AND deleted_at IS NULL;
   RETURN FOUND;
 END; $$;
