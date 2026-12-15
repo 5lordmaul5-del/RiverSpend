@@ -82,3 +82,94 @@ grant select, insert, update, delete on public.river_vps_hosts,
   public.river_vps_audit_events to service_role;
 revoke all on sequence public.river_vps_audit_events_id_seq from public, anon, authenticated;
 grant usage, select on sequence public.river_vps_audit_events_id_seq to service_role;
+
+
+-- Atomic and idempotent request creation. Apply only after explicit approval.
+create or replace function public.river_vps_request_provision(
+  p_request_id uuid,
+  p_actor_user_id uuid,
+  p_name text,
+  p_image_key text,
+  p_vcpu integer,
+  p_memory_mb integer,
+  p_disk_gb integer
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_request jsonb;
+  v_existing_actor uuid;
+  v_existing_action text;
+  v_existing_request jsonb;
+  v_instance jsonb;
+  v_job jsonb;
+  v_instance_id uuid;
+begin
+  if p_request_id is null or p_actor_user_id is null then
+    raise exception 'request_id and actor are required' using errcode = '22023';
+  end if;
+  if p_name !~ '^[a-zA-Z0-9][a-zA-Z0-9-]{1,29}$'
+     or p_image_key <> 'ubuntu-24.04-lts'
+     or p_vcpu not between 1 and 2
+     or p_memory_mb not between 512 and 4096
+     or p_disk_gb not between 10 and 40 then
+    raise exception 'invalid lab request' using errcode = '22023';
+  end if;
+
+  v_request := jsonb_build_object(
+    'image_key', p_image_key,
+    'vcpu', p_vcpu,
+    'memory_mb', p_memory_mb,
+    'disk_gb', p_disk_gb,
+    'name', p_name
+  );
+
+  select j.requested_by, j.action, j.request, to_jsonb(i), to_jsonb(j)
+    into v_existing_actor, v_existing_action, v_existing_request, v_instance, v_job
+    from public.river_vps_jobs j
+    join public.river_vps_instances i on i.id = j.instance_id
+   where j.idempotency_key = p_request_id::text;
+
+  if found then
+    if v_existing_actor <> p_actor_user_id
+       or v_existing_action <> 'provision'
+       or v_existing_request <> v_request then
+      raise exception 'idempotency key conflict' using errcode = 'P0001';
+    end if;
+    return jsonb_build_object('instance', v_instance, 'job', v_job, 'replayed', true);
+  end if;
+
+  insert into public.river_vps_instances (
+    tenant_user_id, name, image_key, vcpu, memory_mb, disk_gb, status
+  ) values (
+    p_actor_user_id, p_name, p_image_key, p_vcpu, p_memory_mb, p_disk_gb, 'requested'
+  ) returning id into v_instance_id;
+
+  insert into public.river_vps_jobs (
+    instance_id, requested_by, action, status, idempotency_key, request
+  ) values (
+    v_instance_id, p_actor_user_id, 'provision', 'queued', p_request_id::text, v_request
+  ) returning to_jsonb(river_vps_jobs.*) into v_job;
+
+  insert into public.river_vps_audit_events (
+    actor_user_id, event_type, resource_type, resource_id, outcome, details_redacted
+  ) values (
+    p_actor_user_id, 'instance.provision.requested', 'instance',
+    v_instance_id::text, 'accepted',
+    jsonb_build_object('job_id', v_job->>'id', 'vcpu', p_vcpu,
+      'memory_mb', p_memory_mb, 'disk_gb', p_disk_gb, 'image_key', p_image_key)
+  );
+
+  select to_jsonb(i) into v_instance
+    from public.river_vps_instances i where i.id = v_instance_id;
+
+  return jsonb_build_object('instance', v_instance, 'job', v_job, 'replayed', false);
+end;
+$$;
+
+revoke all on function public.river_vps_request_provision(uuid, uuid, text, text, integer, integer, integer)
+  from public, anon, authenticated;
+grant execute on function public.river_vps_request_provision(uuid, uuid, text, text, integer, integer, integer)
+  to service_role;
