@@ -68,11 +68,32 @@ async function uploadScrollChatVideoTus(file, objectPath, accessToken, onProgres
     window.localStorage.setItem(fingerprint, uploadUrl);
   }
   let retries = 0;
+  let recoveredExpiredSession = false;
   while (true) {
     const head = await fetch(uploadUrl, { method: 'HEAD', headers: authHeaders });
     if (!head.ok) {
+      if ((head.status === 404 || head.status === 410) && !recoveredExpiredSession) {
+        // A saved TUS URL can expire or disappear while the selected file is still available.
+        // Discard only that stale session URL and create a fresh upload session for the same object.
+        window.localStorage.removeItem(fingerprint);
+        const metadata = [
+          `bucketName ${encodeTusMetadata('scrollchat-media')}`,
+          `objectName ${encodeTusMetadata(objectPath)}`,
+          `contentType ${encodeTusMetadata(file.type)}`,
+          `cacheControl ${encodeTusMetadata('3600')}`
+        ].join(',');
+        const created = await fetch(endpoint, { method: 'POST', headers: { ...authHeaders, 'Upload-Length': String(file.size), 'Upload-Metadata': metadata, 'x-upsert': 'false' } });
+        if (!created.ok) throw new Error(`Nuova sessione video non riuscita (${created.status}). Seleziona di nuovo il video e riprova.`);
+        const location = created.headers.get('Location');
+        const freshUploadUrl = location ? safeUploadUrl(location) : null;
+        if (!freshUploadUrl) throw new Error('Il servizio Storage non ha restituito una nuova sessione valida.');
+        uploadUrl = freshUploadUrl;
+        window.localStorage.setItem(fingerprint, uploadUrl);
+        recoveredExpiredSession = true;
+        continue;
+      }
       if (head.status === 404 || head.status === 410) window.localStorage.removeItem(fingerprint);
-      throw new Error(`Ripresa caricamento non riuscita (${head.status}).`);
+      throw new Error(`Ripresa caricamento non riuscita (${head.status}). Seleziona di nuovo il video e riprova.`);
     }
     const offset = Number(head.headers.get('Upload-Offset') || 0);
     const total = Number(head.headers.get('Upload-Length') || file.size);
