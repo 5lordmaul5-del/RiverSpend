@@ -650,7 +650,7 @@ export default function ScrollChat() {
         uploadedPath = resumeTarget?.objectPath || (user.id + '/' + crypto.randomUUID() + '.' + extension);
         if (isLargeVideo) {
           if (!session.access_token) throw new Error('Sessione non valida: accedi di nuovo.');
-          await uploadScrollChatVideoTus(selectedFile, uploadedPath, sessionData.session.access_token, setUploadProgress);
+          await uploadScrollChatVideoTus(selectedFile, uploadedPath, session.access_token, setUploadProgress);
           window.localStorage.removeItem(resumeTarget.resumeKey);
         } else {
           const { error: uploadError } = await supabase.storage
