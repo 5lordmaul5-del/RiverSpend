@@ -40,8 +40,18 @@ async function uploadScrollChatVideoTus(file, objectPath, accessToken, onProgres
   }
   const endpoint = `${storageOrigin.origin}/storage/v1/upload/resumable`;
   const fingerprint = `scrollchat-tus:${objectPath}:${file.size}:${file.lastModified}`;
-  let uploadUrl = window.localStorage.getItem(fingerprint);
   const authHeaders = { apikey: supabase.supabaseKey, Authorization: `Bearer ${accessToken}`, 'Tus-Resumable': '1.0.0' };
+  const safeUploadUrl = (value) => {
+    try {
+      const candidate = new URL(value, endpoint);
+      const base = new URL(endpoint);
+      if (candidate.origin !== base.origin || candidate.username || candidate.password ||
+          !candidate.pathname.startsWith('/storage/v1/upload/resumable')) return null;
+      return candidate.toString();
+    } catch { return null; }
+  };
+  let uploadUrl = safeUploadUrl(window.localStorage.getItem(fingerprint) || '');
+  if (!uploadUrl) window.localStorage.removeItem(fingerprint);
   if (!uploadUrl) {
     const metadata = [
       `bucketName ${encodeTusMetadata('scrollchat-media')}`,
@@ -53,7 +63,8 @@ async function uploadScrollChatVideoTus(file, objectPath, accessToken, onProgres
     if (!created.ok) throw new Error(`Avvio caricamento video non riuscito (${created.status}).`);
     const location = created.headers.get('Location');
     if (!location) throw new Error('Il servizio Storage non ha restituito la sessione di caricamento.');
-    uploadUrl = new URL(location, endpoint).toString();
+    uploadUrl = safeUploadUrl(location);
+    if (!uploadUrl) throw new Error('Il servizio Storage ha restituito un indirizzo di caricamento non valido.');
     window.localStorage.setItem(fingerprint, uploadUrl);
   }
   let retries = 0;
@@ -65,6 +76,10 @@ async function uploadScrollChatVideoTus(file, objectPath, accessToken, onProgres
     }
     const offset = Number(head.headers.get('Upload-Offset') || 0);
     const total = Number(head.headers.get('Upload-Length') || file.size);
+    if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(total) || total !== file.size || offset < 0 || offset > total) {
+      window.localStorage.removeItem(fingerprint);
+      throw new Error('La sessione di caricamento non corrisponde al video selezionato. Seleziona nuovamente il file.');
+    }
     if (offset >= total) break;
     const chunk = file.slice(offset, Math.min(offset + TUS_CHUNK_BYTES, file.size));
     try {
