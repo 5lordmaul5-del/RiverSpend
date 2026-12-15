@@ -110,6 +110,17 @@ const ALLOWED_TYPES = new Set([
   'video/mp4', 'video/webm', 'video/quicktime'
 ]);
 
+async function getOrCreateScrollChatSession() {
+  const { data: current, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  if (current?.session?.user) return current.session;
+  const { data, error } = await supabase.auth.signInAnonymously();
+  if (error) throw error;
+  const session = data?.session || (await supabase.auth.getSession()).data?.session;
+  if (!session?.user) throw new Error('Supabase non ha restituito una sessione ospite.');
+  return session;
+}
+
 function formatDate(value) {
   try { return new Date(value).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' }); }
   catch { return ''; }
@@ -572,12 +583,14 @@ export default function ScrollChat() {
     setPublishing(true);
     setMessage('');
     try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      const user = sessionData?.session?.user;
-      if (sessionError || !user) {
-        setMessage('Accedi prima a SpaceSignals: ScrollChat usa lo stesso account.');
+      let session;
+      try {
+        session = await getOrCreateScrollChatSession();
+      } catch (authError) {
+        setMessage('Accesso ospite non riuscito: ' + (authError?.message || 'controlla Anonymous Sign-Ins in Supabase.'));
         return;
       }
+      const user = session.user;
       const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
       const path = user.id + '/stories/' + crypto.randomUUID() + '.' + extension;
       const { error: uploadError } = await supabase.storage.from('scrollchat-stories')
@@ -621,12 +634,14 @@ export default function ScrollChat() {
     setMessage('');
     let uploadedPath = null;
     try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      const user = sessionData?.session?.user;
-      if (sessionError || !user) {
-        setMessage('Accedi prima a SpaceSignals: ScrollChat usa lo stesso account.');
+      let session;
+      try {
+        session = await getOrCreateScrollChatSession();
+      } catch (authError) {
+        setMessage('Accesso ospite non riuscito: ' + (authError?.message || 'controlla Anonymous Sign-Ins in Supabase.'));
         return;
       }
+      const user = session.user;
       let mediaType = external?.kind === 'youtube' ? 'link' : external?.kind || null;
       if (selectedFile) {
         const isLargeVideo = selectedFile.type.startsWith('video/') && selectedFile.size > 6 * 1024 * 1024;
@@ -634,7 +649,7 @@ export default function ScrollChat() {
         const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
         uploadedPath = resumeTarget?.objectPath || (user.id + '/' + crypto.randomUUID() + '.' + extension);
         if (isLargeVideo) {
-          if (!sessionData.session.access_token) throw new Error('Sessione non valida: accedi di nuovo.');
+          if (!session.access_token) throw new Error('Sessione non valida: accedi di nuovo.');
           await uploadScrollChatVideoTus(selectedFile, uploadedPath, sessionData.session.access_token, setUploadProgress);
           window.localStorage.removeItem(resumeTarget.resumeKey);
         } else {
