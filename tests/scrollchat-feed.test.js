@@ -570,5 +570,7 @@ test('ScrollChat supports resumable 2GB video uploads and authenticated download
   assert.ok(page.includes('scrollchat-tus-path:'));
   assert.ok(page.includes('window.localStorage.removeItem(resumeTarget.resumeKey)'));
   assert.ok(page.includes('createSignedUrl(post.media_path, 60, { download: true })'));
-  assert.ok(page.includes('Scarica video'));
+  assert.ok(page.includes('Scarica con RiverTurbo'));
+  assert.ok(page.includes('preload="metadata"'));
+  assert.ok(page.includes('RiverTurbo · caricamento video'));
 });
