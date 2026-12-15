@@ -40,7 +40,7 @@ async function body(req) {
   return JSON.parse(raw || "{}");
 }
 function ownsObject(ownerId, key) {
-  return typeof ownerId === "string" && /^[0-9a-f-]{36}$/i.test(ownerId) && typeof key === "string" && key.startsWith(`users/${ownerId}/videos/");
+  return typeof ownerId === "string" && /^[0-9a-f-]{36}$/i.test(ownerId) && typeof key === "string" && key.startsWith(`users/${ownerId}/videos/`);
 }
 function safeName(name) {
   return String(name || "video").normalize("NFKC").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "video";
