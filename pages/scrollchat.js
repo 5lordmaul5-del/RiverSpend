@@ -278,9 +278,8 @@ export default function ScrollChat() {
 
   useEffect(() => {
     let alive = true;
-    // Keep ScrollChat aligned with the shared SpaceSignals session even when
-    // the feed API is unavailable. A newer auth event always wins over the
-    // initial getSession() response.
+    // ScrollChat and SpaceSignals use the same Supabase project. Restore the
+    // existing session, or create a persistent guest session for test access.
     let authEventReceived = false;
     const syncUser = (nextUser) => {
       const nextUserId = nextUser?.id || null;
@@ -292,20 +291,34 @@ export default function ScrollChat() {
     };
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!alive) return;
+      // Supabase first emits INITIAL_SESSION with no user while restoring
+      // storage. Do not treat it as the final result before guest sign-in.
+      if (event === 'INITIAL_SESSION' && !session?.user) return;
       authEventReceived = true;
       syncUser(session?.user || null);
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
         Promise.resolve().then(() => { if (alive) loadFeed(); });
       }
     });
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (!alive || authEventReceived) return;
-      if (error) setMessage('Ripristino sessione non riuscito: ' + error.message);
-      syncUser(data?.session?.user || null);
-    }).catch((error) => {
-      if (!alive || authEventReceived) return;
-      setMessage('Non riesco a ripristinare la sessione: ' + (error?.message || 'errore sconosciuto'));
-    });
+    (async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        if (!alive || authEventReceived) return;
+        if (data?.session?.user) {
+          syncUser(data.session.user);
+          return;
+        }
+        const { data: guestData, error: guestError } = await supabase.auth.signInAnonymously();
+        if (guestError) throw guestError;
+        if (!alive || authEventReceived) return;
+        syncUser(guestData?.user || guestData?.session?.user || null);
+      } catch (error) {
+        if (!alive || authEventReceived) return;
+        setMessage('Accesso ospite non disponibile. Verifica che Anonymous Sign-Ins sia attivo in Supabase. ' + (error?.message || ''));
+        syncUser(null);
+      }
+    })();
     return () => {
       alive = false;
       listener?.subscription?.unsubscribe();
