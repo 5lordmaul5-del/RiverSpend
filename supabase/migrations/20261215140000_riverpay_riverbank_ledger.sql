@@ -198,3 +198,35 @@ revoke all on function public.rs_riverpay_list_intents(uuid) from public, anon, 
 revoke all on function public.rs_riverpay_create_intent(uuid,text,text,numeric,char,text) from public, anon, authenticated;
 grant execute on function public.rs_riverpay_list_intents(uuid) to service_role;
 grant execute on function public.rs_riverpay_create_intent(uuid,text,text,numeric,char,text) to service_role;
+
+create or replace function public.rs_riverbank_overview()
+returns jsonb
+language sql
+security definer
+set search_path = river_finance, public
+as $$
+  select jsonb_build_object(
+    'accounts', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'code',a.code,'name',a.name,'type',a.account_type,'currency',a.currency,
+        'debits',coalesce(t.debits,0),'credits',coalesce(t.credits,0),
+        'balance',case when a.account_type in ('asset','expense') then coalesce(t.debits,0)-coalesce(t.credits,0) else coalesce(t.credits,0)-coalesce(t.debits,0) end
+      ) order by a.code)
+      from river_finance.ledger_accounts a
+      left join (
+        select e.account_id,sum(e.amount) filter(where e.direction='debit') as debits,
+               sum(e.amount) filter(where e.direction='credit') as credits
+        from river_finance.ledger_entries e
+        join river_finance.ledger_journals j on j.id=e.journal_id and j.status='posted'
+        group by e.account_id
+      ) t on t.account_id=a.id
+      where a.active
+    ),'[]'::jsonb),
+    'journal_count',(select count(*) from river_finance.ledger_journals where status='posted'),
+    'entry_count',(select count(*) from river_finance.ledger_entries),
+    'note','Registro contabile interno: non equivale a fondi depositati o custoditi.'
+  );
+$$;
+
+revoke all on function public.rs_riverbank_overview() from public, anon, authenticated;
+grant execute on function public.rs_riverbank_overview() to service_role;
