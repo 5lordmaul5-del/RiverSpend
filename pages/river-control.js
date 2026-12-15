@@ -9,7 +9,9 @@ const applications = [
   { slug: "riverspendshop", name: "RiverSpendShop", subtitle: "Marketplace e negozio", icon: "🛍️" },
   { slug: "spacesignals", name: "SpaceSignals", subtitle: "Messaggi e community", icon: "✉️" },
   { slug: "scrollchat", name: "ScrollChat", subtitle: "Social, video e chat", icon: "💬" },
-  { slug: "riverssai", name: "RiverSSAI", subtitle: "Intelligenza artificiale", icon: "🧠" }
+  { slug: "riverssai", name: "RiverSSAI / Ultron", subtitle: "Intelligenza artificiale", icon: "🧠", href: "/river-ai" },
+  { slug: "riverpay", name: "RiverPay", subtitle: "Pagamenti e checkout", icon: "💳", href: "/riversspay" },
+  { slug: "riverbank", name: "RiverBank", subtitle: "Registro e contabilità", icon: "🏦", href: "/riverssbank" }
 ];
 
 const tasks = {
@@ -47,13 +49,15 @@ const tasks = {
 };
 
 const modules = [
-  ["RiverCode", "Codice e versioni"],
-  ["RiverDatabase", "Dati e archivi"],
-  ["RiverCloud", "Server e file"],
-  ["RiverDeploy", "Pubblicazione"],
-  ["RiverSecurity", "Sicurezza e ruoli"],
-  ["RiverMonitor", "Controllo e verifiche"],
-  ["RiverAPI", "Collegamenti"]
+  { id: "rivercode", name: "RiverCode", description: "Codice, repository, versioni e modifiche in anteprima.", tasks: ["Esamina il codice", "Prepara una modifica", "Controlla versioni e differenze"] },
+  { id: "riverdatabase", name: "RiverDatabase", description: "Struttura dati, tabelle, backup e verifiche.", tasks: ["Esamina struttura dati", "Progetta una tabella", "Pianifica backup e ripristino"] },
+  { id: "rivercloud", name: "RiverCloud", description: "Archiviazione, file, caricamenti riprendibili e capacità.", tasks: ["Progetta archivio file", "Analizza spazio e traffico", "Pianifica upload di grandi dimensioni"] },
+  { id: "riverdeploy", name: "RiverDeploy", description: "Build, anteprime, test, pubblicazioni e rollback.", tasks: ["Controlla una build", "Prepara anteprima", "Pianifica rilascio"] },
+  { id: "riversecurity", name: "RiverSecurity", description: "Autenticazione, ruoli, permessi, audit e protezione segreti.", tasks: ["Verifica permessi", "Esamina sicurezza", "Prepara un controllo"] },
+  { id: "rivermonitor", name: "RiverMonitor", description: "Stato dei servizi, errori, prestazioni e disponibilità.", tasks: ["Controlla stato servizi", "Analizza errori", "Prepara monitoraggio"] },
+  { id: "riverapi", name: "RiverAPI", description: "Connessioni tra app, provider, webhook e servizi esterni.", tasks: ["Esamina collegamenti", "Progetta endpoint", "Verifica webhook"] },
+  { id: "riverpay", name: "RiverPay", description: "Checkout e orchestrazione pagamenti. Le transazioni reali richiedono un PSP o partner autorizzato.", tasks: ["Progetta checkout Shop", "Aggiungi metodi supportati", "Verifica stato pagamento", "Prepara campagna RS Spons"], href: "/riversspay" },
+  { id: "riverbank", name: "RiverBank", description: "Registro contabile, saldi riconciliati e movimenti. Non è ancora un conto bancario né custodisce fondi.", tasks: ["Esamina registro contabile", "Progetta riconciliazione", "Analizza movimenti", "Progetta report entrate e uscite"], href: "/riverssbank" }
 ];
 
 export default function RiverControl() {
@@ -65,6 +69,8 @@ export default function RiverControl() {
   const [instruction, setInstruction] = useState("");
   const [status, setStatus] = useState("Pannello pronto. Verifica automatica del collegamento in corso...");
   const [busy, setBusy] = useState(false);
+  const [activeModule, setActiveModule] = useState(null);
+  const [moduleTask, setModuleTask] = useState("");
 
   const selectedApplication = applications.find((app) => app.slug === selectedApp);
   const taskOptions = useMemo(() => tasks[selectedApp] || [], [selectedApp]);
@@ -167,6 +173,7 @@ export default function RiverControl() {
                   <strong>{app.name}</strong>
                   <small style={muted}>{app.subtitle}</small>
                   <small style={{ color: selectedApp === app.slug ? "#75e0cc" : "#eabf56" }}>{selectedApp === app.slug ? "Selezionata" : "Seleziona"}</small>
+                  {app.href && <a href={app.href} onClick={(event) => event.stopPropagation()} style={{ color: "#65dfd0", fontSize: 12, textDecoration: "none", marginTop: 2 }}>Apri applicazione ↗</a>}
                 </button>
               ))}
             </div>
@@ -211,10 +218,23 @@ export default function RiverControl() {
           </section>
 
           <section style={{ marginBottom: 24 }}>
-            <h2 style={heading}>Moduli interni RiverControl</h2>
+            <h2 style={heading}>Moduli operativi · apri e lavora</h2>
+            <p style={muted}>Tocca un modulo per aprire il suo spazio di lavoro. Le richieste vengono registrate; le azioni reali si attivano quando il motore corrispondente è collegato e verificato.</p>
             <div style={moduleGrid}>
-              {modules.map(([name, description]) => <div key={name} style={moduleTile}><strong>{name}</strong><small style={muted}>{description}</small></div>)}
+              {modules.map((item) => <button key={item.id} type="button" onClick={() => { setActiveModule(item); setModuleTask(""); setInstruction(""); }} aria-expanded={activeModule?.id === item.id} style={{ ...moduleTile, color: "#effcff", textAlign: "left", cursor: "pointer", borderColor: activeModule?.id === item.id ? "#69e4d0" : "#286273", background: activeModule?.id === item.id ? "rgba(25,105,104,.48)" : "rgba(9,43,57,.65)" }}><strong>{item.name} ↗</strong><small style={muted}>{item.description}</small><small style={{ color: "#65dfd0" }}>{activeModule?.id === item.id ? "Aperto" : "Apri modulo"}</small></button>)}
             </div>
+            {activeModule && <div style={{ ...panel, marginTop: 14 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                <h3 style={{ ...heading, marginBottom: 0 }}>{activeModule.name} · Area di lavoro</h3>
+                <button type="button" onClick={() => setActiveModule(null)} style={{ ...taskButton, minHeight: 0, padding: "8px 12px", width: "auto" }}>Chiudi</button>
+              </div>
+              <p style={muted}>{activeModule.description}</p>
+              <div style={taskGrid}>
+                {activeModule.tasks.map((task) => <button key={task} type="button" onClick={() => { setModuleTask(task); setInstruction(activeModule.name + ": " + task + ". Analizza lo stato attuale, indica i file e i servizi coinvolti, prepara un piano verificabile e non applicare modifiche in produzione."); }} style={{ ...taskButton, borderColor: moduleTask === task ? "#69e4d0" : "#397183" }}><strong>{task}</strong><span style={muted}>Prepara richiesta per Ultron</span></button>)}
+              </div>
+              {activeModule.href && <a href={activeModule.href} style={{ display: "inline-block", marginTop: 14, color: "#65dfd0", textDecoration: "none" }}>Apri anche {activeModule.name} ↗</a>}
+              {moduleTask && <p style={{ color: "#eabf56", fontSize: 13, marginBottom: 0 }}>Operazione selezionata: {moduleTask}. Completa la richiesta nel riquadro Ultron e inviala con la sessione autorizzata.</p>}
+            </div>}
           </section>
 
           <section>
