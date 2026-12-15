@@ -66,6 +66,15 @@ const apps = [
     action: 'Apri ScrollChat'
   },
   {
+    name: 'SpaceSignals',
+    subtitle: 'Messaggi privati · Community',
+    description: 'Apri SpaceSignals per messaggi, conversazioni, allegati e community RiverSpend.',
+    logo: '/icons/spacesignals.svg',
+    href: '/riverspace-signals',
+    color: '#0891b2',
+    action: 'Apri SpaceSignals'
+  },
+  {
     name: 'RiverSSAI 10.0 · Pure Power',
     subtitle: 'Nova e la rete dei 30 specialisti',
     description: 'Nova coordina i tre comandanti RIVER A1B2, RIVER A2C4 e RIVER B2D5 e l’esercito dei 30 specialisti. Apri RiverSSAI e installala sul telefono come app separata. L’accesso resta riservato agli account autorizzati.',
