@@ -46,3 +46,17 @@ test("CEO authorization uses trusted server metadata or a server allowlist, neve
   assert.doesNotMatch(helper, /dd579cdd-5365-4973-ab58-ef6579f97f73/);
   assert.match(helper, /Not the RiverSpend owner/);
 });
+
+
+test("SpaceSignals chat supports owner-only message edit and recall", async () => {
+  const page = await read("pages/riverspace-signals.js");
+  const migration = await read("supabase/migrations/20261215190000_signals_message_edit_recall.sql");
+  assert.match(page, /signals_edit_own_message/);
+  assert.match(page, /signals_recall_own_message/);
+  assert.match(page, /messageActionId === m\.id/);
+  assert.match(page, /Correggi e reinvia/);
+  assert.match(migration, /m\.sender_id = v_uid/);
+  assert.match(migration, /signals_is_active_member/);
+  assert.match(migration, /deleted_at = now\(\)/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.signals_recall_own_message/);
+});
