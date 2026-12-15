@@ -21,6 +21,7 @@ test('ScrollChat never creates a second guest identity when the shared session i
   assert.ok(page.includes('ScrollChat and SpaceSignals share one persisted Supabase identity'));
   assert.ok(page.includes('No guest fallback'));
   assert.ok(page.includes('syncUser(null)'));
+  assert.ok(page.includes('Accedi con SpaceSignals'));
 });
 
 test('ScrollChat restores and tracks the shared SpaceSignals auth session independently of feed availability', () => {
