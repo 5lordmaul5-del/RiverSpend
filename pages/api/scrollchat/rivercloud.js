@@ -26,19 +26,23 @@ export default async function handler(req, res) {
   if (!base || !token || token.length < 32) return reply(res, 503, { error: "RiverCloud non è ancora collegato a questo ambiente." });
 
   const action = String(req.body?.action || "");
-  const allowed = new Set(["create", "part-url", "complete", "abort"]);
+  const allowed = new Set(["create", "part-url", "complete", "read-url", "abort"]);
   if (!allowed.has(action)) return reply(res, 400, { error: "Operazione RiverCloud non valida." });
   const input = req.body?.payload && typeof req.body.payload === "object" ? req.body.payload : {};
   const ownerId = data.user.id;
-  const path = action === "create" ? "/v1/uploads" :
-    action === "part-url" ? "/v1/uploads/part-url" :
-    action === "complete" ? "/v1/uploads/complete" : "/v1/uploads/abort";
+  const paths = {
+    create: "/v1/uploads",
+    "part-url": "/v1/uploads/part-url",
+    complete: "/v1/uploads/complete",
+    "read-url": "/v1/uploads/read-url",
+    abort: "/v1/uploads/abort"
+  };
 
   try {
-    const response = await fetch(new URL(path, base), {
+    const response = await fetch(new URL(paths[action], base), {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify(action === "create" ? { ...input, ownerId } : { ...input, ownerId }),
+      body: JSON.stringify({ ...input, ownerId }),
       cache: "no-store",
       signal: AbortSignal.timeout(20000)
     });
