@@ -18,3 +18,12 @@ test("RiverSpend Social Network exposes owner edit and recall controls for posts
   assert.match(migration, /SECURITY DEFINER/);
   assert.match(migration, /REVOKE ALL ON FUNCTION/);
 });
+
+test("RiverSSAI main chat allows correcting or removing the user's local chat entries", async () => {
+  const page = await read("pages/river-ai.js");
+  assert.match(page, /function correctRiverAIMessage/);
+  assert.match(page, /function removeRiverAIMessage/);
+  assert.match(page, /Correggi e reinvia/);
+  assert.match(page, /messageActionIndex === index/);
+  assert.match(page, /STORAGE_KEY/);
+});
