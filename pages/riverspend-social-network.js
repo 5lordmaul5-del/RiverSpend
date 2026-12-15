@@ -58,6 +58,11 @@ export default function RiverSpendSocialNetwork() {
   const [commentDrafts, setCommentDrafts] = useState({});
   const [openComments, setOpenComments] = useState({});
   const [busyLike, setBusyLike] = useState('');
+  const [postEditId, setPostEditId] = useState('');
+  const [postEditTitle, setPostEditTitle] = useState('');
+  const [postEditBody, setPostEditBody] = useState('');
+  const [commentEditId, setCommentEditId] = useState('');
+  const [commentEditBody, setCommentEditBody] = useState('');
 
   const loadFeed = useCallback(async () => {
     setLoading(true);
@@ -66,7 +71,7 @@ export default function RiverSpendSocialNetwork() {
       const [{ data: postRows, error: postError }, { data: likeRows, error: likeError }, { data: commentRows, error: commentError }] = await Promise.all([
         supabase.from('rs_social_posts').select('*').order('created_at', { ascending: false }).limit(100),
         supabase.from('rs_social_likes').select('post_id,user_id'),
-        supabase.from('rs_social_comments').select('id,post_id,user_id,body,created_at').order('created_at', { ascending: true }).limit(500),
+        supabase.from('rs_social_comments').select('id,post_id,user_id,body,created_at,edited_at,deleted_at').order('created_at', { ascending: true }).limit(500),
       ]);
       if (postError) throw postError;
       if (likeError) throw likeError;
@@ -171,15 +176,42 @@ export default function RiverSpendSocialNetwork() {
     setComments(current => [...current.filter(c => c.post_id !== postId), ...(data || []).map(c => ({ ...c, author_name: c.user_id === user.id ? (profile?.display_name || '') : (current.find(x => x.user_id === c.user_id)?.author_name || '') }))]);
   }
 
+  async function saveSocialPostEdit(postId) {
+    const title = postEditTitle.trim(), body = postEditBody.trim();
+    if (!title && !body) return setError('Scrivi un titolo o un testo.');
+    const { data, error } = await supabase.rpc('rs_social_edit_post', { p_post_id: postId, p_title: title, p_body: body });
+    if (error || data !== true) return setError(error?.message || 'Modifica del post non riuscita.');
+    setPosts(current => current.map(p => p.id === postId ? { ...p, title: title || null, body, edited_at: new Date().toISOString() } : p));
+    setPostEditId(''); setNotice('Post modificato.');
+  }
+
+  async function recallSocialPost(post) {
+    if (!user || user.id !== post.user_id || !window.confirm('Richiamare questo contenuto per tutti?')) return;
+    const { data, error } = await supabase.rpc('rs_social_recall_post', { p_post_id: post.id });
+    if (error || data !== true) return setError(error?.message || 'Eliminazione del contenuto non riuscita.');
+    setPosts(current => current.map(p => p.id === post.id ? { ...p, title: 'Contenuto eliminato', body: '', external_url: null, preview_image_url: null, deleted_at: new Date().toISOString() } : p));
+    setNotice('Contenuto richiamato per tutti.');
+  }
+
+  async function saveSocialCommentEdit(commentId) {
+    const body = commentEditBody.trim();
+    if (!body) return setError('Il commento non può essere vuoto.');
+    const { data, error } = await supabase.rpc('rs_social_edit_comment', { p_comment_id: commentId, p_body: body });
+    if (error || data !== true) return setError(error?.message || 'Modifica del commento non riuscita.');
+    setComments(current => current.map(c => c.id === commentId ? { ...c, body, edited_at: new Date().toISOString() } : c));
+    setCommentEditId(''); setCommentEditBody(''); setNotice('Commento modificato.');
+  }
+
+  async function recallSocialComment(commentId) {
+    if (!window.confirm('Eliminare questo commento per tutti?')) return;
+    const { data, error } = await supabase.rpc('rs_social_recall_comment', { p_comment_id: commentId });
+    if (error || data !== true) return setError(error?.message || 'Eliminazione del commento non riuscita.');
+    setComments(current => current.map(c => c.id === commentId ? { ...c, body: 'Commento eliminato', deleted_at: new Date().toISOString() } : c));
+    setNotice('Commento eliminato.');
+  }
+
   async function removePost(post) {
-    if (!user || user.id !== post.user_id) return;
-    if (!window.confirm('Eliminare questo post?')) return;
-    const { error: deleteError } = await supabase.from('rs_social_posts').delete().eq('id', post.id).eq('user_id', user.id);
-    if (deleteError) return setError(deleteError.message);
-    setPosts(current => current.filter(p => p.id !== post.id));
-    setLikes(current => current.filter(l => l.post_id !== post.id));
-    setComments(current => current.filter(c => c.post_id !== post.id));
-    setNotice('Post eliminato.');
+    return recallSocialPost(post);
   }
 
   return (
@@ -248,13 +280,13 @@ export default function RiverSpendSocialNetwork() {
             const embed=videoEmbed(post.external_url);
             const outbound=safeUrl(post.external_url||'');
             return <article key={post.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex items-start justify-between gap-3 p-4 pb-2"><div className="flex min-w-0 items-center gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-teal-600 to-cyan-500 text-lg font-black text-white">{post.post_type==='news'?'📰':post.post_type==='video'?'▶️':post.post_type==='link'?'🔗':'≈'}</div><div className="min-w-0"><p className="truncate font-extrabold">{displayName(post)}</p><p className="text-xs text-slate-500">{TYPES.find(t=>t.id===post.post_type)?.icon} {TYPES.find(t=>t.id===post.post_type)?.label} · {new Date(post.created_at).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'})}</p></div></div>{user?.id===post.user_id && <button onClick={()=>removePost(post)} className="rounded-lg px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">Elimina</button>}</div>
-              <div className="px-4 pb-4">{post.title && <h3 className="mb-2 text-lg font-black">{post.title}</h3>}{post.body && <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{post.body}</p>}</div>
-              {post.preview_image_url && safeUrl(post.preview_image_url) && <img src={safeUrl(post.preview_image_url)} alt={post.title||'Anteprima del contenuto'} loading="lazy" className="max-h-[480px] w-full bg-slate-100 object-contain" />}
-              {embed && <div className="aspect-video w-full bg-black"><iframe src={embed} title={post.title||'Video condiviso'} loading="lazy" className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>}
-              {outbound && <div className="mx-4 mb-4 rounded-xl border border-teal-100 bg-teal-50 p-4"><p className="break-all text-xs text-slate-500">{new URL(outbound).hostname}</p><a href={outbound} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 inline-flex font-bold text-teal-800 underline underline-offset-2">Apri contenuto originale ↗</a></div>}
+              <div className="flex items-start justify-between gap-3 p-4 pb-2"><div className="flex min-w-0 items-center gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-teal-600 to-cyan-500 text-lg font-black text-white">{post.post_type==='news'?'📰':post.post_type==='video'?'▶️':post.post_type==='link'?'🔗':'≈'}</div><div className="min-w-0"><p className="truncate font-extrabold">{displayName(post)}</p><p className="text-xs text-slate-500">{TYPES.find(t=>t.id===post.post_type)?.icon} {TYPES.find(t=>t.id===post.post_type)?.label} · {new Date(post.created_at).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'})}</p></div></div>{user?.id===post.user_id && !post.deleted_at && <div className="flex gap-2"><button onClick={()=>{setPostEditId(post.id);setPostEditTitle(post.title||'');setPostEditBody(post.body||'');}} className="rounded-lg px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50">Modifica</button><button onClick={()=>removePost(post)} className="rounded-lg px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">Richiama</button></div>}</div>
+              {postEditId===post.id ? <div className="space-y-2 px-4 pb-4"><input value={postEditTitle} onChange={e=>setPostEditTitle(e.target.value.slice(0,160))} maxLength={160} placeholder="Titolo" className="w-full rounded-xl border border-slate-300 p-3 text-sm"/><textarea value={postEditBody} onChange={e=>setPostEditBody(e.target.value.slice(0,5000))} maxLength={5000} rows={4} placeholder="Testo del contenuto" className="w-full rounded-xl border border-slate-300 p-3 text-sm"/><div className="flex gap-2"><button onClick={()=>saveSocialPostEdit(post.id)} className="rounded-lg bg-teal-700 px-3 py-2 text-xs font-bold text-white">Salva</button><button onClick={()=>setPostEditId('')} className="rounded-lg border px-3 py-2 text-xs">Annulla</button></div></div> : <div className="px-4 pb-4">{post.title && <h3 className="mb-2 text-lg font-black">{post.title}</h3>}{post.body && <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{post.body}</p>}{post.edited_at && !post.deleted_at && <span className="text-[10px] text-slate-400">Modificato</span>}</div>}
+              {!post.deleted_at && post.preview_image_url && safeUrl(post.preview_image_url) && <img src={safeUrl(post.preview_image_url)} alt={post.title||'Anteprima del contenuto'} loading="lazy" className="max-h-[480px] w-full bg-slate-100 object-contain" />}
+              {!post.deleted_at && embed && <div className="aspect-video w-full bg-black"><iframe src={embed} title={post.title||'Video condiviso'} loading="lazy" className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>}
+              {!post.deleted_at && outbound && <div className="mx-4 mb-4 rounded-xl border border-teal-100 bg-teal-50 p-4"><p className="break-all text-xs text-slate-500">{new URL(outbound).hostname}</p><a href={outbound} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 inline-flex font-bold text-teal-800 underline underline-offset-2">Apri contenuto originale ↗</a></div>}
               <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-3"><button onClick={()=>toggleLike(post.id)} disabled={busyLike===post.id} className={`rounded-xl border px-4 py-2 text-sm font-bold ${liked?'border-rose-200 bg-rose-50 text-rose-700':'border-slate-200 text-slate-700'}`}>{liked?'♥ Ti piace':'♡ Mi piace'} · {postLikes.length}</button><button onClick={()=>setOpenComments(c=>({...c,[post.id]:!c[post.id]}))} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700">💬 Commenti · {postComments.length}</button><button onClick={()=>{if(navigator.share) navigator.share({title:post.title||'RiverSpend Social Network',text:post.body,url:window.location.origin+'/riverspend-social-network'}).catch(()=>{});else {navigator.clipboard?.writeText(window.location.origin+'/riverspend-social-network');setNotice('Link della community copiato.')}}} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700">↗ Condividi</button></div>
-              {openComments[post.id] && <div className="border-t border-slate-100 bg-slate-50 p-4">{postComments.length? <div className="mb-4 space-y-3">{postComments.map(c=><div key={c.id} className="rounded-xl bg-white p-3"><p className="text-xs font-bold text-teal-800">{c.author_name||'Membro RiverSpend'} · <span className="font-normal text-slate-500">{new Date(c.created_at).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'})}</span></p><p className="mt-1 whitespace-pre-wrap break-words text-sm">{c.body}</p></div>)}</div>:<p className="mb-3 text-sm text-slate-500">Nessun commento ancora.</p>}
+              {openComments[post.id] && <div className="border-t border-slate-100 bg-slate-50 p-4">{postComments.length? <div className="mb-4 space-y-3">{postComments.map(c=><div key={c.id} className="rounded-xl bg-white p-3"><p className="text-xs font-bold text-teal-800">{c.author_name||'Membro RiverSpend'} · <span className="font-normal text-slate-500">{new Date(c.created_at).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'})}</span></p>{commentEditId===c.id ? <div className="mt-2 space-y-2"><textarea value={commentEditBody} onChange={e=>setCommentEditBody(e.target.value.slice(0,2000))} rows={2} maxLength={2000} className="w-full rounded-lg border border-slate-300 p-2 text-sm"/><div className="flex gap-2"><button onClick={()=>saveSocialCommentEdit(c.id)} className="rounded-lg bg-teal-700 px-3 py-1 text-xs font-bold text-white">Salva</button><button onClick={()=>setCommentEditId('')} className="rounded-lg border px-3 py-1 text-xs">Annulla</button></div></div> : <p className={'mt-1 whitespace-pre-wrap break-words text-sm '+(c.deleted_at?'italic text-slate-400':'')}>{c.body}</p>}{c.edited_at&&!c.deleted_at&&<span className="text-[10px] text-slate-400">Modificato</span>}{user?.id===c.user_id&&!c.deleted_at&&<div className="mt-2 flex gap-2"><button onClick={()=>{setCommentEditId(c.id);setCommentEditBody(c.body)}} className="text-xs font-bold text-teal-700">Modifica</button><button onClick={()=>recallSocialComment(c.id)} className="text-xs font-bold text-rose-700">Elimina</button></div>}</div>)}</div>:<p className="mb-3 text-sm text-slate-500">Nessun commento ancora.</p>}
                 {user?<form onSubmit={e=>{e.preventDefault();addComment(post.id)}} className="flex flex-col gap-2 sm:flex-row"><input value={commentDrafts[post.id]||''} onChange={e=>setCommentDrafts(c=>({...c,[post.id]:e.target.value}))} maxLength={2000} placeholder="Scrivi un commento…" className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm" /><button className="rounded-xl bg-teal-700 px-4 py-3 text-sm font-bold text-white">Invia commento</button></form>:<p className="text-sm text-slate-600">Accedi via email per commentare.</p>}
               </div>}
             </article>;
