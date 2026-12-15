@@ -21,6 +21,17 @@ function encodeTusMetadata(value) {
   return btoa(unescape(encodeURIComponent(String(value))));
 }
 
+function getScrollChatVideoUploadTarget(file, userId) {
+  const extension = file.name.split('.').pop()?.toLowerCase() || 'mp4';
+  const resumeKey = `scrollchat-tus-path:${userId}:${file.name}:${file.size}:${file.lastModified}`;
+  let objectPath = window.localStorage.getItem(resumeKey);
+  if (!objectPath) {
+    objectPath = userId + '/' + crypto.randomUUID() + '.' + extension;
+    window.localStorage.setItem(resumeKey, objectPath);
+  }
+  return { objectPath, resumeKey };
+}
+
 async function uploadScrollChatVideoTus(file, objectPath, accessToken, onProgress) {
   // Use Supabase's direct Storage hostname for better large-upload performance.
   const storageOrigin = new URL(supabase.supabaseUrl);
@@ -605,11 +616,14 @@ export default function ScrollChat() {
       }
       let mediaType = external?.kind === 'youtube' ? 'link' : external?.kind || null;
       if (selectedFile) {
+        const isLargeVideo = selectedFile.type.startsWith('video/') && selectedFile.size > 6 * 1024 * 1024;
+        const resumeTarget = isLargeVideo ? getScrollChatVideoUploadTarget(selectedFile, user.id) : null;
         const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
-        uploadedPath = user.id + '/' + crypto.randomUUID() + '.' + extension;
-        if (selectedFile.type.startsWith('video/') && selectedFile.size > 6 * 1024 * 1024) {
+        uploadedPath = resumeTarget?.objectPath || (user.id + '/' + crypto.randomUUID() + '.' + extension);
+        if (isLargeVideo) {
           if (!sessionData.session.access_token) throw new Error('Sessione non valida: accedi di nuovo.');
           await uploadScrollChatVideoTus(selectedFile, uploadedPath, sessionData.session.access_token, setUploadProgress);
+          window.localStorage.removeItem(resumeTarget.resumeKey);
         } else {
           const { error: uploadError } = await supabase.storage
             .from('scrollchat-media')
