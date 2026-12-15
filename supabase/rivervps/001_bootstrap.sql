@@ -151,7 +151,7 @@ begin
     instance_id, requested_by, action, status, idempotency_key, request
   ) values (
     v_instance_id, p_actor_user_id, 'provision', 'queued', p_request_id::text, v_request
-  ) returning to_jsonb(river_vps_jobs.*) into v_job;
+  ) returning to_jsonb(river_vps_jobs) into v_job;
 
   insert into public.river_vps_audit_events (
     actor_user_id, event_type, resource_type, resource_id, outcome, details_redacted
