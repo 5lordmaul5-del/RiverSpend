@@ -69,7 +69,7 @@ const apps = [
     name: 'SpaceSignals',
     subtitle: 'Messaggi privati · Community',
     description: 'Apri SpaceSignals per messaggi, conversazioni, allegati e community RiverSpend.',
-    logo: '/icons/spacesignals.svg',
+    logo: '/icons/space-signals-app.svg',
     href: '/riverspace-signals',
     color: '#0891b2',
     action: 'Apri SpaceSignals'
