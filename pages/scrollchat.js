@@ -125,7 +125,7 @@ const ALLOWED_TYPES = new Set([
   'video/mp4', 'video/webm', 'video/quicktime'
 ]);
 
-async function getOrCreateScrollChatSession() {
+async function getScrollChatSession() {
   const { data: current, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) throw sessionError;
   if (current?.session?.user) return current.session;
@@ -595,9 +595,9 @@ export default function ScrollChat() {
     try {
       let session;
       try {
-        session = await getOrCreateScrollChatSession();
+        session = await getScrollChatSession();
       } catch (authError) {
-        setMessage('Accesso ospite non riuscito: ' + (authError?.message || 'controlla Anonymous Sign-Ins in Supabase.'));
+        setMessage('Accesso condiviso non disponibile: ' + (authError?.message || 'accedi da SpaceSignals e riprova.'));
         return;
       }
       const user = session.user;
@@ -646,9 +646,9 @@ export default function ScrollChat() {
     try {
       let session;
       try {
-        session = await getOrCreateScrollChatSession();
+        session = await getScrollChatSession();
       } catch (authError) {
-        setMessage('Accesso ospite non riuscito: ' + (authError?.message || 'controlla Anonymous Sign-Ins in Supabase.'));
+        setMessage('Accesso condiviso non disponibile: ' + (authError?.message || 'accedi da SpaceSignals e riprova.'));
         return;
       }
       const user = session.user;
