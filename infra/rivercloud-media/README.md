@@ -1,0 +1,40 @@
+# RiverCloud Media — foundation
+
+RiverCloud Media is a self-hostable, S3-compatible media service intended to remove the Supabase Free 50 MB global upload ceiling from ScrollChat. This first foundation targets video objects up to **4 GiB (4,294,967,296 bytes)** using multipart uploads.
+
+## What is included
+
+- MinIO object storage with a persistent Docker volume.
+- Private bucket `rivercloud-media`; anonymous access is explicitly disabled.
+- Authenticated Node API for creating, signing multipart parts, completing, and aborting uploads.
+- 16 MiB upload parts; 4 GiB requires 256 parts.
+- API bound to host loopback only (`127.0.0.1:8788`).
+- No public MinIO ports, no public bucket, no production secrets, and no deployment.
+
+## Start in an isolated Linux host
+
+1. Install Docker Engine and Docker Compose.
+2. Copy `.env.example` to `.env` and replace every placeholder with long random secrets.
+3. Run `docker compose -f infra/rivercloud-media/docker-compose.yml up -d --build` from the repository root.
+4. Check `curl http://127.0.0.1:8788/health`.
+
+Required environment variables: `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` (at least 32 random characters), `RIVERCLOUD_API_TOKEN` (at least 32 random characters). `ALLOWED_ORIGIN` should be the exact trusted app origin.
+
+## API contract
+
+All routes except `GET /health` require `Authorization: Bearer <RIVERCLOUD_API_TOKEN>`.
+
+- `POST /v1/uploads`: JSON `{ "fileName": "clip.mp4", "contentType": "video/mp4", "size": 123456 }`; returns upload ID, object key, part size and count.
+- `POST /v1/uploads/part-url`: JSON `{ "key": "...", "uploadId": "...", "partNumber": 1 }`; returns a 15-minute signed URL for that part.
+- `POST /v1/uploads/complete`: JSON `{ "key": "...", "uploadId": "...", "parts": [{ "partNumber": 1, "etag": "\"...\"" }] }`.
+- `POST /v1/uploads/abort`: JSON `{ "key": "...", "uploadId": "..." }`.
+
+The browser uploads each part directly to the signed MinIO URL and sends the ETags to the completion route. The API token must never be embedded in browser JavaScript. Production integration requires a server-side adapter that authenticates the SpaceSignals user and authorizes ownership of each upload. The current shared-token API is a staging foundation, not a public multi-user production API.
+
+## Important boundaries
+
+- This does not yet change ScrollChat's uploader, database metadata, playback URLs, CDN/domain, backup policy, or production hosting.
+- MinIO is private and is not exposed publicly by this compose file. A trusted HTTPS gateway/reverse proxy and per-user auth integration are required before remote users can upload.
+- 4 GiB is an application target, not a guarantee of available disk space, network throughput, or sustained performance.
+- MinIO root credentials are used by the API in this initial isolated prototype; before production, create a restricted service account and add quotas, lifecycle cleanup, malware scanning, rate limits, audit logs, and backup/restore tests.
+- This is not a cloud provider magically included in the repository: it must run on a host with at least the required free disk space. No host has been provisioned and no billable service has been enabled.
