@@ -4,6 +4,7 @@ import Head from 'next/head';
 import '../styles/globals.css';
 import CookieConsent from '../components/CookieConsent';
 import AnalyticsTracker from '../components/AnalyticsTracker';
+import RiverAIVideoLauncher from '../components/RiverAIVideoLauncher';
 
 const APP_MANIFESTS = [
   { match: '/scrollchat', href: '/manifest-scrollchat.json', color: '#090d24' },
@@ -124,6 +125,7 @@ export default function App({ Component, pageProps }) {
       </Head>
       <Component {...pageProps} />
       <AnalyticsTracker />
+      <RiverAIVideoLauncher />
       <CookieConsent />
     </>
   );
