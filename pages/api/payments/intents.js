@@ -23,11 +23,9 @@ export default async function handler(req, res) {
   if (authError || !user) return reply(res, 401, { error: "Sessione RiverSpend non valida." });
 
   if (req.method === "GET") {
-    const { data, error } = await db.schema("river_finance").from("payment_intents")
-      .select("id,order_reference,purpose,provider,method,amount,currency,status,created_at,updated_at")
-      .eq("user_id", user.id).order("created_at", { ascending: false }).limit(25);
+    const { data, error } = await db.rpc("rs_riverpay_list_intents", { p_user_id: user.id });
     if (error) return reply(res, 503, { error: "Registro RiverPay non ancora disponibile. Verifica prima la migrazione RiverFinance." });
-    return reply(res, 200, { intents: data || [] });
+    return reply(res, 200, { intents: Array.isArray(data) ? data : [] });
   }
 
   const orderId = typeof req.body?.orderId === "string" ? req.body.orderId.trim() : "";
@@ -44,21 +42,14 @@ export default async function handler(req, res) {
   const amount = Number(order.total);
   if (!Number.isFinite(amount) || amount <= 0) return reply(res, 400, { error: "Totale ordine non valido." });
   const key = "riverpay-" + user.id + "-" + order.id + "-" + method;
-  const { data: intent, error: insertError } = await db.schema("river_finance").from("payment_intents")
-    .upsert({
-      user_id: user.id,
-      order_reference: String(order.id),
-      purpose: "shop_order",
-      provider: "unselected",
-      method,
-      amount,
-      currency: order.currency || "EUR",
-      status: "created",
-      idempotency_key: key,
-      metadata: { provider_setup_required: true, no_funds_moved: true }
-    }, { onConflict: "idempotency_key" })
-    .select("id,order_reference,method,amount,currency,status,created_at")
-    .single();
+  const { data: intent, error: insertError } = await db.rpc("rs_riverpay_create_intent", {
+    p_user_id: user.id,
+    p_order_reference: String(order.id),
+    p_method: method,
+    p_amount: amount,
+    p_currency: order.currency || "EUR",
+    p_idempotency_key: key
+  });
 
   if (insertError || !intent) return reply(res, 503, { error: "Impossibile registrare la richiesta nel registro RiverPay. Verifica la migrazione." });
   return reply(res, 201, {
