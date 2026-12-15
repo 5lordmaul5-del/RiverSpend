@@ -8,9 +8,11 @@ const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
 const page = read('pages/scrollchat.js');
 const migration = read('supabase/migrations/20261204193000_scrollchat_media_feed.sql');
 
-test('ScrollChat requires a shared authenticated session before publishing', () => {
+test('ScrollChat restores or creates a guest session before publishing', () => {
+  assert.ok(page.includes('async function getOrCreateScrollChatSession()'));
   assert.ok(page.includes('supabase.auth.getSession()'));
-  assert.ok(page.includes('if (sessionError || !user)'));
+  assert.ok(page.includes('supabase.auth.signInAnonymously()'));
+  assert.ok(page.includes('session = await getOrCreateScrollChatSession()'));
   assert.ok(page.includes(".from('rs_scrollchat_posts').insert"));
 });
 
