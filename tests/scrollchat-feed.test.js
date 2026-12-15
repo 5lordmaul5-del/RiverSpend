@@ -9,11 +9,11 @@ const page = read('pages/scrollchat.js');
 const migration = read('supabase/migrations/20261204193000_scrollchat_media_feed.sql');
 
 test('ScrollChat requires the shared SpaceSignals account before publishing', () => {
-  assert.ok(page.includes('async function getOrCreateScrollChatSession()'));
+  assert.ok(page.includes('async function getScrollChatSession()'));
   assert.ok(page.includes('supabase.auth.getSession()'));
   assert.ok(page.includes('Accedi prima a SpaceSignals con il link email'));
   assert.doesNotMatch(page, /supabase\.auth\.signInAnonymously\s*\(/);
-  assert.ok(page.includes('session = await getOrCreateScrollChatSession()'));
+  assert.ok(page.includes('session = await getScrollChatSession()'));
   assert.ok(page.includes(".from('rs_scrollchat_posts').insert"));
 });
 
@@ -593,4 +593,17 @@ test('ScrollChat validates resumable upload URLs before sending authenticated St
   assert.ok(page.includes("uploadUrl = safeUploadUrl(location)"));
   assert.ok(page.includes('Number.isSafeInteger(offset)'));
   assert.ok(page.includes('total !== file.size'));
+});
+
+
+test('ScrollChat private messages support owner-only edit and recall', () => {
+  const migration = read('supabase/migrations/20261215191000_scrollchat_message_edit_recall.sql');
+  assert.ok(page.includes('async function saveDirectMessageEdit(messageId)'));
+  assert.ok(page.includes('async function recallDirectMessage(messageId)'));
+  assert.ok(page.includes("edited_at: new Date().toISOString()"));
+  assert.ok(page.includes("deleted_at: new Date().toISOString()"));
+  assert.ok(page.includes('Richiama per tutti'));
+  assert.ok(migration.includes('auth.uid() = sender_id'));
+  assert.ok(migration.includes('ADD COLUMN IF NOT EXISTS deleted_at'));
+  assert.ok(migration.includes('GRANT UPDATE (body, edited_at, deleted_at)'));
 });
