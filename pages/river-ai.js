@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Head from "next/head";
 import { supabase } from "../lib/supabase";
+import { useEffect, useRef, useState } from "react";
 
 const STORAGE_KEY = "riverspend-river-ai-chat-v1";
 
@@ -8,6 +9,7 @@ export default function RiverAI() {
   const [access, setAccess] = useState("checking");
   const [token, setToken] = useState("");
   const [messages, setMessages] = useState([]);
+  const [messageActionIndex, setMessageActionIndex] = useState(-1);
   const [storageKey, setStorageKey] = useState("");
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -130,6 +132,21 @@ export default function RiverAI() {
     } finally {
       setLoginBusy(false);
     }
+  }
+
+  function correctRiverAIMessage(index) {
+    const message = messages[index];
+    if (!message || message.role !== "user" || busy) return;
+    setMessages(current => current.slice(0, index));
+    setInput(message.content);
+    setMessageActionIndex(-1);
+    setError("");
+  }
+
+  function removeRiverAIMessage(index) {
+    if (busy || messages[index]?.role !== "user") return;
+    setMessages(current => current.filter((message, i) => i !== index && !(i === index + 1 && message.role === "assistant")));
+    setMessageActionIndex(-1);
   }
 
   async function send(event) {
@@ -294,9 +311,9 @@ export default function RiverAI() {
               <p style={{lineHeight:1.6,color:"#56737a"}}>Sono Nova, coordinatrice di RiverSSAI 10.0. Posso coinvolgere gli specialisti più adatti, organizzare il lavoro e aiutarti a verificare ogni passaggio del progetto RiverSpend.</p>
               <div style={{display:"inline-block",padding:"10px 14px",borderRadius:14,background:"#effafa",color:"#27616a",fontSize:13}}>Da dove vuoi cominciare?</div>
             </div>}
-            {messages.map((message,index)=><div key={index} className={message.role === "assistant" ? "nova-message nova-message-assistant" : "nova-message nova-message-user"} style={{display:"flex",justifyContent:message.role==="user"?"flex-end":"flex-start",alignItems:"flex-end",gap:8,margin:"12px 0"}}>
+            {messages.map((message,index)=><div key={index} onClick={() => message.role === "user" && setMessageActionIndex(current => current === index ? -1 : index)} className={message.role === "assistant" ? "nova-message nova-message-assistant" : "nova-message nova-message-user"} style={{display:"flex",justifyContent:message.role==="user"?"flex-end":"flex-start",alignItems:"flex-end",gap:8,margin:"12px 0",cursor:message.role==="user"?"pointer":"default"}}>
               {message.role === "assistant" && <div className="nova-message-avatar"><img src="/images/river-ssai-nova.jpg" alt="Nova" /></div>}
-              <div style={{maxWidth:"88%",padding:"12px 14px",borderRadius:16,background:message.role==="user"?"#087f89":"#f0f5f6",color:message.role==="user"?"#fff":"#193c43",whiteSpace:"pre-wrap",lineHeight:1.55,overflowWrap:"anywhere"}}>{message.content.split(/(\*\*[^*]+\*\*)/g).map((part, partIndex) => part.startsWith("**") && part.endsWith("**") ? <strong key={partIndex}>{part.slice(2, -2)}</strong> : <span key={partIndex}>{part}</span>)}</div>
+              <div style={{maxWidth:"88%",padding:"12px 14px",borderRadius:16,background:message.role==="user"?"#087f89":"#f0f5f6",color:message.role==="user"?"#fff":"#193c43",whiteSpace:"pre-wrap",lineHeight:1.55,overflowWrap:"anywhere"}}>{message.content.split(/(\*\*[^*]+\*\*)/g).map((part, partIndex) => part.startsWith("**") && part.endsWith("**") ? <strong key={partIndex}>{part.slice(2, -2)}</strong> : <span key={partIndex}>{part}</span>)}</div>{message.role === "user" && messageActionIndex === index && <div onClick={e => e.stopPropagation()} style={{display:"flex",gap:6,marginTop:6,justifyContent:"flex-end"}}><button type="button" onClick={() => correctRiverAIMessage(index)} style={{border:"1px solid #ffffff99",borderRadius:8,padding:"5px 8px",fontSize:10,fontWeight:700,color:"#fff",background:"#066b74"}}>Correggi e reinvia</button><button type="button" onClick={() => removeRiverAIMessage(index)} style={{border:"1px solid #ffffff99",borderRadius:8,padding:"5px 8px",fontSize:10,color:"#fff",background:"#7f2935"}}>Elimina</button></div>}
             </div>)}
             {busy && <div style={{color:"#54757b",fontSize:13,padding:8}}>River AI sta pensando…</div>}
             <div ref={endRef}/>
