@@ -5,7 +5,8 @@ import { supabase } from '../lib/supabase';
 import ScrollChatLiveStudio from '../components/ScrollChatLiveStudio';
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
-const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
+// Supabase organization is currently on Free: global Storage upload limit is 50 MB.
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const TUS_CHUNK_BYTES = 6 * 1024 * 1024;
 const SPONS_AUDIENCE_LABELS = {
   automatico: 'Consigliato da River AI',
@@ -387,7 +388,7 @@ export default function ScrollChat() {
     }
     const max = file.type.startsWith('video/') ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
     if (file.size > max) {
-      setMessage(file.type.startsWith('video/') ? 'Il video supera il limite di 2 GB.' : 'La foto supera il limite di 15 MB.');
+      setMessage(file.type.startsWith('video/') ? 'Il video supera 50 MB: il piano Storage attuale consente al massimo questa dimensione. Riduci il video o usa un link HTTPS esterno.' : 'La foto supera il limite di 15 MB.');
       event.target.value = '';
       return;
     }
@@ -881,7 +882,7 @@ export default function ScrollChat() {
             {selectedFile?.type.startsWith('video/') ? <video src={preview} controls playsInline className="max-h-[55vh] w-full rounded-xl bg-black" /> : selectedFile ? <img src={preview} alt="Anteprima del contenuto" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'youtube' ? <iframe src={getExternalMedia(linkUrl).embedUrl} title="Anteprima YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-video w-full rounded-xl bg-black" /> : getExternalMedia(linkUrl)?.kind === 'image' ? <img src={getExternalMedia(linkUrl).href} alt="Anteprima della foto collegata" referrerPolicy="no-referrer" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'video' ? <video src={getExternalMedia(linkUrl).href} controls playsInline preload="metadata" className="max-h-[55vh] w-full rounded-xl bg-black" /> : <p className="rounded-xl bg-black/20 p-4 text-sm text-cyan-100">Link esterno: l’anteprima dipende dal sito. Nel post sarà disponibile un collegamento sicuro.</p>}
             <label className="mt-3 block text-sm font-semibold" htmlFor="scrollchat-caption">Didascalia</label>
             <textarea id="scrollchat-caption" value={caption} onChange={(event) => setCaption(event.target.value.slice(0,500))} maxLength={500} rows={3} placeholder="Scrivi qualcosa..." className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white placeholder:text-slate-400" />
-            <p className="mt-1 text-right text-xs text-slate-400">{caption.length}/500 · Foto max 15 MB · Video max 2 GB · Link HTTPS</p>
+            <p className="mt-1 text-right text-xs text-slate-400">{caption.length}/500 · Foto max 15 MB · Video max 50 MB · Link HTTPS</p>
             {publishing && selectedFile?.type.startsWith('video/') && <div className="mt-3" role="status" aria-live="polite"><div className="mb-1 flex justify-between text-xs text-slate-300"><span>RiverTurbo · caricamento video</span><span>{uploadProgress}%</span></div><div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-400 transition-all" style={{ width: `${uploadProgress}%` }} /></div><p className="mt-1 text-xs text-slate-400">Trasferimento ottimizzato a blocchi; puoi riprendere selezionando di nuovo lo stesso file dopo un’interruzione.</p></div>}
             <button disabled={publishing || (!selectedFile && !linkUrl.trim()) || (tab === 'storie' && !selectedFile)} onClick={tab === 'storie' ? publishStory : publishPost} className="mt-3 w-full rounded-full bg-violet-500 px-5 py-3 text-sm font-extrabold disabled:opacity-50">{publishing ? 'Pubblicazione…' : tab === 'storie' ? 'Pubblica la Storia' : 'Pubblica nel feed'}</button>
           </section>}
