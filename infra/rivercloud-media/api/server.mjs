@@ -39,6 +39,9 @@ async function body(req) {
   }
   return JSON.parse(raw || "{}");
 }
+function ownsObject(ownerId, key) {
+  return typeof ownerId === "string" && /^[0-9a-f-]{36}$/i.test(ownerId) && typeof key === "string" && key.startsWith(`users/${ownerId}/videos/");
+}
 function safeName(name) {
   return String(name || "video").normalize("NFKC").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "video";
 }
@@ -64,7 +67,9 @@ const server = http.createServer(async (req, res) => {
       const type = String(input.contentType || "");
       if (!Number.isSafeInteger(size) || size < 1 || size > MAX_BYTES) return send(res, 413, { error: "File exceeds RiverCloud 4 GiB limit" });
       if (!type.startsWith("video/")) return send(res, 415, { error: "Only video uploads are enabled in this first release" });
-      const key = `videos/${crypto.randomUUID()}-${safeName(input.fileName)}`;
+      const ownerId = String(input.ownerId || "");
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return send(res, 400, { error: "Valid ownerId required" });
+      const key = `users/${ownerId}/videos/${crypto.randomUUID()}-${safeName(input.fileName)}`;
       const created = await s3.send(new CreateMultipartUploadCommand({ Bucket: BUCKET, Key: key, ContentType: type, Metadata: { originalname: safeName(input.fileName) } }));
       const partCount = Math.ceil(size / PART_SIZE);
       if (partCount > 10000) throw new Error("Multipart upload has too many parts");
@@ -73,13 +78,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/v1/uploads/part-url") {
       const input = await body(req);
       const partNumber = Number(input.partNumber);
-      if (!input.key || !input.uploadId || !Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) return send(res, 400, { error: "Invalid multipart part request" });
+      if (!ownsObject(input.ownerId, input.key) || !input.uploadId || !Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) return send(res, 400, { error: "Invalid multipart part request" });
       const command = new UploadPartCommand({ Bucket: BUCKET, Key: String(input.key), UploadId: String(input.uploadId), PartNumber: partNumber });
       return send(res, 200, { url: await getSignedUrl(s3, command, { expiresIn: 900 }) });
     }
     if (req.method === "POST" && url.pathname === "/v1/uploads/complete") {
       const input = await body(req);
-      if (!input.key || !input.uploadId || !Array.isArray(input.parts) || !input.parts.length || input.parts.length > 10000) return send(res, 400, { error: "Invalid completion request" });
+      if (!ownsObject(input.ownerId, input.key) || !input.uploadId || !Array.isArray(input.parts) || !input.parts.length || input.parts.length > 10000) return send(res, 400, { error: "Invalid completion request" });
       const parts = input.parts.map(p => ({ PartNumber: Number(p.partNumber), ETag: String(p.etag) })).sort((a,b) => a.PartNumber-b.PartNumber);
       if (parts.some((p,i) => !Number.isInteger(p.PartNumber) || p.PartNumber !== i+1 || !p.ETag)) return send(res, 400, { error: "Multipart parts are incomplete or invalid" });
       await s3.send(new CompleteMultipartUploadCommand({ Bucket: BUCKET, Key: String(input.key), UploadId: String(input.uploadId), MultipartUpload: { Parts: parts } }));
@@ -89,7 +94,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "POST" && url.pathname === "/v1/uploads/abort") {
       const input = await body(req);
-      if (!input.key || !input.uploadId) return send(res, 400, { error: "Invalid abort request" });
+      if (!ownsObject(input.ownerId, input.key) || !input.uploadId) return send(res, 400, { error: "Invalid abort request" });
       await s3.send(new AbortMultipartUploadCommand({ Bucket: BUCKET, Key: String(input.key), UploadId: String(input.uploadId) }));
       return send(res, 200, { ok: true });
     }
