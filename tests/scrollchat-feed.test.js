@@ -8,12 +8,19 @@ const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
 const page = read('pages/scrollchat.js');
 const migration = read('supabase/migrations/20261204193000_scrollchat_media_feed.sql');
 
-test('ScrollChat restores or creates a guest session before publishing', () => {
+test('ScrollChat requires the shared SpaceSignals account before publishing', () => {
   assert.ok(page.includes('async function getOrCreateScrollChatSession()'));
   assert.ok(page.includes('supabase.auth.getSession()'));
-  assert.ok(page.includes('supabase.auth.signInAnonymously()'));
+  assert.ok(page.includes('Accedi prima a SpaceSignals con il link email'));
+  assert.doesNotMatch(page, /supabase\.auth\.signInAnonymously\s*\(/);
   assert.ok(page.includes('session = await getOrCreateScrollChatSession()'));
   assert.ok(page.includes(".from('rs_scrollchat_posts').insert"));
+});
+
+test('ScrollChat never creates a second guest identity when the shared session is absent', () => {
+  assert.ok(page.includes('ScrollChat and SpaceSignals share one persisted Supabase identity'));
+  assert.ok(page.includes('No guest fallback'));
+  assert.ok(page.includes('syncUser(null)'));
 });
 
 test('ScrollChat restores and tracks the shared SpaceSignals auth session independently of feed availability', () => {
