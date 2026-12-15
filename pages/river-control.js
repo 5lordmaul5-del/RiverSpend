@@ -221,7 +221,7 @@ export default function RiverControl() {
             <h2 style={heading}>Moduli operativi · apri e lavora</h2>
             <p style={muted}>Tocca un modulo per aprire il suo spazio di lavoro. Le richieste vengono registrate; le azioni reali si attivano quando il motore corrispondente è collegato e verificato.</p>
             <div style={moduleGrid}>
-              {modules.map((item) => <button key={item.id} type="button" onClick={() => { setActiveModule(item); setModuleTask(""); setInstruction(""); }} aria-expanded={activeModule?.id === item.id} style={{ ...moduleTile, color: "#effcff", textAlign: "left", cursor: "pointer", borderColor: activeModule?.id === item.id ? "#69e4d0" : "#286273", background: activeModule?.id === item.id ? "rgba(25,105,104,.48)" : "rgba(9,43,57,.65)" }}><strong>{item.name} ↗</strong><small style={muted}>{item.description}</small><small style={{ color: "#65dfd0" }}>{activeModule?.id === item.id ? "Aperto" : "Apri modulo"}</small></button>)}
+              {modules.map((item) => <button key={item.id} type="button" onClick={() => { setSelectedApp(""); setSelectedTask(""); setActiveModule(item); setModuleTask(""); setInstruction(""); }} aria-expanded={activeModule?.id === item.id} style={{ ...moduleTile, color: "#effcff", textAlign: "left", cursor: "pointer", borderColor: activeModule?.id === item.id ? "#69e4d0" : "#286273", background: activeModule?.id === item.id ? "rgba(25,105,104,.48)" : "rgba(9,43,57,.65)" }}><strong>{item.name} ↗</strong><small style={muted}>{item.description}</small><small style={{ color: "#65dfd0" }}>{activeModule?.id === item.id ? "Aperto" : "Apri modulo"}</small></button>)}
             </div>
             {activeModule && <div style={{ ...panel, marginTop: 14 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
@@ -233,7 +233,12 @@ export default function RiverControl() {
                 {activeModule.tasks.map((task) => <button key={task} type="button" onClick={() => { setModuleTask(task); setInstruction(activeModule.name + ": " + task + ". Analizza lo stato attuale, indica i file e i servizi coinvolti, prepara un piano verificabile e non applicare modifiche in produzione."); }} style={{ ...taskButton, borderColor: moduleTask === task ? "#69e4d0" : "#397183" }}><strong>{task}</strong><span style={muted}>Prepara richiesta per Ultron</span></button>)}
               </div>
               {activeModule.href && <a href={activeModule.href} style={{ display: "inline-block", marginTop: 14, color: "#65dfd0", textDecoration: "none" }}>Apri anche {activeModule.name} ↗</a>}
-              {moduleTask && <p style={{ color: "#eabf56", fontSize: 13, marginBottom: 0 }}>Operazione selezionata: {moduleTask}. Completa la richiesta nel riquadro Ultron e inviala con la sessione autorizzata.</p>}
+              {moduleTask && <p style={{ color: "#eabf56", fontSize: 13, marginBottom: 0 }}>Operazione selezionata: {moduleTask}. Descrivi il lavoro e invia la richiesta a Ultron.</p>}
+              <form onSubmit={submit} style={{ marginTop: 16 }}>
+                <label style={{ display: "block", color: "#d8edf2", fontSize: 13, fontWeight: 700, marginBottom: 7 }}>Richiesta per {activeModule.name}</label>
+                <textarea value={instruction} onChange={(e) => setInstruction(e.target.value)} rows={4} maxLength={4000} disabled={!session} placeholder={"Descrivi cosa vuoi fare in " + activeModule.name + "..."} style={{ ...field, resize: "vertical" }} />
+                <button type="submit" disabled={!session || busy || !instruction.trim()} style={{ ...primaryButton, opacity: (!session || busy || !instruction.trim()) ? .55 : 1 }}>{busy ? "Invio..." : "Invia richiesta a Ultron"}</button>
+              </form>
             </div>}
           </section>
 
