@@ -38,6 +38,9 @@ export default function SpaceSignals() {
   const [pushSubscriptionReady, setPushSubscriptionReady] = useState(false);
   const [incomingToast, setIncomingToast] = useState('');
   const [messages, setMessages] = useState([]);
+  const [messageActionId, setMessageActionId] = useState('');
+  const [messageEditId, setMessageEditId] = useState('');
+  const [messageEditDraft, setMessageEditDraft] = useState('');
   const [beamSignal, setBeamSignal] = useState(null);
   const [peerTyping, setPeerTyping] = useState(false);
   const typingChannelRef = useRef(null);
@@ -899,7 +902,7 @@ export default function SpaceSignals() {
   const loadMessages = useCallback(async (conversationId) => {
     if (!conversationId) return setMessages([]);
     const { data, error: e } = await supabase.from('rs_chat_messages')
-      .select('id,conversation_id,sender_id,body,created_at,read_at,message_type,attachment_path,attachment_name,attachment_mime,attachment_size,metadata')
+      .select('id,conversation_id,sender_id,body,created_at,read_at,message_type,attachment_path,attachment_name,attachment_mime,attachment_size,metadata,edited_at,deleted_at')
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: true })
       .limit(300);
@@ -1512,6 +1515,23 @@ export default function SpaceSignals() {
     }, 1700);
   }
 
+  async function saveSignalsMessageEdit(messageId) {
+    const body = messageEditDraft.trim();
+    if (!body || body.length > 4000) { setError('Il messaggio deve contenere da 1 a 4000 caratteri.'); return; }
+    const { data, error: editError } = await supabase.rpc('signals_edit_own_message', { p_message_id: messageId, p_body: body });
+    if (editError || data !== true) { setError(editError?.message || 'Modifica non riuscita: puoi modificare solo i tuoi messaggi di testo.'); return; }
+    setMessageEditId(''); setMessageEditDraft(''); setMessageActionId('');
+    await loadMessages(active); setNotice('Messaggio modificato.');
+  }
+
+  async function recallSignalsMessage(messageId) {
+    if (!window.confirm('Richiamare questo messaggio per tutti i partecipanti?')) return;
+    const { data, error: recallError } = await supabase.rpc('signals_recall_own_message', { p_message_id: messageId });
+    if (recallError || data !== true) { setError(recallError?.message || 'Non è stato possibile richiamare il messaggio.'); return; }
+    setMessageActionId(''); setMessageEditId(''); setMessageEditDraft('');
+    await loadMessages(active); setNotice('Messaggio richiamato per tutti.');
+  }
+
   async function sendMessage(e) {
     e.preventDefault();
     const body = draft.trim(), file = attachment, conversationId = active, conversation = activeConversation;
@@ -1960,7 +1980,11 @@ export default function SpaceSignals() {
                   {m.message_type === 'audio' && mediaUrls[m.id] && <audio controls preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-w-full" />}
                   {m.message_type === 'video' && mediaUrls[m.id] && <video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" />}
                   {m.message_type === 'file' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm underline">📎 {m.attachment_name || 'Apri documento'}</a>}
-                  <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || m.body}</p>
+                  {m.deleted_at ? <p className="whitespace-pre-wrap break-words text-sm italic opacity-70">Messaggio eliminato</p> : <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || m.body}</p>}
+                  {m.edited_at && !m.deleted_at && <span className="text-[9px] opacity-70"> · modificato</span>}
+                  {m.sender_id === user.id && !m.deleted_at && <div className="mt-2 border-t border-white/15 pt-2" onClick={e => e.stopPropagation()}>
+                    {messageEditId === m.id ? <div className="space-y-2"><textarea value={messageEditDraft} onChange={e => setMessageEditDraft(e.target.value.slice(0,4000))} rows={2} maxLength={4000} className="w-full rounded-lg border border-white/30 bg-black/10 p-2 text-sm text-current" /><div className="flex gap-2"><button type="button" onClick={() => saveSignalsMessageEdit(m.id)} className="rounded-lg bg-white px-3 py-1 text-xs font-bold text-teal-900">Salva</button><button type="button" onClick={() => { setMessageEditId(''); setMessageEditDraft(''); }} className="rounded-lg border border-white/30 px-3 py-1 text-xs">Annulla</button></div></div> : <div className="flex gap-2"><button type="button" onClick={() => { setMessageEditId(m.id); setMessageEditDraft(m.body); }} disabled={m.message_type !== 'text' || m.metadata?.enigma} className="rounded-lg border border-white/30 px-3 py-1 text-xs font-bold disabled:opacity-40">Modifica</button><button type="button" onClick={() => recallSignalsMessage(m.id)} className="rounded-lg border border-rose-200/50 px-3 py-1 text-xs font-bold">Richiama per tutti</button></div>}
+                  </div>}
                   <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
                 </div>
               </div>)}
