@@ -1527,6 +1527,11 @@ export default function SpaceSignals() {
 
   async function recallSignalsMessage(messageId) {
     if (!window.confirm('Richiamare questo messaggio per tutti i partecipanti?')) return;
+    const targetMessage = messages.find(item => item.id === messageId);
+    if (targetMessage?.attachment_path) {
+      const { error: storageError } = await supabase.storage.from('signals-private-media').remove([targetMessage.attachment_path]);
+      if (storageError) { setError('Non riesco a rimuovere l’allegato dal deposito protetto: ' + storageError.message); return; }
+    }
     const { data, error: recallError } = await supabase.rpc('signals_recall_own_message', { p_message_id: messageId });
     if (recallError || data !== true) { setError(recallError?.message || 'Non è stato possibile richiamare il messaggio.'); return; }
     setMessageActionId(''); setMessageEditId(''); setMessageEditDraft('');
