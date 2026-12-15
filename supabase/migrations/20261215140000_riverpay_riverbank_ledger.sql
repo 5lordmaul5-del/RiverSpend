@@ -146,3 +146,55 @@ revoke all on all tables in schema river_finance from public, anon, authenticate
 grant select,insert,update,delete on all tables in schema river_finance to service_role;
 alter default privileges in schema river_finance revoke all on tables from public, anon, authenticated;
 alter default privileges in schema river_finance grant select,insert,update,delete on tables to service_role;
+
+-- Public-schema RPC boundary lets the server use PostgREST without exposing river_finance.
+create or replace function public.rs_riverpay_list_intents(p_user_id uuid)
+returns jsonb
+language sql
+security definer
+set search_path = river_finance, public
+as $$
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc), '[]'::jsonb)
+  from (
+    select id,order_reference,purpose,provider,method,amount,currency,status,created_at,updated_at
+    from river_finance.payment_intents
+    where user_id=p_user_id
+    order by created_at desc
+    limit 25
+  ) x;
+$$;
+
+create or replace function public.rs_riverpay_create_intent(
+  p_user_id uuid,
+  p_order_reference text,
+  p_method text,
+  p_amount numeric,
+  p_currency char(3),
+  p_idempotency_key text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = river_finance, public
+as $$
+declare v_intent river_finance.payment_intents;
+begin
+  if p_method not in ('card','prepaid','sepa_credit_transfer','sepa_instant','open_banking','wallet') then
+    raise exception 'Metodo di pagamento non supportato';
+  end if;
+  if p_amount <= 0 or p_currency <> 'EUR' then raise exception 'Importo o valuta non validi'; end if;
+  insert into river_finance.payment_intents(user_id,order_reference,purpose,provider,method,amount,currency,status,idempotency_key,metadata)
+  values(p_user_id,p_order_reference,'shop_order','unselected',p_method,p_amount,p_currency,'created',p_idempotency_key,
+    jsonb_build_object('provider_setup_required',true,'no_funds_moved',true))
+  on conflict(idempotency_key) do update set updated_at=now()
+  returning * into v_intent;
+  return jsonb_build_object(
+    'id',v_intent.id,'order_reference',v_intent.order_reference,'method',v_intent.method,
+    'amount',v_intent.amount,'currency',v_intent.currency,'status',v_intent.status,'created_at',v_intent.created_at
+  );
+end;
+$$;
+
+revoke all on function public.rs_riverpay_list_intents(uuid) from public, anon, authenticated;
+revoke all on function public.rs_riverpay_create_intent(uuid,text,text,numeric,char,text) from public, anon, authenticated;
+grant execute on function public.rs_riverpay_list_intents(uuid) to service_role;
+grant execute on function public.rs_riverpay_create_intent(uuid,text,text,numeric,char,text) to service_role;
