@@ -566,6 +566,9 @@ test('ScrollChat supports resumable 2GB video uploads and authenticated download
   assert.ok(page.includes("'Upload-Offset': String(offset)"));
   assert.ok(page.includes("'Content-Type': 'application/offset+octet-stream'"));
   assert.ok(page.includes('setUploadProgress'));
+  assert.ok(page.includes('function getScrollChatVideoUploadTarget(file, userId)'));
+  assert.ok(page.includes('scrollchat-tus-path:'));
+  assert.ok(page.includes('window.localStorage.removeItem(resumeTarget.resumeKey)'));
   assert.ok(page.includes('createSignedUrl(post.media_path, 60, { download: true })'));
   assert.ok(page.includes('Scarica video'));
 });
