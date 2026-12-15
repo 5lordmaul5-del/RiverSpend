@@ -33,6 +33,14 @@ on:
       - "public/sw.js"
       - "supabase/migrations/**"
       - ".github/workflows/signals-nova-local.yml"
+      - "server/river-ai-standalone.mjs"
+      - "infra/river-ai/**"
+      - "lib/riverSSAI/agentsRegistry.mjs"
+      - "lib/riverSSAI/router.mjs"
+      - "docs/RIVERSPEND_MASTER_KNOWLEDGE.md"
+      - "scripts/river-ai/**"
+      - "tests/riverSSAI/standaloneMemoryIsolation.test.mjs"
+      - ".github/workflows/river-ai-validation.yml"
 
 jobs:
   signals-nova-contract:
@@ -55,6 +63,23 @@ jobs:
         run: node --test tests/riverSSAI/signalsGateway.test.mjs tests/riverSSAI/signalsRuntime.test.mjs
       - name: Test Signals release contracts and migrations
         run: node --test tests/signals-direct-provisioning.test.js tests/signals-entitlements.test.js tests/signals-freemium-migration.test.js tests/signals-pwa-update.test.js tests/signals-webrtc-contract.test.js tests/signals-web-push.test.js
+      - name: Validate RiverSSAI 10.0 registry and specialist routing
+        run: node scripts/river-ai/validate-runtime.mjs
+      - name: Test RiverSSAI owner-isolated memory and protected endpoints
+        run: node --test tests/riverSSAI/standaloneMemoryIsolation.test.mjs
+      - name: Check standalone RiverSSAI runtime syntax
+        run: |
+          node --check server/river-ai-standalone.mjs
+          node --check lib/riverSSAI/agentsRegistry.mjs
+          node --check lib/riverSSAI/router.mjs
+      - name: Validate private RiverSSAI Docker Compose
+        env:
+          RIVERDB_PASSWORD: ci-test-password-1234567890
+          RIVER_AI_ADMIN_TOKEN: ci-test-admin-token-at-least-32-characters
+          RIVER_AI_LOCAL_MODEL: qwen2.5:7b
+        run: docker compose -f infra/river-ai/docker-compose.yml config --quiet
+      - name: Build standalone RiverSSAI runtime image
+        run: docker build -f infra/river-ai/Dockerfile -t riverssai-independent-core:ci .
       - name: Install application dependencies
         run: npm install --no-audit --no-fund
       - name: Build RiverSignals with placeholder-only configuration
