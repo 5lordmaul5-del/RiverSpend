@@ -84,6 +84,7 @@ export default function SpaceSignals() {
   const [groupRosterSearch, setGroupRosterSearch] = useState('');
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantMessages, setAssistantMessages] = useState([]);
+  const [assistantActionIndex, setAssistantActionIndex] = useState(-1);
   const [assistantDraft, setAssistantDraft] = useState('');
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [assistantRuntimeStatus, setAssistantRuntimeStatus] = useState('unknown');
@@ -2070,7 +2071,7 @@ export default function SpaceSignals() {
           <header className="flex items-center justify-between gap-2 bg-[#073b4c] px-3 py-3 text-white"><div><strong className="text-sm">Nova · RiverSSAI</strong><div className="text-[10px] text-teal-100">{assistantRuntimeStatus === 'checking' ? 'Verifica collegamento Nova…' : assistantRuntimeStatus === 'ready' ? '● Nucleo RiverSSAI raggiungibile' : '○ Nucleo RiverSSAI non raggiungibile'}</div></div><button type="button" onClick={() => setAssistantOpen(false)} aria-label="Chiudi assistente" className="text-2xl">×</button></header>
           <div className="min-h-24 flex-1 space-y-2 overflow-y-auto bg-[#f4fafa] p-3">
             {!assistantMessages.length && <p className="rounded-xl bg-white p-3 text-xs leading-relaxed text-slate-600">Ciao! Sono Nova · RiverSSAI. Posso aiutarti a scrivere, tradurre o riassumere testi e a orientarti in Signals. Non posso amministrare RiverSpend né accedere alle tue chat private.</p>}
-            {assistantMessages.map((message, index) => <div key={index} className={'max-w-[92%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-xs leading-relaxed ' + (message.role === 'user' ? 'ml-auto bg-[#087e8b] text-white' : 'bg-white text-slate-700 shadow-sm')}>{message.content}</div>)}
+            {assistantMessages.map((message, index) => <div key={index} onClick={() => message.role === 'user' && setAssistantActionIndex(current => current === index ? -1 : index)} className={'max-w-[92%] cursor-pointer whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-xs leading-relaxed ' + (message.role === 'user' ? 'ml-auto bg-[#087e8b] text-white' : 'bg-white text-slate-700 shadow-sm')}><div>{message.content}</div>{message.role === 'user' && assistantActionIndex === index && <div className="mt-2 flex gap-2 border-t border-white/20 pt-2" onClick={e => e.stopPropagation()}><button type="button" onClick={() => {setAssistantMessages(current => current.slice(0,index));setAssistantDraft(message.content);setAssistantActionIndex(-1);}} className="rounded-lg border border-white/30 px-2 py-1 text-[10px] font-bold">Correggi e reinvia</button><button type="button" onClick={() => {setAssistantMessages(current => current.slice(0,index));setAssistantActionIndex(-1);}} className="rounded-lg border border-white/30 px-2 py-1 text-[10px]">Rimuovi dalla chat</button></div>}</div>)}
             {assistantBusy && <div className="text-xs text-slate-500">Nova sta preparando la risposta…</div>}
             {assistantError && <div role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-800">{assistantError}</div>}
           </div>
