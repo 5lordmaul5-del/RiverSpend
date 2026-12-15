@@ -35,6 +35,7 @@ export default async function handler(req, res) {
   if (!provider || !message || message.length > 8000) return res.status(400).json({ error: "Seleziona un modello e inserisci una richiesta valida (massimo 8000 caratteri)." });
 
   const gatewayKey = process.env.AI_GATEWAY_API_KEY;
+  const gatewayUrl = process.env.AI_GATEWAY_BASE_URL || "https://ai-gateway.vercel.sh/v1/chat/completions";
   const model = process.env[provider.env];
   if (!gatewayKey || !model) {
     return res.status(503).json({ error: "Collegamento non ancora configurato: manca la chiave AI Gateway o il modello server per " + provider.label + ". Nessuna chiave va inserita nell'app o in chat." });
@@ -48,7 +49,7 @@ export default async function handler(req, res) {
   ];
 
   try {
-    const response = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
+    const response = await fetch(gatewayUrl, {
       method: "POST",
       headers: { "Authorization": "Bearer " + gatewayKey, "Content-Type": "application/json" },
       body: JSON.stringify({ model, messages, temperature: 0.3, max_tokens: 1800 }),
