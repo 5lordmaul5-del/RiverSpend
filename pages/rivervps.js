@@ -11,7 +11,8 @@ export default function RiverVPS() {
   const [vcpu, setVcpu] = useState("2");
   const [memoryMb, setMemoryMb] = useState("2048");
   const [diskGb, setDiskGb] = useState("20");
-  const [busy, setBusy] = useState(false);\n  const pendingRequest = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const pendingRequest = useRef(null);
   const [message, setMessage] = useState("Verifica della sessione amministrativa in corso.");
 
   async function load(token) {
@@ -45,17 +46,24 @@ export default function RiverVPS() {
     if (!session?.access_token || busy) return;
     setBusy(true);
     setMessage("Registrazione della richiesta...");
+    const payload = { action: "provision", name, imageKey: "ubuntu-24.04-lts", vcpu: Number(vcpu), memoryMb: Number(memoryMb), diskGb: Number(diskGb) };
+    const fingerprint = JSON.stringify(payload);
+    if (!pendingRequest.current || pendingRequest.current.fingerprint !== fingerprint) {
+      pendingRequest.current = { fingerprint, key: crypto.randomUUID() };
+    }
     try {
       const response = await fetch(API, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: "Bearer " + session.access_token,
+          "Idempotency-Key": pendingRequest.current.key,
         },
-        body: JSON.stringify({ action: "provision", name, imageKey: "ubuntu-24.04-lts", vcpu: Number(vcpu), memoryMb: Number(memoryMb), diskGb: Number(diskGb) })
+        body: JSON.stringify(payload)
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || "Richiesta non registrata.");
+      pendingRequest.current = null;
       setMessage(body.message || "Richiesta accodata.");
       await load(session.access_token);
     } catch (error) { setMessage(error.message); }
