@@ -51,7 +51,6 @@ export default function RiverVPS() {
         headers: {
           "Content-Type": "application/json",
           Authorization: "Bearer " + session.access_token,
-          "Idempotency-Key": "rivervps-" + name + "-" + vcpu + "-" + memoryMb + "-" + diskGb
         },
         body: JSON.stringify({ action: "provision", name, imageKey: "ubuntu-24.04-lts", vcpu: Number(vcpu), memoryMb: Number(memoryMb), diskGb: Number(diskGb) })
       });
