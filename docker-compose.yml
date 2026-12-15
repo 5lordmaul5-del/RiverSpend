@@ -1,0 +1,54 @@
+services:
+  river-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+    expose:
+      - "3000"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    networks:
+      - river-internal
+
+  river-edge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      river-web:
+        condition: service_healthy
+    environment:
+      RIVER_DOMAIN: ${RIVER_DOMAIN:?Set RIVER_DOMAIN in .env.production}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - river_caddy_data:/data
+      - river_caddy_config:/config
+    networks:
+      - river-internal
+
+networks:
+  river-internal:
+    driver: bridge
+
+volumes:
+  river_caddy_data:
+  river_caddy_config:
