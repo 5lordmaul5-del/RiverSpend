@@ -1,5 +1,5 @@
 import Head from "next/head";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 
 const API = "/api/rivervps";
@@ -11,7 +11,7 @@ export default function RiverVPS() {
   const [vcpu, setVcpu] = useState("2");
   const [memoryMb, setMemoryMb] = useState("2048");
   const [diskGb, setDiskGb] = useState("20");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);\n  const pendingRequest = useRef(null);
   const [message, setMessage] = useState("Verifica della sessione amministrativa in corso.");
 
   async function load(token) {
