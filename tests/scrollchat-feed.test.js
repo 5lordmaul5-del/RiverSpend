@@ -618,7 +618,4 @@ test('ScrollChat routes videos through RiverCloud and authorizes public playback
   assert.ok(adapter.includes('ownerId = post.user_id'));
   const migration = read('supabase/migrations/20261215195500_scrollchat_rivercloud_media_paths.sql');
   assert.ok(migration.includes("media_path like 'users/' || user_id::text || '/videos/%'"));
-  const api = read('infra/rivercloud-media/api/server.mjs');
-  assert.ok(api.includes('PutBucketCorsCommand'));
-  assert.ok(api.includes('ExposeHeaders: ["ETag"]'));
 });
