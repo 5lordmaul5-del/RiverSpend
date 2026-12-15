@@ -5,13 +5,16 @@ import { supabase } from "../lib/supabase";
 const APPS = [
   { match: "/riverspace-signals", name: "SpaceSignals", label: "Video per SpaceSignals" },
   { match: "/scrollchat", name: "ScrollChat", label: "Crea video per ScrollChat" },
-  { match: "/social", name: "RiverSpendSocialNetwork", label: "Video per la community" },
+
   { match: "/", name: "RiverSpendShop", label: "Video per RiverSpendShop" }
 ];
 
 export default function RiverAIVideoLauncher() {
   const router = useRouter();
-  const app = APPS.find((item) => item.match === "/" ? router.pathname === "/" : router.pathname === item.match || router.pathname.startsWith(item.match + "/"));
+  const isSocialNetwork = /social[-/]?network|socialnetwork/i.test(router.pathname);
+  const app = isSocialNetwork
+    ? { name: "RiverSpendSocialNetwork", label: "Video per la community" }
+    : APPS.find((item) => item.match === "/" ? router.pathname === "/" : router.pathname === item.match || router.pathname.startsWith(item.match + "/"));
   const [open, setOpen] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,7 +48,7 @@ export default function RiverAIVideoLauncher() {
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || "Richiesta non riuscita.");
       const job = body.job || {};
-      const id = job.video_id || job.id || job.session_id || "";
+      const id = job.video_id || "";
       setVideoId(id);
       setStatus(body.message || "Richiesta inviata. Controlla lo stato nella libreria HeyGen.");
       if (id) {
