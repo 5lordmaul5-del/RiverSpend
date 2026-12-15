@@ -166,8 +166,26 @@ begin
     from public.river_vps_instances i where i.id = v_instance_id;
 
   return jsonb_build_object('instance', v_instance, 'job', v_job, 'replayed', false);
+
+exception
+  when unique_violation then
+    -- A concurrent retry may win the unique idempotency-key insert.
+    -- The exception rolls back this attempt's instance/job/audit as one unit.
+    select j.requested_by, j.action, j.request, to_jsonb(i), to_jsonb(j)
+      into v_existing_actor, v_existing_action, v_existing_request, v_instance, v_job
+      from public.river_vps_jobs j
+      join public.river_vps_instances i on i.id = j.instance_id
+     where j.idempotency_key = p_request_id::text;
+
+    if found
+       and v_existing_actor = p_actor_user_id
+       and v_existing_action = 'provision'
+       and v_existing_request = v_request then
+      return jsonb_build_object('instance', v_instance, 'job', v_job, 'replayed', true);
+    end if;
+    raise exception 'idempotency key conflict' using errcode = 'P0001';
 end;
-$$;
+$;
 
 revoke all on function public.river_vps_request_provision(uuid, uuid, text, text, integer, integer, integer)
   from public, anon, authenticated;
