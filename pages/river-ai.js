@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Head from "next/head";
 import { supabase } from "../lib/supabase";
-import { useEffect, useRef, useState } from "react";
 
 const STORAGE_KEY = "riverspend-river-ai-chat-v1";
 
