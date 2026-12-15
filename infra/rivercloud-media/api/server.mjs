@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import {
   S3Client, CreateMultipartUploadCommand, UploadPartCommand,
   CompleteMultipartUploadCommand, AbortMultipartUploadCommand,
-  HeadObjectCommand, GetObjectCommand
+  HeadObjectCommand, GetObjectCommand, PutBucketCorsCommand
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
@@ -117,4 +117,8 @@ const server = http.createServer(async (req, res) => {
     return send(res, 500, { error: "RiverCloud request failed", detail: error.message });
   }
 });
-server.listen(PORT, "0.0.0.0", () => console.log(`RiverCloud Media API listening on ${PORT}`));
+async function start() {
+  if (ORIGIN) await s3.send(new PutBucketCorsCommand({ Bucket: BUCKET, CORSConfiguration: { CORSRules: [{ AllowedOrigins: [ORIGIN], AllowedMethods: ["PUT", "GET", "HEAD"], AllowedHeaders: ["*"], ExposeHeaders: ["ETag"], MaxAgeSeconds: 3600 }] } }));
+  server.listen(PORT, "0.0.0.0", () => console.log(`RiverCloud Media API listening on ${PORT}`));
+}
+start().catch((error) => { console.error("RiverCloud startup failed", error); process.exit(1); });
