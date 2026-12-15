@@ -62,9 +62,8 @@ export default async function handler(req, res) {
   const memoryMb = Number(req.body?.memoryMb);
   const diskGb = Number(req.body?.diskGb);
 
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9-]{1, thirty}$/.test(name)) {
-    // Re-check below with an explicit length limit to avoid accepting arbitrary labels.
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9-]{1,29}$/.test(name)) return fail(res, 400, "Nome server non valido (2-30 caratteri).");
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9-]{1,29}$/.test(name)) {
+    return fail(res, 400, "Nome server non valido (2-30 caratteri).");
   }
   if (!["ubuntu-24.04-lts"].includes(imageKey)) return fail(res, 400, "Immagine base non disponibile.");
   if (!Number.isInteger(vcpu) || vcpu < 1 || vcpu > 2 ||
