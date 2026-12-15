@@ -80,4 +80,5 @@ revoke all on public.river_vps_hosts, public.river_vps_instances,
 grant select, insert, update, delete on public.river_vps_hosts,
   public.river_vps_instances, public.river_vps_jobs,
   public.river_vps_audit_events to service_role;
+revoke all on sequence public.river_vps_audit_events_id_seq from public, anon, authenticated;
 grant usage, select on sequence public.river_vps_audit_events_id_seq to service_role;
