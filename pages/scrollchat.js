@@ -6,7 +6,7 @@ import ScrollChatLiveStudio from '../components/ScrollChatLiveStudio';
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 // Supabase organization is currently on Free: global Storage upload limit is 50 MB.
-const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 4 * 1024 * 1024 * 1024;
 const TUS_CHUNK_BYTES = 6 * 1024 * 1024;
 const SPONS_AUDIENCE_LABELS = {
   automatico: 'Consigliato da River AI',
