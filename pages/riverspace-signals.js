@@ -65,6 +65,7 @@ export default function SpaceSignals() {
   const [isInstalled, setIsInstalled] = useState(false);
   const [attachment, setAttachment] = useState(null);
   const [mediaUrls, setMediaUrls] = useState({});
+  const [mediaDownloadUrls, setMediaDownloadUrls] = useState({});
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState('');
   const [moneyAction, setMoneyAction] = useState('');
@@ -919,6 +920,7 @@ export default function SpaceSignals() {
       }
     }
     const media = {};
+    const downloadMedia = {};
     const decoded = await Promise.all((data || []).map(async message => {
       const row = { ...message, displayBody: message.body };
       if (isEnigmaCiphertext(message.body)) {
@@ -944,9 +946,14 @@ export default function SpaceSignals() {
               const peerDeviceId = message.sender_id === user?.id ? message.metadata.enigma_recipient_device_id : message.metadata.enigma_sender_device_id;
               const result = await decryptEnigmaFile(supabase, user.id, conversationId, peerId, peerDeviceId, encryptedBlob, message.metadata.enigma_file);
               media[message.id] = URL.createObjectURL(result.blob);
+              downloadMedia[message.id] = media[message.id];
               row.attachment_name = result.meta.name; row.attachment_mime = result.meta.mime;
             } catch { row.displayBody = '🔒 Allegato ENIGMA: impossibile decifrare su questo dispositivo.'; }
-          } else media[message.id] = signed.signedUrl;
+          } else {
+            media[message.id] = signed.signedUrl;
+            const { data: downloadSigned, error: downloadError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600, { download: message.attachment_name || true });
+            if (!downloadError && downloadSigned?.signedUrl) downloadMedia[message.id] = downloadSigned.signedUrl;
+          }
         }
       }
       return row;
@@ -956,7 +963,7 @@ export default function SpaceSignals() {
       if (typeof url === 'string' && url.startsWith('blob:') && !nextMediaValues.includes(url)) URL.revokeObjectURL(url);
     });
     mediaUrlsRef.current = media;
-    setMessages(decoded); setMediaUrls(media);
+    setMessages(decoded); setMediaUrls(media); setMediaDownloadUrls(downloadMedia);
   }, [user, otherId, refreshUnreadCounts]);
 
   useEffect(() => {
@@ -1985,8 +1992,8 @@ export default function SpaceSignals() {
                   {!m.deleted_at && m.message_type === 'sticker' && <div className="py-2 text-center text-8xl leading-tight">{m.displayBody || m.body}</div>}
                   {!m.deleted_at && m.message_type === 'image' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer"><img src={mediaUrls[m.id]} alt={m.attachment_name || 'Immagine condivisa'} className="mb-2 max-h-64 max-w-full rounded-xl object-contain" /></a>}
                   {!m.deleted_at && m.message_type === 'audio' && mediaUrls[m.id] && <audio controls preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-w-full" />}
-                  {!m.deleted_at && m.message_type === 'video' && mediaUrls[m.id] && <video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" />}
-                  {!m.deleted_at && m.message_type === 'file' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm underline">📎 {m.attachment_name || 'Apri documento'}</a>}
+                  {!m.deleted_at && m.message_type === 'video' && mediaUrls[m.id] && <><video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" /><div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-black/10 px-3 py-2"><span className="min-w-0 truncate text-xs opacity-80">{m.attachment_name || 'Video'}</span>{mediaDownloadUrls[m.id] && <a href={mediaDownloadUrls[m.id]} download={m.attachment_name || 'SpaceSignals-video'} className="shrink-0 rounded-lg bg-white/15 px-3 py-2 text-xs font-bold underline" title="Scarica il video alla massima velocità consentita dalla connessione">⚡ Scarica veloce</a>}</div></>}
+                  {!m.deleted_at && m.message_type === 'file' && mediaUrls[m.id] && <div className="mb-2 flex items-center gap-2 rounded-lg bg-black/10 px-3 py-2 text-sm"><a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate underline">📎 {m.attachment_name || 'Apri documento'}</a>{mediaDownloadUrls[m.id] && <a href={mediaDownloadUrls[m.id]} download={m.attachment_name || 'SpaceSignals-file'} className="shrink-0 rounded-lg bg-white/15 px-2 py-1 text-xs font-bold underline">⚡ Scarica</a>}</div>}
                   {m.deleted_at ? <p className="whitespace-pre-wrap break-words text-sm italic opacity-70">Messaggio eliminato</p> : <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || m.body}</p>}
                   {m.edited_at && !m.deleted_at && <span className="text-[9px] opacity-70"> · modificato</span>}
                   {m.sender_id === user.id && !m.deleted_at && messageActionId === m.id && <div className="mt-2 border-t border-white/15 pt-2" onClick={e => e.stopPropagation()}>
