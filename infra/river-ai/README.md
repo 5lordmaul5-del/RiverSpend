@@ -39,8 +39,9 @@ The 90 entries are registered specialist roles, not 90 always-running independen
 **Network note:** PostgreSQL and the RiverSSAI API use an internal Docker network. Ollama joins that private network and a separate outbound-only Docker network so it can download model weights. Ollama has no published host port; the RiverSSAI API is the only published service and is bound to 127.0.0.1.
 
 ## API
-All endpoints except GET /health require the owner Bearer token.
-- GET /health: health check and registered-role/squad counts.
+All runtime endpoints require the server-side Bearer admin token, including health and readiness checks. Never send this token to browser code.
+- GET /health: authenticated liveness check and registered-role/squad counts.
+- GET /ready: authenticated readiness check for PostgreSQL and the configured Ollama model.
 - GET /v1/agents: list the 90-role registry and 10 squads.
 - POST /v1/chat: send messages; optional agent selects one registered role, or agent: "team" with teamSize of 2, 4, 8, 10, 20, or 30 asks Nova to coordinate relevant specialists.
 - POST /v1/memories: store an owner memory.
