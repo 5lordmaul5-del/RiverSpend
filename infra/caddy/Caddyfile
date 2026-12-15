@@ -1,8 +1,4 @@
-{
-  email {${ACME_EMAIL}}
-}
-
-${RIVER_DOMAIN} {
+{$RIVER_DOMAIN} {
   encode zstd gzip
   reverse_proxy river-web:3000
   header {
