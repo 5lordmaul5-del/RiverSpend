@@ -18,6 +18,35 @@ const SPONS_AUDIENCE_LABELS = {
   food: 'Cucina e food',
   viaggi: 'Viaggi e tempo libero'
 };
+
+async function callRiverCloud(action, payload, accessToken) {
+  const response = await fetch('/api/scrollchat/rivercloud', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ action, payload }), cache: 'no-store' });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `RiverCloud non disponibile (${response.status}).`);
+  return result;
+}
+async function uploadScrollChatVideoRiverCloud(file, accessToken, onProgress) {
+  const created = await callRiverCloud('create', { fileName: file.name, contentType: file.type, size: file.size }, accessToken);
+  if (!created.uploadId || !created.key || !created.partCount || !created.partSize) throw new Error('Sessione RiverCloud non valida.');
+  const parts = [];
+  let sent = 0;
+  for (let partNumber = 1; partNumber <= created.partCount; partNumber += 1) {
+    const start = (partNumber - 1) * created.partSize;
+    const chunk = file.slice(start, Math.min(start + created.partSize, file.size));
+    const signed = await callRiverCloud('part-url', { key: created.key, uploadId: created.uploadId, partNumber }, accessToken);
+    const uploaded = await fetch(signed.url, { method: 'PUT', body: chunk });
+    if (!uploaded.ok) throw new Error(`Blocco video ${partNumber} non caricato (${uploaded.status}).`);
+    const etag = uploaded.headers.get('ETag');
+    if (!etag) throw new Error('Conferma ETag del blocco non ricevuta.');
+    parts.push({ partNumber, etag });
+    sent += chunk.size;
+    onProgress(Math.min(99, Math.round(sent / file.size * 100)));
+  }
+  await callRiverCloud('complete', { key: created.key, uploadId: created.uploadId, parts }, accessToken);
+  onProgress(100);
+  return created.key;
+}
+
 function encodeTusMetadata(value) {
   return btoa(unescape(encodeURIComponent(String(value))));
 }
@@ -220,13 +249,19 @@ export default function ScrollChat() {
         ? 'Il servizio ScrollChat deve ancora essere attivato sul database.'
         : 'Non riesco a caricare il feed. Riprova tra poco.');
     } else {
-      const rows = (data || []).map((post) => ({
-        ...post,
-        mediaUrl: post.media_path ? supabase.storage.from('scrollchat-media').getPublicUrl(post.media_path).data.publicUrl : null
+      const { data: sessionData } = await supabase.auth.getSession();
+      const session = sessionData?.session || null;
+      const user = session?.user || null;
+      const rows = await Promise.all((data || []).map(async (post) => {
+        const isRiverCloud = Boolean(post.media_path && post.media_path.startsWith(`users/${post.user_id}/videos/`));
+        let mediaUrl = post.media_path && !isRiverCloud ? supabase.storage.from('scrollchat-media').getPublicUrl(post.media_path).data.publicUrl : null;
+        if (isRiverCloud && session?.access_token) {
+          try { const signed = await callRiverCloud('read-url', { postId: post.id }, session.access_token); mediaUrl = signed.url || null; }
+          catch { mediaUrl = null; }
+        }
+        return { ...post, mediaProvider: isRiverCloud ? 'rivercloud' : 'supabase', mediaUrl };
       }));
       setPosts(rows);
-      const { data: sessionData } = await supabase.auth.getSession();
-      const user = sessionData?.session?.user || null;
       setCurrentUser(user);
       if (user) {
         const { data: ownProfile } = await supabase.from('rs_scrollchat_profiles').select('handle,display_name,bio').eq('user_id', user.id).maybeSingle();
@@ -696,18 +731,13 @@ export default function ScrollChat() {
       const user = session.user;
       let mediaType = external?.kind === 'youtube' ? 'link' : external?.kind || null;
       if (selectedFile) {
-        const isLargeVideo = selectedFile.type.startsWith('video/') && selectedFile.size > 6 * 1024 * 1024;
-        const resumeTarget = isLargeVideo ? getScrollChatVideoUploadTarget(selectedFile, user.id) : null;
         const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
-        uploadedPath = resumeTarget?.objectPath || (user.id + '/' + crypto.randomUUID() + '.' + extension);
-        if (isLargeVideo) {
+        if (selectedFile.type.startsWith('video/')) {
           if (!session.access_token) throw new Error('Sessione non valida: accedi di nuovo.');
-          await uploadScrollChatVideoTus(selectedFile, uploadedPath, session.access_token, setUploadProgress);
-          window.localStorage.removeItem(resumeTarget.resumeKey);
+          uploadedPath = await uploadScrollChatVideoRiverCloud(selectedFile, session.access_token, setUploadProgress);
         } else {
-          const { error: uploadError } = await supabase.storage
-            .from('scrollchat-media')
-            .upload(uploadedPath, selectedFile, { contentType: selectedFile.type, upsert: false });
+          uploadedPath = user.id + '/' + crypto.randomUUID() + '.' + extension;
+          const { error: uploadError } = await supabase.storage.from('scrollchat-media').upload(uploadedPath, selectedFile, { contentType: selectedFile.type, upsert: false });
           if (uploadError) throw uploadError;
         }
         mediaType = selectedFile.type.startsWith('video/') ? 'video' : 'image';
@@ -720,7 +750,7 @@ export default function ScrollChat() {
         caption: caption.trim()
       });
       if (insertError) {
-        if (uploadedPath) await supabase.storage.from('scrollchat-media').remove([uploadedPath]);
+        if (uploadedPath && !uploadedPath.startsWith(`users/${user.id}/videos/`)) await supabase.storage.from('scrollchat-media').remove([uploadedPath]);
         throw insertError;
       }
       setPreview('');
@@ -748,7 +778,7 @@ export default function ScrollChat() {
         {currentUser && currentUser.id !== post.user_id && <button onClick={() => toggleFollow(post.user_id)} className="shrink-0 rounded-full border border-violet-300/30 px-3 py-2 text-xs font-bold text-violet-200">{followedIds.includes(post.user_id) ? 'Seguito ✓' : '＋ Segui'}</button>}
       </div>
       {post.media_path ? (post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline preload="metadata" className="max-h-[70vh] w-full bg-black" /> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />) : externalMedia?.kind === 'youtube' ? <iframe src={externalMedia.embedUrl} title="Video YouTube condiviso su ScrollChat" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-video w-full bg-black" /> : externalMedia?.kind === 'image' ? <img src={externalMedia.href} alt={post.caption || 'Foto condivisa su ScrollChat'} loading="lazy" referrerPolicy="no-referrer" className="max-h-[70vh] w-full bg-black object-contain" /> : externalMedia?.kind === 'video' ? <video src={externalMedia.href} controls playsInline preload="metadata" className="max-h-[70vh] w-full bg-black" /> : <a href={post.media_url} target="_blank" rel="noopener noreferrer nofollow" className="m-4 flex items-center justify-between gap-3 rounded-xl border border-cyan-300/20 bg-cyan-400/5 p-4 text-sm text-cyan-100"><span className="min-w-0 break-all">🔗 Apri contenuto esterno · {externalMedia?.host || 'link'}</span><span>↗</span></a>}
-      {post.media_path && post.media_type === 'video' && <div className="px-4 pb-3"><button type="button" onClick={async () => { const { data, error } = await supabase.storage.from('scrollchat-media').createSignedUrl(post.media_path, 60, { download: true }); if (error || !data?.signedUrl) { setMessage('Download non disponibile. Riprova.'); return; } window.location.assign(data.signedUrl); }} className="rounded-full border border-cyan-300/30 px-4 py-2 text-sm font-bold text-cyan-100">⬇ Scarica con RiverTurbo</button></div>}
+      {post.media_path && post.media_type === 'video' && <div className="px-4 pb-3"><button type="button" onClick={async () => { try { if (post.mediaProvider === 'rivercloud') { const session = await getScrollChatSession(); const signed = await callRiverCloud('read-url', { postId: post.id }, session.access_token); if (!signed.url) throw new Error('Link non disponibile'); window.location.assign(signed.url); } else { const { data, error } = await supabase.storage.from('scrollchat-media').createSignedUrl(post.media_path, 60, { download: true }); if (error || !data?.signedUrl) throw error || new Error('Link non disponibile'); window.location.assign(data.signedUrl); } } catch { setMessage('Download non disponibile. Riprova.'); } }} className="rounded-full border border-cyan-300/30 px-4 py-2 text-sm font-bold text-cyan-100">⬇ Scarica con RiverTurbo</button></div>}
       {post.caption && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
       <div className="border-t border-white/10 px-4 py-3">
         {currentUser && currentUser.id !== post.user_id && <div className="mb-2 flex flex-wrap gap-3 text-xs"><button type="button" onClick={() => reportPost(post)} className="text-amber-200">Segnala</button><button type="button" onClick={() => blockProfile(post.user_id)} className="text-rose-200">Blocca profilo</button></div>}
