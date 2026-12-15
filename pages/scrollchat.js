@@ -25,7 +25,7 @@ async function uploadScrollChatVideoTus(file, objectPath, accessToken, onProgres
   // Use Supabase's direct Storage hostname for better large-upload performance.
   const storageOrigin = new URL(supabase.supabaseUrl);
   if (storageOrigin.hostname.endsWith('.supabase.co')) {
-    storageOrigin.hostname = storageOrigin.hostname.replace(/\\.supabase\\.co$/, '.storage.supabase.co');
+    storageOrigin.hostname = storageOrigin.hostname.replace(/\.supabase\.co$/, '.storage.supabase.co');
   }
   const endpoint = `${storageOrigin.origin}/storage/v1/upload/resumable`;
   const fingerprint = `scrollchat-tus:${objectPath}:${file.size}:${file.lastModified}`;
