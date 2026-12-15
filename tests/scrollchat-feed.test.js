@@ -569,7 +569,7 @@ test('ScrollChat external media migration preserves uploaded posts and enforces 
 });
 
 test('ScrollChat supports resumable video uploads within the configured storage limit and authenticated downloads', () => {
-  assert.ok(page.includes('const MAX_VIDEO_BYTES = 50 * 1024 * 1024'));
+  assert.ok(page.includes('const MAX_VIDEO_BYTES = 4 * 1024 * 1024 * 1024'));
   assert.ok(page.includes('/storage/v1/upload/resumable'));
   assert.ok(page.includes("storageOrigin.hostname.replace(/\\.supabase\\.co$/, '.storage.supabase.co')"));
   assert.ok(page.includes("'Tus-Resumable': '1.0.0'"));
