@@ -743,6 +743,7 @@ export default function ScrollChat() {
             <div className="text-xs font-bold uppercase tracking-[.24em] text-cyan-200">Il tuo spazio social</div>
             <h1 className="mt-2 text-3xl font-black sm:text-4xl">Scorri. Condividi. Connettiti.</h1>
             <p className="mt-2 max-w-xl text-sm leading-6 text-slate-200">Video verticali e foto nel feed della community RiverSpend, con lo stesso account SpaceSignals.</p>
+            {!currentUser && <div className="mt-4 rounded-2xl border border-cyan-200/20 bg-cyan-300/10 p-4"><p className="text-sm text-cyan-50">Per pubblicare, commentare e usare il tuo profilo, accedi con lo stesso account di SpaceSignals. Non creiamo un secondo account ospite.</p><Link href="/riverspace-signals" className="mt-3 inline-flex rounded-full bg-cyan-200 px-4 py-2 text-sm font-extrabold text-[#092033]">Accedi con SpaceSignals</Link></div>}
             <button onClick={() => fileRef.current?.click()} className="mt-5 rounded-full bg-white px-5 py-3 text-sm font-extrabold text-violet-950">＋ Crea un contenuto</button>
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={chooseMedia} />
             <label htmlFor="scrollchat-external-link" className="mt-3 block text-xs font-semibold text-cyan-100">Oppure incolla un link a foto o video</label>
