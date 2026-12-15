@@ -89,7 +89,7 @@ export default function RiverSSPay() {
             <label style={{display:'grid',gap:6,fontSize:13,fontWeight:700}}>Metodo richiesto
               <select value={method} onChange={(e)=>setMethod(e.target.value)} style={field}>{METHODS.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>
             </label>
-            <button type="submit" disabled={!session || busy} style={{border:0,borderRadius:12,padding:14,background:'#62dfc9',color:'#052331',fontWeight:900,fontSize:15,opacity:!session||busy?.55:1}}>{busy?'Registrazione...':'Registra richiesta RiverPay'}</button>
+            <button type="submit" disabled={!session || busy} style={{border:0,borderRadius:12,padding:14,background:'#62dfc9',color:'#052331',fontWeight:900,fontSize:15,opacity:(!session || busy) ? .55 : 1}}>{busy?'Registrazione...':'Registra richiesta RiverPay'}</button>
           </form>
           {!session && <p style={{color:'#eabf56',fontSize:13}}>Accedi allo Shop con il tuo account RiverSpend per consultare e registrare richieste.</p>}
           {message && <p role="status" style={{color:'#8ee8c8',lineHeight:1.6}}>{message}</p>}
