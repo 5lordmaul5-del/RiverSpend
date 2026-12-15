@@ -53,6 +53,7 @@ test("SpaceSignals chat supports owner-only message edit and recall", async () =
   const migration = await read("supabase/migrations/20261215190000_signals_message_edit_recall.sql");
   assert.match(page, /signals_edit_own_message/);
   assert.match(page, /signals_recall_own_message/);
+  assert.match(page, /storage\.from\(\x27signals-private-media\x27\)\.remove/);
   assert.match(page, /messageActionId === m\.id/);
   assert.match(page, /Correggi e reinvia/);
   assert.match(migration, /m\.sender_id = v_uid/);
