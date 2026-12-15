@@ -607,3 +607,18 @@ test('ScrollChat private messages support owner-only edit and recall', () => {
   assert.ok(migration.includes('ADD COLUMN IF NOT EXISTS deleted_at'));
   assert.ok(migration.includes('GRANT UPDATE (body, edited_at, deleted_at)'));
 });
+
+test('ScrollChat routes videos through RiverCloud and authorizes public playback by post owner', () => {
+  assert.ok(page.includes('uploadScrollChatVideoRiverCloud'));
+  assert.ok(page.includes("callRiverCloud('part-url'"));
+  assert.ok(page.includes("callRiverCloud('complete'"));
+  assert.ok(page.includes("callRiverCloud('read-url'"));
+  const adapter = read('pages/api/scrollchat/rivercloud.js');
+  assert.ok(adapter.includes('.from("rs_scrollchat_posts")'));
+  assert.ok(adapter.includes('ownerId = post.user_id'));
+  const migration = read('supabase/migrations/20261215195500_scrollchat_rivercloud_media_paths.sql');
+  assert.ok(migration.includes("media_path like 'users/' || user_id::text || '/videos/%'"));
+  const api = read('infra/rivercloud-media/api/server.mjs');
+  assert.ok(api.includes('PutBucketCorsCommand'));
+  assert.ok(api.includes('ExposeHeaders: ["ETag"]'));
+});
