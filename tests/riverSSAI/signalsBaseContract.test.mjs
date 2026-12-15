@@ -36,6 +36,7 @@ test("SpaceSignals UI displays the result of the Nova readiness check", async ()
   assert.match(page, /Nucleo RiverSSAI raggiungibile/);
   assert.match(page, /Nucleo RiverSSAI non raggiungibile/);
   assert.match(page, /fetch\('\/api\/river-ai\/signals-base'/);
+  assert.doesNotMatch(page, /requireLifetimeUnlock\(['\"]RiverSSAI dentro Signals/);
 });
 
 test("CEO authorization uses trusted server metadata or a server allowlist, never a hardcoded user id", async () => {
