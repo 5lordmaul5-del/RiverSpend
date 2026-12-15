@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import {
   S3Client, CreateMultipartUploadCommand, UploadPartCommand,
   CompleteMultipartUploadCommand, AbortMultipartUploadCommand,
-  HeadObjectCommand
+  HeadObjectCommand, GetObjectCommand
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
@@ -91,6 +91,20 @@ const server = http.createServer(async (req, res) => {
       const object = await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: String(input.key) }));
       if (!object.ContentLength || object.ContentLength > MAX_BYTES) return send(res, 422, { error: "Completed object size is invalid" });
       return send(res, 200, { ok: true, key: input.key, size: object.ContentLength, contentType: object.ContentType });
+    }
+    if (req.method === "POST" && url.pathname === "/v1/uploads/read-url") {
+      const input = await body(req);
+      if (!ownsObject(input.ownerId, input.key)) return send(res, 400, { error: "Invalid media read request" });
+      const object = await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: String(input.key) }));
+      if (!object.ContentLength || object.ContentLength > MAX_BYTES) return send(res, 404, { error: "Media object not found" });
+      const command = new GetObjectCommand({
+        Bucket: BUCKET,
+        Key: String(input.key),
+        ResponseContentDisposition: "inline",
+        ResponseContentType: object.ContentType || "application/octet-stream"
+      });
+      const expiresIn = 900;
+      return send(res, 200, { url: await getSignedUrl(s3, command, { expiresIn }), expiresIn, size: object.ContentLength, contentType: object.ContentType || "application/octet-stream" });
     }
     if (req.method === "POST" && url.pathname === "/v1/uploads/abort") {
       const input = await body(req);
