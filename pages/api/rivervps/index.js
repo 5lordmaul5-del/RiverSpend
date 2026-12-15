@@ -1,4 +1,3 @@
-import { randomUUID } from "crypto";
 import { createClient } from "@supabase/supabase-js";
 
 function fail(res, status, error) {
@@ -72,48 +71,38 @@ export default async function handler(req, res) {
     return fail(res, 400, "Limite laboratorio: massimo 2 vCPU, 4096 MB RAM e 40 GB disco.");
   }
 
-  const idempotencyKey = typeof req.headers["idempotency-key"] === "string"
-    ? req.headers["idempotency-key"].slice(0, 120)
-    : randomUUID();
-
-  const { data: instance, error: instanceError } = await db.from("river_vps_instances").insert({
-    tenant_user_id: user.id,
-    name,
-    image_key: imageKey,
-    vcpu,
-    memory_mb: memoryMb,
-    disk_gb: diskGb,
-    status: "requested"
-  }).select("id,name,image_key,vcpu,memory_mb,disk_gb,status,created_at").single();
-
-  if (instanceError || !instance) return fail(res, 503, "Impossibile registrare la richiesta VPS.");
-
-  const { data: job, error: jobError } = await db.from("river_vps_jobs").insert({
-    instance_id: instance.id,
-    requested_by: user.id,
-    action: "provision",
-    status: "queued",
-    idempotency_key: idempotencyKey,
-    request: { image_key: imageKey, vcpu, memory_mb: memoryMb, disk_gb: diskGb }
-  }).select("id,action,status,created_at").single();
-
-  if (jobError || !job) {
-    await db.from("river_vps_instances").delete().eq("id", instance.id);
-    return fail(res, 503, "Richiesta non accodata. Nessuna macchina virtuale è stata creata.");
+  const idempotencyKey = req.headers["idempotency-key"];
+  if (typeof idempotencyKey !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[4][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+    return fail(res, 400, "Chiave richiesta mancante o non valida. Riprova dal pannello.");
   }
 
-  await db.from("river_vps_audit_events").insert({
-    actor_user_id: user.id,
-    event_type: "instance.provision.requested",
-    resource_type: "instance",
-    resource_id: instance.id,
-    outcome: "accepted",
-    details_redacted: { job_id: job.id, vcpu, memory_mb: memoryMb, disk_gb: diskGb, image_key: imageKey }
+  // The database function creates instance, job and audit event atomically.
+  // Reusing the same key returns the original request instead of duplicating it.
+  const { data, error } = await db.rpc("river_vps_request_provision", {
+    p_request_id: idempotencyKey,
+    p_actor_user_id: user.id,
+    p_name: name,
+    p_image_key: imageKey,
+    p_vcpu: vcpu,
+    p_memory_mb: memoryMb,
+    p_disk_gb: diskGb
   });
 
-  return res.status(202).json({
-    instance,
-    job,
-    message: "Richiesta registrata. Non è stata creata una VM: il provisioning resta disabilitato finché non sarà installato e collaudato un host RiverVPS."
+  if (error) {
+    if (error.code === "23505" || error.code === "P0001") {
+      return fail(res, 409, "Questa chiave è già associata a una richiesta diversa. Aggiorna il modulo e riprova.");
+    }
+    return fail(res, 503, "Richiesta non registrata. Verifica che la migrazione RiverVPS sia stata approvata e applicata.");
+  }
+  if (!data?.instance || !data?.job) return fail(res, 503, "Risposta RiverVPS incompleta: richiesta non confermata.");
+
+  return res.status(data.replayed ? 200 : 202).json({
+    instance: data.instance,
+    job: data.job,
+    replayed: Boolean(data.replayed),
+    message: data.replayed
+      ? "Richiesta già registrata: restituito il risultato originale, senza creare duplicati."
+      : "Richiesta registrata in modo atomico. Non è stata creata una VM: il provisioning resta disabilitato finché non sarà installato e collaudato un host RiverVPS."
   });
 }
