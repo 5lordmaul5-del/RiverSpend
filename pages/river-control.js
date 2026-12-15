@@ -6,9 +6,9 @@ import UltronAiWorkspace from "../components/UltronAiWorkspace";
 const FUNCTION_URL = process.env.NEXT_PUBLIC_SUPABASE_URL + "/functions/v1/river-control-api";
 
 const applications = [
-  { slug: "riverspendshop", name: "RiverSpendShop", subtitle: "Marketplace e negozio", icon: "🛍️" },
+  { slug: "riverspendshop", name: "RiverSpendShop", subtitle: "Marketplace e negozio", icon: "🛍️", href: "/" },
   { slug: "spacesignals", name: "SpaceSignals", subtitle: "Messaggi e community", icon: "✉️" },
-  { slug: "scrollchat", name: "ScrollChat", subtitle: "Social, video e chat", icon: "💬" },
+  { slug: "scrollchat", name: "ScrollChat", subtitle: "Social, video e chat", icon: "💬", href: "/scrollchat" },
   { slug: "riverssai", name: "RiverSSAI / Ultron", subtitle: "Intelligenza artificiale", icon: "🧠", href: "/river-ai" },
   { slug: "riverpay", name: "RiverPay", subtitle: "Pagamenti e checkout", icon: "💳", href: "/riversspay" },
   { slug: "riverbank", name: "RiverBank", subtitle: "Registro e contabilità", icon: "🏦", href: "/riverssbank" }
