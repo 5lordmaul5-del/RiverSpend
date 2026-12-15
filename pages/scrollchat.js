@@ -22,7 +22,12 @@ function encodeTusMetadata(value) {
 }
 
 async function uploadScrollChatVideoTus(file, objectPath, accessToken, onProgress) {
-  const endpoint = `${supabase.supabaseUrl}/storage/v1/upload/resumable`;
+  // Use Supabase's direct Storage hostname for better large-upload performance.
+  const storageOrigin = new URL(supabase.supabaseUrl);
+  if (storageOrigin.hostname.endsWith('.supabase.co')) {
+    storageOrigin.hostname = storageOrigin.hostname.replace(/\\.supabase\\.co$/, '.storage.supabase.co');
+  }
+  const endpoint = `${storageOrigin.origin}/storage/v1/upload/resumable`;
   const fingerprint = `scrollchat-tus:${objectPath}:${file.size}:${file.lastModified}`;
   let uploadUrl = window.localStorage.getItem(fingerprint);
   const authHeaders = { apikey: supabase.supabaseKey, Authorization: `Bearer ${accessToken}`, 'Tus-Resumable': '1.0.0' };
