@@ -1,0 +1,32 @@
+name: RiverCloud container validation
+
+on:
+  push:
+    branches:
+      - feat/river-control-ai-foundation
+  pull_request:
+    branches:
+      - main
+      - feat/river-control-ai-foundation
+
+permissions:
+  contents: read
+
+jobs:
+  container-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build RiverSpend self-hosted image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          tags: riverspend/self-hosted:ci
+          build-args: |
+            NEXT_TELEMETRY_DISABLED=1
