@@ -75,6 +75,15 @@ const apps = [
     action: 'Apri e installa RiverSSAI 10.0'
   },
   {
+    name: 'RiverControl',
+    subtitle: 'Cabina di regia RiverSpend',
+    description: 'Pannello riservato per impartire richieste operative a RiverSSAI e amministrare le applicazioni RiverSpend.',
+    logo: '/icons/rivercontrol.svg',
+    href: '/river-control',
+    color: '#0f766e',
+    action: 'Apri RiverControl'
+  },
+  {
     name: 'RiverSpendSocialNetwork',
     subtitle: 'Il social network RiverSpend',
     description: 'Condividi post, notizie, video e link; partecipa alla community e alle conversazioni. Le funzioni social di Signals confluiscono qui.',
