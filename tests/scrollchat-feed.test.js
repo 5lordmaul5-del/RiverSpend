@@ -581,7 +581,7 @@ test('ScrollChat supports resumable 2GB video uploads and authenticated download
 test('ScrollChat validates resumable upload URLs before sending authenticated Storage headers', () => {
   assert.ok(page.includes('const safeUploadUrl = (value) =>'));
   assert.ok(page.includes('candidate.origin !== base.origin'));
-  assert.ok(page.includes("candidate.pathname.startsWith('/storage/v1/upload/resumable')"));
+  assert.ok(page.includes("candidate.pathname === '/storage/v1/upload/resumable' || candidate.pathname.startsWith('/storage/v1/upload/resumable/')"));
   assert.ok(page.includes("uploadUrl = safeUploadUrl(location)"));
   assert.ok(page.includes('Number.isSafeInteger(offset)'));
   assert.ok(page.includes('total !== file.size'));
