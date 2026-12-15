@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/river-control-ai-foundation
+      - feat/rivervps-foundation
   pull_request:
     branches:
       - main
