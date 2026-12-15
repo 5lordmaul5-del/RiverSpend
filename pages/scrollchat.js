@@ -129,11 +129,7 @@ async function getOrCreateScrollChatSession() {
   const { data: current, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) throw sessionError;
   if (current?.session?.user) return current.session;
-  const { data, error } = await supabase.auth.signInAnonymously();
-  if (error) throw error;
-  const session = data?.session || (await supabase.auth.getSession()).data?.session;
-  if (!session?.user) throw new Error('Supabase non ha restituito una sessione ospite.');
-  return session;
+  throw new Error('Accedi prima a SpaceSignals con il link email: ScrollChat usa lo stesso account e non crea un profilo ospite separato.');
 }
 
 function formatDate(value) {
@@ -304,8 +300,8 @@ export default function ScrollChat() {
 
   useEffect(() => {
     let alive = true;
-    // ScrollChat and SpaceSignals use the same Supabase project. Restore the
-    // existing session, or create a persistent guest session for test access.
+    // ScrollChat and SpaceSignals share one persisted Supabase identity.
+    // Never create a second anonymous user when the email session is absent.
     let authEventReceived = false;
     const syncUser = (nextUser) => {
       const nextUserId = nextUser?.id || null;
@@ -317,8 +313,8 @@ export default function ScrollChat() {
     };
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!alive) return;
-      // Supabase first emits INITIAL_SESSION with no user while restoring
-      // storage. Do not treat it as the final result before guest sign-in.
+      // Ignore the transient empty INITIAL_SESSION while getSession()
+      // completes restoration of the shared email-authenticated account.
       if (event === 'INITIAL_SESSION' && !session?.user) return;
       authEventReceived = true;
       syncUser(session?.user || null);
@@ -335,13 +331,12 @@ export default function ScrollChat() {
           syncUser(data.session.user);
           return;
         }
-        const { data: guestData, error: guestError } = await supabase.auth.signInAnonymously();
-        if (guestError) throw guestError;
-        if (!alive || authEventReceived) return;
-        syncUser(guestData?.user || guestData?.session?.user || null);
+        // No guest fallback: the user must authenticate through SpaceSignals.
+        // This preserves the same user ID, posts, messages, and profile across apps.
+        syncUser(null);
       } catch (error) {
         if (!alive || authEventReceived) return;
-        setMessage('Accesso ospite non disponibile. Verifica che Anonymous Sign-Ins sia attivo in Supabase. ' + (error?.message || ''));
+        setMessage('Non riesco a ripristinare la sessione condivisa. Accedi da SpaceSignals e torna qui. ' + (error?.message || ''));
         syncUser(null);
       }
     })();
