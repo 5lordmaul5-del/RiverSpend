@@ -1,6 +1,7 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase';
 
 const FEATURES = [
   ['RiverMoney', 'Pagamenti in euro tramite PSP e istituti autorizzati, con conferma server-side'],
@@ -16,6 +17,8 @@ export default function RiverSSBankApp() {
   const [installMessage, setInstallMessage] = useState('');
   const [demoTokens, setDemoTokens] = useState(0);
   const [demoEvents, setDemoEvents] = useState([]);
+  const [ledger, setLedger] = useState(null);
+  const [ledgerStatus, setLedgerStatus] = useState('In attesa della sessione RiverSpend.');
 
   useEffect(() => {
     const capture = (event) => { event.preventDefault(); setInstallPrompt(event); };
@@ -41,6 +44,30 @@ export default function RiverSSBankApp() {
       setInstallMessage('Installazione non disponibile in questo browser. Usa il menu del browser per aggiungerla alla schermata Home.');
     } finally { setInstallPrompt(null); }
   }
+
+  useEffect(() => {
+    let alive = true;
+    async function refresh(token) {
+      try {
+        const response = await fetch('/api/riverbank/overview', { headers: { Authorization: 'Bearer ' + token } });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Registro RiverBank non disponibile.');
+        if (alive) { setLedger(data); setLedgerStatus('Registro contabile collegato in sola lettura.'); }
+      } catch (error) {
+        if (alive) setLedgerStatus(error.message);
+      }
+    }
+    supabase.auth.getSession().then(({ data }) => {
+      if (alive && data?.session?.access_token) refresh(data.session.access_token);
+      else if (alive) setLedgerStatus('Accedi con la sessione RiverSpend per consultare il registro.');
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!alive) return;
+      if (session?.access_token) refresh(session.access_token);
+      else { setLedger(null); setLedgerStatus('Sessione non presente.'); }
+    });
+    return () => { alive = false; listener?.subscription?.unsubscribe(); };
+  }, []);
 
   function addDemoTokens() {
     const next = demoTokens + 10;
@@ -89,6 +116,24 @@ export default function RiverSSBankApp() {
               <p className="mt-3 leading-6 text-slate-200">Il circuito dei vantaggi RiverSpend. Prima fase progettata come punti promozionali non acquistabili, non trasferibili, non convertibili in denaro e senza mercato di scambio. Ogni futura utilità sarà definita da regole pubbliche.</p>
               <div className="mt-5 rounded-xl border border-amber-200/30 bg-slate-950/50 p-4 text-sm font-bold text-amber-100">PROGRAMMA TOKEN · EMISSIONE REALE NON ABILITATA</div>
             </article>
+          </section>
+
+          <section className="mt-6 rounded-3xl border border-cyan-300/30 bg-slate-900/80 p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><div className="text-xs font-black uppercase tracking-[.2em] text-cyan-200">RiverBank · Registro</div><h2 className="mt-2 text-2xl font-black">Contabilità RiverSpend</h2></div>
+              <span className="rounded-full border border-cyan-300/30 px-3 py-1 text-xs font-bold text-cyan-100">Sola lettura</span>
+            </div>
+            <p role="status" aria-live="polite" className="mt-3 text-sm text-cyan-100">{ledgerStatus}</p>
+            {ledger ? <>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl bg-slate-800 p-4"><div className="text-xs text-slate-300">Scritture registrate</div><div className="mt-1 text-2xl font-black">{ledger.journal_count ?? 0}</div></div>
+                <div className="rounded-xl bg-slate-800 p-4"><div className="text-xs text-slate-300">Righe contabili</div><div className="mt-1 text-2xl font-black">{ledger.entry_count ?? 0}</div></div>
+                <div className="rounded-xl bg-slate-800 p-4"><div className="text-xs text-slate-300">Conti attivi</div><div className="mt-1 text-2xl font-black">{ledger.accounts?.length ?? 0}</div></div>
+              </div>
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">{(ledger.accounts || []).map((account) => <article key={account.code} className="rounded-xl border border-cyan-100/15 bg-slate-950/60 p-3"><div className="font-bold text-cyan-100">{account.name}</div><div className="mt-1 text-xs text-slate-400">{account.code} · {account.type}</div><div className="mt-2 text-lg font-black tabular-nums">{Number(account.balance || 0).toFixed(2)} {account.currency}</div></article>)}</div>
+              <p className="mt-4 text-xs leading-5 text-amber-100">{ledger.note}</p>
+            </> : <p className="mt-2 text-sm leading-6 text-slate-300">Quando la migrazione RiverFinance sarà applicata, qui vedrai il registro contabile verificato. Nessun saldo viene inventato.</p>}
+            <Link href="/riversspay" className="mt-5 inline-block rounded-xl bg-cyan-300 px-4 py-3 font-black text-slate-950">Apri RiverPay →</Link>
           </section>
 
           <section className="mt-6 rounded-3xl border border-amber-300/30 bg-slate-900/80 p-5 sm:p-7">
