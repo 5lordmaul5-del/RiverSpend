@@ -10,6 +10,7 @@ const applications = [
   { slug: "spacesignals", name: "SpaceSignals", subtitle: "Messaggi e community", icon: "✉️", href: "/riverspace-signals" },
   { slug: "scrollchat", name: "ScrollChat", subtitle: "Social, video e chat", icon: "💬", href: "/scrollchat" },
   { slug: "riverssai", name: "RiverSSAI / Ultron", subtitle: "Intelligenza artificiale", icon: "🧠", href: "/river-ai" },
+  { slug: "rivervps", name: "RiverVPS", subtitle: "Infrastruttura e server virtuali", icon: "🖥️", href: "/rivervps" },
   { slug: "riverpay", name: "RiverPay", subtitle: "Pagamenti e checkout", icon: "💳", href: "/riversspay" },
   { slug: "riverbank", name: "RiverBank", subtitle: "Registro e contabilità", icon: "🏦", href: "/riverssbank" }
 ];
@@ -52,6 +53,7 @@ const modules = [
   { id: "rivercode", name: "RiverCode", description: "Codice, repository, versioni e modifiche in anteprima.", tasks: ["Esamina il codice", "Prepara una modifica", "Controlla versioni e differenze"] },
   { id: "riverdatabase", name: "RiverDatabase", description: "Struttura dati, tabelle, backup e verifiche.", tasks: ["Esamina struttura dati", "Progetta una tabella", "Pianifica backup e ripristino"] },
   { id: "rivercloud", name: "RiverCloud", description: "Archiviazione, file, caricamenti riprendibili e capacità.", tasks: ["Progetta archivio file", "Analizza spazio e traffico", "Pianifica upload di grandi dimensioni"] },
+  { id: "rivervps", name: "RiverVPS", description: "Macchine virtuali, host, risorse, reti e infrastruttura proprietaria.", tasks: ["Apri pannello RiverVPS", "Progetta host di laboratorio", "Esamina architettura e sicurezza"], href: "/rivervps" },
   { id: "riverdeploy", name: "RiverDeploy", description: "Build, anteprime, test, pubblicazioni e rollback.", tasks: ["Controlla una build", "Prepara anteprima", "Pianifica rilascio"] },
   { id: "riversecurity", name: "RiverSecurity", description: "Autenticazione, ruoli, permessi, audit e protezione segreti.", tasks: ["Verifica permessi", "Esamina sicurezza", "Prepara un controllo"] },
   { id: "rivermonitor", name: "RiverMonitor", description: "Stato dei servizi, errori, prestazioni e disponibilità.", tasks: ["Controlla stato servizi", "Analizza errori", "Prepara monitoraggio"] },
