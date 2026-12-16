@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import ScrollChatLiveStudio from '../components/ScrollChatLiveStudio';
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+const MAX_POST_IMAGES = 20;
 // Supabase organization is currently on Free: global Storage upload limit is 50 MB.
 const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
 // Supabase Free limits individual objects to 50 MB; larger videos need RiverCloud.
@@ -212,6 +213,9 @@ export default function ScrollChat() {
   const [selectedLiveRoom, setSelectedLiveRoom] = useState(null);
   const [preview, setPreview] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
+  const [selectedFiles, setSelectedFiles] = useState([]);
+  const [previewItems, setPreviewItems] = useState([]);
+  const [activeMediaIndex, setActiveMediaIndex] = useState({});
   const [linkUrl, setLinkUrl] = useState('');
   const [caption, setCaption] = useState('');
   const [posts, setPosts] = useState([]);
@@ -247,7 +251,7 @@ export default function ScrollChat() {
     try {
     const { data, error } = await supabase
       .from('rs_scrollchat_posts')
-      .select('id,user_id,media_path,media_url,media_type,caption,created_at')
+      .select('id,user_id,media_path,media_paths,media_url,media_type,caption,created_at')
       .order('created_at', { ascending: false })
       .limit(40);
     if (error) {
@@ -260,12 +264,15 @@ export default function ScrollChat() {
       const user = session?.user || null;
       const rows = await Promise.all((data || []).map(async (post) => {
         const isRiverCloud = Boolean(post.media_path && post.media_path.startsWith(`users/${post.user_id}/videos/`));
-        let mediaUrl = post.media_path && !isRiverCloud ? supabase.storage.from('scrollchat-media').getPublicUrl(post.media_path).data.publicUrl : null;
+        const mediaPaths = Array.isArray(post.media_paths) && post.media_paths.length ? post.media_paths : (post.media_path ? [post.media_path] : []);
+        let mediaUrls = mediaPaths.filter((path) => !path.startsWith(`users/${post.user_id}/videos/`)).map((path) => supabase.storage.from('scrollchat-media').getPublicUrl(path).data.publicUrl);
+        let mediaUrl = mediaUrls[0] || null;
         if (isRiverCloud && session?.access_token) {
           try { const signed = await callRiverCloud('read-url', { postId: post.id }, session.access_token); mediaUrl = signed.url || null; }
           catch { mediaUrl = null; }
         }
-        return { ...post, mediaProvider: isRiverCloud ? 'rivercloud' : 'supabase', mediaUrl };
+        if (isRiverCloud && mediaUrl) mediaUrls = [mediaUrl];
+        return { ...post, mediaPaths, mediaUrls, mediaProvider: isRiverCloud ? 'rivercloud' : 'supabase', mediaUrl };
       }));
       setPosts(rows);
       setCurrentUser(user);
@@ -359,6 +366,8 @@ export default function ScrollChat() {
     setSponsDraftReady(false);
     setPreview('');
     setSelectedFile(null);
+    setSelectedFiles([]);
+    setPreviewItems([]);
     setLinkUrl('');
     setCaption('');
     if (fileRef.current) fileRef.current.value = '';
@@ -420,24 +429,40 @@ export default function ScrollChat() {
   }, [preview]);
 
   function chooseMedia(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!ALLOWED_TYPES.has(file.type)) {
-      setMessage('Formato non supportato. Usa JPG, PNG, WebP, GIF, MP4, WebM o MOV.');
+    const files = Array.from(event.target.files || []);
+    if (!files.length) return;
+    if (tab === 'storie' && files.length > 1) { setMessage('Per ogni Storia seleziona una sola foto o un solo video.'); event.target.value = ''; return; }
+    if (files.length > 1 && files.some((file) => file.type.startsWith('video/'))) {
+      setMessage('Per un post video seleziona un solo video. Per un post fotografico puoi selezionare fino a 20 foto.');
       event.target.value = '';
       return;
     }
-    const max = file.type.startsWith('video/') ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
-    if (file.size > max) {
-      setMessage(file.type.startsWith('video/') ? 'Il video supera il limite massimo di 2 GB.' : 'La foto supera il limite di 15 MB.');
+    if (files.length > MAX_POST_IMAGES) {
+      setMessage('Puoi inserire al massimo 20 foto in un singolo post.');
       event.target.value = '';
       return;
     }
-    if (preview) URL.revokeObjectURL(preview);
-    setPreview(URL.createObjectURL(file));
-    setSelectedFile(file);
+    for (const file of files) {
+      if (!ALLOWED_TYPES.has(file.type)) {
+        setMessage('Formato non supportato. Usa JPG, PNG, WebP, GIF, MP4, WebM o MOV.');
+        event.target.value = '';
+        return;
+      }
+      const max = file.type.startsWith('video/') ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
+      if (file.size > max) {
+        setMessage(file.type.startsWith('video/') ? 'Il video supera il limite massimo di 2 GB.' : `La foto ${file.name} supera il limite di 15 MB.`);
+        event.target.value = '';
+        return;
+      }
+    }
+    previewItems.forEach((item) => URL.revokeObjectURL(item.url));
+    const items = files.map((file) => ({ file, url: URL.createObjectURL(file) }));
+    setPreviewItems(items);
+    setSelectedFiles(files);
+    setSelectedFile(files[0]);
+    setPreview(items[0].url);
     setLinkUrl('');
-    setMessage('');
+    setMessage(files.length > 1 ? `${files.length} foto pronte per la pubblicazione.` : 'File pronto per la pubblicazione.');
   }
 
   async function saveProfile() {
@@ -718,7 +743,8 @@ export default function ScrollChat() {
 
   async function publishPost() {
     const external = linkUrl.trim() ? getExternalMedia(linkUrl) : null;
-    if ((!selectedFile && !external) || publishing) return;
+    const filesToPublish = selectedFiles.length ? selectedFiles : (selectedFile ? [selectedFile] : []);
+    if ((!filesToPublish.length && !external) || publishing) return;
     if (tab === 'storie' && !selectedFile) {
       setMessage('Per le Storie usa il caricamento di una foto o di un video dal telefono.');
       return;
@@ -729,7 +755,7 @@ export default function ScrollChat() {
     }
     setPublishing(true);
     setMessage('');
-    let uploadedPath = null;
+    const uploadedPaths = [];
     try {
       let session;
       try {
@@ -740,40 +766,50 @@ export default function ScrollChat() {
       }
       const user = session.user;
       let mediaType = external?.kind === 'youtube' ? 'link' : external?.kind || null;
-      if (selectedFile) {
-        const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
-        if (selectedFile.type.startsWith('video/')) {
+      if (filesToPublish.length) {
+        if (filesToPublish.length > 1 && filesToPublish.some((file) => file.type.startsWith('video/'))) throw new Error('Un post può contenere fino a 20 foto oppure un solo video.');
+        for (const file of filesToPublish) {
+        const extension = file.name.split('.').pop()?.toLowerCase() || 'bin';
+        let uploadedPath = null;
+        if (file.type.startsWith('video/')) {
           if (!session.access_token) throw new Error('Sessione non valida: accedi di nuovo.');
-          if (selectedFile.size <= SUPABASE_VIDEO_MAX_BYTES) {
+          if (file.size <= SUPABASE_VIDEO_MAX_BYTES) {
             // Use resumable TUS upload for ordinary videos: it works without RiverCloud
             // and safely resumes interrupted mobile transfers within the current Storage cap.
-            const target = getScrollChatVideoUploadTarget(selectedFile, user.id);
-            await uploadScrollChatVideoTus(selectedFile, target.objectPath, session.access_token, setUploadProgress);
+            const target = getScrollChatVideoUploadTarget(file, user.id);
+            await uploadScrollChatVideoTus(file, target.objectPath, session.access_token, setUploadProgress);
             window.localStorage.removeItem(target.resumeKey);
             uploadedPath = target.objectPath;
           } else {
             // Larger videos require the separately configured RiverCloud multipart service.
-            uploadedPath = await uploadScrollChatVideoRiverCloud(selectedFile, session.access_token, setUploadProgress);
+            uploadedPath = await uploadScrollChatVideoRiverCloud(file, session.access_token, setUploadProgress);
           }
         } else {
           uploadedPath = user.id + '/' + crypto.randomUUID() + '.' + extension;
-          const { error: uploadError } = await supabase.storage.from('scrollchat-media').upload(uploadedPath, selectedFile, { contentType: selectedFile.type, upsert: false });
+          const { error: uploadError } = await supabase.storage.from('scrollchat-media').upload(uploadedPath, file, { contentType: file.type, upsert: false });
           if (uploadError) throw uploadError;
         }
-        mediaType = selectedFile.type.startsWith('video/') ? 'video' : 'image';
+        uploadedPaths.push(uploadedPath);
+        mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+        }
       }
       const { error: insertError } = await supabase.from('rs_scrollchat_posts').insert({
         user_id: user.id,
-        media_path: uploadedPath,
+        media_path: uploadedPaths[0] || null,
+        media_paths: uploadedPaths,
         media_url: external?.href || null,
         media_type: mediaType,
         caption: caption.trim()
       });
       if (insertError) {
-        if (uploadedPath && !uploadedPath.startsWith(`users/${user.id}/videos/`)) await supabase.storage.from('scrollchat-media').remove([uploadedPath]);
+        const removable = uploadedPaths.filter((path) => !path.startsWith(`users/${user.id}/videos/`));
+        if (removable.length) await supabase.storage.from('scrollchat-media').remove(removable);
         throw insertError;
       }
       setPreview('');
+      previewItems.forEach((item) => URL.revokeObjectURL(item.url));
+      setPreviewItems([]);
+      setSelectedFiles([]);
       setSelectedFile(null);
       setLinkUrl('');
       setCaption('');
@@ -781,6 +817,8 @@ export default function ScrollChat() {
       setMessage('Contenuto pubblicato nel feed ScrollChat.');
       await loadFeed();
     } catch (error) {
+      const removable = uploadedPaths.filter((path) => !path.startsWith(`users/${(currentUser?.id || '')}/videos/`));
+      if (removable.length) await supabase.storage.from('scrollchat-media').remove(removable);
       setMessage(error?.message || 'Pubblicazione non riuscita. Verifica la connessione e riprova.');
     } finally {
       setPublishing(false);
@@ -801,8 +839,9 @@ export default function ScrollChat() {
       if (rowError) throw rowError;
       setPosts((previous) => previous.filter((item) => item.id !== post.id));
       setConfirmDeletePostId(null);
-      if (post.media_path && !post.media_path.startsWith(`users/${post.user_id}/videos/`)) {
-        const { error: storageError } = await supabase.storage.from('scrollchat-media').remove([post.media_path]);
+      if (post.media_paths?.length || (post.media_path && !post.media_path.startsWith(`users/${post.user_id}/videos/`))) {
+        const pathsToRemove = (post.media_paths?.length ? post.media_paths : [post.media_path]).filter((path) => path && !path.startsWith(`users/${post.user_id}/videos/`));
+        const { error: storageError } = await supabase.storage.from('scrollchat-media').remove(pathsToRemove);
         if (storageError) {
           console.warn('ScrollChat media cleanup:', storageError.message);
           setMessage('Post eliminato. Il file multimediale non è stato rimosso automaticamente.');
@@ -832,7 +871,7 @@ export default function ScrollChat() {
         <div className="min-w-0"><div className="truncate text-sm font-bold">{ownerName}</div><div className="text-xs text-slate-400">{ownerHandle}</div><time className="text-[11px] text-slate-500">{formatDate(post.created_at)}</time></div>
         {currentUser && currentUser.id !== post.user_id && <button onClick={() => toggleFollow(post.user_id)} className="shrink-0 rounded-full border border-violet-300/30 px-3 py-2 text-xs font-bold text-violet-200">{followedIds.includes(post.user_id) ? 'Seguito ✓' : '＋ Segui'}</button>}
       </div>}
-      {post.media_path ? (post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain" /> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />) : externalMedia?.kind === 'youtube' ? <iframe src={externalMedia.embedUrl} title="Video YouTube condiviso su ScrollChat" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-[9/16] max-h-[76dvh] w-full bg-black" /> : externalMedia?.kind === 'image' ? <img src={externalMedia.href} alt={post.caption || 'Foto condivisa su ScrollChat'} loading="lazy" referrerPolicy="no-referrer" className="max-h-[70vh] w-full bg-black object-contain" /> : externalMedia?.kind === 'video' ? <video src={externalMedia.href} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain" /> : <a href={post.media_url} target="_blank" rel="noopener noreferrer nofollow" className="m-4 flex items-center justify-between gap-3 rounded-xl border border-cyan-300/20 bg-cyan-400/5 p-4 text-sm text-cyan-100"><span className="min-w-0 break-all">🔗 Apri contenuto esterno · {externalMedia?.host || 'link'}</span><span>↗</span></a>}
+      {post.media_path ? (post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain" /> : (post.mediaUrls?.length > 1 ? <div className="relative"><div className="flex snap-x snap-mandatory overflow-x-auto"><div className="flex w-full shrink-0 snap-center">{post.mediaUrls.map((url, index) => <img key={url} src={url} alt={`${post.caption || 'Foto ScrollChat'} ${index + 1}`} loading="lazy" className="max-h-[70vh] w-full shrink-0 snap-center bg-black object-contain" />)}</div></div><div className="absolute bottom-3 right-3 rounded-full bg-black/70 px-3 py-1 text-xs font-bold">{post.mediaUrls.length} foto</div></div> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />)) : externalMedia?.kind === 'youtube' ? <iframe src={externalMedia.embedUrl} title="Video YouTube condiviso su ScrollChat" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-[9/16] max-h-[76dvh] w-full bg-black" /> : externalMedia?.kind === 'image' ? <img src={externalMedia.href} alt={post.caption || 'Foto condivisa su ScrollChat'} loading="lazy" referrerPolicy="no-referrer" className="max-h-[70vh] w-full bg-black object-contain" /> : externalMedia?.kind === 'video' ? <video src={externalMedia.href} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain" /> : <a href={post.media_url} target="_blank" rel="noopener noreferrer nofollow" className="m-4 flex items-center justify-between gap-3 rounded-xl border border-cyan-300/20 bg-cyan-400/5 p-4 text-sm text-cyan-100"><span className="min-w-0 break-all">🔗 Apri contenuto esterno · {externalMedia?.host || 'link'}</span><span>↗</span></a>}
       {isVideoPost && <div className="pointer-events-none absolute bottom-4 left-4 right-20 z-10 rounded-xl bg-gradient-to-t from-black/80 via-black/35 to-transparent px-3 pb-3 pt-8 text-white"><div className="text-sm font-extrabold">{ownerName}</div><div className="text-xs text-white/75">{ownerHandle}</div>{post.caption && <p className="mt-1 whitespace-pre-wrap text-sm leading-5">{post.caption}</p>}</div>}
       <div className="pointer-events-none absolute right-3 top-24 z-10 flex flex-col items-center gap-4">
         <button type="button" onClick={() => toggleLike(post.id)} aria-label="Mi piace" className="pointer-events-auto flex h-11 w-11 flex-col items-center justify-center rounded-full bg-black/55 text-xl shadow-lg backdrop-blur"><span>{likedIds.includes(post.id) ? '♥' : '♡'}</span><span className="text-[9px] font-bold">{likeCounts[post.id] || 0}</span></button>
@@ -862,27 +901,27 @@ export default function ScrollChat() {
         <meta name="description" content="Video brevi, storie e community RiverSpend." />
         <meta name="theme-color" content="#090d24" />
       </Head>
-      <main className="min-h-screen bg-[#090d24] text-white">
-        <header className="sticky top-0 z-40 border-b border-white/10 bg-[#080b18]/95 px-4 py-3 backdrop-blur-xl">
+      <main className="scrollchat-mobile-shell min-h-screen bg-[#090d24] text-white">
+        <header className="scrollchat-mobile-header sticky top-0 z-40 border-b border-white/10 bg-[#080b18]/95 px-4 py-3 backdrop-blur-xl">
           <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
             <button type="button" onClick={() => setMenuOpen(true)} aria-label="Apri menu" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-2xl">☰</button>
-            <div className="text-center"><div className="text-xl font-black tracking-tight">Scroll<span className="text-cyan-300">Chat</span></div><div className="text-[9px] font-bold uppercase tracking-[.24em] text-violet-300">RiverSpend</div></div>
+            <div className="text-center"><div className="text-xl font-black tracking-tight"><span className="text-yellow-300">Scroll</span><span className="text-cyan-300">Chat</span></div><div className="text-[9px] font-bold uppercase tracking-[.24em] text-violet-300">RiverSpend</div></div>
             <button type="button" onClick={() => {setActiveSection('cerca');setMenuOpen(false);}} aria-label="Cerca" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-xl">⌕</button>
           </div>
         </header>
-        <section className="mx-auto max-w-2xl px-3 pb-28 pt-3">
+        <section className="scrollchat-mobile-content mx-auto max-w-2xl px-3 pb-28 pt-3">
           {!currentUser && <div className="mb-3 rounded-2xl border border-cyan-200/20 bg-cyan-300/10 p-3 text-sm text-cyan-50">Accedi con SpaceSignals per pubblicare e interagire. <Link href="/riverspace-signals" className="ml-1 font-bold underline">Accedi</Link></div>}
           <div className="mb-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[.04] p-3">
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-lg font-black">{(profile.display_name || currentUser?.email || 'R').slice(0,1).toUpperCase()}</div>
             <button type="button" onClick={() => {setComposerOpen(true);fileRef.current?.click();}} className="min-w-0 flex-1 rounded-full border border-white/10 bg-black/20 px-4 py-3 text-left text-sm text-slate-400">Condividi qualcosa con la community…</button>
             <button type="button" onClick={() => setComposerOpen(v=>!v)} aria-label="Apri creazione contenuto" className="grid h-10 w-10 place-items-center rounded-full bg-violet-600 text-xl font-bold">＋</button>
           </div>
-          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={chooseMedia} />
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple className="hidden" onChange={chooseMedia} />
           {composerOpen && <section className="mb-4 rounded-2xl border border-violet-300/20 bg-[#11162b] p-4">
             <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Crea contenuto</h2><button type="button" onClick={()=>setComposerOpen(false)} aria-label="Chiudi creazione" className="text-xl text-slate-300">×</button></div>
             <button type="button" onClick={()=>fileRef.current?.click()} className="w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold">Scegli foto o video</button>
             <label htmlFor="scrollchat-external-link" className="mt-3 block text-xs font-semibold text-cyan-100">Oppure incolla un link HTTPS</label>
-            <input id="scrollchat-external-link" type="url" inputMode="url" maxLength={2048} value={linkUrl} onChange={(event) => { setLinkUrl(event.target.value.slice(0,2048)); if (event.target.value.trim()) { setSelectedFile(null); if (preview) URL.revokeObjectURL(preview); setPreview(''); if (fileRef.current) fileRef.current.value = ''; } }} placeholder="https://…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white placeholder:text-slate-400" />
+            <input id="scrollchat-external-link" type="url" inputMode="url" maxLength={2048} value={linkUrl} onChange={(event) => { setLinkUrl(event.target.value.slice(0,2048)); if (event.target.value.trim()) { setSelectedFile(null); setSelectedFiles([]); previewItems.forEach((item) => URL.revokeObjectURL(item.url)); setPreviewItems([]); if (preview) URL.revokeObjectURL(preview); setPreview(''); if (fileRef.current) fileRef.current.value = ''; } }} placeholder="https://…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white placeholder:text-slate-400" />
           </section>}
           {currentUser && activeSection === 'profilo' && <section className="mt-5 rounded-2xl border border-white/10 bg-white/[.04] p-4">
             <h2 className="text-sm font-extrabold">Il tuo profilo ScrollChat</h2>
@@ -952,7 +991,7 @@ export default function ScrollChat() {
           </section>}
           {menuOpen && <div className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm" onClick={()=>setMenuOpen(false)}>
             <aside role="dialog" aria-modal="true" aria-label="Menu ScrollChat" onClick={e=>e.stopPropagation()} className="absolute left-0 top-0 flex h-full w-[min(84vw,340px)] flex-col border-r border-white/10 bg-[#0c1022] p-5 shadow-2xl">
-              <div className="mb-6 flex items-center justify-between"><div><div className="text-xl font-black">Scroll<span className="text-cyan-300">Chat</span></div><div className="text-[10px] uppercase tracking-widest text-slate-400">Menu principale</div></div><button type="button" onClick={()=>setMenuOpen(false)} aria-label="Chiudi menu" className="text-2xl">×</button></div>
+              <div className="mb-6 flex items-center justify-between"><div><div className="text-xl font-black"><span className="text-yellow-300">Scroll</span><span className="text-cyan-300">Chat</span></div><div className="text-[10px] uppercase tracking-widest text-slate-400">Menu principale</div></div><button type="button" onClick={()=>setMenuOpen(false)} aria-label="Chiudi menu" className="text-2xl">×</button></div>
               <nav className="flex-1 space-y-1">
                 {[
                   ['feed','⌂','Home · Per te'],['community','◎','Seguiti'],['storie','◉','Storie'],['cerca','⌕','Cerca'],['messaggi','✉','Messaggi'],['notifiche','♧','Notifiche'],['live','●','RS Live'],['profilo','◉','Il mio profilo'],['spons','★','RS Spons'],['sicurezza','盾','Privacy e sicurezza'],['impostazioni','⚙','Impostazioni']
@@ -966,7 +1005,7 @@ export default function ScrollChat() {
           {activeSection === 'messaggi' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-extrabold">Messaggi privati</h2><button type="button" onClick={loadDirectMessages} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><p className="mt-1 text-xs text-slate-400">Invia un messaggio a un profilo ScrollChat tramite nome utente.</p><input value={messageRecipient} onChange={(event) => setMessageRecipient(event.target.value.slice(0,25))} placeholder="Nome utente destinatario" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><textarea value={messageText} onChange={(event) => setMessageText(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Scrivi il tuo messaggio…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><button type="button" disabled={sendingDirectMessage || !messageRecipient.trim() || !messageText.trim()} onClick={sendDirectMessage} className="mt-2 w-full rounded-full bg-violet-600 px-4 py-3 text-sm font-bold disabled:opacity-40">{sendingDirectMessage ? 'Invio…' : 'Invia messaggio'}</button><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Ultimi messaggi del tuo account</h3>{directMessages.length ? directMessages.map((item) => <article key={item.id} onClick={() => item.sender_id === currentUser?.id && !item.deleted_at && setDirectMessageActionId(current => current === item.id ? '' : item.id)} className="cursor-pointer rounded-xl bg-black/20 p-3"><p className="text-xs text-cyan-200">{item.sender_id === currentUser?.id ? 'Inviato' : 'Ricevuto'} · {formatDate(item.created_at)}</p>{directMessageEditId === item.id ? <div onClick={e => e.stopPropagation()} className="mt-2 space-y-2"><textarea value={directMessageEditDraft} onChange={e => setDirectMessageEditDraft(e.target.value.slice(0,2000))} rows={2} maxLength={2000} className="w-full rounded-lg border border-white/20 bg-black/30 p-2 text-sm text-white"/><div className="flex gap-2"><button type="button" onClick={() => saveDirectMessageEdit(item.id)} className="rounded-lg bg-violet-600 px-3 py-1 text-xs font-bold">Salva</button><button type="button" onClick={() => setDirectMessageEditId('')} className="rounded-lg border border-white/20 px-3 py-1 text-xs">Annulla</button></div></div> : <p className={'mt-1 whitespace-pre-wrap text-sm ' + (item.deleted_at ? 'italic text-slate-400' : '')}>{item.deleted_at ? 'Messaggio eliminato' : item.body}</p>}{item.edited_at && !item.deleted_at && <span className="text-[10px] text-slate-400">Modificato</span>}{directMessageActionId === item.id && item.sender_id === currentUser?.id && !item.deleted_at && <div onClick={e => e.stopPropagation()} className="mt-2 flex gap-2 border-t border-white/10 pt-2"><button type="button" onClick={() => {setDirectMessageEditId(item.id);setDirectMessageEditDraft(item.body);}} className="rounded-lg border border-white/20 px-3 py-1 text-xs font-bold">Modifica</button><button type="button" onClick={() => recallDirectMessage(item.id)} className="rounded-lg border border-rose-300/30 px-3 py-1 text-xs font-bold text-rose-200">Richiama per tutti</button></div>}</article>) : <p className="text-xs text-slate-400">Nessun messaggio caricato. Premi Aggiorna per controllare la casella.</p>}</div></section>}
           {activeSection === 'cerca' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="font-bold">Cerca nella community</h2><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cerca persone, profili o didascalie…" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><p className="mt-2 text-xs text-slate-400">I risultati filtrano i contenuti già caricati nel feed.</p></section>}
           {['sicurezza','impostazioni'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-amber-300/20 bg-amber-400/[.06] p-4"><h2 className="font-extrabold text-amber-100">{{messaggi:'Messaggi privati',live:'Streaming Live',notifiche:'Centro notifiche',sicurezza:'Privacy e sicurezza',impostazioni:'Impostazioni account'}[activeSection]}</h2><p className="mt-2 text-sm leading-6 text-slate-200">{{messaggi:'La sezione è prevista per chat private, gruppi, invio di foto e gestione delle conversazioni. Il servizio messaggi deve ancora essere collegato al database.',live:'Qui troverai avvio diretta, elenco Live, spettatori, chat e moderazione. Per trasmettere davvero serve collegare un servizio streaming: non è ancora attivo.',notifiche:'Qui compariranno nuovi follower, Mi piace, commenti, menzioni e inviti alle dirette. Il centro notifiche deve ancora essere collegato.',sicurezza:'Qui saranno disponibili blocco utenti, segnalazioni, privacy del profilo e controllo dei contenuti. Le relative funzioni server devono ancora essere attivate.',impostazioni:'Qui saranno disponibili preferenze, sessioni, account e gestione della privacy. Le impostazioni avanzate sono ancora da collegare.'}[activeSection]}</p><span className="mt-3 inline-flex rounded-full border border-amber-200/20 px-3 py-1 text-[11px] font-bold text-amber-100">Sezione inserita · collegamento tecnico in lavorazione</span></section>}
-          <nav aria-label="Navigazione ScrollChat" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#080b18]/95 px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 backdrop-blur-xl">
+          <nav aria-label="Navigazione ScrollChat" className="scrollchat-mobile-nav fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#080b18]/95 px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 backdrop-blur-xl">
             <div className="mx-auto grid max-w-2xl grid-cols-5 gap-1">
               <button type="button" onClick={()=>{setActiveSection('feed');setTab('per-te');}} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='feed'?'text-cyan-300':'text-slate-400'}`}><span className="text-xl">⌂</span>Home</button>
               <button type="button" onClick={()=>setActiveSection('cerca')} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='cerca'?'text-cyan-300':'text-slate-400'}`}><span className="text-xl">⌕</span>Cerca</button>
@@ -976,13 +1015,13 @@ export default function ScrollChat() {
             </div>
           </nav>
           {(preview || linkUrl.trim()) && <section className="mt-5 rounded-2xl border border-violet-300/30 bg-white/5 p-4">
-            <div className="mb-3 flex items-center justify-between gap-2"><strong className="text-sm">Anteprima contenuto</strong><button onClick={() => { if (preview) URL.revokeObjectURL(preview); setPreview(''); setSelectedFile(null); setLinkUrl(''); setCaption(''); if(fileRef.current) fileRef.current.value=''; }} className="text-sm text-rose-200">Rimuovi</button></div>
-            {selectedFile?.type.startsWith('video/') ? <video src={preview} controls playsInline className="max-h-[55vh] w-full rounded-xl bg-black" /> : selectedFile ? <img src={preview} alt="Anteprima del contenuto" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'youtube' ? <iframe src={getExternalMedia(linkUrl).embedUrl} title="Anteprima YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-video w-full rounded-xl bg-black" /> : getExternalMedia(linkUrl)?.kind === 'image' ? <img src={getExternalMedia(linkUrl).href} alt="Anteprima della foto collegata" referrerPolicy="no-referrer" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'video' ? <video src={getExternalMedia(linkUrl).href} controls playsInline preload="metadata" className="max-h-[55vh] w-full rounded-xl bg-black" /> : <p className="rounded-xl bg-black/20 p-4 text-sm text-cyan-100">Link esterno: l’anteprima dipende dal sito. Nel post sarà disponibile un collegamento sicuro.</p>}
+            <div className="mb-3 flex items-center justify-between gap-2"><strong className="text-sm">Anteprima contenuto</strong><button onClick={() => { previewItems.forEach((item) => URL.revokeObjectURL(item.url)); if (preview && !previewItems.length) URL.revokeObjectURL(preview); setPreview(''); setPreviewItems([]); setSelectedFiles([]); setSelectedFile(null); setLinkUrl(''); setCaption(''); if(fileRef.current) fileRef.current.value=''; }} className="text-sm text-rose-200">Rimuovi</button></div>
+            {selectedFiles.length > 1 ? <div className="grid grid-cols-2 gap-2">{previewItems.map((item, index) => <div key={item.url} className="relative"><img src={item.url} alt={`Anteprima foto ${index + 1}`} className="aspect-square w-full rounded-lg bg-black object-cover" /><span className="absolute bottom-1 right-1 rounded bg-black/70 px-2 py-1 text-[10px]">{index + 1}/{selectedFiles.length}</span></div>)}</div> : selectedFile?.type.startsWith('video/') ? <video src={preview} controls playsInline className="max-h-[55vh] w-full rounded-xl bg-black" /> : selectedFile ? <img src={preview} alt="Anteprima del contenuto" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'youtube' ? <iframe src={getExternalMedia(linkUrl).embedUrl} title="Anteprima YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-video w-full rounded-xl bg-black" /> : getExternalMedia(linkUrl)?.kind === 'image' ? <img src={getExternalMedia(linkUrl).href} alt="Anteprima della foto collegata" referrerPolicy="no-referrer" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'video' ? <video src={getExternalMedia(linkUrl).href} controls playsInline preload="metadata" className="max-h-[55vh] w-full rounded-xl bg-black" /> : <p className="rounded-xl bg-black/20 p-4 text-sm text-cyan-100">Link esterno: l’anteprima dipende dal sito. Nel post sarà disponibile un collegamento sicuro.</p>}
             <label className="mt-3 block text-sm font-semibold" htmlFor="scrollchat-caption">Didascalia</label>
             <textarea id="scrollchat-caption" value={caption} onChange={(event) => setCaption(event.target.value.slice(0,500))} maxLength={500} rows={3} placeholder="Scrivi qualcosa..." className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white placeholder:text-slate-400" />
-            <p className="mt-1 text-right text-xs text-slate-400">{caption.length}/500 · Foto max 15 MB · Video max 50 MB · Link HTTPS</p>
-            {publishing && selectedFile?.type.startsWith('video/') && <div className="mt-3" role="status" aria-live="polite"><div className="mb-1 flex justify-between text-xs text-slate-300"><span>RiverTurbo · caricamento video</span><span>{uploadProgress}%</span></div><div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-400 transition-all" style={{ width: `${uploadProgress}%` }} /></div><p className="mt-1 text-xs text-slate-400">Trasferimento ottimizzato a blocchi; puoi riprendere selezionando di nuovo lo stesso file dopo un’interruzione.</p></div>}
-            <button disabled={publishing || (!selectedFile && !linkUrl.trim()) || (tab === 'storie' && !selectedFile)} onClick={tab === 'storie' ? publishStory : publishPost} className="mt-3 w-full rounded-full bg-violet-500 px-5 py-3 text-sm font-extrabold disabled:opacity-50">{publishing ? 'Pubblicazione…' : tab === 'storie' ? 'Pubblica la Storia' : 'Pubblica nel feed'}</button>
+            <p className="mt-1 text-right text-xs text-slate-400">{caption.length}/500 · Fino a 20 foto (15 MB ciascuna) oppure 1 video · Link HTTPS</p>
+            {publishing && selectedFiles.some((file) => file.type.startsWith('video/')) && <div className="mt-3" role="status" aria-live="polite"><div className="mb-1 flex justify-between text-xs text-slate-300"><span>RiverTurbo · caricamento video</span><span>{uploadProgress}%</span></div><div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-400 transition-all" style={{ width: `${uploadProgress}%` }} /></div><p className="mt-1 text-xs text-slate-400">Trasferimento ottimizzato a blocchi; puoi riprendere selezionando di nuovo lo stesso file dopo un’interruzione.</p></div>}
+            <button disabled={publishing || (!selectedFiles.length && !selectedFile && !linkUrl.trim()) || (tab === 'storie' && !selectedFile)} onClick={tab === 'storie' ? publishStory : publishPost} className="mt-3 w-full rounded-full bg-violet-500 px-5 py-3 text-sm font-extrabold disabled:opacity-50">{publishing ? 'Pubblicazione…' : tab === 'storie' ? 'Pubblica la Storia' : 'Pubblica nel feed'}</button>
           </section>}
           {message && <p role="status" className="mt-4 rounded-xl border border-white/10 bg-white/10 p-3 text-sm text-cyan-100">{message}</p>}
           {tab === 'seguiti' ? <section className="mt-5 space-y-4">
@@ -1024,6 +1063,23 @@ export default function ScrollChat() {
           </section>}
           <footer className="mt-6 text-center text-xs text-slate-500">ScrollChat by RiverSpend · Collegato a SpaceSignals</footer>
         </section>
+      <style jsx global>{`
+        @media (max-width: 639px) {
+          html, body { width: 100%; overflow-x: hidden; }
+          .scrollchat-mobile-shell { width: 100%; min-height: 100svh; min-height: 100dvh; overflow-x: clip; }
+          .scrollchat-mobile-header { padding-top: max(.75rem, env(safe-area-inset-top)); }
+          .scrollchat-mobile-content {
+            width: 100%;
+            max-width: none;
+            padding-left: max(12px, env(safe-area-inset-left));
+            padding-right: max(12px, env(safe-area-inset-right));
+            padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+          }
+          .scrollchat-mobile-nav { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+          .scrollchat-mobile-nav > div { width: 100%; max-width: none; }
+          .scrollchat-mobile-nav button { min-width: 0; min-height: 48px; }
+        }
+      `}</style>
       </main>
     </>
   );

@@ -60,7 +60,7 @@ test('ScrollChat validates media types and upload size', () => {
 });
 
 test('ScrollChat cleans up uploaded media when post creation fails', () => {
-  assert.ok(page.includes("supabase.storage.from('scrollchat-media').remove([uploadedPath])"));
+  assert.ok(page.includes("supabase.storage.from('scrollchat-media').remove(removable)"));
 });
 
 test('Feed migration binds post records and storage paths to their owner', () => {
@@ -555,7 +555,7 @@ test('ScrollChat accepts HTTPS links and previews supported external media safel
   assert.ok(page.includes('scrollchat-external-link'));
   assert.ok(page.includes('media_url: external?.href || null'));
   assert.ok(page.includes("external?.kind === 'youtube' ? 'link' : external?.kind || null"));
-  assert.ok(page.includes("select('id,user_id,media_path,media_url,media_type,caption,created_at')"));
+  assert.ok(page.includes("select('id,user_id,media_path,media_paths,media_url,media_type,caption,created_at')"));
 });
 
 test('ScrollChat external media migration preserves uploaded posts and enforces HTTPS link records', () => {
@@ -581,8 +581,8 @@ test('ScrollChat uploads videos to RiverCloud and keeps Supabase signed download
   assert.ok(page.includes('const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024'));
   assert.ok(page.includes('uploadScrollChatVideoRiverCloud'));
   assert.ok(page.includes('const SUPABASE_VIDEO_MAX_BYTES = 50 * 1024 * 1024'));
-  assert.ok(page.includes('uploadScrollChatVideoTus(selectedFile, target.objectPath'));
-  assert.ok(page.includes('selectedFile.size <= SUPABASE_VIDEO_MAX_BYTES'));
+  assert.ok(page.includes('uploadScrollChatVideoTus(file, target.objectPath'));
+  assert.ok(page.includes('file.size <= SUPABASE_VIDEO_MAX_BYTES'));
   assert.ok(page.includes("callRiverCloud('create'"));
   assert.ok(page.includes("callRiverCloud('part-url'"));
   assert.ok(page.includes("callRiverCloud('complete'"));
@@ -659,3 +659,17 @@ test('RiverCloud API validates authenticated upload ownership, file limits and s
   assert.ok(!api.includes('JSON.stringify({ ...input, ownerId })'));
 });
 
+
+
+test('ScrollChat supports up to 20 photos in one post and retains legacy single-media compatibility', () => {
+  const multiPhotoMigration = read('supabase/migrations/20261216160000_scrollchat_multiple_photo_posts.sql');
+  assert.ok(page.includes('multiple className="hidden" onChange={chooseMedia}'));
+  assert.ok(page.includes('const MAX_POST_IMAGES = 20'));
+  assert.ok(page.includes('setSelectedFiles(files)'));
+  assert.ok(page.includes('media_paths: uploadedPaths'));
+  assert.ok(page.includes(".select('id,user_id,media_path,media_paths,media_url,media_type,caption,created_at')"));
+  assert.ok(page.includes('post.mediaUrls?.length > 1'));
+  assert.ok(multiPhotoMigration.includes('add column if not exists media_paths text[]'));
+  assert.ok(multiPhotoMigration.includes('check (cardinality(media_paths) <= 20)'));
+  assert.ok(multiPhotoMigration.includes('set media_paths = array[media_path]'));
+});
