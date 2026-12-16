@@ -8,6 +8,14 @@ const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
 const page = read('pages/scrollchat.js');
 const migration = read('supabase/migrations/20261204193000_scrollchat_media_feed.sql');
 
+test('ScrollChat exposes its dedicated installable app manifest', () => {
+  assert.ok(page.includes('<link rel="manifest" href="/manifest-scrollchat.json"'));
+  assert.ok(page.includes('apple-mobile-web-app-capable'));
+  const manifest = read('public/manifest-scrollchat.json');
+  assert.ok(manifest.includes('"display": "standalone"'));
+  assert.ok(manifest.includes('"start_url": "/scrollchat?source=pwa"'));
+});
+
 test('ScrollChat requires the shared SpaceSignals account before publishing', () => {
   assert.ok(page.includes('async function getScrollChatSession()'));
   assert.ok(page.includes('supabase.auth.getSession()'));
