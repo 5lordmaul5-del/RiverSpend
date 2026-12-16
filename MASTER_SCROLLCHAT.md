@@ -267,3 +267,67 @@ L'utente ha fornito schermate di riferimento di Instagram e ha richiesto di port
 | Data | Riferimento | Modifica | Verifica / stato |
 |---|---|---|---|
 | 16-12-2026 | Screenshot UX forniti dall'utente | Requisiti profilo completo e centro impostazioni social | Specifiche salvate; implementazione da iniziare dopo chiusura controllata della PR #579 |
+
+
+## 15. Specifiche richieste — centro notifiche e preferenze (16-12-2026)
+
+L'utente ha fornito ulteriori schermate della pagina Notifiche di Instagram e richiede che ScrollChat disponga di una voce e di controlli equivalenti per ogni categoria utile. Le schermate sono un riferimento di completezza e organizzazione: creare un sistema originale RiverSpend, non collegamenti o voci Meta copiate.
+
+### A. Controlli generali
+- Modalità Non disturbare: pianificazione oraria e pausa notifiche, se supportate.
+- Pausa temporanea delle notifiche push.
+- Filtro “solo messaggi”.
+- Filtro “solo dai profili che segui”.
+
+### B. Notifiche relative ai propri contenuti
+- Mi piace e reazioni.
+- Commenti e risposte.
+- Traguardi e insight (solo quando esistono metriche reali).
+- Remix, riutilizzo e collaborazioni (solo se tali funzioni sono implementate).
+- Stato del contenuto e moderazione.
+- Post generati con AI (solo se l'origine AI è realmente registrata e rilevabile).
+
+### C. Interazioni con l'utente
+- Nuovi messaggi.
+- Richieste di messaggi e promemoria.
+- Chiamate (solo quando la funzione chiamate esiste).
+- Tag e menzioni.
+- Condivisione posizione (solo con funzione posizione e consenso esplicito).
+- Nuovi follower e richieste.
+- Inviti ai canali e messaggi dei canali (solo se i canali esistono).
+
+### D. Aggiornamenti e suggerimenti
+- Contenuti che potrebbero interessare.
+- Profili suggeriti.
+- Novità e funzioni RiverSpend.
+- Storie/istantanee degli amici.
+- Notifiche dai profili seguiti.
+
+### E. RiverSpend commerce ed ecosistema
+- Raccolte fondi, se attivate.
+- Shopping e inserzioni/RS Spons.
+- Ordini e pagamenti.
+- Abbonamenti.
+- Strumenti per creator e professionisti.
+- In futuro: notifiche da altre app RiverSpend solo tramite integrazioni esplicite e attivate dall'utente.
+
+### F. Regole tecniche e di sicurezza
+1. Ogni toggle deve salvare una preferenza persistente per l'utente e deve influire davvero sull'invio o sulla visualizzazione della notifica.
+2. Preferenze push, notifiche in-app ed email devono essere distinte: disattivare una modalità non deve essere presentato come disattivazione delle altre.
+3. Il sistema deve rispettare permessi Android/iOS/browser; una preferenza interna non può concedere o aggirare i permessi di sistema.
+4. “Non disturbare” e “pausa” devono prevedere durata o orario chiaro, stato visibile e riattivazione.
+5. Filtri “solo messaggi” e “solo seguiti” devono filtrare gli eventi corretti lato server o al momento della consegna, non soltanto cambiare l'aspetto del toggle.
+6. Nessun evento finto, conteggio inventato o categoria attiva se il relativo evento non esiste.
+7. Le voci non applicabili vanno nascoste o mostrate come “in arrivo/non disponibile”, mai come controlli funzionanti.
+8. Prima di aggiungere tabelle o colonne, ispezionare schema, trigger, policy RLS e pipeline push esistente. Nessuna migrazione o modifica a servizi/chiavi senza autorizzazione esplicita.
+9. Verificare che un utente possa leggere e modificare esclusivamente le proprie preferenze.
+10. Testare ogni categoria con un evento reale e controllare sia notifiche in-app sia push dove configurate.
+
+### G. Stato attuale e piano
+Il codice di ScrollChat contiene una tabella notifiche e una pipeline di notifiche push precedentemente introdotta, ma le schermate di preferenze granulari sopra elencate NON sono ancora state verificate come implementate. Non dichiarare che esistono finché non vengono ispezionati schema e codice corrente.
+
+Ordine: terminare prima la PR #579 (redesign feed) con test e preview; poi esaminare la pipeline notifiche già esistente e costruire un centro notifiche/preferenze collegato a quella, senza duplicare tabelle o trigger.
+
+| Data | Riferimento | Modifica | Verifica / stato |
+|---|---|---|---|
+| 16-12-2026 | Screenshot notifiche forniti dall'utente | Requisiti granulari per preferenze push, messaggi, interazioni, suggerimenti ed ecosistema RiverSpend | Specifiche salvate; da implementare e verificare dopo la PR #579 |
