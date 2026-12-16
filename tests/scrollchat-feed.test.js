@@ -705,7 +705,7 @@ test('ScrollChat has a real PWA install action and reports Android or iPhone ins
   assert.ok(page.includes('Aggiungi alla schermata Home'));
   assert.ok(page.includes('apple-mobile-web-app-capable'));
   assert.ok(appPage.includes('⬇ Apri ScrollChat per installarla'));
-  assert.ok(appPage.includes('href="/scrollchat"'));
+  assert.ok(appPage.includes("href: '/scrollchat?release=20261216'"));
 });
 
 
