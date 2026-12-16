@@ -1045,10 +1045,6 @@ export default function Home() {
                 <h1 className="rs-brand whitespace-nowrap text-[2.35rem] font-extrabold leading-none tracking-[-.055em] sm:text-6xl" style={{ color: '#111827', WebkitTextStroke: '1.25px #c69a3b', paintOrder: 'stroke fill', textShadow: '0 1px 2px rgba(198,154,59,.22)' }}>RiverSpend</h1>
               </a>
               <div className="flex min-w-0 items-center justify-end gap-2 text-slate-900 sm:gap-4">
-                <a href="/riverspace-signals?install=1" aria-label="Scarica e installa SpaceSignals" title="Installa SpaceSignals" className="flex h-10 items-center justify-center gap-1 rounded-xl border border-amber-300 bg-slate-950 px-2 text-xs font-bold text-amber-300 shadow-sm hover:bg-slate-800">
-                  <img src="/icons/space-signals-app.svg" alt="" className="h-7 w-7 rounded-md" />
-                  <span className="hidden sm:inline">SpaceSignals</span>
-                </a>
                 <a href="/rete" aria-label="Apri la Rete e gli articoli salvati" className="relative flex h-10 w-10 items-center justify-center text-2xl hover:text-teal-700">
                   🛒
                   {reteIds.length > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-teal-700 px-1 text-[10px] font-bold text-white">{reteIds.length}</span>}

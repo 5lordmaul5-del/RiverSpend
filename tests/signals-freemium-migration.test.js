@@ -64,7 +64,7 @@ test('lifetime purchase capture is account-scoped, amount-verified and idempoten
 
 test('send path uploads before message persistence, cleans failed uploads and preserves composer on error', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
-  const start = ui.indexOf('async function sendMessage(e)');
+  const start = ui.indexOf('async function sendMessage(e, selectedFile = null)');
   const end = ui.indexOf('async function removeFailedAttachmentMessage(message)', start);
   const send = ui.slice(start, end);
   assert.ok(send.indexOf(".storage.from('signals-private-media').upload") < send.indexOf(".from('rs_chat_messages').insert"));
@@ -82,4 +82,14 @@ test('direct chat creation guards duplicate taps and opens server-confirmed chat
   assert.match(fn, /supabase\.rpc\('signals_create_direct'/);
   assert.ok(fn.indexOf('setActive(conversationId)') < fn.indexOf('await loadConversations(user.id)'));
   assert.match(fn, /Chat creata e aperta; elenco chat da aggiornare/);
+});
+
+
+test('selecting a photo or video in an open direct chat starts sending immediately without pressing Send', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(ui, /function handleChatMediaSelected\(event\)/);
+  assert.match(ui, /void sendMessage\(null, file\)/);
+  assert.match(ui, /async function sendMessage\(e, selectedFile = null\)/);
+  assert.match(ui, /onChange=\{handleChatMediaSelected\}/);
+  assert.match(ui, /event\.target\.value = ''/);
 });

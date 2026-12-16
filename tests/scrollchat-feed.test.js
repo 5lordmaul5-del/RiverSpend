@@ -694,3 +694,52 @@ test('ScrollChat feed uses a clean Instagram-style top bar and separates posts f
   assert.ok(!page.includes('>{ownerName}</div>'));
   assert.ok(!page.includes('{ownerHandle}</div>'));
 });
+
+
+test('ScrollChat has a real PWA install action and reports Android or iPhone install instructions', () => {
+  const appPage = read('pages/app.js');
+  assert.ok(page.includes("window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt)"));
+  assert.ok(page.includes('async function installScrollChat()'));
+  assert.ok(page.includes('await installPrompt.prompt()'));
+  assert.ok(page.includes('⬇ Installa ScrollChat'));
+  assert.ok(page.includes('Aggiungi alla schermata Home'));
+  assert.ok(page.includes('apple-mobile-web-app-capable'));
+  assert.ok(appPage.includes('⬇ Apri ScrollChat per installarla'));
+  assert.ok(appPage.includes("href: '/scrollchat?release=20261216'"));
+});
+
+
+test('SpaceSignals is listed as a standalone downloadable app and not as a mini icon in the RiverSpend header', () => {
+  const appPage = read('pages/app.js');
+  const homePage = read('pages/index.js');
+  assert.ok(appPage.includes("name: 'SpaceSignals'"));
+  assert.ok(appPage.includes("logo: '/icons/space-signals-app.svg'"));
+  assert.ok(appPage.includes("href: '/riverspace-signals?install=1'"));
+  assert.ok(appPage.includes("action: 'Apri e installa SpaceSignals'"));
+  assert.ok(!homePage.includes('aria-label="Scarica e installa SpaceSignals"'));
+  assert.ok(!homePage.includes('title="Installa SpaceSignals"'));
+});
+
+
+test('ScrollChat install button receives a prompt captured by the shared app shell', () => {
+  assert.ok(page.includes("window.addEventListener('riverspend:install-ready', onInstallReady)"));
+  assert.ok(page.includes('onInstallReady();'));
+  assert.ok(page.includes('window.__riverspendInstallPrompt'));
+  assert.ok(page.includes("window.removeEventListener('riverspend:install-ready', onInstallReady)"));
+});
+
+
+test('RiverSpend app launcher opens the current ScrollChat release and prevents stale app-shell caching', () => {
+  const appPage = read('pages/app.js');
+  const appShell = read('pages/_app.js');
+  const config = read('next.config.js');
+  const worker = read('public/sw.js');
+  assert.ok(appPage.includes("href: '/scrollchat?release=20261216'"));
+  assert.ok(appPage.includes('href="/scrollchat?release=20261216"'));
+  assert.ok(appShell.includes('/manifest-scrollchat.json?v=20261216'));
+  assert.ok(config.includes("source: '/scrollchat'"));
+  assert.ok(config.includes("source: '/app'"));
+  assert.ok(config.includes("source: '/sw.js'"));
+  assert.ok(config.includes('no-store, no-cache, must-revalidate'));
+  assert.ok(worker.includes('RiverSpend PWA release update: 2026-12-16'));
+});

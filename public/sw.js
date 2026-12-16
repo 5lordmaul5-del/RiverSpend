@@ -57,4 +57,4 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-// Signals PWA release update: 2026-12-03
+// RiverSpend PWA release update: 2026-12-16 — refresh clients on the current app shell.

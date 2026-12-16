@@ -57,11 +57,20 @@ const apps = [
     action: 'Esplora RSSUniverse'
   },
   {
+    name: 'SpaceSignals',
+    subtitle: 'Comunicazione · Chat · Protezione',
+    description: 'L’app di comunicazione RiverSpend: messaggi, conversazioni e strumenti SpaceSignals. Aprila e installala sul telefono.',
+    logo: '/icons/space-signals-app.svg',
+    href: '/riverspace-signals?install=1',
+    color: '#0f766e',
+    action: 'Apri e installa SpaceSignals'
+  },
+  {
     name: 'ScrollChat by RiverSpend',
     subtitle: 'Video brevi · Storie · Community',
     description: 'Scopri contenuti verticali, condividi momenti e interagisci con la community RiverSpend. Accessibile anche da SpaceSignals.',
     logo: '/icons/scrollchat.svg',
-    href: '/scrollchat',
+    href: '/scrollchat?release=20261216',
     color: '#7c3aed',
     action: 'Apri ScrollChat'
   },
@@ -199,6 +208,14 @@ export default function RiverSpendApps() {
                 <div style={{ color: '#fbbf24', fontWeight: 700, fontSize: 13, marginBottom: 10 }}>{app.subtitle}</div>
                 <p style={{ color: '#cbd5e1', lineHeight: 1.55, fontSize: 14, flexGrow: 1 }}>{app.description}</p>
                 <a href={app.href} style={{ display: 'block', textAlign: 'center', background: '#06b6d4', color: '#062b45', fontWeight: 850, borderRadius: 12, padding: '12px 10px', textDecoration: 'none' }}>{app.action} →</a>
+{app.name === 'ScrollChat by RiverSpend' && (
+  <div style={{ marginTop: 10 }}>
+    <a href="/scrollchat?release=20261216" style={{ display: 'block', width: '100%', border: '1px solid #c4b5fd', background: 'rgba(124,58,237,.22)', color: '#ede9fe', fontWeight: 900, borderRadius: 12, padding: '12px 10px', textAlign: 'center', textDecoration: 'none' }}>
+      ⬇ Apri ScrollChat per installarla
+    </a>
+    <p style={{ color: '#c4b5fd', fontSize: 11, lineHeight: 1.45, margin: '7px 0 0' }}>L’installazione si avvia dalla pagina ScrollChat, con il comando dedicato per Android o iPhone.</p>
+  </div>
+)}
 {app.name === 'RiverSpendShop' && (
   <div style={{ marginTop: 10 }}>
     <button type="button" onClick={installRiverSpendShop} disabled={shopInstalled} style={{ width: '100%', border: '1px solid #fbbf24', background: shopInstalled ? 'rgba(34,197,94,.18)' : '#fbbf24', color: shopInstalled ? '#bbf7d0' : '#062b45', fontWeight: 900, borderRadius: 12, padding: '12px 10px', cursor: shopInstalled ? 'default' : 'pointer' }}>
