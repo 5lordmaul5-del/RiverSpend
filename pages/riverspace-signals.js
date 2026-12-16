@@ -13,8 +13,8 @@ export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState('');
-  const [emailOtp, setEmailOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [loginBusy, setLoginBusy] = useState(false);
   const [profiles, setProfiles] = useState([]);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [myAppearance, setMyAppearance] = useState({ avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
@@ -1007,15 +1007,39 @@ export default function SpaceSignals() {
     }
   }, [authReady, user]);
 
+  async function sendMagicLink() {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || loginBusy) {
+      setError('Inserisci un indirizzo email valido.');
+      return;
+    }
+    setLoginBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const redirectTo = new URL('/riverspace-signals', window.location.origin).toString();
+      const { error: authError } = await supabase.auth.signInWithOtp({
+        email: cleanEmail,
+        options: {
+          emailRedirectTo: redirectTo,
+          shouldCreateUser: false
+        }
+      });
+      if (authError) throw authError;
+      setOtpSent(true);
+      setNotice('Link di accesso inviato. Aprilo su questo dispositivo: non devi copiare né inserire codici.');
+    } catch (authError) {
+      setError(authError?.message || 'Non è stato possibile inviare il link. Controlla l’indirizzo e riprova.');
+    } finally {
+      setLoginBusy(false);
+    }
+  }
+
   useEffect(() => {
     let alive = true;
     let authEventReceived = false;
-    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!alive) return;
-      // Supabase emits INITIAL_SESSION with a null session before the
-      // anonymous sign-in attempt completes. Do not let that initial event
-      // suppress signInAnonymously() below.
-      if (event === 'INITIAL_SESSION' && !session?.user) return;
       authEventReceived = true;
       setUser(session?.user || null);
       setAuthReady(true);
@@ -1025,19 +1049,11 @@ export default function SpaceSignals() {
         const { data: current, error: sessionError } = await supabase.auth.getSession();
         if (sessionError) throw sessionError;
         if (!alive || authEventReceived) return;
-        if (current?.session?.user) {
-          setUser(current.session.user);
-          setAuthReady(true);
-          return;
-        }
-        const { data, error: guestError } = await supabase.auth.signInAnonymously();
-        if (guestError) throw guestError;
-        if (!alive || authEventReceived) return;
-        setUser(data?.user || data?.session?.user || null);
+        setUser(current?.session?.user || null);
         setAuthReady(true);
-      } catch (guestError) {
+      } catch (sessionError) {
         if (!alive || authEventReceived) return;
-        setError('Accesso ospite non disponibile: abilita Anonymous Sign-Ins in Supabase Auth. ' + (guestError?.message || ''));
+        setError(sessionError?.message || 'Non è stato possibile verificare la sessione.');
         setAuthReady(true);
       }
     })();
@@ -1805,7 +1821,13 @@ export default function SpaceSignals() {
       {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center shadow-lg">
         <div className="mb-4 text-5xl">💬</div>
         <h1 className="text-xl font-bold text-[#073b4c]">SpaceSignals</h1>
-        <p className="mt-2 text-sm text-slate-600">Accesso ospite temporaneamente non disponibile. Riprova tra poco.</p>
+        <p className="mt-2 text-sm text-slate-600">Accedi con il tuo account tester. Ti inviamo un link diretto: niente codici da copiare o inserire.</p>
+        <form className="mt-5 space-y-3 text-left" onSubmit={(event) => { event.preventDefault(); sendMagicLink(); }}>
+          <label htmlFor="signals-login-email" className="block text-xs font-semibold text-slate-600">Email dell’account autorizzato</label>
+          <input id="signals-login-email" type="email" autoComplete="email" inputMode="email" value={email} onChange={(event) => { setEmail(event.target.value); setOtpSent(false); }} placeholder="nome@esempio.it" className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-teal-500" required />
+          <button type="submit" disabled={loginBusy || !email.trim()} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{loginBusy ? 'Invio link…' : otpSent ? 'Invia di nuovo il link' : 'Invia link di accesso'}</button>
+        </form>
+        <p className="mt-3 text-xs leading-5 text-slate-500">Apri il link ricevuto nella stessa scheda e sullo stesso dispositivo. L’accesso è riservato agli account già autorizzati come tester.</p>
       </section> : <section className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 overflow-hidden bg-white shadow-xl md:grid-cols-[320px_1fr] md:rounded-3xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden md:block' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
