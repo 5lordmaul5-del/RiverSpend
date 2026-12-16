@@ -5,7 +5,11 @@ import { supabase } from '../lib/supabase';
 import ScrollChatLiveStudio from '../components/ScrollChatLiveStudio';
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
-const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+// Supabase organization is currently on Free: global Storage upload limit is 50 MB.
+const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
+// Supabase Free limits individual objects to 50 MB; larger videos need RiverCloud.
+const SUPABASE_VIDEO_MAX_BYTES = 50 * 1024 * 1024;
+const TUS_CHUNK_BYTES = 6 * 1024 * 1024;
 const SPONS_AUDIENCE_LABELS = {
   automatico: 'Consigliato da River AI',
   moda: 'Moda e lifestyle',
@@ -16,10 +20,170 @@ const SPONS_AUDIENCE_LABELS = {
   food: 'Cucina e food',
   viaggi: 'Viaggi e tempo libero'
 };
+
+async function callRiverCloud(action, payload, accessToken) {
+  const response = await fetch('/api/scrollchat/rivercloud', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ action, payload }), cache: 'no-store' });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `RiverCloud non disponibile (${response.status}).`);
+  return result;
+}
+async function uploadScrollChatVideoRiverCloud(file, accessToken, onProgress) {
+  const created = await callRiverCloud('create', { fileName: file.name, contentType: file.type, size: file.size }, accessToken);
+  if (!created.uploadId || !created.key || !created.partCount || !created.partSize) throw new Error('Sessione RiverCloud non valida.');
+  const parts = [];
+  let sent = 0;
+  for (let partNumber = 1; partNumber <= created.partCount; partNumber += 1) {
+    const start = (partNumber - 1) * created.partSize;
+    const chunk = file.slice(start, Math.min(start + created.partSize, file.size));
+    const signed = await callRiverCloud('part-url', { key: created.key, uploadId: created.uploadId, partNumber }, accessToken);
+    const uploaded = await fetch(signed.url, { method: 'PUT', body: chunk });
+    if (!uploaded.ok) throw new Error(`Blocco video ${partNumber} non caricato (${uploaded.status}).`);
+    const etag = uploaded.headers.get('ETag');
+    if (!etag) throw new Error('Conferma ETag del blocco non ricevuta.');
+    parts.push({ partNumber, etag });
+    sent += chunk.size;
+    onProgress(Math.min(99, Math.round(sent / file.size * 100)));
+  }
+  await callRiverCloud('complete', { key: created.key, uploadId: created.uploadId, parts }, accessToken);
+  onProgress(100);
+  return created.key;
+}
+
+function encodeTusMetadata(value) {
+  return btoa(unescape(encodeURIComponent(String(value))));
+}
+
+function getScrollChatVideoUploadTarget(file, userId) {
+  const extension = file.name.split('.').pop()?.toLowerCase() || 'mp4';
+  const resumeKey = `scrollchat-tus-path:${userId}:${file.name}:${file.size}:${file.lastModified}`;
+  let objectPath = window.localStorage.getItem(resumeKey);
+  if (!objectPath) {
+    objectPath = userId + '/' + crypto.randomUUID() + '.' + extension;
+    window.localStorage.setItem(resumeKey, objectPath);
+  }
+  return { objectPath, resumeKey };
+}
+
+async function uploadScrollChatVideoTus(file, objectPath, accessToken, onProgress) {
+  // Use Supabase's direct Storage hostname for better large-upload performance.
+  const storageOrigin = new URL(supabase.supabaseUrl);
+  if (storageOrigin.hostname.endsWith('.supabase.co')) {
+    storageOrigin.hostname = storageOrigin.hostname.replace(/\.supabase\.co$/, '.storage.supabase.co');
+  }
+  const endpoint = `${storageOrigin.origin}/storage/v1/upload/resumable`;
+  const fingerprint = `scrollchat-tus:${objectPath}:${file.size}:${file.lastModified}`;
+  const authHeaders = { apikey: supabase.supabaseKey, Authorization: `Bearer ${accessToken}`, 'Tus-Resumable': '1.0.0' };
+  const safeUploadUrl = (value) => {
+    try {
+      const candidate = new URL(value, endpoint);
+      const base = new URL(endpoint);
+      if (candidate.origin !== base.origin || candidate.username || candidate.password ||
+          !(candidate.pathname === '/storage/v1/upload/resumable' || candidate.pathname.startsWith('/storage/v1/upload/resumable/'))) return null;
+      return candidate.toString();
+    } catch { return null; }
+  };
+  let uploadUrl = safeUploadUrl(window.localStorage.getItem(fingerprint) || '');
+  if (!uploadUrl) window.localStorage.removeItem(fingerprint);
+  if (!uploadUrl) {
+    const metadata = [
+      `bucketName ${encodeTusMetadata('scrollchat-media')}`,
+      `objectName ${encodeTusMetadata(objectPath)}`,
+      `contentType ${encodeTusMetadata(file.type)}`,
+      `cacheControl ${encodeTusMetadata('3600')}`
+    ].join(',');
+    const created = await fetch(endpoint, { method: 'POST', headers: { ...authHeaders, 'Upload-Length': String(file.size), 'Upload-Metadata': metadata, 'x-upsert': 'false' } });
+    if (!created.ok) throw new Error(`Avvio caricamento video non riuscito (${created.status}).`);
+    const location = created.headers.get('Location');
+    if (!location) throw new Error('Il servizio Storage non ha restituito la sessione di caricamento.');
+    uploadUrl = safeUploadUrl(location);
+    if (!uploadUrl) throw new Error('Il servizio Storage ha restituito un indirizzo di caricamento non valido.');
+    window.localStorage.setItem(fingerprint, uploadUrl);
+  }
+  let retries = 0;
+  let recoveredExpiredSession = false;
+  while (true) {
+    const head = await fetch(uploadUrl, { method: 'HEAD', headers: authHeaders });
+    if (!head.ok) {
+      if ((head.status === 404 || head.status === 410) && !recoveredExpiredSession) {
+        // A saved TUS URL can expire or disappear while the selected file is still available.
+        // Discard only that stale session URL and create a fresh upload session for the same object.
+        window.localStorage.removeItem(fingerprint);
+        const metadata = [
+          `bucketName ${encodeTusMetadata('scrollchat-media')}`,
+          `objectName ${encodeTusMetadata(objectPath)}`,
+          `contentType ${encodeTusMetadata(file.type)}`,
+          `cacheControl ${encodeTusMetadata('3600')}`
+        ].join(',');
+        const created = await fetch(endpoint, { method: 'POST', headers: { ...authHeaders, 'Upload-Length': String(file.size), 'Upload-Metadata': metadata, 'x-upsert': 'false' } });
+        if (!created.ok) throw new Error(`Nuova sessione video non riuscita (${created.status}). Seleziona di nuovo il video e riprova.`);
+        const location = created.headers.get('Location');
+        const freshUploadUrl = location ? safeUploadUrl(location) : null;
+        if (!freshUploadUrl) throw new Error('Il servizio Storage non ha restituito una nuova sessione valida.');
+        uploadUrl = freshUploadUrl;
+        window.localStorage.setItem(fingerprint, uploadUrl);
+        recoveredExpiredSession = true;
+        continue;
+      }
+      if (head.status === 404 || head.status === 410) window.localStorage.removeItem(fingerprint);
+      throw new Error(`Ripresa caricamento non riuscita (${head.status}). Seleziona di nuovo il video e riprova.`);
+    }
+    const offset = Number(head.headers.get('Upload-Offset') || 0);
+    const total = Number(head.headers.get('Upload-Length') || file.size);
+    if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(total) || total !== file.size || offset < 0 || offset > total) {
+      window.localStorage.removeItem(fingerprint);
+      throw new Error('La sessione di caricamento non corrisponde al video selezionato. Seleziona nuovamente il file.');
+    }
+    if (offset >= total) break;
+    const chunk = file.slice(offset, Math.min(offset + TUS_CHUNK_BYTES, file.size));
+    try {
+      await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PATCH', uploadUrl);
+        Object.entries({ ...authHeaders, 'Upload-Offset': String(offset), 'Content-Type': 'application/offset+octet-stream' }).forEach(([key, value]) => xhr.setRequestHeader(key, value));
+        xhr.upload.onprogress = (event) => { if (event.lengthComputable) onProgress(Math.min(99, Math.round(((offset + event.loaded) / file.size) * 100))); };
+        xhr.onload = () => xhr.status === 204 ? resolve() : reject(new Error(`Blocco video rifiutato (${xhr.status}).`));
+        xhr.onerror = () => reject(new Error('Connessione interrotta durante il caricamento.'));
+        xhr.onabort = () => reject(new Error('Caricamento interrotto.'));
+        xhr.send(chunk);
+      });
+      retries = 0;
+    } catch (error) {
+      retries += 1;
+      if (retries > 5) throw error;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * (2 ** retries), 15000)));
+    }
+  }
+  window.localStorage.removeItem(fingerprint);
+  onProgress(100);
+}
+
+function getExternalMedia(value) {
+  try {
+    const url = new URL(String(value || '').trim());
+    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    const host = url.hostname.toLowerCase().replace(/^www\./, '');
+    const youtubeId = host === 'youtu.be' ? url.pathname.slice(1).split('/')[0]
+      : ['youtube.com','m.youtube.com','music.youtube.com'].includes(host)
+        ? (url.pathname === '/watch' ? url.searchParams.get('v') : url.pathname.match(/^\/(?:embed|shorts|live)\/([^/?]+)/)?.[1]) : null;
+    if (youtubeId && /^[a-zA-Z0-9_-]{11}$/.test(youtubeId)) return { kind: 'youtube', embedUrl: 'https://www.youtube-nocookie.com/embed/' + youtubeId, href: url.href };
+    const path = url.pathname.toLowerCase();
+    if (/\.(?:jpe?g|png|webp|gif|avif)$/.test(path)) return { kind: 'image', href: url.href };
+    if (/\.(?:mp4|webm|mov|m4v|ogv)$/.test(path)) return { kind: 'video', href: url.href };
+    return { kind: 'link', href: url.href, host };
+  } catch { return null; }
+}
+
 const ALLOWED_TYPES = new Set([
   'image/jpeg', 'image/png', 'image/webp', 'image/gif',
   'video/mp4', 'video/webm', 'video/quicktime'
 ]);
+
+async function getScrollChatSession() {
+  const { data: current, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  if (current?.session?.user) return current.session;
+  throw new Error('Accedi prima a SpaceSignals con il link email: ScrollChat usa lo stesso account e non crea un profilo ospite separato.');
+}
 
 function formatDate(value) {
   try { return new Date(value).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' }); }
@@ -29,10 +193,15 @@ function formatDate(value) {
 export default function ScrollChat() {
   const [tab, setTab] = useState('per-te');
   const [activeSection, setActiveSection] = useState('feed');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [messageRecipient, setMessageRecipient] = useState('');
   const [messageText, setMessageText] = useState('');
   const [directMessages, setDirectMessages] = useState([]);
+  const [directMessageActionId, setDirectMessageActionId] = useState('');
+  const [directMessageEditId, setDirectMessageEditId] = useState('');
+  const [directMessageEditDraft, setDirectMessageEditDraft] = useState('');
   const [sendingDirectMessage, setSendingDirectMessage] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [reportReason, setReportReason] = useState('contenuto inappropriato');
@@ -43,11 +212,13 @@ export default function ScrollChat() {
   const [selectedLiveRoom, setSelectedLiveRoom] = useState(null);
   const [preview, setPreview] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
+  const [linkUrl, setLinkUrl] = useState('');
   const [caption, setCaption] = useState('');
   const [posts, setPosts] = useState([]);
   const [stories, setStories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [message, setMessage] = useState('');
   const [currentUser, setCurrentUser] = useState(null);
   const [profile, setProfile] = useState({ handle: '', display_name: '', bio: '' });
@@ -59,6 +230,8 @@ export default function ScrollChat() {
   const [commentDrafts, setCommentDrafts] = useState({});
   const [savingProfile, setSavingProfile] = useState(false);
   const [deletingStoryId, setDeletingStoryId] = useState(null);
+  const [deletingPostId, setDeletingPostId] = useState(null);
+  const [confirmDeletePostId, setConfirmDeletePostId] = useState(null);
   const [showSponsPanel, setShowSponsPanel] = useState(false);
   const [sponsPostId, setSponsPostId] = useState('');
   const [sponsBudget, setSponsBudget] = useState('5');
@@ -74,7 +247,7 @@ export default function ScrollChat() {
     try {
     const { data, error } = await supabase
       .from('rs_scrollchat_posts')
-      .select('id,user_id,media_path,media_type,caption,created_at')
+      .select('id,user_id,media_path,media_url,media_type,caption,created_at')
       .order('created_at', { ascending: false })
       .limit(40);
     if (error) {
@@ -82,13 +255,19 @@ export default function ScrollChat() {
         ? 'Il servizio ScrollChat deve ancora essere attivato sul database.'
         : 'Non riesco a caricare il feed. Riprova tra poco.');
     } else {
-      const rows = (data || []).map((post) => ({
-        ...post,
-        mediaUrl: supabase.storage.from('scrollchat-media').getPublicUrl(post.media_path).data.publicUrl
+      const { data: sessionData } = await supabase.auth.getSession();
+      const session = sessionData?.session || null;
+      const user = session?.user || null;
+      const rows = await Promise.all((data || []).map(async (post) => {
+        const isRiverCloud = Boolean(post.media_path && post.media_path.startsWith(`users/${post.user_id}/videos/`));
+        let mediaUrl = post.media_path && !isRiverCloud ? supabase.storage.from('scrollchat-media').getPublicUrl(post.media_path).data.publicUrl : null;
+        if (isRiverCloud && session?.access_token) {
+          try { const signed = await callRiverCloud('read-url', { postId: post.id }, session.access_token); mediaUrl = signed.url || null; }
+          catch { mediaUrl = null; }
+        }
+        return { ...post, mediaProvider: isRiverCloud ? 'rivercloud' : 'supabase', mediaUrl };
       }));
       setPosts(rows);
-      const { data: sessionData } = await supabase.auth.getSession();
-      const user = sessionData?.session?.user || null;
       setCurrentUser(user);
       if (user) {
         const { data: ownProfile } = await supabase.from('rs_scrollchat_profiles').select('handle,display_name,bio').eq('user_id', user.id).maybeSingle();
@@ -180,15 +359,15 @@ export default function ScrollChat() {
     setSponsDraftReady(false);
     setPreview('');
     setSelectedFile(null);
+    setLinkUrl('');
     setCaption('');
     if (fileRef.current) fileRef.current.value = '';
   }, []);
 
   useEffect(() => {
     let alive = true;
-    // Keep ScrollChat aligned with the shared SpaceSignals session even when
-    // the feed API is unavailable. A newer auth event always wins over the
-    // initial getSession() response.
+    // ScrollChat and SpaceSignals share one persisted Supabase identity.
+    // Never create a second anonymous user when the email session is absent.
     let authEventReceived = false;
     const syncUser = (nextUser) => {
       const nextUserId = nextUser?.id || null;
@@ -200,20 +379,33 @@ export default function ScrollChat() {
     };
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!alive) return;
+      // Ignore the transient empty INITIAL_SESSION while getSession()
+      // completes restoration of the shared email-authenticated account.
+      if (event === 'INITIAL_SESSION' && !session?.user) return;
       authEventReceived = true;
       syncUser(session?.user || null);
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
         Promise.resolve().then(() => { if (alive) loadFeed(); });
       }
     });
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (!alive || authEventReceived) return;
-      if (error) setMessage('Ripristino sessione non riuscito: ' + error.message);
-      syncUser(data?.session?.user || null);
-    }).catch((error) => {
-      if (!alive || authEventReceived) return;
-      setMessage('Non riesco a ripristinare la sessione: ' + (error?.message || 'errore sconosciuto'));
-    });
+    (async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        if (!alive || authEventReceived) return;
+        if (data?.session?.user) {
+          syncUser(data.session.user);
+          return;
+        }
+        // No guest fallback: the user must authenticate through SpaceSignals.
+        // This preserves the same user ID, posts, messages, and profile across apps.
+        syncUser(null);
+      } catch (error) {
+        if (!alive || authEventReceived) return;
+        setMessage('Non riesco a ripristinare la sessione condivisa. Accedi da SpaceSignals e torna qui. ' + (error?.message || ''));
+        syncUser(null);
+      }
+    })();
     return () => {
       alive = false;
       listener?.subscription?.unsubscribe();
@@ -237,13 +429,14 @@ export default function ScrollChat() {
     }
     const max = file.type.startsWith('video/') ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
     if (file.size > max) {
-      setMessage(file.type.startsWith('video/') ? 'Il video supera il limite di 100 MB.' : 'La foto supera il limite di 15 MB.');
+      setMessage(file.type.startsWith('video/') ? 'Il video supera il limite massimo di 2 GB.' : 'La foto supera il limite di 15 MB.');
       event.target.value = '';
       return;
     }
     if (preview) URL.revokeObjectURL(preview);
     setPreview(URL.createObjectURL(file));
     setSelectedFile(file);
+    setLinkUrl('');
     setMessage('');
   }
 
@@ -347,11 +540,28 @@ export default function ScrollChat() {
   async function loadDirectMessages() {
     if (!currentUser) { setMessage('Accedi con SpaceSignals per usare i messaggi.'); return; }
     const { data, error } = await supabase.from('rs_scrollchat_messages')
-      .select('id,sender_id,recipient_id,body,created_at')
+      .select('id,sender_id,recipient_id,body,created_at,edited_at,deleted_at')
       .or('sender_id.eq.' + currentUser.id + ',recipient_id.eq.' + currentUser.id)
       .order('created_at', { ascending: true }).limit(100);
     if (error) { setMessage('Messaggi non disponibili: applica prima l’aggiornamento database ScrollChat.'); return; }
     setDirectMessages(data || []);
+  }
+
+  async function saveDirectMessageEdit(messageId) {
+    const body = directMessageEditDraft.trim();
+    if (!currentUser || !body || body.length > 2000) { setMessage('Il messaggio deve contenere da 1 a 2000 caratteri.'); return; }
+    const { data, error } = await supabase.from('rs_scrollchat_messages').update({ body, edited_at: new Date().toISOString() }).eq('id', messageId).eq('sender_id', currentUser.id).is('deleted_at', null).select('id').maybeSingle();
+    if (error || !data) { setMessage(error?.message || 'Modifica non riuscita.'); return; }
+    setDirectMessageEditId(''); setDirectMessageEditDraft(''); setDirectMessageActionId('');
+    await loadDirectMessages(); setMessage('Messaggio modificato.');
+  }
+
+  async function recallDirectMessage(messageId) {
+    if (!currentUser || !window.confirm('Richiamare questo messaggio per tutti?')) return;
+    const { data, error } = await supabase.from('rs_scrollchat_messages').update({ body: 'Messaggio eliminato', deleted_at: new Date().toISOString(), edited_at: null }).eq('id', messageId).eq('sender_id', currentUser.id).is('deleted_at', null).select('id').maybeSingle();
+    if (error || !data) { setMessage(error?.message || 'Richiamo non riuscito.'); return; }
+    setDirectMessageEditId(''); setDirectMessageEditDraft(''); setDirectMessageActionId('');
+    await loadDirectMessages(); setMessage('Messaggio richiamato per tutti.');
   }
 
   async function sendDirectMessage() {
@@ -463,15 +673,21 @@ export default function ScrollChat() {
 
   async function publishStory() {
     if (!selectedFile || publishing) return;
+    if (selectedFile.type.startsWith('video/') && selectedFile.size > SUPABASE_VIDEO_MAX_BYTES) {
+      setMessage('Per le Storie video il limite attuale è 50 MB. Per video più grandi usa un post ScrollChat con RiverCloud.');
+      return;
+    }
     setPublishing(true);
     setMessage('');
     try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      const user = sessionData?.session?.user;
-      if (sessionError || !user) {
-        setMessage('Accedi prima a SpaceSignals: ScrollChat usa lo stesso account.');
+      let session;
+      try {
+        session = await getScrollChatSession();
+      } catch (authError) {
+        setMessage('Accesso condiviso non disponibile: ' + (authError?.message || 'accedi da SpaceSignals e riprova.'));
         return;
       }
+      const user = session.user;
       const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
       const path = user.id + '/stories/' + crypto.randomUUID() + '.' + extension;
       const { error: uploadError } = await supabase.storage.from('scrollchat-stories')
@@ -501,34 +717,65 @@ export default function ScrollChat() {
   }
 
   async function publishPost() {
-    if (!selectedFile || publishing) return;
+    const external = linkUrl.trim() ? getExternalMedia(linkUrl) : null;
+    if ((!selectedFile && !external) || publishing) return;
+    if (tab === 'storie' && !selectedFile) {
+      setMessage('Per le Storie usa il caricamento di una foto o di un video dal telefono.');
+      return;
+    }
+    if (linkUrl.trim() && !external) {
+      setMessage('Inserisci un link HTTPS valido, senza credenziali nell’indirizzo.');
+      return;
+    }
     setPublishing(true);
     setMessage('');
+    let uploadedPath = null;
     try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      const user = sessionData?.session?.user;
-      if (sessionError || !user) {
-        setMessage('Accedi prima a SpaceSignals: ScrollChat usa lo stesso account.');
+      let session;
+      try {
+        session = await getScrollChatSession();
+      } catch (authError) {
+        setMessage('Accesso condiviso non disponibile: ' + (authError?.message || 'accedi da SpaceSignals e riprova.'));
         return;
       }
-      const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
-      const path = user.id + '/' + crypto.randomUUID() + '.' + extension;
-      const { error: uploadError } = await supabase.storage
-        .from('scrollchat-media')
-        .upload(path, selectedFile, { contentType: selectedFile.type, upsert: false });
-      if (uploadError) throw uploadError;
+      const user = session.user;
+      let mediaType = external?.kind === 'youtube' ? 'link' : external?.kind || null;
+      if (selectedFile) {
+        const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
+        if (selectedFile.type.startsWith('video/')) {
+          if (!session.access_token) throw new Error('Sessione non valida: accedi di nuovo.');
+          if (selectedFile.size <= SUPABASE_VIDEO_MAX_BYTES) {
+            // Use resumable TUS upload for ordinary videos: it works without RiverCloud
+            // and safely resumes interrupted mobile transfers within the current Storage cap.
+            const target = getScrollChatVideoUploadTarget(selectedFile, user.id);
+            await uploadScrollChatVideoTus(selectedFile, target.objectPath, session.access_token, setUploadProgress);
+            window.localStorage.removeItem(target.resumeKey);
+            uploadedPath = target.objectPath;
+          } else {
+            // Larger videos require the separately configured RiverCloud multipart service.
+            uploadedPath = await uploadScrollChatVideoRiverCloud(selectedFile, session.access_token, setUploadProgress);
+          }
+        } else {
+          uploadedPath = user.id + '/' + crypto.randomUUID() + '.' + extension;
+          const { error: uploadError } = await supabase.storage.from('scrollchat-media').upload(uploadedPath, selectedFile, { contentType: selectedFile.type, upsert: false });
+          if (uploadError) throw uploadError;
+        }
+        mediaType = selectedFile.type.startsWith('video/') ? 'video' : 'image';
+      }
       const { error: insertError } = await supabase.from('rs_scrollchat_posts').insert({
         user_id: user.id,
-        media_path: path,
-        media_type: selectedFile.type.startsWith('video/') ? 'video' : 'image',
+        media_path: uploadedPath,
+        media_url: external?.href || null,
+        media_type: mediaType,
         caption: caption.trim()
       });
       if (insertError) {
-        await supabase.storage.from('scrollchat-media').remove([path]);
+        if (uploadedPath && !uploadedPath.startsWith(`users/${user.id}/videos/`)) await supabase.storage.from('scrollchat-media').remove([uploadedPath]);
         throw insertError;
       }
       setPreview('');
       setSelectedFile(null);
+      setLinkUrl('');
       setCaption('');
       if (fileRef.current) fileRef.current.value = '';
       setMessage('Contenuto pubblicato nel feed ScrollChat.');
@@ -540,25 +787,70 @@ export default function ScrollChat() {
     }
   }
 
+  async function deletePost(post) {
+    if (!currentUser || post?.user_id !== currentUser.id || deletingPostId) return;
+    if (confirmDeletePostId !== post.id) {
+      setConfirmDeletePostId(post.id);
+      return;
+    }
+    setDeletingPostId(post.id);
+    setMessage('');
+    try {
+      const { error: rowError } = await supabase.from('rs_scrollchat_posts')
+        .delete().eq('id', post.id).eq('user_id', currentUser.id);
+      if (rowError) throw rowError;
+      setPosts((previous) => previous.filter((item) => item.id !== post.id));
+      setConfirmDeletePostId(null);
+      if (post.media_path && !post.media_path.startsWith(`users/${post.user_id}/videos/`)) {
+        const { error: storageError } = await supabase.storage.from('scrollchat-media').remove([post.media_path]);
+        if (storageError) {
+          console.warn('ScrollChat media cleanup:', storageError.message);
+          setMessage('Post eliminato. Il file multimediale non è stato rimosso automaticamente.');
+        } else {
+          setMessage('Post eliminato.');
+        }
+      } else if (post.media_path) {
+        setMessage('Post eliminato dal feed. Il file RiverCloud resta da pulire dal servizio di archiviazione.');
+      } else {
+        setMessage('Post eliminato.');
+      }
+    } catch (error) {
+      setMessage(error?.message || 'Non è stato possibile eliminare il post.');
+    } finally {
+      setDeletingPostId(null);
+    }
+  }
+
   const renderPostCard = (post) => {
     const owner = profiles[post.user_id];
     const ownerName = owner?.display_name || 'Membro ScrollChat';
     const ownerHandle = owner?.handle ? '@' + owner.handle : 'profilo non configurato';
-    return <article key={post.id} className="overflow-hidden rounded-3xl border border-white/10 bg-white/[.04]">
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
+    const externalMedia = post.media_url ? getExternalMedia(post.media_url) : null;
+    const isVideoPost = post.media_type === 'video' || externalMedia?.kind === 'video' || externalMedia?.kind === 'youtube';
+    return <article key={post.id} data-scrollchat-post={post.id} className={`relative overflow-hidden rounded-3xl border border-white/10 bg-[#0d1224] ${isVideoPost ? 'snap-start' : ''}`}>
+      {!isVideoPost && <div className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0"><div className="truncate text-sm font-bold">{ownerName}</div><div className="text-xs text-slate-400">{ownerHandle}</div><time className="text-[11px] text-slate-500">{formatDate(post.created_at)}</time></div>
         {currentUser && currentUser.id !== post.user_id && <button onClick={() => toggleFollow(post.user_id)} className="shrink-0 rounded-full border border-violet-300/30 px-3 py-2 text-xs font-bold text-violet-200">{followedIds.includes(post.user_id) ? 'Seguito ✓' : '＋ Segui'}</button>}
+      </div>}
+      {post.media_path ? (post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain" /> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />) : externalMedia?.kind === 'youtube' ? <iframe src={externalMedia.embedUrl} title="Video YouTube condiviso su ScrollChat" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-[9/16] max-h-[76dvh] w-full bg-black" /> : externalMedia?.kind === 'image' ? <img src={externalMedia.href} alt={post.caption || 'Foto condivisa su ScrollChat'} loading="lazy" referrerPolicy="no-referrer" className="max-h-[70vh] w-full bg-black object-contain" /> : externalMedia?.kind === 'video' ? <video src={externalMedia.href} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain" /> : <a href={post.media_url} target="_blank" rel="noopener noreferrer nofollow" className="m-4 flex items-center justify-between gap-3 rounded-xl border border-cyan-300/20 bg-cyan-400/5 p-4 text-sm text-cyan-100"><span className="min-w-0 break-all">🔗 Apri contenuto esterno · {externalMedia?.host || 'link'}</span><span>↗</span></a>}
+      {isVideoPost && <div className="pointer-events-none absolute bottom-4 left-4 right-20 z-10 rounded-xl bg-gradient-to-t from-black/80 via-black/35 to-transparent px-3 pb-3 pt-8 text-white"><div className="text-sm font-extrabold">{ownerName}</div><div className="text-xs text-white/75">{ownerHandle}</div>{post.caption && <p className="mt-1 whitespace-pre-wrap text-sm leading-5">{post.caption}</p>}</div>}
+      <div className="pointer-events-none absolute right-3 top-24 z-10 flex flex-col items-center gap-4">
+        <button type="button" onClick={() => toggleLike(post.id)} aria-label="Mi piace" className="pointer-events-auto flex h-11 w-11 flex-col items-center justify-center rounded-full bg-black/55 text-xl shadow-lg backdrop-blur"><span>{likedIds.includes(post.id) ? '♥' : '♡'}</span><span className="text-[9px] font-bold">{likeCounts[post.id] || 0}</span></button>
+        <button type="button" onClick={() => document.getElementById('scrollchat-comment-' + post.id)?.focus()} aria-label="Commenta" className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full bg-black/55 text-xl shadow-lg backdrop-blur">💬</button>
+        <button type="button" onClick={() => sharePost(post)} aria-label="Condividi" className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full bg-black/55 text-xl shadow-lg backdrop-blur">➤</button>
+        {currentUser && currentUser.id !== post.user_id && <button type="button" onClick={() => toggleFollow(post.user_id)} aria-label="Segui profilo" className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full bg-black/55 text-lg font-bold shadow-lg backdrop-blur">{followedIds.includes(post.user_id) ? '✓' : '+'}</button>}
       </div>
-      {post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline className="max-h-[70vh] w-full bg-black" /> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />}
-      {post.caption && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
+      {post.media_path && post.media_type === 'video' && <div className="px-4 pb-3"><button type="button" onClick={async () => { try { if (post.mediaProvider === 'rivercloud') { const session = await getScrollChatSession(); const signed = await callRiverCloud('read-url', { postId: post.id }, session.access_token); if (!signed.url) throw new Error('Link non disponibile'); window.location.assign(signed.url); } else { const { data, error } = await supabase.storage.from('scrollchat-media').createSignedUrl(post.media_path, 60, { download: true }); if (error || !data?.signedUrl) throw error || new Error('Link non disponibile'); window.location.assign(data.signedUrl); } } catch { setMessage('Download non disponibile. Riprova.'); } }} className="rounded-full border border-cyan-300/30 px-4 py-2 text-sm font-bold text-cyan-100">⬇ Scarica con RiverTurbo</button></div>}
+      {post.caption && !isVideoPost && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
       <div className="border-t border-white/10 px-4 py-3">
         {currentUser && currentUser.id !== post.user_id && <div className="mb-2 flex flex-wrap gap-3 text-xs"><button type="button" onClick={() => reportPost(post)} className="text-amber-200">Segnala</button><button type="button" onClick={() => blockProfile(post.user_id)} className="text-rose-200">Blocca profilo</button></div>}
+        {currentUser?.id === post.user_id && <div className="mb-3 flex justify-end gap-2">{confirmDeletePostId === post.id ? <><button type="button" onClick={() => setConfirmDeletePostId(null)} className="rounded-full border border-white/20 px-3 py-1.5 text-xs font-bold text-slate-200">Annulla</button><button type="button" disabled={deletingPostId === post.id} onClick={() => deletePost(post)} className="rounded-full border border-rose-300/40 bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-100 disabled:opacity-50">{deletingPostId === post.id ? 'Elimino…' : 'Conferma eliminazione'}</button></> : <button type="button" disabled={deletingPostId === post.id} onClick={() => setConfirmDeletePostId(post.id)} className="rounded-full border border-rose-300/30 px-3 py-1.5 text-xs font-bold text-rose-200 disabled:opacity-50">Elimina post</button>}</div>}
         <div className="flex flex-wrap items-center gap-4">
           <button onClick={() => toggleLike(post.id)} className="text-sm font-bold text-pink-200">{likedIds.includes(post.id) ? '♥ Ti piace' : '♡ Mi piace'} · {likeCounts[post.id] || 0}</button>
           <button type="button" onClick={() => sharePost(post)} className="text-sm font-semibold text-cyan-200">➤ Condividi</button>
         </div>
         <div className="mt-3 space-y-2">{(comments[post.id] || []).map((comment) => <p key={comment.id} className="text-xs text-slate-300"><span className="font-bold">{profiles[comment.user_id]?.display_name || 'Membro'}:</span> {comment.body}</p>)}</div>
-        <div className="mt-3 flex gap-2"><input aria-label="Scrivi un commento" value={commentDrafts[post.id] || ''} onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value.slice(0,500) }))} maxLength={500} placeholder="Aggiungi un commento…" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/20 p-2 text-xs text-white" /><button onClick={() => addComment(post.id)} className="rounded-xl bg-violet-600 px-3 text-xs font-bold">Invia</button></div>
+        <div className="mt-3 flex gap-2"><input aria-label="Scrivi un commento" id={'scrollchat-comment-' + post.id} value={commentDrafts[post.id] || ''} onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value.slice(0,500) }))} maxLength={500} placeholder="Aggiungi un commento…" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/20 p-2 text-xs text-white" /><button onClick={() => addComment(post.id)} className="rounded-xl bg-violet-600 px-3 text-xs font-bold">Invia</button></div>
       </div>
     </article>;
   };
@@ -571,25 +863,28 @@ export default function ScrollChat() {
         <meta name="theme-color" content="#090d24" />
       </Head>
       <main className="min-h-screen bg-[#090d24] text-white">
-        <header className="sticky top-0 z-20 border-b border-white/10 bg-[#090d24]/95 px-4 py-3 backdrop-blur">
-          <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-            <Link href="/riverspace-signals" className="text-sm font-semibold text-cyan-200">← SpaceSignals</Link>
-            <div className="text-center">
-              <div className="text-lg font-black tracking-tight">ScrollChat</div>
-              <div className="text-[10px] font-bold uppercase tracking-[.22em] text-violet-300">by RiverSpend</div>
-            </div>
-            <Link href="/app" className="text-sm font-semibold text-amber-200">App RiverSpend</Link>
+        <header className="sticky top-0 z-40 border-b border-white/10 bg-[#080b18]/95 px-4 py-3 backdrop-blur-xl">
+          <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
+            <button type="button" onClick={() => setMenuOpen(true)} aria-label="Apri menu" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-2xl">☰</button>
+            <div className="text-center"><div className="text-xl font-black tracking-tight">Scroll<span className="text-cyan-300">Chat</span></div><div className="text-[9px] font-bold uppercase tracking-[.24em] text-violet-300">RiverSpend</div></div>
+            <button type="button" onClick={() => {setActiveSection('cerca');setMenuOpen(false);}} aria-label="Cerca" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-xl">⌕</button>
           </div>
         </header>
-        <section className="mx-auto max-w-3xl px-4 pb-24 pt-5">
-          <div className="overflow-hidden rounded-3xl border border-violet-300/20 bg-gradient-to-br from-violet-950 via-[#172554] to-cyan-950 p-5 shadow-2xl">
-            <div className="text-xs font-bold uppercase tracking-[.24em] text-cyan-200">Il tuo spazio social</div>
-            <h1 className="mt-2 text-3xl font-black sm:text-4xl">Scorri. Condividi. Connettiti.</h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-200">Video verticali e foto nel feed della community RiverSpend, con lo stesso account SpaceSignals.</p>
-            <button onClick={() => fileRef.current?.click()} className="mt-5 rounded-full bg-white px-5 py-3 text-sm font-extrabold text-violet-950">＋ Crea un contenuto</button>
-            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={chooseMedia} />
+        <section className="mx-auto max-w-2xl px-3 pb-28 pt-3">
+          {!currentUser && <div className="mb-3 rounded-2xl border border-cyan-200/20 bg-cyan-300/10 p-3 text-sm text-cyan-50">Accedi con SpaceSignals per pubblicare e interagire. <Link href="/riverspace-signals" className="ml-1 font-bold underline">Accedi</Link></div>}
+          <div className="mb-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[.04] p-3">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-lg font-black">{(profile.display_name || currentUser?.email || 'R').slice(0,1).toUpperCase()}</div>
+            <button type="button" onClick={() => {setComposerOpen(true);fileRef.current?.click();}} className="min-w-0 flex-1 rounded-full border border-white/10 bg-black/20 px-4 py-3 text-left text-sm text-slate-400">Condividi qualcosa con la community…</button>
+            <button type="button" onClick={() => setComposerOpen(v=>!v)} aria-label="Apri creazione contenuto" className="grid h-10 w-10 place-items-center rounded-full bg-violet-600 text-xl font-bold">＋</button>
           </div>
-          {currentUser && <section className="mt-5 rounded-2xl border border-white/10 bg-white/[.04] p-4">
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={chooseMedia} />
+          {composerOpen && <section className="mb-4 rounded-2xl border border-violet-300/20 bg-[#11162b] p-4">
+            <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Crea contenuto</h2><button type="button" onClick={()=>setComposerOpen(false)} aria-label="Chiudi creazione" className="text-xl text-slate-300">×</button></div>
+            <button type="button" onClick={()=>fileRef.current?.click()} className="w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold">Scegli foto o video</button>
+            <label htmlFor="scrollchat-external-link" className="mt-3 block text-xs font-semibold text-cyan-100">Oppure incolla un link HTTPS</label>
+            <input id="scrollchat-external-link" type="url" inputMode="url" maxLength={2048} value={linkUrl} onChange={(event) => { setLinkUrl(event.target.value.slice(0,2048)); if (event.target.value.trim()) { setSelectedFile(null); if (preview) URL.revokeObjectURL(preview); setPreview(''); if (fileRef.current) fileRef.current.value = ''; } }} placeholder="https://…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white placeholder:text-slate-400" />
+          </section>}
+          {currentUser && activeSection === 'profilo' && <section className="mt-5 rounded-2xl border border-white/10 bg-white/[.04] p-4">
             <h2 className="text-sm font-extrabold">Il tuo profilo ScrollChat</h2>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <input aria-label="Nome pubblico" value={profile.display_name} onChange={(e) => setProfile((p) => ({ ...p, display_name: e.target.value.slice(0,40) }))} placeholder="Nome pubblico" maxLength={40} className="rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" />
@@ -655,33 +950,39 @@ export default function ScrollChat() {
               <p className="mt-3 rounded-lg bg-white/5 p-3 text-xs text-slate-300">Anteprima non vincolante. Pagamenti, campagne e distribuzione pubblicitaria non sono ancora attivi. Nessun addebito viene effettuato.</p>
             </div>}
           </section>}
-          <section aria-label="Tutte le funzioni ScrollChat" className="mt-5 rounded-2xl border border-white/10 bg-white/[.04] p-3">
-            <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-extrabold">Tutte le funzioni</h2><span className="text-[10px] uppercase tracking-wider text-cyan-200">Menu ScrollChat</span></div>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-              {[
-                ['feed','⌂','Feed'],['cerca','⌕','Cerca'],['storie','◉','Storie'],['crea','＋','Crea post'],
-                ['messaggi','✉','Messaggi'],['live','●','Streaming Live'],['notifiche','♧','Notifiche'],['profilo','◎','Profilo'],
-                ['community','♧','Seguiti'],['spons','★','RS Spons'],['sicurezza','盾','Sicurezza'],['impostazioni','⚙','Impostazioni']
-              ].map(([key,icon,label]) => <button key={key} type="button" onClick={() => { setActiveSection(key); if(key==='storie') setTab('storie'); else if(key==='community') setTab('seguiti'); else if(key==='feed') setTab('per-te'); if(key==='crea') fileRef.current?.click(); if(key==='spons') setShowSponsPanel(true); if(key==='live') loadLiveRooms(); }} className={`min-h-[76px] rounded-xl border px-2 py-3 text-center ${activeSection===key?'border-cyan-300/50 bg-cyan-400/10':'border-white/10 bg-black/10'}`}><span className="block text-xl text-cyan-200">{icon}</span><span className="mt-1 block text-[11px] font-bold text-white">{label}</span></button>)}
-            </div>
-          </section>
+          {menuOpen && <div className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm" onClick={()=>setMenuOpen(false)}>
+            <aside role="dialog" aria-modal="true" aria-label="Menu ScrollChat" onClick={e=>e.stopPropagation()} className="absolute left-0 top-0 flex h-full w-[min(84vw,340px)] flex-col border-r border-white/10 bg-[#0c1022] p-5 shadow-2xl">
+              <div className="mb-6 flex items-center justify-between"><div><div className="text-xl font-black">Scroll<span className="text-cyan-300">Chat</span></div><div className="text-[10px] uppercase tracking-widest text-slate-400">Menu principale</div></div><button type="button" onClick={()=>setMenuOpen(false)} aria-label="Chiudi menu" className="text-2xl">×</button></div>
+              <nav className="flex-1 space-y-1">
+                {[
+                  ['feed','⌂','Home · Per te'],['community','◎','Seguiti'],['storie','◉','Storie'],['cerca','⌕','Cerca'],['messaggi','✉','Messaggi'],['notifiche','♧','Notifiche'],['live','●','RS Live'],['profilo','◉','Il mio profilo'],['spons','★','RS Spons'],['sicurezza','盾','Privacy e sicurezza'],['impostazioni','⚙','Impostazioni']
+                ].map(([key,icon,label])=><button key={key} type="button" onClick={()=>{setActiveSection(key);if(key==='storie')setTab('storie');else if(key==='community')setTab('seguiti');else if(key==='feed')setTab('per-te');if(key==='spons')setShowSponsPanel(true);if(key==='live')loadLiveRooms();setMenuOpen(false);}} className={`flex w-full items-center gap-4 rounded-xl px-3 py-3 text-left text-sm font-semibold ${activeSection===key?'bg-violet-600/25 text-cyan-100':'text-slate-200 hover:bg-white/5'}`}><span className="w-6 text-center text-lg">{icon}</span>{label}</button>)}
+              </nav>
+              <div className="space-y-2 border-t border-white/10 pt-4"><Link href="/riverspace-signals" className="block rounded-xl border border-white/10 px-3 py-3 text-sm text-cyan-200">← Torna a SpaceSignals</Link><Link href="/app" className="block rounded-xl border border-white/10 px-3 py-3 text-sm text-amber-200">RiverSpend</Link></div>
+            </aside>
+          </div>}
           {activeSection === 'live' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><div><h2 className="font-extrabold">🎥 RS Live</h2><p className="mt-1 text-xs text-slate-400">Prepara e gestisci le tue sale</p></div><button type="button" onClick={loadLiveRooms} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><div className="mt-4 rounded-xl border border-cyan-300/15 bg-black/20 p-3"><label className="text-xs font-bold text-cyan-100">Titolo della sala</label><input value={liveTitle} onChange={(event) => setLiveTitle(event.target.value.slice(0,80))} maxLength={80} placeholder="Es. Benvenuti nella mia diretta" className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 p-3 text-sm text-white"/><label className="mt-3 block text-xs font-bold text-cyan-100">Descrizione (facoltativa)</label><textarea value={liveDescription} onChange={(event) => setLiveDescription(event.target.value.slice(0,300))} maxLength={300} rows={2} placeholder="Di cosa parlerai?" className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 p-3 text-sm text-white"/><button type="button" disabled={savingLiveRoom || liveTitle.trim().length < 3} onClick={prepareLiveRoom} className="mt-3 w-full rounded-full bg-cyan-500 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-40">{savingLiveRoom ? 'Preparo…' : 'Prepara sala Live'}</button><p className="mt-2 text-[11px] leading-5 text-amber-200">Nota: questa fase crea la sala e la rende visibile. Audio/video in diretta e spettatori saranno attivati con il server di trasmissione.</p></div><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Sale recenti</h3>{liveRooms.length ? liveRooms.map((room) => <article key={room.id} className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="break-words text-sm font-bold">{room.title}</p>{room.description && <p className="mt-1 text-xs text-slate-300">{room.description}</p>}<p className="mt-2 text-[11px] text-slate-400">{formatDate(room.created_at)} · {room.status === 'live' ? 'Diretta in corso' : room.status === 'scheduled' ? 'Sala preparata' : 'Sala chiusa'}</p></div><span className="shrink-0 rounded-full border border-white/15 px-2 py-1 text-[10px]">{room.status === 'live' ? 'LIVE' : room.status === 'scheduled' ? 'PREPARATA' : 'CHIUSA'}</span></div>{currentUser?.id === room.host_id && room.status !== 'closed' && <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => setSelectedLiveRoom({ ...room, role: 'host' })} className="rounded-full bg-cyan-500 px-3 py-2 text-xs font-extrabold text-slate-950">Avvia diretta</button><button type="button" onClick={() => closeLiveRoom(room)} className="rounded-full border border-rose-300/30 px-3 py-2 text-xs font-bold text-rose-200">Chiudi sala</button></div>}{currentUser?.id !== room.host_id && room.status === 'live' && currentUser?.id !== room.host_id && <button type="button" onClick={() => setSelectedLiveRoom({ ...room, role: 'viewer' })} className="mt-3 rounded-full border border-cyan-300/30 px-3 py-2 text-xs font-bold text-cyan-100">Entra nella sala</button>}{selectedLiveRoom?.id === room.id && <ScrollChatLiveStudio roomId={room.id} role={selectedLiveRoom.role} onClose={() => { setSelectedLiveRoom(null); loadLiveRooms(); }} />}</article>) : <p className="text-sm text-slate-400">Ancora nessuna sala. Puoi preparare la prima.</p>}</div></section>}
           {activeSection === 'notifiche' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between"><h2 className="font-extrabold">Centro notifiche</h2><button type="button" onClick={loadNotifications} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><div className="mt-3 space-y-2">{notifications.length ? notifications.map((item) => <article key={item.id} className="rounded-xl bg-black/20 p-3"><p className="text-sm font-bold">{item.kind === 'like' ? '❤️ Nuovo Mi piace' : item.kind === 'follow' ? '👥 Nuovo follower' : item.kind === 'comment' ? '💬 Nuovo commento' : 'Attività ScrollChat'}</p><p className="mt-1 text-xs text-slate-400">{formatDate(item.created_at)}</p></article>) : <p className="text-sm text-slate-400">Nessuna notifica ancora. Premi Aggiorna per controllare.</p>}</div></section>}
-          {activeSection === 'messaggi' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-extrabold">Messaggi privati</h2><button type="button" onClick={loadDirectMessages} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><p className="mt-1 text-xs text-slate-400">Invia un messaggio a un profilo ScrollChat tramite nome utente.</p><input value={messageRecipient} onChange={(event) => setMessageRecipient(event.target.value.slice(0,25))} placeholder="Nome utente destinatario" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><textarea value={messageText} onChange={(event) => setMessageText(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Scrivi il tuo messaggio…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><button type="button" disabled={sendingDirectMessage || !messageRecipient.trim() || !messageText.trim()} onClick={sendDirectMessage} className="mt-2 w-full rounded-full bg-violet-600 px-4 py-3 text-sm font-bold disabled:opacity-40">{sendingDirectMessage ? 'Invio…' : 'Invia messaggio'}</button><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Ultimi messaggi del tuo account</h3>{directMessages.length ? directMessages.map((item) => <article key={item.id} className="rounded-xl bg-black/20 p-3"><p className="text-xs text-cyan-200">{item.sender_id === currentUser?.id ? 'Inviato' : 'Ricevuto'} · {formatDate(item.created_at)}</p><p className="mt-1 whitespace-pre-wrap text-sm">{item.body}</p></article>) : <p className="text-xs text-slate-400">Nessun messaggio caricato. Premi Aggiorna per controllare la casella.</p>}</div></section>}
+          {activeSection === 'messaggi' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-extrabold">Messaggi privati</h2><button type="button" onClick={loadDirectMessages} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><p className="mt-1 text-xs text-slate-400">Invia un messaggio a un profilo ScrollChat tramite nome utente.</p><input value={messageRecipient} onChange={(event) => setMessageRecipient(event.target.value.slice(0,25))} placeholder="Nome utente destinatario" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><textarea value={messageText} onChange={(event) => setMessageText(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Scrivi il tuo messaggio…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><button type="button" disabled={sendingDirectMessage || !messageRecipient.trim() || !messageText.trim()} onClick={sendDirectMessage} className="mt-2 w-full rounded-full bg-violet-600 px-4 py-3 text-sm font-bold disabled:opacity-40">{sendingDirectMessage ? 'Invio…' : 'Invia messaggio'}</button><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Ultimi messaggi del tuo account</h3>{directMessages.length ? directMessages.map((item) => <article key={item.id} onClick={() => item.sender_id === currentUser?.id && !item.deleted_at && setDirectMessageActionId(current => current === item.id ? '' : item.id)} className="cursor-pointer rounded-xl bg-black/20 p-3"><p className="text-xs text-cyan-200">{item.sender_id === currentUser?.id ? 'Inviato' : 'Ricevuto'} · {formatDate(item.created_at)}</p>{directMessageEditId === item.id ? <div onClick={e => e.stopPropagation()} className="mt-2 space-y-2"><textarea value={directMessageEditDraft} onChange={e => setDirectMessageEditDraft(e.target.value.slice(0,2000))} rows={2} maxLength={2000} className="w-full rounded-lg border border-white/20 bg-black/30 p-2 text-sm text-white"/><div className="flex gap-2"><button type="button" onClick={() => saveDirectMessageEdit(item.id)} className="rounded-lg bg-violet-600 px-3 py-1 text-xs font-bold">Salva</button><button type="button" onClick={() => setDirectMessageEditId('')} className="rounded-lg border border-white/20 px-3 py-1 text-xs">Annulla</button></div></div> : <p className={'mt-1 whitespace-pre-wrap text-sm ' + (item.deleted_at ? 'italic text-slate-400' : '')}>{item.deleted_at ? 'Messaggio eliminato' : item.body}</p>}{item.edited_at && !item.deleted_at && <span className="text-[10px] text-slate-400">Modificato</span>}{directMessageActionId === item.id && item.sender_id === currentUser?.id && !item.deleted_at && <div onClick={e => e.stopPropagation()} className="mt-2 flex gap-2 border-t border-white/10 pt-2"><button type="button" onClick={() => {setDirectMessageEditId(item.id);setDirectMessageEditDraft(item.body);}} className="rounded-lg border border-white/20 px-3 py-1 text-xs font-bold">Modifica</button><button type="button" onClick={() => recallDirectMessage(item.id)} className="rounded-lg border border-rose-300/30 px-3 py-1 text-xs font-bold text-rose-200">Richiama per tutti</button></div>}</article>) : <p className="text-xs text-slate-400">Nessun messaggio caricato. Premi Aggiorna per controllare la casella.</p>}</div></section>}
           {activeSection === 'cerca' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="font-bold">Cerca nella community</h2><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cerca persone, profili o didascalie…" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><p className="mt-2 text-xs text-slate-400">I risultati filtrano i contenuti già caricati nel feed.</p></section>}
           {['sicurezza','impostazioni'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-amber-300/20 bg-amber-400/[.06] p-4"><h2 className="font-extrabold text-amber-100">{{messaggi:'Messaggi privati',live:'Streaming Live',notifiche:'Centro notifiche',sicurezza:'Privacy e sicurezza',impostazioni:'Impostazioni account'}[activeSection]}</h2><p className="mt-2 text-sm leading-6 text-slate-200">{{messaggi:'La sezione è prevista per chat private, gruppi, invio di foto e gestione delle conversazioni. Il servizio messaggi deve ancora essere collegato al database.',live:'Qui troverai avvio diretta, elenco Live, spettatori, chat e moderazione. Per trasmettere davvero serve collegare un servizio streaming: non è ancora attivo.',notifiche:'Qui compariranno nuovi follower, Mi piace, commenti, menzioni e inviti alle dirette. Il centro notifiche deve ancora essere collegato.',sicurezza:'Qui saranno disponibili blocco utenti, segnalazioni, privacy del profilo e controllo dei contenuti. Le relative funzioni server devono ancora essere attivate.',impostazioni:'Qui saranno disponibili preferenze, sessioni, account e gestione della privacy. Le impostazioni avanzate sono ancora da collegare.'}[activeSection]}</p><span className="mt-3 inline-flex rounded-full border border-amber-200/20 px-3 py-1 text-[11px] font-bold text-amber-100">Sezione inserita · collegamento tecnico in lavorazione</span></section>}
-          <nav aria-label="Sezioni ScrollChat" className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/5 p-1">
-            {[['per-te','✨ Per te'],['seguiti','👥 Seguiti'],['storie','⭕ Storie']].map(([key,label]) =>
-              <button key={key} onClick={() => setTab(key)} className={`rounded-xl px-2 py-3 text-sm font-bold ${tab===key?'bg-violet-600 text-white':'text-slate-300'}`}>{label}</button>
-            )}
+          <nav aria-label="Navigazione ScrollChat" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#080b18]/95 px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 backdrop-blur-xl">
+            <div className="mx-auto grid max-w-2xl grid-cols-5 gap-1">
+              <button type="button" onClick={()=>{setActiveSection('feed');setTab('per-te');}} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='feed'?'text-cyan-300':'text-slate-400'}`}><span className="text-xl">⌂</span>Home</button>
+              <button type="button" onClick={()=>setActiveSection('cerca')} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='cerca'?'text-cyan-300':'text-slate-400'}`}><span className="text-xl">⌕</span>Cerca</button>
+              <button type="button" onClick={()=>{setComposerOpen(true);fileRef.current?.click();}} className="flex flex-col items-center gap-1 rounded-xl py-1 text-[10px] font-bold text-white"><span className="grid h-9 w-10 place-items-center rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 text-2xl">＋</span>Crea</button>
+              <button type="button" onClick={()=>setActiveSection('messaggi')} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='messaggi'?'text-cyan-300':'text-slate-400'}`}><span className="text-xl">✉</span>Chat</button>
+              <button type="button" onClick={()=>setActiveSection('profilo')} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='profilo'?'text-cyan-300':'text-slate-400'}`}><span className="text-xl">◉</span>Profilo</button>
+            </div>
           </nav>
-          {preview && <section className="mt-5 rounded-2xl border border-violet-300/30 bg-white/5 p-4">
-            <div className="mb-3 flex items-center justify-between gap-2"><strong className="text-sm">Anteprima contenuto</strong><button onClick={() => { URL.revokeObjectURL(preview); setPreview(''); setSelectedFile(null); setCaption(''); if(fileRef.current) fileRef.current.value=''; }} className="text-sm text-rose-200">Rimuovi</button></div>
-            {selectedFile?.type.startsWith('video/') ? <video src={preview} controls playsInline className="max-h-[55vh] w-full rounded-xl bg-black" /> : <img src={preview} alt="Anteprima del contenuto" className="max-h-[55vh] w-full rounded-xl object-contain" />}
+          {(preview || linkUrl.trim()) && <section className="mt-5 rounded-2xl border border-violet-300/30 bg-white/5 p-4">
+            <div className="mb-3 flex items-center justify-between gap-2"><strong className="text-sm">Anteprima contenuto</strong><button onClick={() => { if (preview) URL.revokeObjectURL(preview); setPreview(''); setSelectedFile(null); setLinkUrl(''); setCaption(''); if(fileRef.current) fileRef.current.value=''; }} className="text-sm text-rose-200">Rimuovi</button></div>
+            {selectedFile?.type.startsWith('video/') ? <video src={preview} controls playsInline className="max-h-[55vh] w-full rounded-xl bg-black" /> : selectedFile ? <img src={preview} alt="Anteprima del contenuto" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'youtube' ? <iframe src={getExternalMedia(linkUrl).embedUrl} title="Anteprima YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-video w-full rounded-xl bg-black" /> : getExternalMedia(linkUrl)?.kind === 'image' ? <img src={getExternalMedia(linkUrl).href} alt="Anteprima della foto collegata" referrerPolicy="no-referrer" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'video' ? <video src={getExternalMedia(linkUrl).href} controls playsInline preload="metadata" className="max-h-[55vh] w-full rounded-xl bg-black" /> : <p className="rounded-xl bg-black/20 p-4 text-sm text-cyan-100">Link esterno: l’anteprima dipende dal sito. Nel post sarà disponibile un collegamento sicuro.</p>}
             <label className="mt-3 block text-sm font-semibold" htmlFor="scrollchat-caption">Didascalia</label>
             <textarea id="scrollchat-caption" value={caption} onChange={(event) => setCaption(event.target.value.slice(0,500))} maxLength={500} rows={3} placeholder="Scrivi qualcosa..." className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white placeholder:text-slate-400" />
-            <p className="mt-1 text-right text-xs text-slate-400">{caption.length}/500 · Foto max 15 MB · Video max 100 MB</p>
-            <button disabled={publishing} onClick={tab === 'storie' ? publishStory : publishPost} className="mt-3 w-full rounded-full bg-violet-500 px-5 py-3 text-sm font-extrabold disabled:opacity-50">{publishing ? 'Pubblicazione…' : tab === 'storie' ? 'Pubblica la Storia' : 'Pubblica nel feed'}</button>
+            <p className="mt-1 text-right text-xs text-slate-400">{caption.length}/500 · Foto max 15 MB · Video max 50 MB · Link HTTPS</p>
+            {publishing && selectedFile?.type.startsWith('video/') && <div className="mt-3" role="status" aria-live="polite"><div className="mb-1 flex justify-between text-xs text-slate-300"><span>RiverTurbo · caricamento video</span><span>{uploadProgress}%</span></div><div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-400 transition-all" style={{ width: `${uploadProgress}%` }} /></div><p className="mt-1 text-xs text-slate-400">Trasferimento ottimizzato a blocchi; puoi riprendere selezionando di nuovo lo stesso file dopo un’interruzione.</p></div>}
+            <button disabled={publishing || (!selectedFile && !linkUrl.trim()) || (tab === 'storie' && !selectedFile)} onClick={tab === 'storie' ? publishStory : publishPost} className="mt-3 w-full rounded-full bg-violet-500 px-5 py-3 text-sm font-extrabold disabled:opacity-50">{publishing ? 'Pubblicazione…' : tab === 'storie' ? 'Pubblica la Storia' : 'Pubblica nel feed'}</button>
           </section>}
           {message && <p role="status" className="mt-4 rounded-xl border border-white/10 bg-white/10 p-3 text-sm text-cyan-100">{message}</p>}
           {tab === 'seguiti' ? <section className="mt-5 space-y-4">
@@ -717,7 +1018,7 @@ export default function ScrollChat() {
               <h3 className="mt-3 text-lg font-extrabold">Nessuna Storia ancora</h3>
               <p className="mt-2 text-sm text-slate-300">Scegli una foto o un video e pubblica la tua prima Storia.</p>
             </div>}
-          </section> : <section className="mt-5 space-y-4">
+          </section> : <section className="mt-5 space-y-4 snap-y snap-proximity">
             {loading ? <p className="py-8 text-center text-sm text-slate-400">Caricamento feed…</p> :
               visiblePosts.length ? visiblePosts.map(renderPostCard) : <div className="rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">🎬</div><h2 className="mt-3 text-xl font-extrabold">Il feed ti aspetta</h2><p className="mt-2 text-sm leading-6 text-slate-300">Pubblica il primo video o la prima foto per iniziare la community.</p></div>}
           </section>}

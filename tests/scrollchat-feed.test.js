@@ -8,10 +8,20 @@ const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
 const page = read('pages/scrollchat.js');
 const migration = read('supabase/migrations/20261204193000_scrollchat_media_feed.sql');
 
-test('ScrollChat requires a shared authenticated session before publishing', () => {
+test('ScrollChat requires the shared SpaceSignals account before publishing', () => {
+  assert.ok(page.includes('async function getScrollChatSession()'));
   assert.ok(page.includes('supabase.auth.getSession()'));
-  assert.ok(page.includes('if (sessionError || !user)'));
+  assert.ok(page.includes('Accedi prima a SpaceSignals con il link email'));
+  assert.doesNotMatch(page, /supabase\.auth\.signInAnonymously\s*\(/);
+  assert.ok(page.includes('session = await getScrollChatSession()'));
   assert.ok(page.includes(".from('rs_scrollchat_posts').insert"));
+});
+
+test('ScrollChat never creates a second guest identity when the shared session is absent', () => {
+  assert.ok(page.includes('ScrollChat and SpaceSignals share one persisted Supabase identity'));
+  assert.ok(page.includes('No guest fallback'));
+  assert.ok(page.includes('syncUser(null)'));
+  assert.ok(page.includes('Accedi con SpaceSignals'));
 });
 
 test('ScrollChat restores and tracks the shared SpaceSignals auth session independently of feed availability', () => {
@@ -45,12 +55,12 @@ test('ScrollChat clears account-specific UI state when a different user signs in
 test('ScrollChat validates media types and upload size', () => {
   assert.ok(page.includes('const ALLOWED_TYPES = new Set'));
   assert.ok(page.includes('MAX_IMAGE_BYTES = 15 * 1024 * 1024'));
-  assert.ok(page.includes('MAX_VIDEO_BYTES = 100 * 1024 * 1024'));
+  assert.ok(page.includes('MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024'));
   assert.ok(page.includes('ALLOWED_TYPES.has(file.type)'));
 });
 
 test('ScrollChat cleans up uploaded media when post creation fails', () => {
-  assert.ok(page.includes("supabase.storage.from('scrollchat-media').remove([path])"));
+  assert.ok(page.includes("supabase.storage.from('scrollchat-media').remove([uploadedPath])"));
 });
 
 test('Feed migration binds post records and storage paths to their owner', () => {
@@ -273,7 +283,8 @@ test('ScrollChat exposes the RS Spons influencer entry only in the signed-in pro
   assert.ok(page.includes('La tua promozione, con RS Spons'));
   assert.ok(page.includes('Nessun addebito viene effettuato.'));
   const profileStart = page.indexOf('Il tuo profilo ScrollChat');
-  const profileEnd = page.indexOf('aria-label="Sezioni ScrollChat"', profileStart);
+  assert.ok(page.slice(0, profileStart).includes("activeSection === 'profilo'"));
+  const profileEnd = page.indexOf('{menuOpen &&', profileStart);
   assert.ok(profileStart >= 0 && profileEnd > profileStart);
   assert.ok(page.slice(profileStart, profileEnd).includes('Diventa Influencer · RS Spons'));
 });
@@ -533,3 +544,118 @@ test('RiverMeet organizer can mute a member microphone or camera through authent
   assert.ok(studio.includes('Spegni video'));
   assert.ok(studio.includes('window.confirm('));
 });
+
+test('ScrollChat accepts HTTPS links and previews supported external media safely', () => {
+  assert.ok(page.includes('function getExternalMedia(value)'));
+  assert.ok(page.includes("url.protocol !== 'https:'"));
+  assert.ok(page.includes('youtube-nocookie.com/embed/'));
+  assert.ok(page.includes("kind: 'image'"));
+  assert.ok(page.includes("kind: 'video'"));
+  assert.ok(page.includes('noopener noreferrer nofollow'));
+  assert.ok(page.includes('scrollchat-external-link'));
+  assert.ok(page.includes('media_url: external?.href || null'));
+  assert.ok(page.includes("external?.kind === 'youtube' ? 'link' : external?.kind || null"));
+  assert.ok(page.includes("select('id,user_id,media_path,media_url,media_type,caption,created_at')"));
+});
+
+test('ScrollChat external media migration preserves uploaded posts and enforces HTTPS link records', () => {
+  const external = read('supabase/migrations/20261214103000_scrollchat_external_media_links.sql');
+  assert.ok(external.includes('alter column media_path drop not null'));
+  assert.ok(external.includes('add column if not exists media_url text'));
+  assert.ok(external.includes("check (media_type in ('image','video','link'))"));
+  assert.ok(external.includes('(media_path is not null and media_url is null)'));
+  assert.ok(external.includes('(media_path is null and media_url is not null)'));
+  assert.ok(external.includes("media_url ~ '^https://'"));
+  assert.ok(external.includes('char_length(media_url) between 9 and 2048'));
+});
+
+test('ScrollChat feed renders floating right-side social actions for each post', () => {
+  assert.ok(page.includes('absolute right-3 top-24'));
+  assert.ok(page.includes('aria-label="Mi piace"'));
+  assert.ok(page.includes('aria-label="Commenta"'));
+  assert.ok(page.includes('aria-label="Condividi"'));
+  assert.ok(page.includes("document.getElementById('scrollchat-comment-' + post.id)?.focus()"));
+});
+
+test('ScrollChat uploads videos to RiverCloud and keeps Supabase signed downloads for legacy media', () => {
+  assert.ok(page.includes('const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024'));
+  assert.ok(page.includes('uploadScrollChatVideoRiverCloud'));
+  assert.ok(page.includes('const SUPABASE_VIDEO_MAX_BYTES = 50 * 1024 * 1024'));
+  assert.ok(page.includes('uploadScrollChatVideoTus(selectedFile, target.objectPath'));
+  assert.ok(page.includes('selectedFile.size <= SUPABASE_VIDEO_MAX_BYTES'));
+  assert.ok(page.includes("callRiverCloud('create'"));
+  assert.ok(page.includes("callRiverCloud('part-url'"));
+  assert.ok(page.includes("callRiverCloud('complete'"));
+  assert.ok(page.includes("callRiverCloud('read-url'"));
+  assert.ok(page.includes("post.mediaProvider === 'rivercloud'"));
+  assert.ok(page.includes("createSignedUrl(post.media_path, 60, { download: true })"));
+  assert.ok(page.includes('Scarica con RiverTurbo'));
+  assert.ok(page.includes('preload="metadata"'));
+});
+
+
+test('ScrollChat validates resumable upload URLs before sending authenticated Storage headers', () => {
+  assert.ok(page.includes('const safeUploadUrl = (value) =>'));
+  assert.ok(page.includes('candidate.origin !== base.origin'));
+  assert.ok(page.includes("candidate.pathname === '/storage/v1/upload/resumable' || candidate.pathname.startsWith('/storage/v1/upload/resumable/')"));
+  assert.ok(page.includes("uploadUrl = safeUploadUrl(location)"));
+  assert.ok(page.includes('Number.isSafeInteger(offset)'));
+  assert.ok(page.includes('total !== file.size'));
+});
+
+
+test('ScrollChat private messages support owner-only edit and recall', () => {
+  const migration = read('supabase/migrations/20261215191000_scrollchat_message_edit_recall.sql');
+  assert.ok(page.includes('async function saveDirectMessageEdit(messageId)'));
+  assert.ok(page.includes('async function recallDirectMessage(messageId)'));
+  assert.ok(page.includes("edited_at: new Date().toISOString()"));
+  assert.ok(page.includes("deleted_at: new Date().toISOString()"));
+  assert.ok(page.includes('Richiama per tutti'));
+  assert.ok(migration.includes('auth.uid() = sender_id'));
+  assert.ok(migration.includes('ADD COLUMN IF NOT EXISTS deleted_at'));
+  assert.ok(migration.includes('GRANT UPDATE (body, edited_at, deleted_at)'));
+});
+
+test('ScrollChat routes videos through RiverCloud and authorizes public playback by post owner', () => {
+  assert.ok(page.includes('uploadScrollChatVideoRiverCloud'));
+  assert.ok(page.includes("callRiverCloud('part-url'"));
+  assert.ok(page.includes("callRiverCloud('complete'"));
+  assert.ok(page.includes("callRiverCloud('read-url'"));
+  const adapter = read('pages/api/scrollchat/rivercloud.js');
+  assert.ok(adapter.includes('.from("rs_scrollchat_posts")'));
+  assert.ok(adapter.includes('ownerId = post.user_id'));
+  const migration = read('supabase/migrations/20261215195500_scrollchat_rivercloud_media_paths.sql');
+  assert.ok(migration.includes("media_path like 'users/' || user_id::text || '/videos/%'"));
+});
+
+
+test('ScrollChat presents video posts in an immersive vertical 9:16 feed card without cropping the media', () => {
+  assert.ok(page.includes('const isVideoPost = post.media_type === \'video\' || externalMedia?.kind === \'video\' || externalMedia?.kind === \'youtube\''));
+  assert.ok(page.includes('data-scrollchat-post={post.id}'));
+  assert.ok(page.includes('snap-start'));
+  assert.ok(page.includes('aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain'));
+  assert.ok(page.includes('aspect-[9/16] max-h-[76dvh] w-full bg-black'));
+});
+
+
+test('ScrollChat vertical video cards show creator and caption overlays and use scroll snapping', () => {
+  assert.ok(page.includes('{isVideoPost && <div className="pointer-events-none absolute bottom-4 left-4 right-20'));
+  assert.ok(page.includes('{post.caption && !isVideoPost &&'));
+  assert.ok(page.includes('space-y-4 snap-y snap-proximity'));
+});
+
+ 
+test('RiverCloud API validates authenticated upload ownership, file limits and signed URLs', () => {
+  const api = read('pages/api/scrollchat/rivercloud.js');
+  assert.ok(api.includes('auth.auth.getUser(accessToken)'));
+  assert.ok(api.includes('const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024'));
+  assert.ok(api.includes('VIDEO_TYPES.has(contentType)'));
+  assert.ok(api.includes('validVideoKey(input.key, ownerId)'));
+  assert.ok(api.includes('validUploadId(input.uploadId)'));
+  assert.ok(api.includes('input.parts.length > MAX_PARTS'));
+  assert.ok(api.includes('!validHttpsUrl(result.url)'));
+  assert.ok(api.includes('baseUrl.protocol !== "https:"'));
+  assert.ok(api.includes('payload.ownerId = post.user_id'));
+  assert.ok(!api.includes('JSON.stringify({ ...input, ownerId })'));
+});
+
