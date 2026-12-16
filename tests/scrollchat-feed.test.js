@@ -55,7 +55,7 @@ test('ScrollChat clears account-specific UI state when a different user signs in
 test('ScrollChat validates media types and upload size', () => {
   assert.ok(page.includes('const ALLOWED_TYPES = new Set'));
   assert.ok(page.includes('MAX_IMAGE_BYTES = 15 * 1024 * 1024'));
-  assert.ok(page.includes('MAX_VIDEO_BYTES = 4 * 1024 * 1024 * 1024'));
+  assert.ok(page.includes('MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024'));
   assert.ok(page.includes('ALLOWED_TYPES.has(file.type)'));
 });
 
