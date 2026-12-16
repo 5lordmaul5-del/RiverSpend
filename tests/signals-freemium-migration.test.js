@@ -90,5 +90,6 @@ test('selecting a photo or video in an open direct chat starts sending immediate
   assert.match(ui, /function handleChatMediaSelected\(event\)/);
   assert.match(ui, /void sendMessage\(null, file\)/);
   assert.match(ui, /async function sendMessage\(e, selectedFile = null\)/);
-  assert.match(ui, /onChange=\{handleChatMediaSelected\}/);\n  assert.match(ui, /event\.target\.value = ''/);
+  assert.match(ui, /onChange=\{handleChatMediaSelected\}/);
+  assert.match(ui, /event\.target\.value = ''/);
 });
