@@ -1,23 +1,17 @@
 {
   "id": "/riverspace-signals-app",
-  "name": "SpaceSignals",
+  "name": "SpaceSignals by RiverSpend",
   "short_name": "SpaceSignals",
   "description": "SpaceSignals: chat, chiamate e strumenti personali di comunicazione.",
   "start_url": "/riverspace-signals?app_version=20261214",
   "scope": "/riverspace-signals",
   "display": "standalone",
-  "display_override": [
-    "standalone",
-    "minimal-ui"
-  ],
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
   "background_color": "#0b141a",
   "theme_color": "#0b141a",
   "lang": "it",
-  "categories": [
-    "communication",
-    "social"
-  ],
+  "categories": ["communication", "social"],
   "prefer_related_applications": false,
   "icons": [
     {
