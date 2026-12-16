@@ -862,15 +862,15 @@ export default function ScrollChat() {
         <meta name="description" content="Video brevi, storie e community RiverSpend." />
         <meta name="theme-color" content="#090d24" />
       </Head>
-      <main className="min-h-screen bg-[#090d24] text-white">
-        <header className="sticky top-0 z-40 border-b border-white/10 bg-[#080b18]/95 px-4 py-3 backdrop-blur-xl">
+      <main className="scrollchat-mobile-shell min-h-screen bg-[#090d24] text-white">
+        <header className="scrollchat-mobile-header sticky top-0 z-40 border-b border-white/10 bg-[#080b18]/95 px-4 py-3 backdrop-blur-xl">
           <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
             <button type="button" onClick={() => setMenuOpen(true)} aria-label="Apri menu" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-2xl">☰</button>
-            <div className="text-center"><div className="text-xl font-black tracking-tight">Scroll<span className="text-cyan-300">Chat</span></div><div className="text-[9px] font-bold uppercase tracking-[.24em] text-violet-300">RiverSpend</div></div>
+            <div className="text-center"><div className="text-xl font-black tracking-tight"><span className="text-yellow-300">Scroll</span><span className="text-cyan-300">Chat</span></div><div className="text-[9px] font-bold uppercase tracking-[.24em] text-violet-300">RiverSpend</div></div>
             <button type="button" onClick={() => {setActiveSection('cerca');setMenuOpen(false);}} aria-label="Cerca" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-xl">⌕</button>
           </div>
         </header>
-        <section className="mx-auto max-w-2xl px-3 pb-28 pt-3">
+        <section className="scrollchat-mobile-content mx-auto max-w-2xl px-3 pb-28 pt-3">
           {!currentUser && <div className="mb-3 rounded-2xl border border-cyan-200/20 bg-cyan-300/10 p-3 text-sm text-cyan-50">Accedi con SpaceSignals per pubblicare e interagire. <Link href="/riverspace-signals" className="ml-1 font-bold underline">Accedi</Link></div>}
           <div className="mb-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[.04] p-3">
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-lg font-black">{(profile.display_name || currentUser?.email || 'R').slice(0,1).toUpperCase()}</div>
@@ -952,7 +952,7 @@ export default function ScrollChat() {
           </section>}
           {menuOpen && <div className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm" onClick={()=>setMenuOpen(false)}>
             <aside role="dialog" aria-modal="true" aria-label="Menu ScrollChat" onClick={e=>e.stopPropagation()} className="absolute left-0 top-0 flex h-full w-[min(84vw,340px)] flex-col border-r border-white/10 bg-[#0c1022] p-5 shadow-2xl">
-              <div className="mb-6 flex items-center justify-between"><div><div className="text-xl font-black">Scroll<span className="text-cyan-300">Chat</span></div><div className="text-[10px] uppercase tracking-widest text-slate-400">Menu principale</div></div><button type="button" onClick={()=>setMenuOpen(false)} aria-label="Chiudi menu" className="text-2xl">×</button></div>
+              <div className="mb-6 flex items-center justify-between"><div><div className="text-xl font-black"><span className="text-yellow-300">Scroll</span><span className="text-cyan-300">Chat</span></div><div className="text-[10px] uppercase tracking-widest text-slate-400">Menu principale</div></div><button type="button" onClick={()=>setMenuOpen(false)} aria-label="Chiudi menu" className="text-2xl">×</button></div>
               <nav className="flex-1 space-y-1">
                 {[
                   ['feed','⌂','Home · Per te'],['community','◎','Seguiti'],['storie','◉','Storie'],['cerca','⌕','Cerca'],['messaggi','✉','Messaggi'],['notifiche','♧','Notifiche'],['live','●','RS Live'],['profilo','◉','Il mio profilo'],['spons','★','RS Spons'],['sicurezza','盾','Privacy e sicurezza'],['impostazioni','⚙','Impostazioni']
@@ -966,7 +966,7 @@ export default function ScrollChat() {
           {activeSection === 'messaggi' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-extrabold">Messaggi privati</h2><button type="button" onClick={loadDirectMessages} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><p className="mt-1 text-xs text-slate-400">Invia un messaggio a un profilo ScrollChat tramite nome utente.</p><input value={messageRecipient} onChange={(event) => setMessageRecipient(event.target.value.slice(0,25))} placeholder="Nome utente destinatario" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><textarea value={messageText} onChange={(event) => setMessageText(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Scrivi il tuo messaggio…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><button type="button" disabled={sendingDirectMessage || !messageRecipient.trim() || !messageText.trim()} onClick={sendDirectMessage} className="mt-2 w-full rounded-full bg-violet-600 px-4 py-3 text-sm font-bold disabled:opacity-40">{sendingDirectMessage ? 'Invio…' : 'Invia messaggio'}</button><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Ultimi messaggi del tuo account</h3>{directMessages.length ? directMessages.map((item) => <article key={item.id} onClick={() => item.sender_id === currentUser?.id && !item.deleted_at && setDirectMessageActionId(current => current === item.id ? '' : item.id)} className="cursor-pointer rounded-xl bg-black/20 p-3"><p className="text-xs text-cyan-200">{item.sender_id === currentUser?.id ? 'Inviato' : 'Ricevuto'} · {formatDate(item.created_at)}</p>{directMessageEditId === item.id ? <div onClick={e => e.stopPropagation()} className="mt-2 space-y-2"><textarea value={directMessageEditDraft} onChange={e => setDirectMessageEditDraft(e.target.value.slice(0,2000))} rows={2} maxLength={2000} className="w-full rounded-lg border border-white/20 bg-black/30 p-2 text-sm text-white"/><div className="flex gap-2"><button type="button" onClick={() => saveDirectMessageEdit(item.id)} className="rounded-lg bg-violet-600 px-3 py-1 text-xs font-bold">Salva</button><button type="button" onClick={() => setDirectMessageEditId('')} className="rounded-lg border border-white/20 px-3 py-1 text-xs">Annulla</button></div></div> : <p className={'mt-1 whitespace-pre-wrap text-sm ' + (item.deleted_at ? 'italic text-slate-400' : '')}>{item.deleted_at ? 'Messaggio eliminato' : item.body}</p>}{item.edited_at && !item.deleted_at && <span className="text-[10px] text-slate-400">Modificato</span>}{directMessageActionId === item.id && item.sender_id === currentUser?.id && !item.deleted_at && <div onClick={e => e.stopPropagation()} className="mt-2 flex gap-2 border-t border-white/10 pt-2"><button type="button" onClick={() => {setDirectMessageEditId(item.id);setDirectMessageEditDraft(item.body);}} className="rounded-lg border border-white/20 px-3 py-1 text-xs font-bold">Modifica</button><button type="button" onClick={() => recallDirectMessage(item.id)} className="rounded-lg border border-rose-300/30 px-3 py-1 text-xs font-bold text-rose-200">Richiama per tutti</button></div>}</article>) : <p className="text-xs text-slate-400">Nessun messaggio caricato. Premi Aggiorna per controllare la casella.</p>}</div></section>}
           {activeSection === 'cerca' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="font-bold">Cerca nella community</h2><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cerca persone, profili o didascalie…" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><p className="mt-2 text-xs text-slate-400">I risultati filtrano i contenuti già caricati nel feed.</p></section>}
           {['sicurezza','impostazioni'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-amber-300/20 bg-amber-400/[.06] p-4"><h2 className="font-extrabold text-amber-100">{{messaggi:'Messaggi privati',live:'Streaming Live',notifiche:'Centro notifiche',sicurezza:'Privacy e sicurezza',impostazioni:'Impostazioni account'}[activeSection]}</h2><p className="mt-2 text-sm leading-6 text-slate-200">{{messaggi:'La sezione è prevista per chat private, gruppi, invio di foto e gestione delle conversazioni. Il servizio messaggi deve ancora essere collegato al database.',live:'Qui troverai avvio diretta, elenco Live, spettatori, chat e moderazione. Per trasmettere davvero serve collegare un servizio streaming: non è ancora attivo.',notifiche:'Qui compariranno nuovi follower, Mi piace, commenti, menzioni e inviti alle dirette. Il centro notifiche deve ancora essere collegato.',sicurezza:'Qui saranno disponibili blocco utenti, segnalazioni, privacy del profilo e controllo dei contenuti. Le relative funzioni server devono ancora essere attivate.',impostazioni:'Qui saranno disponibili preferenze, sessioni, account e gestione della privacy. Le impostazioni avanzate sono ancora da collegare.'}[activeSection]}</p><span className="mt-3 inline-flex rounded-full border border-amber-200/20 px-3 py-1 text-[11px] font-bold text-amber-100">Sezione inserita · collegamento tecnico in lavorazione</span></section>}
-          <nav aria-label="Navigazione ScrollChat" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#080b18]/95 px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 backdrop-blur-xl">
+          <nav aria-label="Navigazione ScrollChat" className="scrollchat-mobile-nav fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#080b18]/95 px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 backdrop-blur-xl">
             <div className="mx-auto grid max-w-2xl grid-cols-5 gap-1">
               <button type="button" onClick={()=>{setActiveSection('feed');setTab('per-te');}} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='feed'?'text-cyan-300':'text-slate-400'}`}><span className="text-xl">⌂</span>Home</button>
               <button type="button" onClick={()=>setActiveSection('cerca')} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='cerca'?'text-cyan-300':'text-slate-400'}`}><span className="text-xl">⌕</span>Cerca</button>
@@ -1024,6 +1024,23 @@ export default function ScrollChat() {
           </section>}
           <footer className="mt-6 text-center text-xs text-slate-500">ScrollChat by RiverSpend · Collegato a SpaceSignals</footer>
         </section>
+      <style jsx global>{`
+        @media (max-width: 639px) {
+          html, body { width: 100%; overflow-x: hidden; }
+          .scrollchat-mobile-shell { width: 100%; min-height: 100svh; min-height: 100dvh; overflow-x: clip; }
+          .scrollchat-mobile-header { padding-top: max(.75rem, env(safe-area-inset-top)); }
+          .scrollchat-mobile-content {
+            width: 100%;
+            max-width: none;
+            padding-left: max(12px, env(safe-area-inset-left));
+            padding-right: max(12px, env(safe-area-inset-right));
+            padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+          }
+          .scrollchat-mobile-nav { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+          .scrollchat-mobile-nav > div { width: 100%; max-width: none; }
+          .scrollchat-mobile-nav button { min-width: 0; min-height: 48px; }
+        }
+      `}</style>
       </main>
     </>
   );
