@@ -331,3 +331,41 @@ Ordine: terminare prima la PR #579 (redesign feed) con test e preview; poi esami
 | Data | Riferimento | Modifica | Verifica / stato |
 |---|---|---|---|
 | 16-12-2026 | Screenshot notifiche forniti dall'utente | Requisiti granulari per preferenze push, messaggi, interazioni, suggerimenti ed ecosistema RiverSpend | Specifiche salvate; da implementare e verificare dopo la PR #579 |
+
+
+## 16. Specifiche richieste — creazione e caricamento media stile social (16-12-2026)
+
+L'utente ha fornito un video di riferimento del feed Instagram e ha chiesto di adottare un flusso di inserimento di foto e video analogo per semplicità e completezza. Il video è stato visionato: mostra un feed mobile con rail Storie in alto, contenuti fotografici multipli in carosello, video verticali/Reel e controlli di interazione integrati.
+
+### Flusso di creazione richiesto
+
+1. Pulsante centrale/alto **+ Crea** apre una scelta chiara: Post, Reel/Video, Storia.
+2. Apertura del selettore multimediale nativo del telefono con schede/filtri Foto e Video e accesso agli album, nei limiti supportati da Android/iOS/browser.
+3. Post fotografico: selezione multipla fino al limite applicativo di 20 immagini, anteprima in carosello, aggiunta/rimozione e riordino delle immagini.
+4. Editor prima della pubblicazione: ritaglio/formato (originale, quadrato, verticale), rotazione e anteprima. Filtri/ritocchi solo se realmente implementati; evitare pulsanti finti.
+5. Reel/video: selezione video, anteprima verticale 9:16, controlli di riproduzione, scelta copertina, ritaglio inizio/fine e testo/didascalia. Audio e strumenti avanzati solo se implementati con licenze e pipeline reali.
+6. Schermata finale di condivisione: didascalia, menzioni/tag, hashtag, eventuale posizione con consenso, testo alternativo/accessibilità e pubblico/privacy quando configurati.
+7. Pubblicazione con indicatore di avanzamento, possibilità di annullare prima del completamento, gestione errori e retry sicuro; evitare doppie pubblicazioni.
+8. Dopo la pubblicazione, aprire/aggiornare il contenuto nel feed e mostrare un esito reale.
+
+### Requisiti video e affidabilità
+- Mantenere il percorso video RiverCloud già presente per file grandi e verificare upload reale, progressione, ripresa/interruzione, URL di riproduzione e compatibilità mobile.
+- Distinguere un video post da un Reel nel modello dati e nella UI solo se il database e il feed supportano davvero tale distinzione; non etichettare automaticamente ogni video come Reel senza regola chiara.
+- Supportare orientamento verticale, orizzontale e quadrato senza deformare il contenuto.
+- Verificare limiti di formato, durata e dimensione; mostrare all'utente i limiti effettivi prima dell'upload.
+- Non introdurre conversione/transcodifica o editing lato server se non esistono infrastruttura e risorse adeguate.
+- Testare almeno un upload foto multiplo e un video da Android reale, con account autenticato, feed aggiornato e playback effettivo.
+
+### Stato e vincoli
+Il codice attuale contiene selezione multipla fino a 20 foto, preview e upload video con percorso RiverCloud, ma non è ancora stato dimostrato un flusso di creazione/editing completo come quello di riferimento né un collaudo end-to-end su telefono. Queste capacità non vanno dichiarate complete finché non verificate.
+
+### Ordine di lavoro
+1. Chiudere e verificare PR #579 (feed e intestazione).
+2. Ispezionare il composer attuale e il selettore file su Android/iOS; progettare il flusso a passaggi senza perdere upload già funzionanti.
+3. Implementare prima il selettore e la schermata di anteprima per foto/video, poi editing e condivisione.
+4. Collaudare upload foto multiplo e video separatamente, prima su preview e poi in produzione.
+5. Aggiornare la Master con ogni commit, test, deploy e prova reale.
+
+| Data | Riferimento | Modifica | Verifica / stato |
+|---|---|---|---|
+| 16-12-2026 | Video di riferimento caricato dall'utente | Requisiti composer media stile Instagram: scelta Post/Reel/Storia, selezione media, anteprima/editor e condivisione | Specifiche salvate; da implementare dopo PR #579; upload end-to-end su telefono NON VERIFICATO |
