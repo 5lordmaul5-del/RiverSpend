@@ -152,6 +152,15 @@ test('ScrollChat database writes are owner-bound and cannot be reassigned by cli
   assert.ok(!communityPolicies.some((policy) => policy.toLowerCase().includes('for update')));
 });
 
+test('Private messages subscribe to authenticated Supabase Realtime changes and clean up the channel', () => {
+  assert.ok(page.includes("channel('scrollchat-private-messages:' + currentUser.id)"));
+  assert.ok(page.includes("event: '*',"));
+  assert.ok(page.includes("table: 'rs_scrollchat_messages'"));
+  assert.ok(page.includes("payload.eventType === 'DELETE'"));
+  assert.ok(page.includes('setDirectMessages((previous) =>'));
+  assert.ok(page.includes('supabase.removeChannel(channel)'));
+});
+
 test('ScrollChat UI exposes profile editing, follow, likes and comments', () => {
   for (const feature of [
     'async function saveProfile()',
