@@ -707,3 +707,15 @@ test('ScrollChat has a real PWA install action and reports Android or iPhone ins
   assert.ok(appPage.includes('⬇ Apri ScrollChat per installarla'));
   assert.ok(appPage.includes('href="/scrollchat"'));
 });
+
+
+test('SpaceSignals is listed as a standalone downloadable app and not as a mini icon in the RiverSpend header', () => {
+  const appPage = read('pages/app.js');
+  const homePage = read('pages/index.js');
+  assert.ok(appPage.includes("name: 'SpaceSignals'"));
+  assert.ok(appPage.includes("logo: '/icons/space-signals-app.svg'"));
+  assert.ok(appPage.includes("href: '/riverspace-signals?install=1'"));
+  assert.ok(appPage.includes("action: 'Apri e installa SpaceSignals'"));
+  assert.ok(!homePage.includes('aria-label="Scarica e installa SpaceSignals"'));
+  assert.ok(!homePage.includes('title="Installa SpaceSignals"'));
+});
