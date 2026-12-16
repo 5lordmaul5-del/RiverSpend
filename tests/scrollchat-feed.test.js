@@ -582,7 +582,7 @@ test('ScrollChat uploads videos to RiverCloud and keeps Supabase signed download
   assert.ok(page.includes('uploadScrollChatVideoRiverCloud'));
   assert.ok(page.includes('const SUPABASE_VIDEO_MAX_BYTES = 50 * 1024 * 1024'));
   assert.ok(page.includes('uploadScrollChatVideoTus(file, target.objectPath'));
-  assert.ok(page.includes('selectedFile.size <= SUPABASE_VIDEO_MAX_BYTES'));
+  assert.ok(page.includes('file.size <= SUPABASE_VIDEO_MAX_BYTES'));
   assert.ok(page.includes("callRiverCloud('create'"));
   assert.ok(page.includes("callRiverCloud('part-url'"));
   assert.ok(page.includes("callRiverCloud('complete'"));
