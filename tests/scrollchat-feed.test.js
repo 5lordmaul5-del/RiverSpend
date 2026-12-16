@@ -569,6 +569,14 @@ test('ScrollChat external media migration preserves uploaded posts and enforces 
   assert.ok(external.includes('char_length(media_url) between 9 and 2048'));
 });
 
+test('ScrollChat feed renders floating right-side social actions for each post', () => {
+  assert.ok(page.includes('absolute right-3 top-24'));
+  assert.ok(page.includes('aria-label="Mi piace"'));
+  assert.ok(page.includes('aria-label="Commenta"'));
+  assert.ok(page.includes('aria-label="Condividi"'));
+  assert.ok(page.includes("document.getElementById('scrollchat-comment-' + post.id)?.focus()"));
+});
+
 test('ScrollChat uploads videos to RiverCloud and keeps Supabase signed downloads for legacy media', () => {
   assert.ok(page.includes('const MAX_VIDEO_BYTES = 4 * 1024 * 1024 * 1024'));
   assert.ok(page.includes('uploadScrollChatVideoRiverCloud'));
