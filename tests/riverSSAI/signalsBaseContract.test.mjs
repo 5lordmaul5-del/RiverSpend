@@ -86,3 +86,14 @@ test("SpaceSignals offers six persistent chat wallpaper themes with a subtle doo
   assert.match(page, /backgroundImage: SIGNALS_DOODLE_PATTERN/);
   assert.match(page, /selectedChatTheme\.accent/);
 });
+
+
+test("SpaceSignals lets each user enable or disable chat wallpaper doodles and remembers the choice", async () => {
+  const page = await read("pages/riverspace-signals.js");
+  assert.match(page, /const \[chatPattern, setChatPattern\] = useState\(true\)/);
+  assert.match(page, /riverspend:signals-chat-pattern/);
+  assert.match(page, /savedPattern === 'off'/);
+  assert.match(page, /chatPattern \? SIGNALS_DOODLE_PATTERN : 'none'/);
+  assert.match(page, /Disegni decorativi sullo sfondo/);
+  assert.match(page, /setChatPattern\(value => !value\)/);
+});
