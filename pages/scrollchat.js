@@ -922,7 +922,7 @@ export default function ScrollChat() {
           {!currentUser && <div className="mb-3 rounded-2xl border border-cyan-200/20 bg-cyan-300/10 p-3 text-sm text-cyan-50">Accedi con SpaceSignals per pubblicare e interagire. <Link href="/riverspace-signals" className="ml-1 font-bold underline">Accedi</Link></div>}
           <section aria-label="Reel e storie recenti" className="mb-4 flex gap-4 overflow-x-auto py-2">
             <button type="button" onClick={() => { setComposerOpen(true); setTab('storie'); fileRef.current?.click(); }} className="flex w-16 shrink-0 flex-col items-center gap-1">
-              <span className="grid h-16 w-16 place-items-center rounded-full border-2 border-dashed border-slate-500 bg-white/5 text-3xl">＋</span>
+              <span className="grid h-16 w-16 place-items-center rounded-xl border-2 border-dashed border-slate-500 bg-white/5 text-3xl">＋</span>
               <span className="w-full truncate text-center text-[11px] text-slate-300">La tua storia</span>
             </button>
             {stories.map((story) => <button key={story.id} type="button" onClick={() => setTab('storie')} className="flex w-16 shrink-0 flex-col items-center gap-1">
