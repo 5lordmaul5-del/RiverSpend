@@ -1464,8 +1464,10 @@ export default function SpaceSignals() {
     if (sessionError) throw sessionError;
     const accessToken = sessionData?.session?.access_token;
     if (!accessToken) throw new Error('Sessione scaduta: accedi di nuovo a SpaceSignals.');
-    const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    // Reuse the URL/key from the initialized client so upload auth cannot drift
+    // from the credentials used for the chat session and database requests.
+    const projectUrl = supabase.supabaseUrl;
+    const publishableKey = supabase.supabaseKey;
     if (!projectUrl || !publishableKey) throw new Error('Configurazione archivio media non disponibile.');
     const encodedPath = path.split('/').map(encodeURIComponent).join('/');
     const endpoint = projectUrl.replace(/\/$/, '') + '/storage/v1/object/signals-private-media/' + encodedPath;
