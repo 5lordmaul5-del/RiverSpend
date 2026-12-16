@@ -45,12 +45,16 @@ test('Signals UI creates a PushManager subscription and calls server dispatch fo
   assert.ok(page.includes("dispatchSignalsPush('call'"));
 });
 
-test('Service worker shows high-priority persistent call notifications', () => {
+test('Service worker shows interruptive Signals message and call notifications', () => {
   const sw = read('public/sw.js');
   assert.ok(sw.includes("data.kind === 'signals-call'"));
-  assert.ok(sw.includes('requireInteraction: isSignalsCall'));
+  assert.ok(sw.includes("data.kind === 'signals-message'"));
+  assert.ok(sw.includes('renotify: isSignalsAlert'));
+  assert.ok(sw.includes('requireInteraction: isSignalsAlert'));
+  assert.ok(sw.includes('silent: false'));
+  assert.ok(sw.includes('timestamp: Date.now()'));
   assert.ok(sw.includes('vibrate: isSignalsCall'));
   assert.ok(sw.includes("self.registration.showNotification(title, options)"));
-  assert.ok(sw.includes('focusedSignals'));
-  assert.ok(sw.includes("client.visibilityState === 'visible' && client.focused"));
+  assert.ok(sw.includes('Always surface a system notification'));
+  assert.ok(!sw.includes('if (focusedSignals'));
 });

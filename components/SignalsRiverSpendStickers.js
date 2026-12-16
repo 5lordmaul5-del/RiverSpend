@@ -1,0 +1,55 @@
+import React from 'react';
+
+export const RIVERSPEND_STICKERS = [
+  { id: 'river', label: 'Fiume', glyph: '🌊', colors: ['#00d9ff','#075985'] },
+  { id: 'red-fish', label: 'Pesciolino', glyph: '🐠', colors: ['#fb7185','#be123c'] },
+  { id: 'gold', label: 'Pepita', glyph: '🪙', colors: ['#fde68a','#b45309'] },
+  { id: 'net', label: 'Rete', glyph: '🕸️', colors: ['#a5f3fc','#0e7490'] },
+  { id: 'river-r', label: 'R RiverSpend', glyph: 'Ｒ', colors: ['#67e8f9','#0369a1'] },
+  { id: 'robot', label: 'Nova', glyph: '🤖', colors: ['#67e8f9','#164e63'] },
+  { id: 'heart', label: 'Cuore', glyph: '💗', colors: ['#f9a8d4','#9d174d'] },
+  { id: 'hug', label: 'Abbraccio', glyph: '🤗', colors: ['#fcd34d','#b45309'] },
+  { id: 'rocket', label: 'Razzo', glyph: '🚀', colors: ['#c4b5fd','#5b21b6'] },
+  { id: 'planet', label: 'Pianeta', glyph: '🪐', colors: ['#c4b5fd','#312e81'] },
+  { id: 'shield', label: 'Protezione', glyph: '🛡️', colors: ['#6ee7b7','#065f46'] },
+  { id: 'package', label: 'Pacco', glyph: '📦', colors: ['#fcd34d','#92400e'] },
+  { id: 'shop', label: 'Market', glyph: '🛍️', colors: ['#67e8f9','#155e75'] },
+  { id: 'money', label: 'RiverMoney', glyph: 'Ｒ', colors: ['#fde68a','#a16207'] },
+  { id: 'rsp', label: 'Punti RSP', glyph: '🏅', colors: ['#fef08a','#a16207'] },
+  { id: 'team', label: 'Community', glyph: '🤝', colors: ['#93c5fd','#1e40af'] },
+  { id: 'spark', label: 'Energia', glyph: '✨', colors: ['#fef08a','#a16207'] },
+  { id: 'party', label: 'Festa', glyph: '🥳', colors: ['#f9a8d4','#7e22ce'] },
+  { id: 'nature', label: 'Natura', glyph: '🍀', colors: ['#86efac','#166534'] },
+  { id: 'delivery', label: 'Consegna', glyph: '🚚', colors: ['#7dd3fc','#075985'] },
+  { id: 'diamond', label: 'Diamante', glyph: '💎', colors: ['#a5f3fc','#155e75'] },
+  { id: 'crown', label: 'Reale', glyph: '👑', colors: ['#fde68a','#92400e'] },
+  { id: 'wave-hi', label: 'Ciao!', glyph: '👋', colors: ['#67e8f9','#0e7490'] },
+  { id: 'fire', label: 'Fuoco', glyph: '🔥', colors: ['#fdba74','#c2410c'] },
+];
+
+export function RiverSpendSticker({ id, size = 88, className = '' }) {
+  const item = RIVERSPEND_STICKERS.find(sticker => sticker.id === id);
+  if (!item) return null;
+  const gradientId = 'rs-' + id.replace(/[^a-z0-9]/gi, '');
+  return <svg className={className} width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={'Sticker RiverSpend: ' + item.label}>
+    <defs>
+      <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor={item.colors[0]} /><stop offset="100%" stopColor={item.colors[1]} /></linearGradient>
+      <filter id={gradientId + '-shadow'} x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#001827" floodOpacity=".35" /></filter>
+    </defs>
+    <circle cx="50" cy="50" r="46" fill={'url(#' + gradientId + ')'} stroke="#e0fbff" strokeWidth="3" filter={'url(#' + gradientId + '-shadow)'} />
+    <circle cx="50" cy="50" r="39" fill="#062b40" fillOpacity=".22" stroke="#ffffff" strokeOpacity=".48" strokeWidth="1.5" />
+    <text x="50" y={item.id === 'river-r' || item.id === 'money' ? '67' : '66'} textAnchor="middle" fontSize={item.glyph === 'Ｒ' ? '54' : '48'} fontFamily="system-ui, Apple Color Emoji, Segoe UI Emoji" fontWeight="800" fill="#ffffff" stroke="#073b4c" strokeWidth=".8" paintOrder="stroke">{item.glyph}</text>
+    <path d="M17 76 Q50 88 83 76" fill="none" stroke="#ffffff" strokeOpacity=".65" strokeWidth="2" strokeLinecap="round" />
+    <circle cx="78" cy="21" r="10" fill="#facc15" stroke="#fff7c2" strokeWidth="2" />
+    <text x="78" y="25" textAnchor="middle" fontSize="11" fontWeight="900" fill="#713f12">R</text>
+  </svg>;
+}
+
+export default function RiverSpendStickerPicker({ onSelect }) {
+  return <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+    {RIVERSPEND_STICKERS.map(item => <button key={item.id} type="button" onClick={() => onSelect(item.id)} aria-label={'Invia sticker ' + item.label} title={item.label} className="flex min-w-0 flex-col items-center gap-1 rounded-xl border border-cyan-100 bg-slate-50 p-2 text-slate-700 transition active:scale-95 hover:border-cyan-400 hover:bg-cyan-50">
+      <RiverSpendSticker id={item.id} size={58} />
+      <span className="w-full truncate text-[10px] font-semibold">{item.label}</span>
+    </button>)}
+  </div>;
+}

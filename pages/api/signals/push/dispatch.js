@@ -26,7 +26,7 @@ async function notifyUsers(admin, userIds, payload, eventKind, eventId) {
       await webpush.sendNotification({
         endpoint: row.endpoint,
         keys: { p256dh: row.p256dh, auth: row.auth }
-      }, JSON.stringify(payload), { TTL: 90, urgency: payload.kind === 'signals-call' ? 'high' : 'normal' });
+      }, JSON.stringify(payload), { TTL: 90, urgency: payload.kind?.startsWith('signals-') ? 'high' : 'normal' });
       sent++;
     } catch (error) {
       if (error?.statusCode === 404 || error?.statusCode === 410) {
