@@ -55,7 +55,7 @@ test('ScrollChat clears account-specific UI state when a different user signs in
 test('ScrollChat validates media types and upload size', () => {
   assert.ok(page.includes('const ALLOWED_TYPES = new Set'));
   assert.ok(page.includes('MAX_IMAGE_BYTES = 15 * 1024 * 1024'));
-  assert.ok(page.includes('MAX_VIDEO_BYTES = 50 * 1024 * 1024'));
+  assert.ok(page.includes('MAX_VIDEO_BYTES = 4 * 1024 * 1024 * 1024'));
   assert.ok(page.includes('ALLOWED_TYPES.has(file.type)'));
 });
 
@@ -568,21 +568,17 @@ test('ScrollChat external media migration preserves uploaded posts and enforces 
   assert.ok(external.includes('char_length(media_url) between 9 and 2048'));
 });
 
-test('ScrollChat supports resumable video uploads within the configured storage limit and authenticated downloads', () => {
+test('ScrollChat uploads videos to RiverCloud and keeps Supabase signed downloads for legacy media', () => {
   assert.ok(page.includes('const MAX_VIDEO_BYTES = 4 * 1024 * 1024 * 1024'));
-  assert.ok(page.includes('/storage/v1/upload/resumable'));
-  assert.ok(page.includes("storageOrigin.hostname.replace(/\\.supabase\\.co$/, '.storage.supabase.co')"));
-  assert.ok(page.includes("'Tus-Resumable': '1.0.0'"));
-  assert.ok(page.includes("'Upload-Offset': String(offset)"));
-  assert.ok(page.includes("'Content-Type': 'application/offset+octet-stream'"));
-  assert.ok(page.includes('setUploadProgress'));
-  assert.ok(page.includes('function getScrollChatVideoUploadTarget(file, userId)'));
-  assert.ok(page.includes('scrollchat-tus-path:'));
-  assert.ok(page.includes('window.localStorage.removeItem(resumeTarget.resumeKey)'));
-  assert.ok(page.includes('createSignedUrl(post.media_path, 60, { download: true })'));
+  assert.ok(page.includes('uploadScrollChatVideoRiverCloud'));
+  assert.ok(page.includes("callRiverCloud('create'"));
+  assert.ok(page.includes("callRiverCloud('part-url'"));
+  assert.ok(page.includes("callRiverCloud('complete'"));
+  assert.ok(page.includes("callRiverCloud('read-url'"));
+  assert.ok(page.includes("post.mediaProvider === 'rivercloud'"));
+  assert.ok(page.includes("createSignedUrl(post.media_path, 60, { download: true })"));
   assert.ok(page.includes('Scarica con RiverTurbo'));
   assert.ok(page.includes('preload="metadata"'));
-  assert.ok(page.includes('RiverTurbo · caricamento video'));
 });
 
 
