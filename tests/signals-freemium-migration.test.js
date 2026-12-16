@@ -64,7 +64,7 @@ test('lifetime purchase capture is account-scoped, amount-verified and idempoten
 
 test('send path uploads before message persistence, cleans failed uploads and preserves composer on error', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
-  const start = ui.indexOf('async function sendMessage(e)');
+  const start = ui.indexOf('async function sendMessage(e, selectedFile = null)');
   const end = ui.indexOf('async function removeFailedAttachmentMessage(message)', start);
   const send = ui.slice(start, end);
   assert.ok(send.indexOf(".storage.from('signals-private-media').upload") < send.indexOf(".from('rs_chat_messages').insert"));
