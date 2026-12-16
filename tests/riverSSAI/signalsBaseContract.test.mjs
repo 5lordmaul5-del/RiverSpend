@@ -61,3 +61,15 @@ test("SpaceSignals chat supports owner-only message edit and recall", async () =
   assert.match(migration, /deleted_at = now\(\)/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.signals_recall_own_message/);
 });
+
+
+test("SpaceSignals keeps the app header fixed while the conversation pane follows incoming messages", async () => {
+  const page = await read("pages/riverspace-signals.js");
+  assert.match(page, /<main ref={appShellRef}[^>]*className="[^"]*fixed inset-x-0 top-0[^"]*overflow-hidden/);
+  assert.match(page, /<header className="shrink-0/);
+  assert.match(page, /<div ref={messagesContainerRef} className="min-h-0 flex-1[^\"]*overflow-y-auto/);
+  assert.match(page, /new ResizeObserver\(scrollToLatest\)/);
+  assert.match(page, /new MutationObserver\(scrollToLatest\)/);
+  assert.match(page, /container\.scrollTop = container\.scrollHeight/);
+  assert.match(page, /viewport\?\.addEventListener\('resize', scrollToLatest\)/);
+});
