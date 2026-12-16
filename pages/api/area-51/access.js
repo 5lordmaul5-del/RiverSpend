@@ -14,6 +14,11 @@ export default async function handler(req, res) {
   if (!token) return res.status(401).json({ error: "Accesso richiesto." });
   const authClient = createOwnerAuthClient(createClient, supabaseUrl, publishableKey);
   const { user, error } = await verifyRiverSpendOwner(authClient, token);
-  if (error || !user) return res.status(error?.message === "Not the RiverSpend owner" ? 403 : 401).json({ error: error?.message === "Not the RiverSpend owner" ? "Questo account non corrisponde al proprietario RiverSpend." : "Sessione non valida. Accedi nuovamente con l'account CEO." });
+  if (error || !user) {
+    const denied = error?.message === "Not the RiverSpend owner";
+    return res.status(denied ? 403 : 401).json({
+      error: denied ? "Ruolo CEO non verificato. Richiedi l'abilitazione amministrativa." : "Sessione non valida. Accedi nuovamente."
+    });
+  }
   return res.status(200).json({ allowed: true, area: "RIVERSPEND AREA 51", tier: "nova_ultra_power_mega", owner: true });
 }

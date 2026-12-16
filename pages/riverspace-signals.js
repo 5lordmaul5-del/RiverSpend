@@ -9,6 +9,17 @@ import SignalsGroupMeeting from '../components/SignalsGroupMeeting';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 
+
+const SIGNALS_CHAT_THEMES = [
+  { id: 'night', label: 'Blu notte', background: '#101b35', header: '#0b1428', accent: '#2563eb', ink: '#e8efff' },
+  { id: 'black', label: 'Nero profondo', background: '#101216', header: '#090b0f', accent: '#475569', ink: '#f1f5f9' },
+  { id: 'ocean', label: 'Blu oceano', background: '#082c43', header: '#062337', accent: '#0891b2', ink: '#e0f7ff' },
+  { id: 'sky', label: 'Azzurro spaziale', background: '#16415b', header: '#10334a', accent: '#0284c7', ink: '#effaff' },
+  { id: 'galaxy', label: 'Viola galassia', background: '#251b3e', header: '#1b1430', accent: '#7c3aed', ink: '#f5efff' },
+  { id: 'petrol', label: 'Verde petrolio', background: '#103b3b', header: '#0b2d2e', accent: '#0f766e', ink: '#e6fffb' }
+];
+const SIGNALS_DOODLE_PATTERN = 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'180\' height=\'180\' viewBox=\'0 0 180 180\'%3E%3Cg fill=\'none\' stroke=\'%23dbeafe\' stroke-opacity=\'.10\' stroke-width=\'1.5\'%3E%3Cpath d=\'M24 28l5 10 11 2-8 7 2 11-10-6-10 6 2-11-8-7 11-2zM125 20c12-8 24 8 12 17-8 7-20-2-12-17zM46 111c12-12 27 6 13 16-10 8-23-4-13-16zM116 112l18 0m-9-9v18M20 150c8-12 18-12 26 0m-13-12v24M145 70c-10-8-19 4-9 12l9 8 9-8c10-8 1-20-9-12z\'/%3E%3Ccircle cx=\'88\' cy=\'74\' r=\'12\'/%3E%3Cpath d=\'M82 74h12m-6-6v12M70 154l8-8 8 8-8 8z\'/%3E%3C/g%3E%3C/svg%3E")';
+
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
@@ -23,6 +34,26 @@ export default function SpaceSignals() {
   const [otpSent, setOtpSent] = useState(false);
   const [profiles, setProfiles] = useState([]);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
+  const [chatTheme, setChatTheme] = useState('night');
+  const [chatPattern, setChatPattern] = useState(true);
+  const [chatThemeReady, setChatThemeReady] = useState(false);
+  const selectedChatTheme = SIGNALS_CHAT_THEMES.find(theme => theme.id === chatTheme) || SIGNALS_CHAT_THEMES[0];
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('riverspend:signals-chat-theme');
+      const savedPattern = window.localStorage.getItem('riverspend:signals-chat-pattern');
+      if (SIGNALS_CHAT_THEMES.some(theme => theme.id === saved)) setChatTheme(saved);
+      if (savedPattern === 'off') setChatPattern(false);
+    } catch { /* Storage may be unavailable in private browsing. */ }
+    finally { setChatThemeReady(true); }
+  }, []);
+  useEffect(() => {
+    if (!chatThemeReady) return;
+    try {
+      window.localStorage.setItem('riverspend:signals-chat-theme', chatTheme);
+      window.localStorage.setItem('riverspend:signals-chat-pattern', chatPattern ? 'on' : 'off');
+    } catch { /* Theme remains active for this session. */ }
+  }, [chatTheme, chatPattern, chatThemeReady]);
   const [myAppearance, setMyAppearance] = useState({ avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
   const [avatarFile, setAvatarFile] = useState(null);
   const [appearanceBusy, setAppearanceBusy] = useState(false);
@@ -38,6 +69,9 @@ export default function SpaceSignals() {
   const [pushSubscriptionReady, setPushSubscriptionReady] = useState(false);
   const [incomingToast, setIncomingToast] = useState('');
   const [messages, setMessages] = useState([]);
+  const [messageActionId, setMessageActionId] = useState('');
+  const [messageEditId, setMessageEditId] = useState('');
+  const [messageEditDraft, setMessageEditDraft] = useState('');
   const [beamSignal, setBeamSignal] = useState(null);
   const [peerTyping, setPeerTyping] = useState(false);
   const typingChannelRef = useRef(null);
@@ -62,6 +96,7 @@ export default function SpaceSignals() {
   const [isInstalled, setIsInstalled] = useState(false);
   const [attachment, setAttachment] = useState(null);
   const [mediaUrls, setMediaUrls] = useState({});
+  const [mediaDownloadUrls, setMediaDownloadUrls] = useState({});
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState('');
   const [moneyAction, setMoneyAction] = useState('');
@@ -81,8 +116,10 @@ export default function SpaceSignals() {
   const [groupRosterSearch, setGroupRosterSearch] = useState('');
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantMessages, setAssistantMessages] = useState([]);
+  const [assistantActionIndex, setAssistantActionIndex] = useState(-1);
   const [assistantDraft, setAssistantDraft] = useState('');
   const [assistantBusy, setAssistantBusy] = useState(false);
+  const [assistantRuntimeStatus, setAssistantRuntimeStatus] = useState('unknown');
   const [assistantError, setAssistantError] = useState('');
   const [fieldToolsOpen, setFieldToolsOpen] = useState(false);
   const [fieldToolsTab, setFieldToolsTab] = useState('nato');
@@ -898,7 +935,7 @@ export default function SpaceSignals() {
   const loadMessages = useCallback(async (conversationId) => {
     if (!conversationId) return setMessages([]);
     const { data, error: e } = await supabase.from('rs_chat_messages')
-      .select('id,conversation_id,sender_id,body,created_at,read_at,message_type,attachment_path,attachment_name,attachment_mime,attachment_size,metadata')
+      .select('id,conversation_id,sender_id,body,created_at,read_at,message_type,attachment_path,attachment_name,attachment_mime,attachment_size,metadata,edited_at,deleted_at')
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: true })
       .limit(300);
@@ -914,6 +951,7 @@ export default function SpaceSignals() {
       }
     }
     const media = {};
+    const downloadMedia = {};
     const decoded = await Promise.all((data || []).map(async message => {
       const row = { ...message, displayBody: message.body };
       if (isEnigmaCiphertext(message.body)) {
@@ -939,9 +977,14 @@ export default function SpaceSignals() {
               const peerDeviceId = message.sender_id === user?.id ? message.metadata.enigma_recipient_device_id : message.metadata.enigma_sender_device_id;
               const result = await decryptEnigmaFile(supabase, user.id, conversationId, peerId, peerDeviceId, encryptedBlob, message.metadata.enigma_file);
               media[message.id] = URL.createObjectURL(result.blob);
+              downloadMedia[message.id] = media[message.id];
               row.attachment_name = result.meta.name; row.attachment_mime = result.meta.mime;
             } catch { row.displayBody = '🔒 Allegato ENIGMA: impossibile decifrare su questo dispositivo.'; }
-          } else media[message.id] = signed.signedUrl;
+          } else {
+            media[message.id] = signed.signedUrl;
+            const { data: downloadSigned, error: downloadError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600, { download: message.attachment_name || true });
+            if (!downloadError && downloadSigned?.signedUrl) downloadMedia[message.id] = downloadSigned.signedUrl;
+          }
         }
       }
       return row;
@@ -951,7 +994,7 @@ export default function SpaceSignals() {
       if (typeof url === 'string' && url.startsWith('blob:') && !nextMediaValues.includes(url)) URL.revokeObjectURL(url);
     });
     mediaUrlsRef.current = media;
-    setMessages(decoded); setMediaUrls(media);
+    setMessages(decoded); setMediaUrls(media); setMediaDownloadUrls(downloadMedia);
   }, [user, otherId, refreshUnreadCounts]);
 
   useEffect(() => {
@@ -1511,6 +1554,29 @@ export default function SpaceSignals() {
     }, 1700);
   }
 
+  async function saveSignalsMessageEdit(messageId) {
+    const body = messageEditDraft.trim();
+    if (!body || body.length > 4000) { setError('Il messaggio deve contenere da 1 a 4000 caratteri.'); return; }
+    const { data, error: editError } = await supabase.rpc('signals_edit_own_message', { p_message_id: messageId, p_body: body });
+    if (editError || data !== true) { setError(editError?.message || 'Modifica non riuscita: puoi modificare solo i tuoi messaggi di testo.'); return; }
+    setMessageEditId(''); setMessageEditDraft(''); setMessageActionId('');
+    await loadMessages(active); setNotice('Messaggio modificato.');
+  }
+
+  async function recallSignalsMessage(messageId) {
+    if (!window.confirm('Richiamare questo messaggio per tutti i partecipanti?')) return;
+    const targetMessage = messages.find(item => item.id === messageId);
+    const { data, error: recallError } = await supabase.rpc('signals_recall_own_message', { p_message_id: messageId });
+    if (recallError || data !== true) { setError(recallError?.message || 'Non è stato possibile richiamare il messaggio.'); return; }
+    let cleanupWarning = '';
+    if (targetMessage?.attachment_path) {
+      const { error: storageError } = await supabase.storage.from('signals-private-media').remove([targetMessage.attachment_path]);
+      if (storageError) cleanupWarning = ' Il messaggio è stato richiamato, ma l’allegato non è stato eliminato dal deposito: ' + storageError.message;
+    }
+    setMessageActionId(''); setMessageEditId(''); setMessageEditDraft('');
+    await loadMessages(active); setNotice('Messaggio richiamato per tutti.' + cleanupWarning);
+  }
+
   async function sendMessage(e) {
     e.preventDefault();
     const body = draft.trim(), file = attachment, conversationId = active, conversation = activeConversation;
@@ -1683,9 +1749,32 @@ export default function SpaceSignals() {
     await Promise.all([loadMessages(active), loadConversations(user.id)]);
   }
 
+  useEffect(() => {
+    if (!assistantOpen || !user) return;
+    let alive = true;
+    setAssistantRuntimeStatus('checking');
+    void (async () => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData?.session?.access_token;
+        if (!token) throw new Error('Sessione non attiva');
+        const response = await fetch('/api/river-ai/signals-ready', {
+          method: 'GET',
+          headers: { Authorization: 'Bearer ' + token },
+          cache: 'no-store'
+        });
+        const status = await response.json().catch(() => ({}));
+        if (alive) setAssistantRuntimeStatus(status.ok === true ? 'ready' : 'unavailable');
+      } catch {
+        if (alive) setAssistantRuntimeStatus('unavailable');
+      }
+    })();
+    return () => { alive = false; };
+  }, [assistantOpen, user]);
+
   async function sendAssistantMessage(e) {
     e?.preventDefault?.();
-    if (!requireLifetimeUnlock('RiverSSAI dentro Signals')) return;
+    // Nova remains free during the tester phase; no lifetime entitlement gate.
     const content = assistantDraft.trim();
     if (!content || assistantBusy) return;
     const nextMessages = [...assistantMessages, { role: 'user', content }].slice(-10);
@@ -1762,15 +1851,28 @@ export default function SpaceSignals() {
       <div className="mt-2 text-xs font-medium tracking-[0.22em] text-cyan-100/65">BY RIVERSPEND</div>
       <div className="mt-8 h-1 w-28 overflow-hidden rounded-full bg-white/10"><div className="h-full w-1/2 animate-pulse rounded-full bg-cyan-300" /></div>
     </div>}
-    <main ref={appShellRef} translate="no" className="signals-whatsapp-theme fixed inset-x-0 top-0 z-0 flex flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ height: "100dvh", left: 0, right: 0 }}>
-      <header className="shrink-0 bg-[#0b141a] px-3 py-3 text-white shadow md:px-4 md:py-3">
+    <main ref={appShellRef} translate="no" className="signals-whatsapp-theme fixed inset-x-0 top-0 z-0 flex flex-col overflow-hidden overscroll-none text-[#e9edef]" style={{ height: "100dvh", left: 0, right: 0, backgroundColor: selectedChatTheme.background }}>
+      <header className="shrink-0 px-3 py-3 text-white shadow md:px-4 md:py-3" style={{ backgroundColor: selectedChatTheme.header }}>
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="min-w-0 flex-1"><div className="truncate text-2xl font-bold tracking-tight text-[#f1f3f4]">SpaceSignals</div></div>
           <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
           {moreMenuOpen && <nav aria-label="Opzioni SpaceSignals" className="absolute right-12 top-12 z-[60] max-h-[75dvh] w-[min(88vw,320px)] overflow-y-auto rounded-2xl border border-slate-200 bg-white py-1 text-sm text-slate-800 shadow-2xl">
+            <div className="border-b border-slate-200 bg-slate-50 p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-xs font-black uppercase tracking-wide text-slate-600">Sfondi della chat</span>
+                <button type="button" onClick={() => setChatPattern(value => !value)} aria-pressed={chatPattern} className="rounded-full border border-slate-300 px-2.5 py-1 text-[11px] font-bold text-slate-700">{chatPattern ? 'Disegni ON' : 'Disegni OFF'}</button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {SIGNALS_CHAT_THEMES.map(theme => <button key={theme.id} type="button" onClick={() => setChatTheme(theme.id)} aria-label={'Sfondo ' + theme.label} aria-pressed={chatTheme === theme.id} className={'flex min-w-0 flex-col items-center gap-1 rounded-xl border p-2 text-[10px] font-bold ' + (chatTheme === theme.id ? 'border-cyan-600 bg-cyan-50 text-cyan-900' : 'border-slate-200 bg-white text-slate-700')}>
+                  <span className="h-8 w-full rounded-lg border border-black/10" style={{ backgroundColor: theme.background, backgroundImage: chatPattern ? SIGNALS_DOODLE_PATTERN : 'none', backgroundSize: '48px 48px' }} />
+                  <span className="w-full truncate">{theme.label}</span>
+                </button>)}
+              </div>
+              <p className="mt-2 text-[10px] leading-relaxed text-slate-500">La scelta si salva automaticamente su questo dispositivo.</p>
+            </div>
             {activeConversation?.conversation_type === 'group' && <button type="button" onClick={() => { setMoreMenuOpen(false); openGroupManagement(); }} className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left font-semibold hover:bg-teal-50"><span className="text-lg">⚙️</span><span>Gestisci gruppo</span></button>}
             {[
-              ['🎭','Aspetto e avatar','__APPEARANCE__'],['👥','Crea gruppo','__CREATE_GROUP__'],['📱','Collega un dispositivo','Apri Signals sul secondo dispositivo e completa il collegamento ENIGMA.'],['🛟','Centro assistenza','Centro assistenza SpaceSignals in preparazione.'],['✉️','Invia un feedback','Feedback SpaceSignals: funzione di invio da collegare.'],['🛡️','Info sulla privacy','ENIGMA è beta e richiede il consenso di entrambi.'],['🚩','Segnalazioni persone e canali','Le segnalazioni richiedono ancora un flusso dedicato.'],['ℹ️','Info App','SpaceSignals · RiverSpend']
+              ['🎨','Sfondi, colori e avatar','__APPEARANCE__'],['👥','Crea gruppo','__CREATE_GROUP__'],['📱','Collega un dispositivo','Apri Signals sul secondo dispositivo e completa il collegamento ENIGMA.'],['🛟','Centro assistenza','Centro assistenza SpaceSignals in preparazione.'],['✉️','Invia un feedback','Feedback SpaceSignals: funzione di invio da collegare.'],['🛡️','Info sulla privacy','ENIGMA è beta e richiede il consenso di entrambi.'],['🚩','Segnalazioni persone e canali','Le segnalazioni richiedono ancora un flusso dedicato.'],['ℹ️','Info App','SpaceSignals · RiverSpend']
             ].map(([icon,label,detail]) => <button key={label} type="button" onClick={async () => { setMoreMenuOpen(false); if (label === 'Aspetto e avatar') setAvatarDialogOpen(true); else if (label === 'Crea gruppo') { if (!requireLifetimeUnlock('Chat di gruppo')) return; setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); } else if (label === 'Collega un dispositivo') { if (!requireLifetimeUnlock('Collegamento dispositivi ENIGMA')) return; setNotice(detail); } else setNotice(detail); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50"><span className="text-lg">{icon}</span><span>{label}{['Crea gruppo','Collega un dispositivo'].includes(label) && !lifetimeUnlocked ? ' 🔒' : ''}</span></button>)}
             <button type="button" onClick={() => { setMoreMenuOpen(false); setMoneyAction('send'); if (!active) setNotice('Apri una conversazione per inviare o richiedere denaro.'); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50">💸 Invia / richiedi denaro</button>
             <button type="button" onClick={() => { setMoreMenuOpen(false); if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50">🚨 AREA51 · TOP SECRET{lifetimeUnlocked ? '' : ' 🔒'}</button>
@@ -1925,18 +2027,22 @@ export default function SpaceSignals() {
                 </div>;
               })()}
             </div>}
-            <div ref={messagesContainerRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f4fafa] p-3 md:p-4">
+            <div ref={messagesContainerRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 md:p-4" style={{ backgroundColor: selectedChatTheme.background, backgroundImage: chatPattern ? SIGNALS_DOODLE_PATTERN : 'none', backgroundSize: '180px 180px' }}>
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
               {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
+                <div onClick={() => m.sender_id === user.id && !m.deleted_at && setMessageActionId(current => current === m.id ? '' : m.id)} className={`max-w-[85%] cursor-pointer rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm text-white' : 'rounded-bl-sm bg-white text-slate-800'}`} style={m.sender_id === user.id ? { backgroundColor: selectedChatTheme.accent } : undefined}>
                   {m.metadata?.upload_status === 'uploading' && <div className="mb-2 text-xs opacity-80">⏳ Invio del file in corso…</div>}
                   {m.metadata?.upload_status === 'failed' && <div className="mb-2 text-xs text-red-600">⚠️ Invio del file non riuscito<div className="mt-1"><button type="button" onClick={() => removeFailedAttachmentMessage(m)} className="rounded-lg border border-red-300 px-2 py-1 text-xs font-semibold underline">Rimuovi messaggio non riuscito</button></div></div>}
-                  {m.message_type === 'sticker' && <div className="py-2 text-center text-8xl leading-tight">{m.displayBody || m.body}</div>}
-                  {m.message_type === 'image' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer"><img src={mediaUrls[m.id]} alt={m.attachment_name || 'Immagine condivisa'} className="mb-2 max-h-64 max-w-full rounded-xl object-contain" /></a>}
-                  {m.message_type === 'audio' && mediaUrls[m.id] && <audio controls preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-w-full" />}
-                  {m.message_type === 'video' && mediaUrls[m.id] && <video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" />}
-                  {m.message_type === 'file' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm underline">📎 {m.attachment_name || 'Apri documento'}</a>}
-                  <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || m.body}</p>
+                  {!m.deleted_at && m.message_type === 'sticker' && <div className="py-2 text-center text-8xl leading-tight">{m.displayBody || m.body}</div>}
+                  {!m.deleted_at && m.message_type === 'image' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer"><img src={mediaUrls[m.id]} alt={m.attachment_name || 'Immagine condivisa'} className="mb-2 max-h-64 max-w-full rounded-xl object-contain" /></a>}
+                  {!m.deleted_at && m.message_type === 'audio' && mediaUrls[m.id] && <audio controls preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-w-full" />}
+                  {!m.deleted_at && m.message_type === 'video' && mediaUrls[m.id] && <><video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" /><div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-black/10 px-3 py-2"><span className="min-w-0 truncate text-xs opacity-80">{m.attachment_name || 'Video'}</span>{mediaDownloadUrls[m.id] && <a href={mediaDownloadUrls[m.id]} download={m.attachment_name || 'SpaceSignals-video'} className="shrink-0 rounded-lg bg-white/15 px-3 py-2 text-xs font-bold underline" title="Scarica il video alla massima velocità consentita dalla connessione">⚡ Scarica veloce</a>}</div></>}
+                  {!m.deleted_at && m.message_type === 'file' && mediaUrls[m.id] && <div className="mb-2 flex items-center gap-2 rounded-lg bg-black/10 px-3 py-2 text-sm"><a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate underline">📎 {m.attachment_name || 'Apri documento'}</a>{mediaDownloadUrls[m.id] && <a href={mediaDownloadUrls[m.id]} download={m.attachment_name || 'SpaceSignals-file'} className="shrink-0 rounded-lg bg-white/15 px-2 py-1 text-xs font-bold underline">⚡ Scarica</a>}</div>}
+                  {m.deleted_at ? <p className="whitespace-pre-wrap break-words text-sm italic opacity-70">Messaggio eliminato</p> : <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || m.body}</p>}
+                  {m.edited_at && !m.deleted_at && <span className="text-[9px] opacity-70"> · modificato</span>}
+                  {m.sender_id === user.id && !m.deleted_at && messageActionId === m.id && <div className="mt-2 border-t border-white/15 pt-2" onClick={e => e.stopPropagation()}>
+                    {messageEditId === m.id ? <div className="space-y-2"><textarea value={messageEditDraft} onChange={e => setMessageEditDraft(e.target.value.slice(0,4000))} rows={2} maxLength={4000} className="w-full rounded-lg border border-white/30 bg-black/10 p-2 text-sm text-current" /><div className="flex gap-2"><button type="button" onClick={() => saveSignalsMessageEdit(m.id)} className="rounded-lg bg-white px-3 py-1 text-xs font-bold text-teal-900">Salva</button><button type="button" onClick={() => { setMessageEditId(''); setMessageEditDraft(''); }} className="rounded-lg border border-white/30 px-3 py-1 text-xs">Annulla</button></div></div> : <div className="flex gap-2"><button type="button" onClick={() => { setMessageEditId(m.id); setMessageEditDraft(m.body); }} disabled={m.message_type !== 'text' || m.metadata?.enigma} className="rounded-lg border border-white/30 px-3 py-1 text-xs font-bold disabled:opacity-40">Modifica</button><button type="button" onClick={() => recallSignalsMessage(m.id)} className="rounded-lg border border-rose-200/50 px-3 py-1 text-xs font-bold">Richiama per tutti</button></div>}
+                  </div>}
                   <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
                 </div>
               </div>)}
@@ -1971,7 +2077,18 @@ export default function SpaceSignals() {
         <section className="w-full max-w-md overflow-hidden rounded-3xl border border-cyan-300/60 bg-[#071f31] text-white shadow-2xl">
           <header className="flex items-center justify-between border-b border-cyan-200/20 px-5 py-4"><div><h2 id="signals-avatar-title" className="text-lg font-black">Il mio ologramma</h2><p className="text-xs text-cyan-100/70">La tua identità visiva in SpaceSignals</p></div><button type="button" onClick={() => setAvatarDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
           <div className="space-y-4 p-5">
-            <div><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Scegli un avatar</div><div className="grid grid-cols-6 gap-2">{['🌊','🦊','🐺','🦁','🐉','🦅','🤖','👩‍🚀','🧑‍🚀','🧙','🦋','🐬'].map(icon => <button key={icon} type="button" onClick={() => { setMyAppearance(v => ({ ...v, avatar_kind: 'preset', avatar_preset: icon })); setAvatarFile(null); }} aria-pressed={myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon} className={'grid aspect-square place-items-center rounded-xl border text-3xl ' + (myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon ? 'border-cyan-300 bg-cyan-300/20' : 'border-white/15 bg-white/5')}>{icon}</button>)}</div></div>
+            <div>
+              <div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Sfondo chat · scegli il tuo tema</div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {SIGNALS_CHAT_THEMES.map(theme => <button key={theme.id} type="button" onClick={() => setChatTheme(theme.id)} aria-pressed={chatTheme === theme.id} className={'flex min-h-16 items-center gap-2 rounded-xl border p-2 text-left text-xs font-bold ' + (chatTheme === theme.id ? 'border-cyan-200 bg-cyan-200/15' : 'border-white/15 bg-white/5')}>
+                  <span className="h-10 w-10 shrink-0 rounded-lg border border-white/20" style={{ backgroundColor: theme.background, backgroundImage: SIGNALS_DOODLE_PATTERN, backgroundSize: '60px 60px' }} />
+                  <span>{theme.label}{chatTheme === theme.id ? ' ✓' : ''}</span>
+                </button>)}
+              </div>
+              <p className="mt-2 text-[11px] text-cyan-100/70">Il tema viene salvato su questo dispositivo e resta selezionato quando riapri SpaceSignals.</p>
+              <button type="button" onClick={() => setChatPattern(value => !value)} aria-pressed={chatPattern} className="mt-3 flex w-full items-center justify-between rounded-xl border border-white/15 bg-white/5 px-3 py-3 text-left text-sm font-semibold"><span>Disegni decorativi sullo sfondo</span><span className={chatPattern ? 'text-cyan-200' : 'text-slate-300'}>{chatPattern ? 'Attivi ✓' : 'Disattivati'}</span></button>
+            </div>
+            <div className="border-t border-cyan-200/15 pt-4"><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Scegli un avatar</div><div className="grid grid-cols-6 gap-2">{['🌊','🦊','🐺','🦁','🐉','🦅','🤖','👩‍🚀','🧑‍🚀','🧙','🦋','🐬'].map(icon => <button key={icon} type="button" onClick={() => { setMyAppearance(v => ({ ...v, avatar_kind: 'preset', avatar_preset: icon })); setAvatarFile(null); }} aria-pressed={myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon} className={'grid aspect-square place-items-center rounded-xl border text-3xl ' + (myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon ? 'border-cyan-300 bg-cyan-300/20' : 'border-white/15 bg-white/5')}>{icon}</button>)}</div></div>
             <label className="block rounded-xl border border-dashed border-cyan-200/40 bg-white/5 p-3 text-sm"><span className="font-semibold">📷 Usa una tua foto</span><span className="mt-1 block text-xs text-cyan-100/70">JPG, PNG o WebP · massimo 5 MB</span><input type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-xs" onChange={e => { const file = e.target.files?.[0] || null; setAvatarFile(file); if (file) setMyAppearance(v => ({ ...v, avatar_kind: 'photo' })); }} /></label>
             {avatarFile && <p className="text-xs text-cyan-100">Foto selezionata: {avatarFile.name}</p>}
             <div><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Colore del tuo raggio</div><div className="grid grid-cols-4 gap-2">{[{id:'red',label:'Rosso',color:'#ef4444'},{id:'blue',label:'Blu',color:'#3b82f6'},{id:'green',label:'Verde',color:'#22c55e'},{id:'yellow',label:'Giallo',color:'#facc15'}].map(item => <button key={item.id} type="button" onClick={() => setMyAppearance(v => ({ ...v, beam_color: item.id }))} className={'rounded-xl border px-2 py-2 text-xs font-bold ' + (myAppearance.beam_color === item.id ? 'border-white bg-white/15' : 'border-white/15 bg-white/5')}><span className="mx-auto mb-1 block h-4 w-4 rounded-full" style={{background:item.color,boxShadow:'0 0 12px '+item.color}} />{item.label}</button>)}</div></div>
@@ -2018,11 +2135,11 @@ export default function SpaceSignals() {
         </div>
       </div>}
       {user && <div className="fixed bottom-20 right-4 z-30 flex flex-col items-end gap-2">
-        {assistantOpen && lifetimeUnlocked && <section className="flex max-h-[70dvh] w-[min(92vw,360px)] flex-col overflow-hidden rounded-2xl border border-amber-300/70 bg-white shadow-2xl">
-          <header className="flex items-center justify-between gap-2 bg-[#073b4c] px-3 py-3 text-white"><div><strong className="text-sm">Nova · RiverSSAI</strong><div className="text-[10px] text-teal-100">Assistente leggero integrato in Signals</div></div><button type="button" onClick={() => setAssistantOpen(false)} aria-label="Chiudi assistente" className="text-2xl">×</button></header>
+        {assistantOpen && <section className="flex max-h-[70dvh] w-[min(92vw,360px)] flex-col overflow-hidden rounded-2xl border border-amber-300/70 bg-white shadow-2xl">
+          <header className="flex items-center justify-between gap-2 bg-[#073b4c] px-3 py-3 text-white"><div><strong className="text-sm">Nova · RiverSSAI</strong><div className="text-[10px] text-teal-100">{assistantRuntimeStatus === 'checking' ? 'Verifica collegamento Nova…' : assistantRuntimeStatus === 'ready' ? '● Nucleo RiverSSAI raggiungibile' : '○ Nucleo RiverSSAI non raggiungibile'}</div></div><button type="button" onClick={() => setAssistantOpen(false)} aria-label="Chiudi assistente" className="text-2xl">×</button></header>
           <div className="min-h-24 flex-1 space-y-2 overflow-y-auto bg-[#f4fafa] p-3">
             {!assistantMessages.length && <p className="rounded-xl bg-white p-3 text-xs leading-relaxed text-slate-600">Ciao! Sono Nova · RiverSSAI. Posso aiutarti a scrivere, tradurre o riassumere testi e a orientarti in Signals. Non posso amministrare RiverSpend né accedere alle tue chat private.</p>}
-            {assistantMessages.map((message, index) => <div key={index} className={'max-w-[92%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-xs leading-relaxed ' + (message.role === 'user' ? 'ml-auto bg-[#087e8b] text-white' : 'bg-white text-slate-700 shadow-sm')}>{message.content}</div>)}
+            {assistantMessages.map((message, index) => <div key={index} onClick={() => message.role === 'user' && setAssistantActionIndex(current => current === index ? -1 : index)} className={'max-w-[92%] cursor-pointer whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-xs leading-relaxed ' + (message.role === 'user' ? 'ml-auto bg-[#087e8b] text-white' : 'bg-white text-slate-700 shadow-sm')}><div>{message.content}</div>{message.role === 'user' && assistantActionIndex === index && <div className="mt-2 flex gap-2 border-t border-white/20 pt-2" onClick={e => e.stopPropagation()}><button type="button" onClick={() => {setAssistantMessages(current => current.slice(0,index));setAssistantDraft(message.content);setAssistantActionIndex(-1);}} className="rounded-lg border border-white/30 px-2 py-1 text-[10px] font-bold">Correggi e reinvia</button><button type="button" onClick={() => {setAssistantMessages(current => current.slice(0,index));setAssistantActionIndex(-1);}} className="rounded-lg border border-white/30 px-2 py-1 text-[10px]">Rimuovi dalla chat</button></div>}</div>)}
             {assistantBusy && <div className="text-xs text-slate-500">Nova sta preparando la risposta…</div>}
             {assistantError && <div role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-800">{assistantError}</div>}
           </div>
@@ -2032,7 +2149,7 @@ export default function SpaceSignals() {
           </form>
           <div className="flex items-center justify-between px-3 pb-2 text-[10px] text-slate-500"><span>Versione Base · risposte AI reali se il provider è configurato</span><Link href="/river-ai" className="font-semibold text-teal-800 underline">RiverSSAI 10.0</Link></div>
         </section>}
-        <button type="button" onClick={() => { if (requireLifetimeUnlock('RiverSSAI dentro Signals')) setAssistantOpen(v => !v); }} aria-label="Apri Nova · RiverSSAI" title={lifetimeUnlocked ? 'Nova · RiverSSAI' : 'Nova · RiverSSAI · Premium'} className="grid h-12 w-12 place-items-center rounded-full border-2 border-amber-300 bg-[#073b4c] text-2xl text-white shadow-xl">{lifetimeUnlocked ? '🤖' : '🔒'}</button>
+        <button type="button" onClick={() => setAssistantOpen(v => !v)} aria-label="Apri Nova · RiverSSAI" title="Nova · RiverSSAI" className="grid h-12 w-12 place-items-center rounded-full border-2 border-amber-300 bg-[#073b4c] text-2xl text-white shadow-xl">🤖</button>
       </div>}
       {groupManageOpen && lifetimeUnlocked && activeConversation?.conversation_type === 'group' && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-manage-title">
         <section className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
