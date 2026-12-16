@@ -35,16 +35,19 @@ export default function SpaceSignals() {
   const [profiles, setProfiles] = useState([]);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [chatTheme, setChatTheme] = useState('night');
+  const [chatThemeReady, setChatThemeReady] = useState(false);
   const selectedChatTheme = SIGNALS_CHAT_THEMES.find(theme => theme.id === chatTheme) || SIGNALS_CHAT_THEMES[0];
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem('riverspend:signals-chat-theme');
       if (SIGNALS_CHAT_THEMES.some(theme => theme.id === saved)) setChatTheme(saved);
     } catch { /* Storage may be unavailable in private browsing. */ }
+    finally { setChatThemeReady(true); }
   }, []);
   useEffect(() => {
+    if (!chatThemeReady) return;
     try { window.localStorage.setItem('riverspend:signals-chat-theme', chatTheme); } catch { /* Theme remains active for this session. */ }
-  }, [chatTheme]);
+  }, [chatTheme, chatThemeReady]);
   const [myAppearance, setMyAppearance] = useState({ avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
   const [avatarFile, setAvatarFile] = useState(null);
   const [appearanceBusy, setAppearanceBusy] = useState(false);
