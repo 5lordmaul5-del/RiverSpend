@@ -43,3 +43,17 @@ test('both beam directions fade after the pulse and respect reduced motion', () 
   assert.match(css, /@keyframes signals-beam-reverse[\s\S]*?100% \{[^}]*opacity: 0/);
   assert.match(css, /prefers-reduced-motion: reduce[\s\S]*?signals-energy-beam\.is-reverse \{ animation: none !important; \}/);
 });
+
+
+test('SpaceSignals photo messages do not render inside the colored chat bubble', () => {
+  assert.match(ui, /m\.message_type === "image" \? "max-w-\[85%\] bg-transparent p-0 shadow-none md:max-w-\[70%\]"/);
+  assert.match(ui, /max-h-\[min\(60dvh,420px\)\] max-w-full rounded-xl object-contain/);
+});
+
+test('SpaceSignals message history keeps a dedicated touch-scrollable area', () => {
+  assert.match(ui, /overflow-y-scroll overscroll-y-contain/);
+  assert.match(ui, /touch-pan-y/);
+  assert.match(ui, /WebkitOverflowScrolling: "touch"/);
+  assert.match(ui, /shouldStickToBottomRef\.current = element\.scrollHeight - element\.scrollTop - element\.clientHeight < 100/);
+  assert.match(ui, /if \(!container \|\| !shouldStickToBottomRef\.current\) return/);
+});
