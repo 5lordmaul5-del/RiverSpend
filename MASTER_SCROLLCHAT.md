@@ -221,3 +221,49 @@ Riprendere dalla PR #579, controllare il completamento dei test e lo stato della
 | Data | Riferimento | Modifica | Verifica / stato |
 |---|---|---|---|
 | 16-12-2026 | PR #579, branch `feat/scrollchat-instagram-feed-header` | Nuova testata social, rail storie/Reel, filtri Post/Reel/Seguiti e rimozione intestazioni nominative dei post | PR aperta; test in corso; preview in coda; NON in produzione e NON collaudata su telefono |
+
+
+## 14. Nuove specifiche richieste — profilo e impostazioni social (16-12-2026)
+
+L'utente ha fornito schermate di riferimento di Instagram e ha richiesto di portare in ScrollChat anche queste aree. Le immagini sono riferimenti UX, non autorizzano a copiare marchi o contenuti proprietari di Meta: realizzare un'esperienza RiverSpend originale con funzioni equivalenti.
+
+### A. Profilo personale
+- Intestazione con avatar, nome pubblico/handle e menu account.
+- Contatori reali: post, follower, seguiti (non numeri dimostrativi).
+- Biografia e categoria/descrizione creator facoltativa.
+- Azioni: modifica profilo, condividi profilo, contatta (solo se il canale è configurato).
+- Dashboard personale con metriche reali e intervallo temporale esplicito.
+- Storie in evidenza: creazione, modifica, rimozione e apertura.
+- Schede contenuti: griglia Post, Reel, repost/condivisioni, contenuti in cui il profilo è taggato.
+- Griglia che apre il contenuto corrispondente; conteggi e contenuti devono provenire da DB.
+
+### B. Impostazioni e attività
+- Account: sicurezza, dettagli profilo e sessione; collegamenti account solo se implementati.
+- Attività: salvati, archivio, attività/interazioni e notifiche.
+- Privacy: profilo pubblico/privato, blocchi, restrizioni e gestione storie/live/posizione.
+- Interazioni: messaggi e risposte alle storie, tag e menzioni, commenti, condivisione/riutilizzo, parole nascoste, limiti alle interazioni, segui/invita.
+- Preferenze feed: preferiti, account silenziati, preferenze contenuti, visualizzazione conteggi Mi piace/condivisioni.
+- Dispositivo e contenuti: autorizzazioni, archiviazione/download, accessibilità, lingua/traduzioni, utilizzo dati e qualità media, autorizzazioni app/siti.
+- Supporto: aiuto, privacy, stato account e informazioni.
+- Le voci devono essere classificate: implementata, da implementare, non applicabile. Non mostrare opzioni attive se la funzione non esiste.
+
+### C. Regole di implementazione
+1. Le voci di menu non devono essere decorative: ogni selezione apre una schermata o un controllo funzionante.
+2. Non inventare metriche, follower, preferiti, notifiche, archivio o statistiche.
+3. Per nuove funzioni persistenti, prima ispezionare schema e policy; nessuna migrazione o modifica Auth senza autorizzazione esplicita.
+4. Rispettare le policy RLS e i confini tra utenti.
+5. Le impostazioni del dispositivo (permessi, notifiche OS, download) devono distinguere chiaramente ciò che controlla il browser/app da ciò che controlla Android/iOS.
+6. Implementare una sezione per volta, con test mirati, senza interrompere il lavoro della PR #579.
+7. Il profilo attuale in `pages/scrollchat.js` contiene solo modifica di nome pubblico, handle, bio e pannello RS Spons: non è ancora il profilo social completo. Le schermate di impostazioni richieste non risultano ancora implementate come centro impostazioni completo.
+
+### D. Ordine di lavoro proposto
+1. Completare e verificare la PR #579 (testata/feed mobile) senza sovrapporre altre modifiche.
+2. Profilo social: layout, contatori reali, griglia e schede; verificare i campi disponibili nel database prima di aggiungere contatori o avatar.
+3. Storie in evidenza e strumenti profilo.
+4. Centro “Impostazioni e attività”, iniziando da preferenze e privacy che possono essere realmente applicate alle funzioni esistenti.
+5. Attività, salvati, archivio e dashboard solo dopo aver verificato i dati e i relativi flussi.
+6. Restanti preferenze e strumenti, senza voci finte.
+
+| Data | Riferimento | Modifica | Verifica / stato |
+|---|---|---|---|
+| 16-12-2026 | Screenshot UX forniti dall'utente | Requisiti profilo completo e centro impostazioni social | Specifiche salvate; implementazione da iniziare dopo chiusura controllata della PR #579 |
