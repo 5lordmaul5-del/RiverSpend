@@ -643,3 +643,19 @@ test('ScrollChat vertical video cards show creator and caption overlays and use 
   assert.ok(page.includes('{post.caption && !isVideoPost &&'));
   assert.ok(page.includes('space-y-4 snap-y snap-proximity'));
 });
+
+ 
++test('RiverCloud API validates authenticated upload ownership, file limits and signed URLs', () => {
++  const api = read('pages/api/scrollchat/rivercloud.js');
++  assert.ok(api.includes('auth.auth.getUser(accessToken)'));
++  assert.ok(api.includes('const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024'));
++  assert.ok(api.includes('VIDEO_TYPES.has(contentType)'));
++  assert.ok(api.includes('validVideoKey(input.key, ownerId)'));
++  assert.ok(api.includes('validUploadId(input.uploadId)'));
++  assert.ok(api.includes('input.parts.length > MAX_PARTS'));
++  assert.ok(api.includes('!validHttpsUrl(result.url)'));
++  assert.ok(api.includes('baseUrl.protocol !== "https:"'));
++  assert.ok(api.includes('payload.ownerId = post.user_id'));
++  assert.ok(!api.includes('JSON.stringify({ ...input, ownerId })'));
++});
++
