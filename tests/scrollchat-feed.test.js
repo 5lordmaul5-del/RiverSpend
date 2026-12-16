@@ -638,8 +638,10 @@ test('ScrollChat presents video posts in an immersive vertical 9:16 feed card wi
 });
 
 
-test('ScrollChat vertical video cards show creator and caption overlays and use scroll snapping', () => {
-  assert.ok(page.includes('{isVideoPost && <div className="pointer-events-none absolute bottom-4 left-4 right-20'));
+test('ScrollChat vertical video cards keep caption overlays without a bulky creator header and use scroll snapping', () => {
+  assert.ok(page.includes('{isVideoPost && post.caption && <div className="pointer-events-none absolute bottom-4 left-4 right-20'));
+  assert.ok(!page.includes('{ownerName}</div>'));
+  assert.ok(!page.includes('{ownerHandle}</div>'));
   assert.ok(page.includes('{post.caption && !isVideoPost &&'));
   assert.ok(page.includes('space-y-4 snap-y snap-proximity'));
 });
