@@ -185,3 +185,39 @@ Se una prova non è stata eseguita, scrivere chiaramente **NON VERIFICATO**.
 ---
 
 **Regola finale:** prima di qualsiasi modifica a ScrollChat, consultare questa Master e confrontarla con lo stato effettivo di `main`. In caso di conflitto tra il documento e il codice più recente, non indovinare: verificare il repository, aggiornare la Master e solo dopo procedere.
+
+
+## 13. Progresso salvato — redesign feed mobile (16-12-2026)
+
+**Stato: IN REVISIONE, NON ANCORA IN PRODUZIONE.**
+
+- PR aperta: [#579 — Refresh ScrollChat feed with Reels-first Instagram-style layout](https://github.com/5lordmaul5-del/RiverSpend/pull/579).
+- Branch: `feat/scrollchat-instagram-feed-header`.
+- Ultimo commit noto al momento della registrazione: `e5074098726184e6f90d28401e6d58aacb9707f2` (il commit può avanzare se vengono salvati ulteriori aggiornamenti nella stessa PR).
+- File applicativi modificati: `pages/scrollchat.js`.
+- Test aggiornati: `tests/scrollchat-feed.test.js`.
+- Nessuna migrazione o modifica a database, autenticazione, account o storage.
+
+### Risultato grafico richiesto e implementato nel branch
+
+- Barra superiore compatta in stile social: pulsante crea (+), selettore “Per te” e notifiche.
+- Navigazione superiore dei contenuti: Post, Reel e Seguiti.
+- Fascia orizzontale di cerchi per storie/Reel e creazione della propria storia.
+- Rimossi dalle intestazioni dei contenuti nome visualizzato, handle e data; i media e i controlli di interazione restano in primo piano.
+- Filtri distinti per contenuti video/Reel, post non video e profili seguiti.
+
+### Verifiche al momento del salvataggio
+
+- PR #579 aperta e mergeable.
+- I workflow “ScrollChat focused checks” e “RiverSpaceSignals production release verification” risultavano ancora IN CORSO nell'ultima lettura.
+- Deployment Vercel preview creato in stato QUEUED: `dpl_6F7yVtZZcH2vYHQKHUJi5HgfHfeL`.
+- URL preview previsto: https://spacesignals-v2-a6ta7qtr7-mauryle75-8055s-projects.vercel.app
+- Nessun merge eseguito; nessuna pubblicazione production dichiarata; prova su telefono ancora NON ESEGUITA.
+
+### Prossimo passo obbligatorio
+
+Riprendere dalla PR #579, controllare il completamento dei test e lo stato della preview. Non duplicare il redesign e non dichiararlo completato finché non è verificato sul telefono. Dopo approvazione e merge, registrare il commit integrato, il deployment production esatto e il risultato del collaudo manuale.
+
+| Data | Riferimento | Modifica | Verifica / stato |
+|---|---|---|---|
+| 16-12-2026 | PR #579, branch `feat/scrollchat-instagram-feed-header` | Nuova testata social, rail storie/Reel, filtri Post/Reel/Seguiti e rimozione intestazioni nominative dei post | PR aperta; test in corso; preview in coda; NON in produzione e NON collaudata su telefono |
