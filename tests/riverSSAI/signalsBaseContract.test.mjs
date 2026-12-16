@@ -73,3 +73,16 @@ test("SpaceSignals keeps the app header fixed while the conversation pane follow
   assert.match(page, /container\.scrollTop = container\.scrollHeight/);
   assert.match(page, /viewport\?\.addEventListener\('resize', scrollToLatest\)/);
 });
+
+
+test("SpaceSignals offers six persistent chat wallpaper themes with a subtle doodle pattern", async () => {
+  const page = await read("pages/riverspace-signals.js");
+  for (const token of ["Blu notte", "Nero profondo", "Blu oceano", "Azzurro spaziale", "Viola galassia", "Verde petrolio"]) assert.ok(page.includes(token), token);
+  assert.match(page, /SIGNALS_DOODLE_PATTERN/);
+  assert.match(page, /riverspend:signals-chat-theme/);
+  assert.match(page, /window\.localStorage\.getItem/);
+  assert.match(page, /window\.localStorage\.setItem/);
+  assert.match(page, /aria-pressed=\{chatTheme === theme\.id\}/);
+  assert.match(page, /backgroundImage: SIGNALS_DOODLE_PATTERN/);
+  assert.match(page, /selectedChatTheme\.accent/);
+});
