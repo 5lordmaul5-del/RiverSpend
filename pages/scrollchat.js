@@ -6,7 +6,9 @@ import ScrollChatLiveStudio from '../components/ScrollChatLiveStudio';
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 // Supabase organization is currently on Free: global Storage upload limit is 50 MB.
-const MAX_VIDEO_BYTES = 4 * 1024 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
+// Supabase Free limits individual objects to 50 MB; larger videos need RiverCloud.
+const SUPABASE_VIDEO_MAX_BYTES = 50 * 1024 * 1024;
 const TUS_CHUNK_BYTES = 6 * 1024 * 1024;
 const SPONS_AUDIENCE_LABELS = {
   automatico: 'Consigliato da River AI',
@@ -425,7 +427,7 @@ export default function ScrollChat() {
     }
     const max = file.type.startsWith('video/') ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
     if (file.size > max) {
-      setMessage(file.type.startsWith('video/') ? 'Il video supera 50 MB: il piano Storage attuale consente al massimo questa dimensione. Riduci il video o usa un link HTTPS esterno.' : 'La foto supera il limite di 15 MB.');
+      setMessage(file.type.startsWith('video/') ? 'Il video supera il limite massimo di 2 GB.' : 'La foto supera il limite di 15 MB.');
       event.target.value = '';
       return;
     }
@@ -669,6 +671,10 @@ export default function ScrollChat() {
 
   async function publishStory() {
     if (!selectedFile || publishing) return;
+    if (selectedFile.type.startsWith('video/') && selectedFile.size > SUPABASE_VIDEO_MAX_BYTES) {
+      setMessage('Per le Storie video il limite attuale è 50 MB. Per video più grandi usa un post ScrollChat con RiverCloud.');
+      return;
+    }
     setPublishing(true);
     setMessage('');
     try {
@@ -736,7 +742,17 @@ export default function ScrollChat() {
         const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
         if (selectedFile.type.startsWith('video/')) {
           if (!session.access_token) throw new Error('Sessione non valida: accedi di nuovo.');
-          uploadedPath = await uploadScrollChatVideoRiverCloud(selectedFile, session.access_token, setUploadProgress);
+          if (selectedFile.size <= SUPABASE_VIDEO_MAX_BYTES) {
+            // Use resumable TUS upload for ordinary videos: it works without RiverCloud
+            // and safely resumes interrupted mobile transfers within the current Storage cap.
+            const target = getScrollChatVideoUploadTarget(selectedFile, user.id);
+            await uploadScrollChatVideoTus(selectedFile, target.objectPath, session.access_token, setUploadProgress);
+            window.localStorage.removeItem(target.resumeKey);
+            uploadedPath = target.objectPath;
+          } else {
+            // Larger videos require the separately configured RiverCloud multipart service.
+            uploadedPath = await uploadScrollChatVideoRiverCloud(selectedFile, session.access_token, setUploadProgress);
+          }
         } else {
           uploadedPath = user.id + '/' + crypto.randomUUID() + '.' + extension;
           const { error: uploadError } = await supabase.storage.from('scrollchat-media').upload(uploadedPath, selectedFile, { contentType: selectedFile.type, upsert: false });
