@@ -50,7 +50,7 @@ services:
       RIVERCLOUD_API_TOKEN: ${RIVERCLOUD_API_TOKEN:?Set RIVERCLOUD_API_TOKEN}
       MAX_UPLOAD_BYTES: "4294967296"
       PART_SIZE_BYTES: "16777216"
-      ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-}
+      ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:?Set exact trusted app origin}
     ports:
       - "127.0.0.1:8788:8788"
     networks: [rivercloud-private]
