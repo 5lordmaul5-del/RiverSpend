@@ -19,7 +19,8 @@ const SIGNALS_CHAT_THEMES = [
   { id: 'petrol', label: 'Verde petrolio', background: '#103b3b', header: '#0b2d2e', accent: '#0f766e', ink: '#e6fffb' }
 ];
 const SIGNALS_DOODLE_PATTERN = 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'180\' height=\'180\' viewBox=\'0 0 180 180\'%3E%3Cg fill=\'none\' stroke=\'%23dbeafe\' stroke-opacity=\'.10\' stroke-width=\'1.5\'%3E%3Cpath d=\'M24 28l5 10 11 2-8 7 2 11-10-6-10 6 2-11-8-7 11-2zM125 20c12-8 24 8 12 17-8 7-20-2-12-17zM46 111c12-12 27 6 13 16-10 8-23-4-13-16zM116 112l18 0m-9-9v18M20 150c8-12 18-12 26 0m-13-12v24M145 70c-10-8-19 4-9 12l9 8 9-8c10-8 1-20-9-12z\'/%3E%3Ccircle cx=\'88\' cy=\'74\' r=\'12\'/%3E%3Cpath d=\'M82 74h12m-6-6v12M70 154l8-8 8 8-8 8z\'/%3E%3C/g%3E%3C/svg%3E")';
-\nexport default function SpaceSignals() {
+
+export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [splashVisible, setSplashVisible] = useState(true);
