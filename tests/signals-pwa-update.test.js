@@ -22,7 +22,7 @@ test('Signals announces a new PWA version and waits for the user to apply it', (
   assert.ok(page.includes('SpaceSignals · RiverSpend'));
   assert.ok(page.includes('aria-label="Menu SpaceSignals"'));
   assert.ok(page.includes('/icons/space-signals-app.svg'));
-  assert.doesNotMatch(app, /registration\.waiting\.postMessage\(\{ type: 'RS_PWA_SKIP_WAITING' \}\);\s*\}\s*registration\.addEventListener/);
+  assert.doesNotMatch(app, /registration\\.waiting\\.postMessage\\(\\{ type: 'RS_PWA_SKIP_WAITING' \\}\\);\\s*\\}\\s*registration\\.addEventListener/);
 });
 
 test('Signals delays automatic reload while there is unsent work or an active call', () => {
@@ -34,5 +34,5 @@ test('Signals exposes unread badge counts and routes incoming call notification 
   const page = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
   const sw = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
   for (const token of ['navigator.setAppBadge(total)', 'navigator.clearAppBadge()', 'unreadCounts', 'RS_SIGNALS_CALL_ACTION', "action: 'answer'", "action: 'reject'", 'registration.showNotification', 'Notification.requestPermission()', 'Attiva avvisi']) assert.ok(page.includes(token), token);
-  for (const token of ["data.kind === 'signals-call'", 'requireInteraction: isSignalsCall', 'vibrate: isSignalsCall']) assert.ok(sw.includes(token), token);
+  for (const token of ["data.kind === 'signals-call'", 'requireInteraction: isSignalsAlert', 'vibrate: isSignalsCall']) assert.ok(sw.includes(token), token);
 });
