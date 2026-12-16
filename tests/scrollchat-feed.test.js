@@ -673,3 +673,13 @@ test('ScrollChat supports up to 20 photos in one post and retains legacy single-
   assert.ok(multiPhotoMigration.includes('check (cardinality(media_paths) <= 20)'));
   assert.ok(multiPhotoMigration.includes('set media_paths = array[media_path]'));
 });
+
+test('ScrollChat feed uses a clean Instagram-style top bar and separates posts from reels', () => {
+  assert.ok(page.includes('aria-label="Crea un contenuto"'));
+  assert.ok(page.includes('>Post</button>'));
+  assert.ok(page.includes('>Reel</button>'));
+  assert.ok(page.includes("tab === 'reel' ? isVideo"));
+  assert.ok(!page.includes('Condividi qualcosa con la community…'));
+  assert.ok(!page.includes('>{ownerName}</div>'));
+  assert.ok(!page.includes('{ownerHandle}</div>'));
+});
