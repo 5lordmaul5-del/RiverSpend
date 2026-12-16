@@ -694,3 +694,16 @@ test('ScrollChat feed uses a clean Instagram-style top bar and separates posts f
   assert.ok(!page.includes('>{ownerName}</div>'));
   assert.ok(!page.includes('{ownerHandle}</div>'));
 });
+
+
+test('ScrollChat has a real PWA install action and reports Android or iPhone install instructions', () => {
+  const appPage = read('pages/app.js');
+  assert.ok(page.includes("window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt)"));
+  assert.ok(page.includes('async function installScrollChat()'));
+  assert.ok(page.includes('await installPrompt.prompt()'));
+  assert.ok(page.includes('⬇ Installa ScrollChat'));
+  assert.ok(page.includes('Aggiungi alla schermata Home'));
+  assert.ok(page.includes('apple-mobile-web-app-capable'));
+  assert.ok(appPage.includes('⬇ Apri ScrollChat per installarla'));
+  assert.ok(appPage.includes('href="/scrollchat"'));
+});
