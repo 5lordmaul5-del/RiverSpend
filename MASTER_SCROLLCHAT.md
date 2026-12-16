@@ -1,0 +1,187 @@
+# RIVERSPEND — SCROLLCHAT MASTER
+## Documento ufficiale di riferimento e controllo delle modifiche
+
+**Scopo:** mantenere una sola base documentale per ogni intervento su ScrollChat, evitando regressioni, copie parallele, demo spacciate per prodotto e dichiarazioni di funzionamento non verificate.
+
+**Repository:** `5lordmaul5-del/RiverSpend`  
+**Ramo di riferimento:** `main`  
+**Baseline del codice descritta in questa revisione:** commit `46a6ec5117257da6c5ff756ca2f3807f4cf56c5c` (16 dicembre 2026), PR #566.  
+**Ultimo aggiornamento del documento:** 16 dicembre 2026.
+
+> Questa Master descrive ciò che risulta dal codice e dalle verifiche registrate. Non certifica automaticamente che ogni funzione sia operativa in produzione. Ogni funzione deve essere classificata secondo le prove effettivamente eseguite.
+
+---
+
+## 1. Regole non negoziabili
+
+1. **Una modifica per volta.** Ogni intervento deve avere uno scopo circoscritto e una sola area funzionale, salvo dipendenze indispensabili dichiarate prima.
+2. **Niente demo al posto del prodotto.** Non creare schermate dimostrative o funzioni finte presentandole come complete.
+3. **Non dichiarare “funzionante” senza prova.** Distinguere sempre codice presente, test automatici, preview, test manuale end-to-end e produzione.
+4. **Non perdere la versione approvata.** Lavorare su branch dedicato; non riscrivere o sostituire la versione stabile senza confronto.
+5. **Test prima del merge.** Se i controlli falliscono, correggere la singola modifica o fermarsi. Non integrare codice rosso.
+6. **Merge esplicito e tracciabile.** Dopo i controlli, integrare il singolo incremento in `main` tramite PR. Non lasciare il lavoro come demo o ramo dimenticato.
+7. **Verifica dopo il merge.** Controllare il deploy di produzione e svolgere i test manuali possibili. Un merge non equivale a un rilascio verificato.
+8. **Database protetto.** Non applicare migrazioni, cambiare autenticazione, policy, dati o configurazioni del database principale senza autorizzazione esplicita dell'utente.
+9. **Nessun segreto nel codice o nei log.** Non pubblicare token, chiavi private, password o credenziali.
+10. **Aggiornare questa Master** dopo ogni modifica effettivamente integrata, riportando commit, PR, test, deploy e limiti ancora aperti.
+
+## 2. Identità e obiettivo
+
+ScrollChat è l'app social dell'ecosistema RiverSpend, distinta da RiverSpendShop e da SpaceSignals. Può condividere con SpaceSignals la sessione/autenticazione prevista dal codice, ma non deve essere confusa con SpaceSignals né trasformata in una sua semplice schermata.
+
+Esperienza prevista: social feed con contenuti multimediali, profili e interazioni, storie, messaggi privati, notifiche e strumenti di sicurezza. Le funzioni elencate nelle sezioni successive sono capacità rilevate nel codice della baseline, non una certificazione che siano tutte attive in produzione.
+
+## 3. Baseline tecnica del codice
+
+File principali controllati nella baseline:
+
+| Percorso | Riferimento |
+|---|---|
+| `pages/scrollchat.js` | SHA `417ea3b477f675f5708d0f504662ede180c785fe` |
+| `pages/api/scrollchat/rivercloud.js` | SHA `003ba3089c1f05dd111f9fa0288294c310722577` |
+| `tests/scrollchat-feed.test.js` | SHA `2f97cac96c979446c55a0c03ef7a6323968295ba` |
+| `.github/workflows/scrollchat-checks.yml` | SHA `a75d74f847d0a169510d91a8ead880cd9d2cef3a` |
+| `public/manifest-scrollchat.json` | SHA `5a229c553a75a725d758a1e3067575e2dc87cb36` |
+
+Questi SHA identificano i file nella baseline descritta; dopo modifiche future dovranno essere aggiornati.
+
+## 4. Funzioni presenti nel codice
+
+La baseline contiene implementazioni o strutture per:
+
+- feed e contenuti multimediali;
+- profili, follow, like e commenti;
+- storie con durata prevista di 24 ore;
+- messaggi privati, modifica e richiamo dei messaggi;
+- notifiche;
+- segnalazione e blocco utenti;
+- preparazione e chiusura di stanze Live;
+- pannello RS Spons;
+- collegamenti HTTPS esterni per immagini e video e gestione di link YouTube tramite embed privacy-enhanced;
+- integrazione di upload video con RiverCloud per file grandi.
+
+**Limite importante — Live:** nel codice la preparazione della stanza comunica che la trasmissione video sarà attivata quando sarà collegato il motore Live. La presenza della creazione/chiusura della stanza non dimostra che la trasmissione audio-video Live sia già operativa.
+
+## 5. Media e caricamenti
+
+Limiti e meccanismi rilevati nel codice:
+
+- immagini: limite applicativo indicato di 15 MB;
+- video: limite applicativo massimo indicato di 2 GB;
+- Supabase Storage: il codice considera 50 MB come soglia oltre la quale instradare i video su RiverCloud;
+- caricamenti TUS riprendibili: chunk da 6 MB e logica di retry;
+- RiverCloud: endpoint API dedicato, flusso multipart e validazioni lato server;
+- link multimediali esterni: sono accettati solo URL HTTPS secondo le validazioni implementate.
+
+La route `pages/api/scrollchat/rivercloud.js` effettua controlli di sessione Supabase tramite `auth.getUser`, verifica input e tipi MIME ammessi, controlla dimensioni/parti, usa chiavi associate al proprietario e valida URL firmati HTTPS. Sono richiesti gli ambienti `NEXT_PUBLIC_SUPABASE_URL`, una chiave Supabase publishable/anon e `RIVERCLOUD_API_URL` / `RIVERCLOUD_API_TOKEN`.
+
+**Non attestato:** il limite di 2 GB, la ripresa reale dopo interruzione, la compatibilità con ogni dispositivo e l'intero flusso RiverCloud non risultano certificati da un collaudo manuale end-to-end nella documentazione di questa baseline. Non presentarli come collaudati finché non vengono provati.
+
+## 6. Identità e autenticazione
+
+Il codice della baseline prevede la sessione condivisa con SpaceSignals e non prevede un fallback anonimo. La presenza del codice non dimostra che il flusso di accesso sia configurato correttamente nel progetto Supabase di produzione.
+
+Da verificare prima di dichiarare l'accesso pronto:
+- sessione persistente tra apertura e riapertura dell'app;
+- accesso con link email e ritorno alla route corretta di ScrollChat;
+- nessuna richiesta di copiare un codice OTP se il flusso concordato è il magic link;
+- template email Supabase corretto e URL di redirect corretto;
+- sessione condivisa tra le app come previsto, senza creare utenti anonimi.
+
+Non modificare template, provider o impostazioni Auth del progetto principale senza autorizzazione e verifica.
+
+## 7. Database e migrazioni
+
+Nel repository risultano presenti queste migrazioni ScrollChat:
+
+- `20261204193000_scrollchat_media_feed.sql`
+- `20261204200000_scrollchat_stories_24h.sql`
+- `20261205200000_scrollchat_community_layer.sql`
+- `20261206120000_scrollchat_private_messages.sql`
+- `20261206130000_scrollchat_notifications_safety.sql`
+- `20261206140000_scrollchat_live_rooms.sql`
+- `20261206150000_scrollchat_livekit_lifecycle.sql`
+- `20261214103000_scrollchat_external_media_links.sql`
+- `20261214203000_scrollchat_private_notification_trigger_functions.sql`
+- `20261214220000_scrollchat_video_upload_2gb.sql`
+- `20261215191000_scrollchat_message_edit_recall.sql`
+- `20261215195500_scrollchat_rivercloud_media_paths.sql`
+
+**Presenza nel repository ≠ applicazione sul database.**
+
+Stato DB noto alla data di questa Master:
+- progetto Supabase principale `rkwqmteuxpdgdhgowbpn`: schema `public.rs_chat_*` presente; non risultavano tabelle `public.rs_scrollchat_*`;
+- progetto Supabase isolato `ymwmjmzspsdjvulkyuyw`: presenti tabelle V2 `rs_scrollchat_*` e `ss_*`; non risultava lo schema legacy `rs_chat_*`.
+
+La migrazione dello schema ScrollChat sul database principale **non è autorizzata** in questa baseline. Non eseguirla, non cancellare e non modificare dati o policy esistenti senza consenso esplicito. Prima di ogni migrazione occorre confrontare schema, policy, funzioni, trigger e dati, e presentare il piano.
+
+## 8. PWA
+
+Il manifest presente è `public/manifest-scrollchat.json`, con nome “ScrollChat by RiverSpend”, modalità standalone, orientamento portrait e URL di avvio `/scrollchat?source=pwa`. La presenza del manifest non basta a dimostrare installazione PWA corretta su Android/iOS: verificare manifest, icone, service worker, HTTPS e installazione sul dispositivo reale.
+
+## 9. Test e prove registrate
+
+Per il commit PR #566 (`c45191b9d87c7b6a622c54eb052d25befaa2f797)) risultavano completati con esito positivo:
+- Signals Nova local runtime checks;
+- ScrollChat focused checks;
+- RiverSpaceSignals production release verification.
+
+La PR #566 è stata integrata in `main` con merge commit `46a6ec5117257da6c5ff756ca2f3807f4cf56c5c` il 16 dicembre 2026.
+
+Questi esiti attestano i controlli automatici eseguiti su quel commit; non equivalgono a un collaudo manuale completo di tutte le funzioni. I test nel repository verificano anche contratti e sorgenti SQL, ma non sostituiscono prove reali con account, database, storage, email e dispositivi.
+
+**Stato del rilascio nella verifica registrata:** al momento dell'ultima verifica non era ancora stato trovato un deployment Vercel production associato al merge commit `46a6ec...`; il workflow di verifica release risultava ancora in corso. Pertanto questa Master non dichiara quel commit pubblicato e verificato in produzione. Aggiornare questo stato solo dopo controllo effettivo di Vercel e smoke test.
+
+## 10. Checklist obbligatoria per ogni modifica
+
+### Prima di intervenire
+- [ ] Leggere questa Master e il codice attuale su `main`.
+- [ ] Verificare che non esistano modifiche concorrenti o una PR aperta sullo stesso componente.
+- [ ] Descrivere il singolo problema da correggere e il risultato atteso.
+- [ ] Individuare file, API, tabelle, policy e dipendenze coinvolte.
+- [ ] Dichiarare se la modifica tocca database, autenticazione, storage o produzione.
+
+### Durante l'intervento
+- [ ] Creare un branch dedicato dalla versione corrente di `main`.
+- [ ] Modificare solo ciò che serve per il singolo obiettivo.
+- [ ] Non introdurre demo, dati finti o pulsanti senza azione reale.
+- [ ] Non esporre segreti.
+- [ ] Aggiornare o aggiungere test mirati.
+
+### Prima del merge
+- [ ] Eseguire i test pertinenti e riportare i risultati reali.
+- [ ] Verificare diff e file modificati.
+- [ ] Controllare che la PR non contenga modifiche estranee.
+- [ ] Fermarsi se i test falliscono o se serve un'autorizzazione database non concessa.
+
+### Dopo il merge
+- [ ] Registrare PR, commit e test.
+- [ ] Verificare che Vercel abbia creato il deployment di produzione del commit esatto.
+- [ ] Verificare lo stato READY e la destinazione production.
+- [ ] Eseguire smoke test reali sulle funzioni toccate.
+- [ ] Aggiornare questa Master con esiti e limiti residui.
+
+## 11. Criteri minimi di accettazione
+
+Una funzione può essere dichiarata **presente nel codice** quando il codice relativo è stato ispezionato.
+
+Può essere dichiarata **testata automaticamente** solo se i test pertinenti sono terminati con esito positivo sul commit indicato.
+
+Può essere dichiarata **disponibile in preview** solo dopo aver verificato la preview specifica.
+
+Può essere dichiarata **rilasciata in produzione** solo dopo aver verificato il deployment production del commit esatto.
+
+Può essere dichiarata **funzionante end-to-end** solo dopo una prova reale del flusso completo, includendo i servizi esterni necessari e l'interfaccia utente.
+
+Se una prova non è stata eseguita, scrivere chiaramente **NON VERIFICATO**.
+
+## 12. Registro modifiche
+
+| Data | Riferimento | Modifica | Verifica / stato |
+|---|---|---|---|
+| 16-12-2026 | PR #566, merge `46a6ec5` | Hardening API RiverCloud, link media esterni e test mirati | Controlli automatici pre-merge positivi; deploy production e collaudo end-to-end da verificare |
+| 16-12-2026 | Questo documento | Creazione Master di riferimento | Solo documentazione; non modifica il codice dell'app |
+
+---
+
+**Regola finale:** prima di qualsiasi modifica a ScrollChat, consultare questa Master e confrontarla con lo stato effettivo di `main`. In caso di conflitto tra il documento e il codice più recente, non indovinare: verificare il repository, aggiornare la Master e solo dopo procedere.
