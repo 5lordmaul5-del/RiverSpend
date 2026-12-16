@@ -5,15 +5,19 @@ self.addEventListener('push', (event) => {
   }
   const title = data.title || 'RiverSpendShop';
   const isSignalsCall = data.kind === 'signals-call';
+  const isSignalsMessage = data.kind === 'signals-message';
+  const isSignalsAlert = isSignalsCall || isSignalsMessage;
   const options = {
     body: data.body || 'Scopri le novità su RiverSpendShop.',
     icon: data.icon || (data.kind?.startsWith('signals-') ? '/icons/riverspace-signals-app.jpg' : '/icons/icon-192.png'),
     badge: data.badge || '/icons/riverspace-signals-app.jpg',
     data: { url: data.url || '/', kind: data.kind || '', callId: data.callId || '' },
     tag: data.tag || 'riverspend-notification',
-    renotify: isSignalsCall,
-    requireInteraction: isSignalsCall,
-    vibrate: isSignalsCall ? [450, 180, 450, 180, 700] : [120, 80, 120],
+    renotify: isSignalsAlert,
+    requireInteraction: isSignalsAlert,
+    silent: false,
+    timestamp: Date.now(),
+    vibrate: isSignalsCall ? [450, 180, 450, 180, 700] : isSignalsMessage ? [300, 120, 300] : [120, 80, 120],
     ...(isSignalsCall ? { actions: [{ action: 'open', title: 'Apri Signals' }] } : {})
   };
   event.waitUntil((async () => {
