@@ -421,6 +421,45 @@ export default function ScrollChat() {
     };
   }, [loadFeed, clearAccountScopedState]);
 
+  useEffect(() => {
+    if (!currentUser?.id) {
+      setDirectMessages([]);
+      return undefined;
+    }
+
+    // Keep private conversations in sync across devices and browser sessions.
+    // The database publication must include rs_scrollchat_messages.
+    const channel = supabase
+      .channel('scrollchat-private-messages:' + currentUser.id)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'rs_scrollchat_messages'
+      }, (payload) => {
+        const isDelete = payload.eventType === 'DELETE';
+        const row = isDelete ? payload.old : payload.new;
+        if (!row?.id || (row.sender_id !== currentUser.id && row.recipient_id !== currentUser.id)) return;
+
+        setDirectMessages((previous) => {
+          if (isDelete) return previous.filter((item) => item.id !== row.id);
+          const exists = previous.some((item) => item.id === row.id);
+          const next = exists
+            ? previous.map((item) => item.id === row.id ? { ...item, ...row } : item)
+            : [...previous, row];
+          return next.sort((left, right) => new Date(left.created_at).getTime() - new Date(right.created_at).getTime());
+        });
+      })
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setMessage('Connessione chat in tempo reale interrotta. Riprova ad aprire i messaggi.');
+        }
+      });
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [currentUser?.id]);
+
   useEffect(() => { loadFeed(); }, [loadFeed]);
   useEffect(() => { if (tab === 'storie') loadStories(); }, [tab, loadStories]);
 
