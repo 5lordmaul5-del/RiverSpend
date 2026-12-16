@@ -21,7 +21,8 @@ const s3Config = {
 const s3 = new S3Client({ ...s3Config, endpoint: process.env.S3_ENDPOINT || "http://127.0.0.1:9000" });
 // Browser-facing presigned URLs must use the public HTTPS gateway, never Docker's private hostname.
 const publicEndpoint = process.env.S3_PUBLIC_ENDPOINT || "";
-const presignS3 = publicEndpoint ? new S3Client({ ...s3Config, endpoint: publicEndpoint }) : null;
+if (!publicEndpoint || new URL(publicEndpoint).protocol !== "https:") throw new Error("S3_PUBLIC_ENDPOINT must be a public HTTPS gateway URL");
+const presignS3 = new S3Client({ ...s3Config, endpoint: publicEndpoint });
 
 function send(res, status, data) {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
@@ -83,7 +84,7 @@ const server = http.createServer(async (req, res) => {
       const partNumber = Number(input.partNumber);
       if (!ownsObject(input.ownerId, input.key) || !input.uploadId || !Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) return send(res, 400, { error: "Invalid multipart part request" });
       const command = new UploadPartCommand({ Bucket: BUCKET, Key: String(input.key), UploadId: String(input.uploadId), PartNumber: partNumber });
-      return send(res, 200, { url: await getSignedUrl(presignS3 || s3, command, { expiresIn: 900 }) });
+      return send(res, 200, { url: await getSignedUrl(presignS3, command, { expiresIn: 900 }) });
     }
     if (req.method === "POST" && url.pathname === "/v1/uploads/complete") {
       const input = await body(req);
