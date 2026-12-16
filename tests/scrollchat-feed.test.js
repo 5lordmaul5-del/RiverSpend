@@ -719,3 +719,11 @@ test('SpaceSignals is listed as a standalone downloadable app and not as a mini 
   assert.ok(!homePage.includes('aria-label="Scarica e installa SpaceSignals"'));
   assert.ok(!homePage.includes('title="Installa SpaceSignals"'));
 });
+
+
+test('ScrollChat install button receives a prompt captured by the shared app shell', () => {
+  assert.ok(page.includes("window.addEventListener('riverspend:install-ready', onInstallReady)"));
+  assert.ok(page.includes('onInstallReady();'));
+  assert.ok(page.includes('window.__riverspendInstallPrompt'));
+  assert.ok(page.includes("window.removeEventListener('riverspend:install-ready', onInstallReady)"));
+});
