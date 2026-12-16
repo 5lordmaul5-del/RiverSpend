@@ -578,8 +578,11 @@ test('ScrollChat feed renders floating right-side social actions for each post',
 });
 
 test('ScrollChat uploads videos to RiverCloud and keeps Supabase signed downloads for legacy media', () => {
-  assert.ok(page.includes('const MAX_VIDEO_BYTES = 4 * 1024 * 1024 * 1024'));
+  assert.ok(page.includes('const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024'));
   assert.ok(page.includes('uploadScrollChatVideoRiverCloud'));
+  assert.ok(page.includes('const SUPABASE_VIDEO_MAX_BYTES = 50 * 1024 * 1024'));
+  assert.ok(page.includes('uploadScrollChatVideoTus(selectedFile, target.objectPath'));
+  assert.ok(page.includes('selectedFile.size <= SUPABASE_VIDEO_MAX_BYTES'));
   assert.ok(page.includes("callRiverCloud('create'"));
   assert.ok(page.includes("callRiverCloud('part-url'"));
   assert.ok(page.includes("callRiverCloud('complete'"));
