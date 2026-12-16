@@ -43,3 +43,18 @@ test('both beam directions fade after the pulse and respect reduced motion', () 
   assert.match(css, /@keyframes signals-beam-reverse[\s\S]*?100% \{[^}]*opacity: 0/);
   assert.match(css, /prefers-reduced-motion: reduce[\s\S]*?signals-energy-beam\.is-reverse \{ animation: none !important; \}/);
 });
+
+
+test('SpaceSignals groups multiple active statuses into one story per profile', () => {
+  assert.match(ui, /const statusGroups = useMemo\(\(\) =>/);
+  assert.match(ui, /grouped\.get\(status\.user_id\)\.push\(status\)/);
+  assert.match(ui, /statusGroups\.filter\(group => group\.userId !== user\.id\)/);
+  assert.match(ui, /group\.items\.length > 1/);
+});
+
+test('SpaceSignals stories advance automatically and keep photos centered', () => {
+  assert.match(ui, /const duration = current\?\.media_type === 'video' \? 10000 : 5000/);
+  assert.match(ui, /setTimeout\(\(\) =>/);
+  assert.match(ui, /object-contain object-center/);
+  assert.match(ui, /openStatusStory\(group\)/);
+});
