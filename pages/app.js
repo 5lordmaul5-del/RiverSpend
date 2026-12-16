@@ -57,6 +57,15 @@ const apps = [
     action: 'Esplora RSSUniverse'
   },
   {
+    name: 'SpaceSignals',
+    subtitle: 'Messaggi · Chat · Nova AI',
+    description: 'Apri SpaceSignals come app separata: conversazioni, gruppi e assistente Nova. Usa il comando del browser per aggiungerla alla schermata Home.',
+    logo: '/icons/space-signals-app.svg',
+    href: '/riverspace-signals?install=1',
+    color: '#2563eb',
+    action: 'Apri e installa SpaceSignals'
+  },
+  {
     name: 'ScrollChat by RiverSpend',
     subtitle: 'Video brevi · Storie · Community',
     description: 'Scopri contenuti verticali, condividi momenti e interagisci con la community RiverSpend. Accessibile anche da SpaceSignals.',
