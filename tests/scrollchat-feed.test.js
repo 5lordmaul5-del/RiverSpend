@@ -659,3 +659,17 @@ test('RiverCloud API validates authenticated upload ownership, file limits and s
   assert.ok(!api.includes('JSON.stringify({ ...input, ownerId })'));
 });
 
+
+
+test('ScrollChat supports up to 20 photos in one post and retains legacy single-media compatibility', () => {
+  const multiPhotoMigration = read('supabase/migrations/20261216160000_scrollchat_multiple_photo_posts.sql');
+  assert.ok(page.includes('multiple className="hidden" onChange={chooseMedia}'));
+  assert.ok(page.includes('const MAX_POST_IMAGES = 20'));
+  assert.ok(page.includes('setSelectedFiles(files)'));
+  assert.ok(page.includes('media_paths: uploadedPaths'));
+  assert.ok(page.includes(".select('id,user_id,media_path,media_paths,media_url,media_type,caption,created_at')"));
+  assert.ok(page.includes('post.mediaUrls?.length > 1'));
+  assert.ok(multiPhotoMigration.includes('add column if not exists media_paths text[]'));
+  assert.ok(multiPhotoMigration.includes('check (cardinality(media_paths) <= 20)'));
+  assert.ok(multiPhotoMigration.includes('set media_paths = array[media_path]'));
+});
