@@ -245,6 +245,51 @@ export default function ScrollChat() {
   const selectedSponsPost = posts.find((post) => post.id === sponsPostId && post.user_id === currentUser?.id);
   const fileRef = useRef(null);
   const authUserIdRef = useRef(null);
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [installStatus, setInstallStatus] = useState('');
+  const [isInstalled, setIsInstalled] = useState(false);
+
+  useEffect(() => {
+    const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    setIsInstalled(Boolean(standalone));
+    const onBeforeInstallPrompt = (event) => {
+      event.preventDefault();
+      setInstallPrompt(event);
+    };
+    const onInstalled = () => {
+      setIsInstalled(true);
+      setInstallPrompt(null);
+      setInstallStatus('ScrollChat è installata sul dispositivo.');
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  async function installScrollChat() {
+    if (isInstalled) return;
+    if (!installPrompt) {
+      const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+      setInstallStatus(isIos
+        ? 'Su iPhone: apri questa pagina in Safari, tocca Condividi e scegli “Aggiungi alla schermata Home”.'
+        : 'Per installare: apri ScrollChat in Chrome, tocca ⋮ e scegli “Installa app” oppure “Aggiungi a schermata Home”.');
+      return;
+    }
+    try {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      setInstallStatus(choice?.outcome === 'accepted'
+        ? 'Installazione di ScrollChat avviata.'
+        : 'Installazione non avviata. Puoi riprovare.');
+    } catch (error) {
+      setInstallStatus('Installazione non disponibile. Usa il menu del browser per aggiungere ScrollChat alla schermata Home.');
+    } finally {
+      setInstallPrompt(null);
+    }
+  }
 
   const loadFeed = useCallback(async () => {
     setLoading(true);
@@ -940,8 +985,19 @@ export default function ScrollChat() {
         <title>ScrollChat by RiverSpend</title>
         <meta name="description" content="Video brevi, storie e community RiverSpend." />
         <meta name="theme-color" content="#090d24" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="ScrollChat" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <link rel="apple-touch-icon" href="/icons/icon-192.png" />
       </Head>
       <main className="scrollchat-mobile-shell min-h-screen bg-[#090d24] text-white">
+        <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 border-b border-violet-300/20 bg-[#11152d] px-4 py-3">
+          <div className="text-sm font-bold text-violet-100">ScrollChat · App per il telefono</div>
+          <button type="button" onClick={installScrollChat} disabled={isInstalled} className="rounded-full bg-violet-500 px-4 py-2 text-xs font-extrabold text-white disabled:cursor-default disabled:bg-emerald-700">
+            {isInstalled ? '✓ ScrollChat installata' : '⬇ Installa ScrollChat'}
+          </button>
+          {installStatus && <p role="status" aria-live="polite" className="w-full text-xs leading-5 text-cyan-100">{installStatus}</p>}
+        </div>
         <header className="scrollchat-mobile-header sticky top-0 z-40 border-b border-white/10 bg-[#080b18]/95 px-4 py-3 backdrop-blur-xl">
           <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
             <button type="button" onClick={() => { setComposerOpen(true); fileRef.current?.click(); }} aria-label="Crea un contenuto" className="grid h-10 w-10 place-items-center rounded-full text-3xl text-white">＋</button>
