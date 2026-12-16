@@ -369,3 +369,39 @@ Il codice attuale contiene selezione multipla fino a 20 foto, preview e upload v
 | Data | Riferimento | Modifica | Verifica / stato |
 |---|---|---|---|
 | 16-12-2026 | Video di riferimento caricato dall'utente | Requisiti composer media stile Instagram: scelta Post/Reel/Storia, selezione media, anteprima/editor e condivisione | Specifiche salvate; da implementare dopo PR #579; upload end-to-end su telefono NON VERIFICATO |
+
+
+## 17. Specifiche richieste — chat privata con media e navigazione gestuale (16-12-2026)
+
+L'utente ha fornito una schermata di messaggistica Instagram e richiede:
+- possibilità di chattare direttamente con gli altri utenti ScrollChat;
+- possibilità di inviare e ricevere foto e video in chat;
+- navigazione orizzontale tramite gesto swipe destra/sinistra per scorrere gallerie di foto e video condivisi;
+- interfaccia mobile con conversazione, messaggi, anteprime multimediali e barra di composizione semplice.
+
+### Esperienza chat prevista
+1. Elenco conversazioni e avvio chat da un profilo utente, con ricerca/individuazione utenti.
+2. Conversazione privata tra due utenti autenticati, con messaggi testuali, data/ora e stato di invio/lettura solo se effettivamente supportato.
+3. Invio di foto e video dalla galleria o dalla fotocamera, con anteprima prima dell'invio, progresso upload, retry e gestione errori.
+4. Visualizzazione di foto e video ricevuti con player compatibile mobile e caricamento progressivo.
+5. Swipe orizzontale su caroselli di media condivisi, senza interferire con lo scroll verticale della conversazione; eventuale viewer a schermo intero con navigazione precedente/successiva.
+6. Azioni di sicurezza: blocca, segnala e controlli privacy coerenti con le funzioni esistenti.
+7. Le conversazioni e gli allegati devono restare disponibili al destinatario secondo le regole di conservazione e cancellazione dichiarate.
+
+### Stato tecnico da verificare
+Il codice di base contiene già implementazione per messaggi privati nella tabella `rs_scrollchat_messages`, inclusi caricamento/invio e test relativi a modifica/richiamo messaggi. Questo non certifica che la chat sia completa nell'interfaccia mobile, che la ricerca utenti e l'avvio conversazione siano rifiniti, né che foto/video in DM e swipe gallery siano implementati e collaudati. Verificare codice e schema correnti prima di aggiungere nuove tabelle o storage.
+
+### Regole e test
+- Non creare chat finte o interlocutori demo.
+- RLS deve garantire che solo i partecipanti autorizzati possano leggere e scrivere nella conversazione.
+- Non esporre allegati privati tramite URL pubblici; usare URL firmati o policy private coerenti.
+- Verificare due account reali: invio e ricezione testo, foto, video, apertura conversazione dopo riavvio e permessi.
+- Testare swipe orizzontale su Android e assicurarsi che non blocchi lo scroll verticale.
+- Nessuna modifica DB/Auth/Storage senza prima ispezionare schema e policy e ottenere autorizzazione esplicita se serve una modifica.
+
+### Sequenza
+Dopo aver chiuso la PR #579 e il flusso di creazione media, ispezionare l'implementazione DM già esistente; completare prima la chat testo tra due account, poi allegati foto/video, poi swipe/viewer e collaudo mobile. Aggiornare la Master con commit e prove reali.
+
+| Data | Riferimento | Modifica | Verifica / stato |
+|---|---|---|---|
+| 16-12-2026 | Screenshot chat fornito dall'utente | Requisiti DM, invio foto/video, viewer e swipe orizzontale | Specifiche salvate; chat base presente nel codice ma DM media/swipe e test su due account NON VERIFICATI |
