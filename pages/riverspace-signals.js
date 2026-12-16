@@ -8,6 +8,7 @@ import SignalsArea51 from '../components/SignalsArea51';
 import SignalsGroupMeeting from '../components/SignalsGroupMeeting';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
+import RiverSpendStickerPicker, { RiverSpendSticker } from '../components/SignalsRiverSpendStickers';
 
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
@@ -1602,8 +1603,8 @@ export default function SpaceSignals() {
     if (!requireLifetimeUnlock('Sticker')) return;
     if (!active || !user || busy) return;
     setBusy(true); setError('');
-    let body = sticker;
-    let metadata = { sticker };
+    let body = 'rs-sticker:' + sticker;
+    let metadata = { sticker_id: sticker };
     if (enigmaActive) {
       try {
         const { data: peerKeys, error: keyError } = await supabase.from('rs_chat_device_keys').select('device_id').eq('user_id', otherId).order('updated_at', { ascending: false });
@@ -1611,7 +1612,7 @@ export default function SpaceSignals() {
         const peerDeviceId = peerKeys?.[0]?.device_id;
         if (!peerDeviceId) throw new Error('Chiave ENIGMA del destinatario non disponibile.');
         body = await encryptEnigmaText(supabase, user.id, active, otherId, peerDeviceId, sticker);
-        metadata = { enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId };
+        metadata = { enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId, sticker_id: sticker };
       } catch (e) { setBusy(false); setStickerOpen(false); setError('Sticker non inviato: ' + e.message); return; }
     }
     const messageId = createCallId();
@@ -1887,12 +1888,12 @@ export default function SpaceSignals() {
                 <div className={`max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
                   {m.metadata?.upload_status === 'uploading' && <div className="mb-2 text-xs opacity-80">⏳ Invio del file in corso…</div>}
                   {m.metadata?.upload_status === 'failed' && <div className="mb-2 text-xs text-red-600">⚠️ Invio del file non riuscito<div className="mt-1"><button type="button" onClick={() => removeFailedAttachmentMessage(m)} className="rounded-lg border border-red-300 px-2 py-1 text-xs font-semibold underline">Rimuovi messaggio non riuscito</button></div></div>}
-                  {m.message_type === 'sticker' && <div className="py-2 text-center text-8xl leading-tight">{m.displayBody || m.body}</div>}
+                  {m.message_type === 'sticker' && <div className="flex justify-center py-2"><RiverSpendSticker id={m.metadata?.sticker_id || String(m.displayBody || m.body || '').replace(/^rs-sticker:/, '')} size={112} /></div>}
                   {m.message_type === 'image' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer"><img src={mediaUrls[m.id]} alt={m.attachment_name || 'Immagine condivisa'} className="mb-2 max-h-64 max-w-full rounded-xl object-contain" /></a>}
                   {m.message_type === 'audio' && mediaUrls[m.id] && <audio controls preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-w-full" />}
                   {m.message_type === 'video' && mediaUrls[m.id] && <video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" />}
                   {m.message_type === 'file' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm underline">📎 {m.attachment_name || 'Apri documento'}</a>}
-                  <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || m.body}</p>
+                  {m.message_type !== 'sticker' && <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || m.body}</p>}
                   <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
                 </div>
               </div>)}
@@ -1910,7 +1911,7 @@ export default function SpaceSignals() {
                 <button type="button" onClick={() => { setAttachMenuOpen(false); setEmojiOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">😊 Emoji</button>
                 <button type="button" onClick={() => startMediaRecording("video")} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎥 Registra video</button>
               </div>}
-              {stickerOpen && lifetimeUnlocked && <div className="absolute bottom-16 left-2 z-20 grid w-[min(320px,calc(100vw-24px))] grid-cols-3 gap-2 rounded-2xl border bg-white p-3 shadow-xl"><div className="col-span-3 flex items-center justify-between text-sm font-semibold"><span>Sticker RiverSpace</span><button type="button" onClick={() => setStickerOpen(false)}>✕</button></div>{['🌊','🐠','🪷','💎','🚀','💚','🌟','🎁','🤗','❤️','🔥','👏','🥳','🦋','🐬'].map((x,i) => <button key={i} type="button" onClick={() => sendSticker(x)} className="grid aspect-square place-items-center rounded-2xl bg-teal-50 text-6xl shadow-sm transition-transform active:scale-105">{x}</button>)}</div>}
+              {stickerOpen && lifetimeUnlocked && <div className="absolute bottom-16 left-2 z-30 flex max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><div><div className="text-sm font-black text-[#073b4c]">RiverSpend Exclusive</div><div className="text-[10px] text-slate-500">Sticker originali · SpaceSignals</div></div><button type="button" aria-label="Chiudi sticker" onClick={() => setStickerOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="min-h-0 overflow-y-auto overscroll-contain"><RiverSpendStickerPicker onSelect={sendSticker} /></div><div className="mt-2 shrink-0 border-t border-slate-100 pt-2 text-center text-[10px] text-slate-400">Collezione RiverSpend · {24} sticker</div></div>}
               {emojiOpen && <div className="absolute bottom-16 left-3 z-10 grid max-h-72 grid-cols-4 gap-2 overflow-y-auto rounded-2xl border bg-white p-3 shadow-xl sm:grid-cols-5">{['😀','😃','😄','😁','😆','😅','😂','🤣','🥹','😊','😇','🙂','😉','😍','🥰','😘','😋','😎','🤩','🥳','🤗','🤔','🙄','😴','😭','😡','🤯','😱','😌','🤝','🙏','👏','👍','👎','👌','✌️','🤞','💪','👋','❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','💕','💞','💖','💘','💝','🔥','✨','⭐','🌟','🎉','🎊','🎁','🌈','☀️','🌙','🌊','🪷','🌺','🌸','🌻','🍀','🐠','🐬','🦋','🚀','💎','💬','📍','🎵'].map(x => <button key={x} type="button" onClick={() => addEmoji(x)} className="grid min-h-14 min-w-0 place-items-center rounded-xl p-2 text-4xl leading-none hover:bg-slate-100 active:scale-110">{x}</button>)}</div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
