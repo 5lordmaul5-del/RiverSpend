@@ -70,7 +70,7 @@ const apps = [
     subtitle: 'Video brevi · Storie · Community',
     description: 'Scopri contenuti verticali, condividi momenti e interagisci con la community RiverSpend. Accessibile anche da SpaceSignals.',
     logo: '/icons/scrollchat.svg',
-    href: '/scrollchat',
+    href: '/scrollchat?release=20261216',
     color: '#7c3aed',
     action: 'Apri ScrollChat'
   },
@@ -210,7 +210,7 @@ export default function RiverSpendApps() {
                 <a href={app.href} style={{ display: 'block', textAlign: 'center', background: '#06b6d4', color: '#062b45', fontWeight: 850, borderRadius: 12, padding: '12px 10px', textDecoration: 'none' }}>{app.action} →</a>
 {app.name === 'ScrollChat by RiverSpend' && (
   <div style={{ marginTop: 10 }}>
-    <a href="/scrollchat" style={{ display: 'block', width: '100%', border: '1px solid #c4b5fd', background: 'rgba(124,58,237,.22)', color: '#ede9fe', fontWeight: 900, borderRadius: 12, padding: '12px 10px', textAlign: 'center', textDecoration: 'none' }}>
+    <a href="/scrollchat?release=20261216" style={{ display: 'block', width: '100%', border: '1px solid #c4b5fd', background: 'rgba(124,58,237,.22)', color: '#ede9fe', fontWeight: 900, borderRadius: 12, padding: '12px 10px', textAlign: 'center', textDecoration: 'none' }}>
       ⬇ Apri ScrollChat per installarla
     </a>
     <p style={{ color: '#c4b5fd', fontSize: 11, lineHeight: 1.45, margin: '7px 0 0' }}>L’installazione si avvia dalla pagina ScrollChat, con il comando dedicato per Android o iPhone.</p>
