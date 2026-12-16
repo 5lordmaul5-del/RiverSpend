@@ -727,3 +727,19 @@ test('ScrollChat install button receives a prompt captured by the shared app she
   assert.ok(page.includes('window.__riverspendInstallPrompt'));
   assert.ok(page.includes("window.removeEventListener('riverspend:install-ready', onInstallReady)"));
 });
+
+
+test('RiverSpend app launcher opens the current ScrollChat release and prevents stale app-shell caching', () => {
+  const appPage = read('pages/app.js');
+  const appShell = read('pages/_app.js');
+  const config = read('next.config.js');
+  const worker = read('public/sw.js');
+  assert.ok(appPage.includes("href: '/scrollchat?release=20261216'"));
+  assert.ok(appPage.includes('href="/scrollchat?release=20261216"'));
+  assert.ok(appShell.includes('/manifest-scrollchat.json?v=20261216'));
+  assert.ok(config.includes("source: '/scrollchat'"));
+  assert.ok(config.includes("source: '/app'"));
+  assert.ok(config.includes("source: '/sw.js'"));
+  assert.ok(config.includes('no-store, no-cache, must-revalidate'));
+  assert.ok(worker.includes('RiverSpend PWA release update: 2026-12-16'));
+});
