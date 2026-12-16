@@ -17,16 +17,8 @@ self.addEventListener('push', (event) => {
     ...(isSignalsCall ? { actions: [{ action: 'open', title: 'Apri Signals' }] } : {})
   };
   event.waitUntil((async () => {
-    const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const focusedSignals = clientsList.find(client =>
-      client.url.startsWith(self.location.origin) &&
-      new URL(client.url).pathname.startsWith('/riverspace-signals') &&
-      client.visibilityState === 'visible' && client.focused
-    );
-    if (focusedSignals && data.kind?.startsWith('signals-')) {
-      focusedSignals.postMessage({ type: 'RS_SIGNALS_PUSH_RECEIVED', kind: data.kind });
-      return;
-    }
+    // Always surface a system notification, including when Signals is open.
+    // The app unread badge remains independent from the operating-system alert.
     await self.registration.showNotification(title, options);
   })());
 });
