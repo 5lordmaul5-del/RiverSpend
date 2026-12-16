@@ -9,7 +9,17 @@ import SignalsGroupMeeting from '../components/SignalsGroupMeeting';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 
-export default function SpaceSignals() {
+
+const SIGNALS_CHAT_THEMES = [
+  { id: 'night', label: 'Blu notte', background: '#101b35', header: '#0b1428', accent: '#2563eb', ink: '#e8efff' },
+  { id: 'black', label: 'Nero profondo', background: '#101216', header: '#090b0f', accent: '#475569', ink: '#f1f5f9' },
+  { id: 'ocean', label: 'Blu oceano', background: '#082c43', header: '#062337', accent: '#0891b2', ink: '#e0f7ff' },
+  { id: 'sky', label: 'Azzurro spaziale', background: '#16415b', header: '#10334a', accent: '#0284c7', ink: '#effaff' },
+  { id: 'galaxy', label: 'Viola galassia', background: '#251b3e', header: '#1b1430', accent: '#7c3aed', ink: '#f5efff' },
+  { id: 'petrol', label: 'Verde petrolio', background: '#103b3b', header: '#0b2d2e', accent: '#0f766e', ink: '#e6fffb' }
+];
+const SIGNALS_DOODLE_PATTERN = 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'180\' height=\'180\' viewBox=\'0 0 180 180\'%3E%3Cg fill=\'none\' stroke=\'%23dbeafe\' stroke-opacity=\'.10\' stroke-width=\'1.5\'%3E%3Cpath d=\'M24 28l5 10 11 2-8 7 2 11-10-6-10 6 2-11-8-7 11-2zM125 20c12-8 24 8 12 17-8 7-20-2-12-17zM46 111c12-12 27 6 13 16-10 8-23-4-13-16zM116 112l18 0m-9-9v18M20 150c8-12 18-12 26 0m-13-12v24M145 70c-10-8-19 4-9 12l9 8 9-8c10-8 1-20-9-12z\'/%3E%3Ccircle cx=\'88\' cy=\'74\' r=\'12\'/%3E%3Cpath d=\'M82 74h12m-6-6v12M70 154l8-8 8 8-8 8z\'/%3E%3C/g%3E%3C/svg%3E")';
+\nexport default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [splashVisible, setSplashVisible] = useState(true);
@@ -23,6 +33,17 @@ export default function SpaceSignals() {
   const [otpSent, setOtpSent] = useState(false);
   const [profiles, setProfiles] = useState([]);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
+  const [chatTheme, setChatTheme] = useState('night');
+  const selectedChatTheme = SIGNALS_CHAT_THEMES.find(theme => theme.id === chatTheme) || SIGNALS_CHAT_THEMES[0];
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('riverspend:signals-chat-theme');
+      if (SIGNALS_CHAT_THEMES.some(theme => theme.id === saved)) setChatTheme(saved);
+    } catch { /* Storage may be unavailable in private browsing. */ }
+  }, []);
+  useEffect(() => {
+    try { window.localStorage.setItem('riverspend:signals-chat-theme', chatTheme); } catch { /* Theme remains active for this session. */ }
+  }, [chatTheme]);
   const [myAppearance, setMyAppearance] = useState({ avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
   const [avatarFile, setAvatarFile] = useState(null);
   const [appearanceBusy, setAppearanceBusy] = useState(false);
@@ -1820,8 +1841,8 @@ export default function SpaceSignals() {
       <div className="mt-2 text-xs font-medium tracking-[0.22em] text-cyan-100/65">BY RIVERSPEND</div>
       <div className="mt-8 h-1 w-28 overflow-hidden rounded-full bg-white/10"><div className="h-full w-1/2 animate-pulse rounded-full bg-cyan-300" /></div>
     </div>}
-    <main ref={appShellRef} translate="no" className="signals-whatsapp-theme fixed inset-x-0 top-0 z-0 flex flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ height: "100dvh", left: 0, right: 0 }}>
-      <header className="shrink-0 bg-[#0b141a] px-3 py-3 text-white shadow md:px-4 md:py-3">
+    <main ref={appShellRef} translate="no" className="signals-whatsapp-theme fixed inset-x-0 top-0 z-0 flex flex-col overflow-hidden overscroll-none text-[#e9edef]" style={{ height: "100dvh", left: 0, right: 0, backgroundColor: selectedChatTheme.background }}>
+      <header className="shrink-0 px-3 py-3 text-white shadow md:px-4 md:py-3" style={{ backgroundColor: selectedChatTheme.header }}>
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="min-w-0 flex-1"><div className="truncate text-2xl font-bold tracking-tight text-[#f1f3f4]">SpaceSignals</div></div>
           <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
@@ -1983,10 +2004,10 @@ export default function SpaceSignals() {
                 </div>;
               })()}
             </div>}
-            <div ref={messagesContainerRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f4fafa] p-3 md:p-4">
+            <div ref={messagesContainerRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 md:p-4" style={{ backgroundColor: selectedChatTheme.background, backgroundImage: SIGNALS_DOODLE_PATTERN, backgroundSize: '180px 180px' }}>
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
               {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
-                <div onClick={() => m.sender_id === user.id && !m.deleted_at && setMessageActionId(current => current === m.id ? '' : m.id)} className={`max-w-[85%] cursor-pointer rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
+                <div onClick={() => m.sender_id === user.id && !m.deleted_at && setMessageActionId(current => current === m.id ? '' : m.id)} className={`max-w-[85%] cursor-pointer rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm text-white' : 'rounded-bl-sm bg-white text-slate-800'}`} style={m.sender_id === user.id ? { backgroundColor: selectedChatTheme.accent } : undefined}>
                   {m.metadata?.upload_status === 'uploading' && <div className="mb-2 text-xs opacity-80">⏳ Invio del file in corso…</div>}
                   {m.metadata?.upload_status === 'failed' && <div className="mb-2 text-xs text-red-600">⚠️ Invio del file non riuscito<div className="mt-1"><button type="button" onClick={() => removeFailedAttachmentMessage(m)} className="rounded-lg border border-red-300 px-2 py-1 text-xs font-semibold underline">Rimuovi messaggio non riuscito</button></div></div>}
                   {!m.deleted_at && m.message_type === 'sticker' && <div className="py-2 text-center text-8xl leading-tight">{m.displayBody || m.body}</div>}
@@ -2033,7 +2054,17 @@ export default function SpaceSignals() {
         <section className="w-full max-w-md overflow-hidden rounded-3xl border border-cyan-300/60 bg-[#071f31] text-white shadow-2xl">
           <header className="flex items-center justify-between border-b border-cyan-200/20 px-5 py-4"><div><h2 id="signals-avatar-title" className="text-lg font-black">Il mio ologramma</h2><p className="text-xs text-cyan-100/70">La tua identità visiva in SpaceSignals</p></div><button type="button" onClick={() => setAvatarDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
           <div className="space-y-4 p-5">
-            <div><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Scegli un avatar</div><div className="grid grid-cols-6 gap-2">{['🌊','🦊','🐺','🦁','🐉','🦅','🤖','👩‍🚀','🧑‍🚀','🧙','🦋','🐬'].map(icon => <button key={icon} type="button" onClick={() => { setMyAppearance(v => ({ ...v, avatar_kind: 'preset', avatar_preset: icon })); setAvatarFile(null); }} aria-pressed={myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon} className={'grid aspect-square place-items-center rounded-xl border text-3xl ' + (myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon ? 'border-cyan-300 bg-cyan-300/20' : 'border-white/15 bg-white/5')}>{icon}</button>)}</div></div>
+            <div>
+              <div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Sfondo chat · scegli il tuo tema</div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {SIGNALS_CHAT_THEMES.map(theme => <button key={theme.id} type="button" onClick={() => setChatTheme(theme.id)} aria-pressed={chatTheme === theme.id} className={'flex min-h-16 items-center gap-2 rounded-xl border p-2 text-left text-xs font-bold ' + (chatTheme === theme.id ? 'border-cyan-200 bg-cyan-200/15' : 'border-white/15 bg-white/5')}>
+                  <span className="h-10 w-10 shrink-0 rounded-lg border border-white/20" style={{ backgroundColor: theme.background, backgroundImage: SIGNALS_DOODLE_PATTERN, backgroundSize: '60px 60px' }} />
+                  <span>{theme.label}{chatTheme === theme.id ? ' ✓' : ''}</span>
+                </button>)}
+              </div>
+              <p className="mt-2 text-[11px] text-cyan-100/70">Il tema viene salvato su questo dispositivo e resta selezionato quando riapri SpaceSignals.</p>
+            </div>
+            <div className="border-t border-cyan-200/15 pt-4"><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Scegli un avatar</div><div className="grid grid-cols-6 gap-2">{['🌊','🦊','🐺','🦁','🐉','🦅','🤖','👩‍🚀','🧑‍🚀','🧙','🦋','🐬'].map(icon => <button key={icon} type="button" onClick={() => { setMyAppearance(v => ({ ...v, avatar_kind: 'preset', avatar_preset: icon })); setAvatarFile(null); }} aria-pressed={myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon} className={'grid aspect-square place-items-center rounded-xl border text-3xl ' + (myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon ? 'border-cyan-300 bg-cyan-300/20' : 'border-white/15 bg-white/5')}>{icon}</button>)}</div></div>
             <label className="block rounded-xl border border-dashed border-cyan-200/40 bg-white/5 p-3 text-sm"><span className="font-semibold">📷 Usa una tua foto</span><span className="mt-1 block text-xs text-cyan-100/70">JPG, PNG o WebP · massimo 5 MB</span><input type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-xs" onChange={e => { const file = e.target.files?.[0] || null; setAvatarFile(file); if (file) setMyAppearance(v => ({ ...v, avatar_kind: 'photo' })); }} /></label>
             {avatarFile && <p className="text-xs text-cyan-100">Foto selezionata: {avatarFile.name}</p>}
             <div><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Colore del tuo raggio</div><div className="grid grid-cols-4 gap-2">{[{id:'red',label:'Rosso',color:'#ef4444'},{id:'blue',label:'Blu',color:'#3b82f6'},{id:'green',label:'Verde',color:'#22c55e'},{id:'yellow',label:'Giallo',color:'#facc15'}].map(item => <button key={item.id} type="button" onClick={() => setMyAppearance(v => ({ ...v, beam_color: item.id }))} className={'rounded-xl border px-2 py-2 text-xs font-bold ' + (myAppearance.beam_color === item.id ? 'border-white bg-white/15' : 'border-white/15 bg-white/5')}><span className="mx-auto mb-1 block h-4 w-4 rounded-full" style={{background:item.color,boxShadow:'0 0 12px '+item.color}} />{item.label}</button>)}</div></div>
