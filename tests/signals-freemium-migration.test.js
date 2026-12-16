@@ -87,8 +87,8 @@ test('direct chat creation guards duplicate taps and opens server-confirmed chat
 
 test('selecting a photo or video in an open direct chat starts sending immediately without pressing Send', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
-  assert.match(ui, /function handleChatMediaSelected\(file\)/);
+  assert.match(ui, /function handleChatMediaSelected\(event\)/);
   assert.match(ui, /void sendMessage\(null, file\)/);
   assert.match(ui, /async function sendMessage\(e, selectedFile = null\)/);
-  assert.match(ui, /onChange=\{e => handleChatMediaSelected\(e\.target\.files\?\.\[0\] \|\| null\)\}/);
+  assert.match(ui, /onChange=\{handleChatMediaSelected\}/);\n  assert.match(ui, /event\.target\.value = ''/);
 });
