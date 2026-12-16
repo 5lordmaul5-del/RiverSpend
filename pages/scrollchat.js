@@ -231,6 +231,7 @@ export default function ScrollChat() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [deletingStoryId, setDeletingStoryId] = useState(null);
   const [deletingPostId, setDeletingPostId] = useState(null);
+  const [confirmDeletePostId, setConfirmDeletePostId] = useState(null);
   const [showSponsPanel, setShowSponsPanel] = useState(false);
   const [sponsPostId, setSponsPostId] = useState('');
   const [sponsBudget, setSponsBudget] = useState('5');
@@ -788,7 +789,10 @@ export default function ScrollChat() {
 
   async function deletePost(post) {
     if (!currentUser || post?.user_id !== currentUser.id || deletingPostId) return;
-    if (typeof window !== 'undefined' && !window.confirm('Vuoi eliminare definitivamente questo post?')) return;
+    if (confirmDeletePostId !== post.id) {
+      setConfirmDeletePostId(post.id);
+      return;
+    }
     setDeletingPostId(post.id);
     setMessage('');
     try {
@@ -796,6 +800,7 @@ export default function ScrollChat() {
         .delete().eq('id', post.id).eq('user_id', currentUser.id);
       if (rowError) throw rowError;
       setPosts((previous) => previous.filter((item) => item.id !== post.id));
+      setConfirmDeletePostId(null);
       if (post.media_path && !post.media_path.startsWith(`users/${post.user_id}/videos/`)) {
         const { error: storageError } = await supabase.storage.from('scrollchat-media').remove([post.media_path]);
         if (storageError) {
@@ -839,7 +844,7 @@ export default function ScrollChat() {
       {post.caption && !isVideoPost && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
       <div className="border-t border-white/10 px-4 py-3">
         {currentUser && currentUser.id !== post.user_id && <div className="mb-2 flex flex-wrap gap-3 text-xs"><button type="button" onClick={() => reportPost(post)} className="text-amber-200">Segnala</button><button type="button" onClick={() => blockProfile(post.user_id)} className="text-rose-200">Blocca profilo</button></div>}
-        {currentUser?.id === post.user_id && <div className="mb-3 flex justify-end"><button type="button" disabled={deletingPostId === post.id} onClick={() => deletePost(post)} className="rounded-full border border-rose-300/30 px-3 py-1.5 text-xs font-bold text-rose-200 disabled:opacity-50">{deletingPostId === post.id ? 'Elimino…' : 'Elimina post'}</button></div>}
+        {currentUser?.id === post.user_id && <div className="mb-3 flex justify-end gap-2">{confirmDeletePostId === post.id ? <><button type="button" onClick={() => setConfirmDeletePostId(null)} className="rounded-full border border-white/20 px-3 py-1.5 text-xs font-bold text-slate-200">Annulla</button><button type="button" disabled={deletingPostId === post.id} onClick={() => deletePost(post)} className="rounded-full border border-rose-300/40 bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-100 disabled:opacity-50">{deletingPostId === post.id ? 'Elimino…' : 'Conferma eliminazione'}</button></> : <button type="button" disabled={deletingPostId === post.id} onClick={() => setConfirmDeletePostId(post.id)} className="rounded-full border border-rose-300/30 px-3 py-1.5 text-xs font-bold text-rose-200 disabled:opacity-50">Elimina post</button>}</div>}
         <div className="flex flex-wrap items-center gap-4">
           <button onClick={() => toggleLike(post.id)} className="text-sm font-bold text-pink-200">{likedIds.includes(post.id) ? '♥ Ti piace' : '♡ Mi piace'} · {likeCounts[post.id] || 0}</button>
           <button type="button" onClick={() => sharePost(post)} className="text-sm font-semibold text-cyan-200">➤ Condividi</button>
