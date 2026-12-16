@@ -69,6 +69,8 @@ test('photo and video messages appear before upload, expose real progress and pr
   const send = ui.slice(start, end);
   assert.ok(send.indexOf(".from('rs_chat_messages').insert") < send.indexOf('uploadSignalsMediaWithProgress(attachmentPath'));
   assert.match(send, /uploadSignalsMediaWithProgress/);
+  assert.match(ui, /const projectUrl = supabase\.supabaseUrl/);
+  assert.match(ui, /const publishableKey = supabase\.supabaseKey/);
   assert.match(send, /xhr\.upload\.onprogress/);
   assert.match(send, /upload_progress: progress/);
   assert.match(send, /upload_status: 'sent'/);
