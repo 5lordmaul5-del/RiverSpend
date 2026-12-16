@@ -1459,12 +1459,15 @@ export default function SpaceSignals() {
     }, 1700);
   }
 
-  function handleChatMediaSelected(file) {
+  function handleChatMediaSelected(event) {
+    const file = event.target.files?.[0] || null;
+    // Reset the picker so choosing the same photo/video again still fires change.
+    event.target.value = '';
     if (!file) return;
     setAttachment(file);
     setAttachMenuOpen(false);
-    const kind = file.type.startsWith('image/') ? 'foto' : file.type.startsWith('video/') ? 'video' : '';
-    if (kind) {
+    const isChatMedia = file.type.startsWith('image/') || file.type.startsWith('video/');
+    if (isChatMedia) {
       // WhatsApp-style: selecting a photo/video in the open chat starts sending immediately.
       void sendMessage(null, file);
     }
@@ -1887,7 +1890,7 @@ export default function SpaceSignals() {
             <form onSubmit={sendMessage} className="relative flex shrink-0 items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
               <button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
               {attachMenuOpen && <div className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
-                <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">🖼️ <span>Foto e video<input type="file" accept="image/*,video/*" className="hidden" onChange={e => handleChatMediaSelected(e.target.files?.[0] || null)} /></span></label>
+                <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">🖼️ <span>Foto e video<input type="file" accept="image/*,video/*" className="hidden" onChange={handleChatMediaSelected} /></span></label>
                 {lifetimeUnlocked ? <>
                   <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">📄 <span>Documenti<input type="file" accept=".pdf,.txt,.doc,.docx,.xls,.xlsx" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
                   <button type="button" onClick={() => { setAttachMenuOpen(false); setStickerOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎨 Sticker</button>
