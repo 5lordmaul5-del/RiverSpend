@@ -19,6 +19,7 @@ export default function SpaceSignals() {
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [myAppearance, setMyAppearance] = useState({ avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
   const [avatarFile, setAvatarFile] = useState(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState('');
   const [appearanceBusy, setAppearanceBusy] = useState(false);
   const [statuses, setStatuses] = useState([]);
   const [viewStatus, setViewStatus] = useState(null);
@@ -136,6 +137,13 @@ export default function SpaceSignals() {
       document.body.style.overflow = previousBodyOverflow;
     };
   }, []);
+
+  useEffect(() => {
+    if (!avatarFile || typeof URL === 'undefined') { setAvatarPreviewUrl(''); return; }
+    const preview = URL.createObjectURL(avatarFile);
+    setAvatarPreviewUrl(preview);
+    return () => URL.revokeObjectURL(preview);
+  }, [avatarFile]);
 
   const mediaUrlsRef = useRef({});
   const [incomingCall, setIncomingCall] = useState(null);
@@ -1774,6 +1782,11 @@ export default function SpaceSignals() {
       </section> : <section className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 overflow-hidden bg-white shadow-xl md:grid-cols-[320px_1fr] md:rounded-3xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden md:block' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
+            <button type="button" onClick={() => setAvatarDialogOpen(true)} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-cyan-200 bg-[#073b4c] p-3 text-left text-white shadow-sm hover:bg-[#0a4b60]" aria-label="Modifica la foto del profilo">
+              <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-cyan-200 bg-white/10 text-2xl">{myAppearance.avatar_kind === 'photo' && myAppearance.avatarUrl ? <img src={myAppearance.avatarUrl} alt="La tua foto profilo" className="h-full w-full object-cover" /> : (myAppearance.avatar_preset || '🌊')}</span>
+              <span className="min-w-0 flex-1"><span className="block text-sm font-bold">Il tuo profilo</span><span className="mt-0.5 block text-xs text-cyan-100/80">Aggiungi o modifica la foto profilo</span></span>
+              <span className="rounded-full bg-cyan-300 px-3 py-1.5 text-xs font-black text-[#052638]">Modifica</span>
+            </button>
             {lifetimeUnlocked ? (
             <div className="mb-3">
               <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold text-[#073b4c]">Stati · 24 ore</h2><span className="text-[10px] text-slate-400">RiverSpace</span></div>
@@ -1918,8 +1931,12 @@ export default function SpaceSignals() {
           <header className="flex items-center justify-between border-b border-cyan-200/20 px-5 py-4"><div><h2 id="signals-avatar-title" className="text-lg font-black">Il mio ologramma</h2><p className="text-xs text-cyan-100/70">La tua identità visiva in SpaceSignals</p></div><button type="button" onClick={() => setAvatarDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
           <div className="space-y-4 p-5">
             <div><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Scegli un avatar</div><div className="grid grid-cols-6 gap-2">{['🌊','🦊','🐺','🦁','🐉','🦅','🤖','👩‍🚀','🧑‍🚀','🧙','🦋','🐬'].map(icon => <button key={icon} type="button" onClick={() => { setMyAppearance(v => ({ ...v, avatar_kind: 'preset', avatar_preset: icon })); setAvatarFile(null); }} aria-pressed={myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon} className={'grid aspect-square place-items-center rounded-xl border text-3xl ' + (myAppearance.avatar_kind === 'preset' && myAppearance.avatar_preset === icon ? 'border-cyan-300 bg-cyan-300/20' : 'border-white/15 bg-white/5')}>{icon}</button>)}</div></div>
-            <label className="block rounded-xl border border-dashed border-cyan-200/40 bg-white/5 p-3 text-sm"><span className="font-semibold">📷 Usa una tua foto</span><span className="mt-1 block text-xs text-cyan-100/70">JPG, PNG o WebP · massimo 5 MB</span><input type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-xs" onChange={e => { const file = e.target.files?.[0] || null; setAvatarFile(file); if (file) setMyAppearance(v => ({ ...v, avatar_kind: 'photo' })); }} /></label>
-            {avatarFile && <p className="text-xs text-cyan-100">Foto selezionata: {avatarFile.name}</p>}
+            <div className="flex items-center gap-3 rounded-2xl border border-cyan-200/20 bg-white/5 p-3">
+              <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-cyan-200 bg-white/10 text-2xl">{avatarPreviewUrl || (myAppearance.avatar_kind === 'photo' && myAppearance.avatarUrl) ? <img src={avatarPreviewUrl || myAppearance.avatarUrl} alt="Anteprima foto profilo" className="h-full w-full object-cover" /> : (myAppearance.avatar_preset || '🌊')}</span>
+              <div className="min-w-0 flex-1"><div className="text-sm font-bold">Foto profilo</div><div className="text-xs text-cyan-100/70">Questa immagine apparirà accanto al tuo nome nelle chat.</div></div>
+            </div>
+            <label className="block cursor-pointer rounded-xl border border-dashed border-cyan-200/50 bg-cyan-300/10 p-4 text-center text-sm hover:bg-cyan-300/15"><span className="block text-base font-bold">📷 Scegli una foto dal telefono</span><span className="mt-1 block text-xs text-cyan-100/70">Apri la galleria o la fotocamera · JPG, PNG o WebP · massimo 5 MB</span><input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={e => { const file = e.target.files?.[0] || null; setAvatarFile(file); if (file) setMyAppearance(v => ({ ...v, avatar_kind: 'photo' })); }} /></label>
+            {avatarFile && <p className="text-xs text-cyan-100">Anteprima pronta: {avatarFile.name}</p>}
             <div><div className="mb-2 text-xs font-bold uppercase tracking-wider text-cyan-100">Colore del tuo raggio</div><div className="grid grid-cols-4 gap-2">{[{id:'red',label:'Rosso',color:'#ef4444'},{id:'blue',label:'Blu',color:'#3b82f6'},{id:'green',label:'Verde',color:'#22c55e'},{id:'yellow',label:'Giallo',color:'#facc15'}].map(item => <button key={item.id} type="button" onClick={() => setMyAppearance(v => ({ ...v, beam_color: item.id }))} className={'rounded-xl border px-2 py-2 text-xs font-bold ' + (myAppearance.beam_color === item.id ? 'border-white bg-white/15' : 'border-white/15 bg-white/5')}><span className="mx-auto mb-1 block h-4 w-4 rounded-full" style={{background:item.color,boxShadow:'0 0 12px '+item.color}} />{item.label}</button>)}</div></div>
             <button type="button" disabled={appearanceBusy} onClick={saveSignalsAppearance} className="w-full rounded-xl bg-cyan-300 px-4 py-3 font-black text-[#052638] disabled:opacity-50">{appearanceBusy ? 'Salvataggio…' : 'Salva il mio aspetto'}</button>
           </div>
