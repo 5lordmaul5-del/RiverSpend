@@ -906,8 +906,11 @@ export default function ScrollChat() {
         <header className="scrollchat-mobile-header sticky top-0 z-40 border-b border-white/10 bg-[#080b18]/95 px-4 py-3 backdrop-blur-xl">
           <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
             <button type="button" onClick={() => { setComposerOpen(true); fileRef.current?.click(); }} aria-label="Crea un contenuto" className="grid h-10 w-10 place-items-center rounded-full text-3xl text-white">＋</button>
-            <button type="button" onClick={() => setTab(current => current === 'seguiti' ? 'per-te' : 'seguiti')} aria-label="Cambia feed" className="flex items-center gap-1 text-xl font-extrabold tracking-tight text-white">Per te <span className="text-sm text-slate-300">⌄</span></button>
+            <div className="text-center text-xl font-extrabold tracking-tight" aria-label="ScrollChat"><span className="text-yellow-400">Scroll</span><span className="text-cyan-400">Chat</span></div>
             <button type="button" onClick={() => setActiveSection('notifiche')} aria-label="Notifiche" className="relative grid h-10 w-10 place-items-center rounded-full text-2xl text-white">♡</button>
+          </div>
+          <div className="mx-auto mt-1 flex max-w-2xl justify-center">
+            <button type="button" onClick={() => setTab(current => current === 'seguiti' ? 'per-te' : 'seguiti')} aria-label="Cambia feed" className="flex items-center gap-1 text-base font-bold tracking-tight text-white">Per te <span className="text-sm text-slate-300">⌄</span></button>
           </div>
           <div className="mx-auto mt-2 flex max-w-2xl items-center justify-center gap-7 text-sm font-bold">
             <button type="button" onClick={() => setTab('post')} className={tab === 'post' || tab === 'per-te' ? 'border-b-2 border-white pb-2 text-white' : 'pb-2 text-slate-500'}>Post</button>
