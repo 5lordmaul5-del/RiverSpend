@@ -291,10 +291,19 @@ export default function CookieConsent() {
         type="button"
         onClick={openSettings}
         aria-label={t.settings}
-        className="rs-cookie-settings-trigger"\n        style={{ position: 'fixed', zIndex: 20, left: 12, bottom: 'calc(76px + env(safe-area-inset-bottom, 0px))', border: '1px solid #b7dcd7', borderRadius: 999, padding: '9px 13px', background: '#fffdf8', color: '#155c60', fontSize: 12, fontWeight: 700, boxShadow: '0 3px 14px #12343a18', cursor: 'pointer' }}
+        className="rs-cookie-settings-trigger"
+        style={{ position: 'fixed', zIndex: 20, left: 12, bottom: 'calc(76px + env(safe-area-inset-bottom, 0px))', border: '1px solid #b7dcd7', borderRadius: 999, padding: '9px 13px', background: '#fffdf8', color: '#155c60', fontSize: 12, fontWeight: 700, boxShadow: '0 3px 14px #12343a18', cursor: 'pointer' }}
       >
         {t.settings}
       </button>}
+
+      <style jsx global>{`
+        @media (max-width: 639px) {
+          .rs-cookie-settings-trigger {
+            bottom: calc(142px + env(safe-area-inset-bottom, 0px)) !important;
+          }
+        }
+      `}</style>
 
       {visible && (
         <div role="presentation" style={{ position: 'fixed', inset: 0, zIndex: 9998, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', padding: 12, background: 'rgba(10,28,32,.45)' }}>
