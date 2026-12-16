@@ -635,7 +635,11 @@ export default function ScrollChat() {
     const query = searchQuery.trim().toLocaleLowerCase('it');
     const matchesSearch = !query || [post.caption, owner?.display_name, owner?.handle]
       .some((value) => String(value || '').toLocaleLowerCase('it').includes(query));
-    const matchesTab = tab !== 'seguiti' || followedIds.includes(post.user_id);
+    const isVideo = post.media_type === 'video' || ['video', 'youtube'].includes(getExternalMedia(post.media_url)?.kind);
+    const matchesTab = tab === 'seguiti' ? followedIds.includes(post.user_id)
+      : tab === 'reel' ? isVideo
+      : tab === 'post' ? !isVideo
+      : true;
     return matchesSearch && matchesTab;
   });
 
@@ -867,12 +871,9 @@ export default function ScrollChat() {
     const externalMedia = post.media_url ? getExternalMedia(post.media_url) : null;
     const isVideoPost = post.media_type === 'video' || externalMedia?.kind === 'video' || externalMedia?.kind === 'youtube';
     return <article key={post.id} data-scrollchat-post={post.id} className={`relative overflow-hidden rounded-3xl border border-white/10 bg-[#0d1224] ${isVideoPost ? 'snap-start' : ''}`}>
-      {!isVideoPost && <div className="flex items-center justify-between gap-3 px-4 py-3">
-        <div className="min-w-0"><div className="truncate text-sm font-bold">{ownerName}</div><div className="text-xs text-slate-400">{ownerHandle}</div><time className="text-[11px] text-slate-500">{formatDate(post.created_at)}</time></div>
-        {currentUser && currentUser.id !== post.user_id && <button onClick={() => toggleFollow(post.user_id)} className="shrink-0 rounded-full border border-violet-300/30 px-3 py-2 text-xs font-bold text-violet-200">{followedIds.includes(post.user_id) ? 'Seguito ✓' : '＋ Segui'}</button>}
-      </div>}
+
       {post.media_path ? (post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain" /> : (post.mediaUrls?.length > 1 ? <div className="relative"><div className="flex snap-x snap-mandatory overflow-x-auto"><div className="flex w-full shrink-0 snap-center">{post.mediaUrls.map((url, index) => <img key={url} src={url} alt={`${post.caption || 'Foto ScrollChat'} ${index + 1}`} loading="lazy" className="max-h-[70vh] w-full shrink-0 snap-center bg-black object-contain" />)}</div></div><div className="absolute bottom-3 right-3 rounded-full bg-black/70 px-3 py-1 text-xs font-bold">{post.mediaUrls.length} foto</div></div> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />)) : externalMedia?.kind === 'youtube' ? <iframe src={externalMedia.embedUrl} title="Video YouTube condiviso su ScrollChat" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-[9/16] max-h-[76dvh] w-full bg-black" /> : externalMedia?.kind === 'image' ? <img src={externalMedia.href} alt={post.caption || 'Foto condivisa su ScrollChat'} loading="lazy" referrerPolicy="no-referrer" className="max-h-[70vh] w-full bg-black object-contain" /> : externalMedia?.kind === 'video' ? <video src={externalMedia.href} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain" /> : <a href={post.media_url} target="_blank" rel="noopener noreferrer nofollow" className="m-4 flex items-center justify-between gap-3 rounded-xl border border-cyan-300/20 bg-cyan-400/5 p-4 text-sm text-cyan-100"><span className="min-w-0 break-all">🔗 Apri contenuto esterno · {externalMedia?.host || 'link'}</span><span>↗</span></a>}
-      {isVideoPost && <div className="pointer-events-none absolute bottom-4 left-4 right-20 z-10 rounded-xl bg-gradient-to-t from-black/80 via-black/35 to-transparent px-3 pb-3 pt-8 text-white"><div className="text-sm font-extrabold">{ownerName}</div><div className="text-xs text-white/75">{ownerHandle}</div>{post.caption && <p className="mt-1 whitespace-pre-wrap text-sm leading-5">{post.caption}</p>}</div>}
+      {isVideoPost && post.caption && <div className="pointer-events-none absolute bottom-4 left-4 right-20 z-10 rounded-xl bg-gradient-to-t from-black/80 via-black/35 to-transparent px-3 pb-3 pt-8 text-white"><p className="whitespace-pre-wrap text-sm leading-5">{post.caption}</p></div>}
       <div className="pointer-events-none absolute right-3 top-24 z-10 flex flex-col items-center gap-4">
         <button type="button" onClick={() => toggleLike(post.id)} aria-label="Mi piace" className="pointer-events-auto flex h-11 w-11 flex-col items-center justify-center rounded-full bg-black/55 text-xl shadow-lg backdrop-blur"><span>{likedIds.includes(post.id) ? '♥' : '♡'}</span><span className="text-[9px] font-bold">{likeCounts[post.id] || 0}</span></button>
         <button type="button" onClick={() => document.getElementById('scrollchat-comment-' + post.id)?.focus()} aria-label="Commenta" className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full bg-black/55 text-xl shadow-lg backdrop-blur">💬</button>
@@ -904,18 +905,28 @@ export default function ScrollChat() {
       <main className="scrollchat-mobile-shell min-h-screen bg-[#090d24] text-white">
         <header className="scrollchat-mobile-header sticky top-0 z-40 border-b border-white/10 bg-[#080b18]/95 px-4 py-3 backdrop-blur-xl">
           <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
-            <button type="button" onClick={() => setMenuOpen(true)} aria-label="Apri menu" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-2xl">☰</button>
-            <div className="text-center"><div className="text-xl font-black tracking-tight"><span className="text-yellow-300">Scroll</span><span className="text-cyan-300">Chat</span></div><div className="text-[9px] font-bold uppercase tracking-[.24em] text-violet-300">RiverSpend</div></div>
-            <button type="button" onClick={() => {setActiveSection('cerca');setMenuOpen(false);}} aria-label="Cerca" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-xl">⌕</button>
+            <button type="button" onClick={() => { setComposerOpen(true); fileRef.current?.click(); }} aria-label="Crea un contenuto" className="grid h-10 w-10 place-items-center rounded-full text-3xl text-white">＋</button>
+            <button type="button" onClick={() => setTab(current => current === 'seguiti' ? 'per-te' : 'seguiti')} aria-label="Cambia feed" className="flex items-center gap-1 text-xl font-extrabold tracking-tight text-white">Per te <span className="text-sm text-slate-300">⌄</span></button>
+            <button type="button" onClick={() => setActiveSection('notifiche')} aria-label="Notifiche" className="relative grid h-10 w-10 place-items-center rounded-full text-2xl text-white">♡</button>
+          </div>
+          <div className="mx-auto mt-2 flex max-w-2xl items-center justify-center gap-7 text-sm font-bold">
+            <button type="button" onClick={() => setTab('post')} className={tab === 'post' || tab === 'per-te' ? 'border-b-2 border-white pb-2 text-white' : 'pb-2 text-slate-500'}>Post</button>
+            <button type="button" onClick={() => setTab('reel')} className={tab === 'reel' ? 'border-b-2 border-white pb-2 text-white' : 'pb-2 text-slate-500'}>Reel</button>
+            <button type="button" onClick={() => setTab('seguiti')} className={tab === 'seguiti' ? 'border-b-2 border-white pb-2 text-white' : 'pb-2 text-slate-500'}>Seguiti</button>
           </div>
         </header>
         <section className="scrollchat-mobile-content mx-auto max-w-2xl px-3 pb-28 pt-3">
           {!currentUser && <div className="mb-3 rounded-2xl border border-cyan-200/20 bg-cyan-300/10 p-3 text-sm text-cyan-50">Accedi con SpaceSignals per pubblicare e interagire. <Link href="/riverspace-signals" className="ml-1 font-bold underline">Accedi</Link></div>}
-          <div className="mb-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[.04] p-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-lg font-black">{(profile.display_name || currentUser?.email || 'R').slice(0,1).toUpperCase()}</div>
-            <button type="button" onClick={() => {setComposerOpen(true);fileRef.current?.click();}} className="min-w-0 flex-1 rounded-full border border-white/10 bg-black/20 px-4 py-3 text-left text-sm text-slate-400">Condividi qualcosa con la community…</button>
-            <button type="button" onClick={() => setComposerOpen(v=>!v)} aria-label="Apri creazione contenuto" className="grid h-10 w-10 place-items-center rounded-full bg-violet-600 text-xl font-bold">＋</button>
-          </div>
+          <section aria-label="Reel e storie recenti" className="mb-4 flex gap-4 overflow-x-auto py-2">
+            <button type="button" onClick={() => { setComposerOpen(true); setTab('storie'); fileRef.current?.click(); }} className="flex w-16 shrink-0 flex-col items-center gap-1">
+              <span className="grid h-16 w-16 place-items-center rounded-full border-2 border-dashed border-slate-500 bg-white/5 text-3xl">＋</span>
+              <span className="w-full truncate text-center text-[11px] text-slate-300">La tua storia</span>
+            </button>
+            {stories.map((story) => <button key={story.id} type="button" onClick={() => setTab('storie')} className="flex w-16 shrink-0 flex-col items-center gap-1">
+              <span className="h-16 w-16 overflow-hidden rounded-full bg-gradient-to-tr from-yellow-400 via-pink-500 to-violet-600 p-[3px]"><span className="block h-full w-full overflow-hidden rounded-full border-2 border-[#090d24] bg-[#11162b]">{story.media_type === 'video' ? <video src={story.mediaUrl} muted playsInline className="h-full w-full object-cover" /> : <img src={story.mediaUrl} alt="" className="h-full w-full object-cover" />}</span></span>
+              <span className="w-full truncate text-center text-[11px] text-slate-300">Reel</span>
+            </button>)}
+          </section>
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple className="hidden" onChange={chooseMedia} />
           {composerOpen && <section className="mb-4 rounded-2xl border border-violet-300/20 bg-[#11162b] p-4">
             <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Crea contenuto</h2><button type="button" onClick={()=>setComposerOpen(false)} aria-label="Chiudi creazione" className="text-xl text-slate-300">×</button></div>
