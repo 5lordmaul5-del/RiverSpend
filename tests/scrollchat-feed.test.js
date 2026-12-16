@@ -624,3 +624,12 @@ test('ScrollChat routes videos through RiverCloud and authorizes public playback
   const migration = read('supabase/migrations/20261215195500_scrollchat_rivercloud_media_paths.sql');
   assert.ok(migration.includes("media_path like 'users/' || user_id::text || '/videos/%'"));
 });
+
+
+test('ScrollChat presents video posts in an immersive vertical 9:16 feed card without cropping the media', () => {
+  assert.ok(page.includes('const isVideoPost = post.media_type === \'video\' || externalMedia?.kind === \'video\' || externalMedia?.kind === \'youtube\''));
+  assert.ok(page.includes('data-scrollchat-post={post.id}'));
+  assert.ok(page.includes('snap-start'));
+  assert.ok(page.includes('aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain'));
+  assert.ok(page.includes('aspect-[9/16] max-h-[76dvh] w-full bg-black'));
+});
