@@ -866,7 +866,7 @@ export default function ScrollChat() {
         <header className="scrollchat-mobile-header sticky top-0 z-40 border-b border-white/10 bg-[#080b18]/95 px-4 py-3 backdrop-blur-xl">
           <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
             <button type="button" onClick={() => setMenuOpen(true)} aria-label="Apri menu" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-2xl">☰</button>
-            <div className="text-center"><div className="text-xl font-black tracking-tight">Scroll<span className="text-cyan-300">Chat</span></div><div className="text-[9px] font-bold uppercase tracking-[.24em] text-violet-300">RiverSpend</div></div>
+            <div className="text-center"><div className="text-xl font-black tracking-tight"><span className="text-yellow-300">Scroll</span><span className="text-cyan-300">Chat</span></div><div className="text-[9px] font-bold uppercase tracking-[.24em] text-violet-300">RiverSpend</div></div>
             <button type="button" onClick={() => {setActiveSection('cerca');setMenuOpen(false);}} aria-label="Cerca" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-xl">⌕</button>
           </div>
         </header>
@@ -952,7 +952,7 @@ export default function ScrollChat() {
           </section>}
           {menuOpen && <div className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm" onClick={()=>setMenuOpen(false)}>
             <aside role="dialog" aria-modal="true" aria-label="Menu ScrollChat" onClick={e=>e.stopPropagation()} className="absolute left-0 top-0 flex h-full w-[min(84vw,340px)] flex-col border-r border-white/10 bg-[#0c1022] p-5 shadow-2xl">
-              <div className="mb-6 flex items-center justify-between"><div><div className="text-xl font-black">Scroll<span className="text-cyan-300">Chat</span></div><div className="text-[10px] uppercase tracking-widest text-slate-400">Menu principale</div></div><button type="button" onClick={()=>setMenuOpen(false)} aria-label="Chiudi menu" className="text-2xl">×</button></div>
+              <div className="mb-6 flex items-center justify-between"><div><div className="text-xl font-black"><span className="text-yellow-300">Scroll</span><span className="text-cyan-300">Chat</span></div><div className="text-[10px] uppercase tracking-widest text-slate-400">Menu principale</div></div><button type="button" onClick={()=>setMenuOpen(false)} aria-label="Chiudi menu" className="text-2xl">×</button></div>
               <nav className="flex-1 space-y-1">
                 {[
                   ['feed','⌂','Home · Per te'],['community','◎','Seguiti'],['storie','◉','Storie'],['cerca','⌕','Cerca'],['messaggi','✉','Messaggi'],['notifiche','♧','Notifiche'],['live','●','RS Live'],['profilo','◉','Il mio profilo'],['spons','★','RS Spons'],['sicurezza','盾','Privacy e sicurezza'],['impostazioni','⚙','Impostazioni']
