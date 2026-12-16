@@ -96,6 +96,7 @@ export default function SpaceSignals() {
   const recorderRef = useRef(null);
   const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
+  const shouldStickToBottomRef = useRef(true);
   const appShellRef = useRef(null);
   useEffect(() => {
     const shell = appShellRef.current;
@@ -308,9 +309,12 @@ export default function SpaceSignals() {
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify({ kind, id })
       });
+      const result = await response.json().catch(() => ({}));
       if (!response.ok) {
-        const result = await response.json().catch(() => ({}));
         console.warn('Signals push dispatch unavailable:', result.error || response.status);
+        if (kind === 'message') setNotice('Invio notifica push non riuscito: ' + (result.error || 'servizio non disponibile.'));
+      } else if (kind === 'message' && Number(result.sent || 0) === 0) {
+        setNotice('Messaggio inviato, ma nessuna notifica push è stata recapitata: il telefono destinatario potrebbe non avere gli avvisi attivati.');
       }
     } catch (error) {
       console.warn('Signals push dispatch unavailable:', error?.message || error);
@@ -1187,6 +1191,7 @@ export default function SpaceSignals() {
         supabase.from('rs_chat_enigma_consents').select('conversation_id,user_id,accepted_at,revoked_at').eq('conversation_id', active)
           .then(({ data, error: consentError }) => { if (consentError) setError(consentError.message); else setEnigmaConsents(data || []); });
       }).subscribe();
+    shouldStickToBottomRef.current = true;
     loadMessages(active).catch(e => setError(e.message || 'Non riesco a caricare i messaggi.'));
     const channel = supabase.channel('signals-messages-' + active)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_chat_messages', filter: 'conversation_id=eq.' + active }, payload => {
@@ -1206,11 +1211,11 @@ export default function SpaceSignals() {
 
   useEffect(() => {
     const container = messagesContainerRef.current;
-    if (!container) return;
-    // Keep the newest message visible inside the chat's own scroll area.
-    // The app shell/header stay fixed while only the conversation moves.
+    if (!container || !shouldStickToBottomRef.current) return;
+    // Follow new messages only while the reader is already at the bottom.
+    // Scrolling up to read history must never be interrupted by a refresh.
     const frame = requestAnimationFrame(() => {
-      container.scrollTop = container.scrollHeight;
+      if (shouldStickToBottomRef.current) container.scrollTop = container.scrollHeight;
     });
     return () => cancelAnimationFrame(frame);
   }, [messages, active]);
@@ -1519,6 +1524,7 @@ export default function SpaceSignals() {
         attachment_size: storedSize, metadata: file ? { ...messageMetadata, upload_status: 'sent' } : messageMetadata
       });
       if (insertError) throw insertError;
+      shouldStickToBottomRef.current = true;
       void dispatchSignalsPush('message', messageId);
       setBeamSignal({ id: messageId, senderId: user.id });
       setDraft(''); setAttachment(null);
@@ -1588,7 +1594,7 @@ export default function SpaceSignals() {
       });
       setBusy(false);
       if (sendError) setError(sendError.message);
-      else { void dispatchSignalsPush('message', messageId); await loadMessages(active); }
+      else { shouldStickToBottomRef.current = true; void dispatchSignalsPush('message', messageId); await loadMessages(active); }
     }, err => { setBusy(false); setError(err.message || 'Posizione non disponibile.'); }, { enableHighAccuracy: true, timeout: 12000 });
   }
 
@@ -1611,7 +1617,7 @@ export default function SpaceSignals() {
     const messageId = createCallId();
     const { error: e } = await supabase.from('rs_chat_messages').insert({ id: messageId, conversation_id: active, sender_id: user.id, body, message_type: 'sticker', metadata });
     setBusy(false); setStickerOpen(false);
-    if (e) setError(e.message); else { void dispatchSignalsPush('message', messageId); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
+    if (e) setError(e.message); else { shouldStickToBottomRef.current = true; void dispatchSignalsPush('message', messageId); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
   }
 
   function addEmoji(emoji) { setDraft(v => v + emoji); setEmojiOpen(false); }
@@ -1640,6 +1646,7 @@ export default function SpaceSignals() {
     });
     setBusy(false);
     if (e1) { setError('Non è stato possibile inviare la proposta: ' + e1.message); return; }
+    shouldStickToBottomRef.current = true;
     void dispatchSignalsPush('message', messageId);
     setMoneyAction(''); setMoneyAmount(''); setMoneyReason('');
     await Promise.all([loadMessages(active), loadConversations(user.id)]);
@@ -1871,7 +1878,10 @@ export default function SpaceSignals() {
                 </div>;
               })()}
             </div>}
-            <div ref={messagesContainerRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f4fafa] p-3 md:p-4">
+            <div ref={messagesContainerRef} onScroll={event => {
+              const element = event.currentTarget;
+              shouldStickToBottomRef.current = element.scrollHeight - element.scrollTop - element.clientHeight < 100;
+            }} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f4fafa] p-3 md:p-4">
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
               {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
