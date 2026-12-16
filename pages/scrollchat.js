@@ -261,9 +261,16 @@ export default function ScrollChat() {
       setInstallPrompt(null);
       setInstallStatus('ScrollChat è installata sul dispositivo.');
     };
+    const onInstallReady = () => {
+      if (window.__riverspendInstallPrompt) setInstallPrompt(window.__riverspendInstallPrompt);
+    };
+    // _app.js captures the browser event globally so install UI survives route timing.
+    onInstallReady();
+    window.addEventListener('riverspend:install-ready', onInstallReady);
     window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
     window.addEventListener('appinstalled', onInstalled);
     return () => {
+      window.removeEventListener('riverspend:install-ready', onInstallReady);
       window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
       window.removeEventListener('appinstalled', onInstalled);
     };
