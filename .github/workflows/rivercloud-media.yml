@@ -35,4 +35,7 @@ jobs:
           grep -Fq 'CompleteMultipartUploadCommand' infra/rivercloud-media/api/server.mjs
           grep -Fq 'AbortMultipartUploadCommand' infra/rivercloud-media/api/server.mjs
           grep -Fq 'GetObjectCommand' infra/rivercloud-media/api/server.mjs
+          grep -Fq 'S3_PUBLIC_ENDPOINT' infra/rivercloud-media/docker-compose.yml
+          grep -Fq 'publicEndpoint' infra/rivercloud-media/api/server.mjs
+          grep -Fq 'presignS3 || s3' infra/rivercloud-media/api/server.mjs
           grep -Fq '/v1/uploads/read-url' infra/rivercloud-media/api/server.mjs
