@@ -9,6 +9,7 @@ RiverCloud Media is a self-hostable, S3-compatible media service intended to rem
 - Authenticated Node API for creating, signing multipart parts, completing, and aborting uploads.
 - 16 MiB upload parts; 4 GiB requires 256 parts.
 - API bound to host loopback only (`127.0.0.1:8788`).
+- Public browser upload/playback URLs are signed against a separately configured HTTPS gateway (`S3_PUBLIC_ENDPOINT`); internal API operations continue using the private MinIO endpoint.
 - No public MinIO ports, no public bucket, no production secrets, and no deployment.
 
 ## Start in an isolated Linux host
@@ -18,7 +19,7 @@ RiverCloud Media is a self-hostable, S3-compatible media service intended to rem
 3. Run `docker compose -f infra/rivercloud-media/docker-compose.yml up -d --build` from the repository root.
 4. Check `curl http://127.0.0.1:8788/health`.
 
-Required environment variables: `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` (at least 32 random characters), `RIVERCLOUD_API_TOKEN` (at least 32 random characters). `ALLOWED_ORIGIN` should be the exact trusted app origin.
+Required environment variables: `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` (at least 32 random characters), `RIVERCLOUD_API_TOKEN` (at least 32 random characters), and `S3_PUBLIC_ENDPOINT` (the externally reachable HTTPS S3 gateway that forwards requests to MinIO). `ALLOWED_ORIGIN` must be the exact trusted app origin. Do not set `S3_PUBLIC_ENDPOINT` to a Docker-only hostname or localhost.
 
 ## API contract
 
@@ -33,8 +34,8 @@ The browser uploads each part directly to the signed MinIO URL and sends the ETa
 
 ## Important boundaries
 
-- This does not yet change ScrollChat's uploader, database metadata, playback URLs, CDN/domain, backup policy, or production hosting.
-- MinIO is private and is not exposed publicly by this compose file. A trusted HTTPS gateway/reverse proxy and per-user auth integration are required before remote users can upload.
+- ScrollChat's development branch now routes video uploads and playback through the RiverCloud adapter; this foundation still needs a provisioned HTTPS gateway, database migration, secrets, and a real multi-user browser test before release.
+- MinIO is private and is not exposed publicly by this compose file. A trusted HTTPS gateway/reverse proxy must expose the S3-compatible API at `S3_PUBLIC_ENDPOINT`; the signed URL host must match that gateway.
 - 4 GiB is an application target, not a guarantee of available disk space, network throughput, or sustained performance.
 - MinIO root credentials are used by the API in this initial isolated prototype; before production, create a restricted service account and add quotas, lifecycle cleanup, malware scanning, rate limits, audit logs, and backup/restore tests.
 - This is not a cloud provider magically included in the repository: it must run on a host with at least the required free disk space. No host has been provisioned and no billable service has been enabled.
