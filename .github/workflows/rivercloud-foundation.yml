@@ -25,6 +25,7 @@ jobs:
         run: |
           cat > .env <<'EOF'
           RIVERDB_PASSWORD=ci-test-riverdb-password-123456
+          RIVERCLOUD_ROOT_USER=ci-rivercloud-admin
           RIVERCLOUD_ROOT_PASSWORD=ci-test-rivercloud-password-123456
           EOF
           docker compose config --quiet
