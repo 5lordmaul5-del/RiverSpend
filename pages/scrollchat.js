@@ -298,6 +298,24 @@ export default function ScrollChat() {
     }
   }
 
+  async function shareScrollChatApp() {
+    const url = typeof window !== 'undefined' ? window.location.origin + '/scrollchat' : '';
+    const shareData = { title: 'ScrollChat by RiverSpend', text: 'Apri ScrollChat: video, storie e community RiverSpend.', url };
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share(shareData);
+        setInstallStatus('Condivisione ScrollChat completata.');
+      } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        setInstallStatus('Link ScrollChat copiato. Ora puoi inviarlo ai tuoi contatti.');
+      } else {
+        setInstallStatus('Per condividere ScrollChat, copia questo indirizzo: ' + url);
+      }
+    } catch (error) {
+      if (error?.name !== 'AbortError') setInstallStatus('Condivisione non riuscita. Puoi copiare il link: ' + url);
+    }
+  }
+
   const loadFeed = useCallback(async () => {
     setLoading(true);
     try {
@@ -991,33 +1009,37 @@ export default function ScrollChat() {
       <Head>
         <title>ScrollChat by RiverSpend</title>
         <meta name="description" content="Video brevi, storie e community RiverSpend." />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="theme-color" content="#090d24" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content="ScrollChat" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+        <link rel="apple-touch-icon" href="/icons/scrollchat-official.svg?v=20261217" />
       </Head>
       <main className="scrollchat-mobile-shell min-h-screen bg-[#090d24] text-white">
-        <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 border-b border-violet-300/20 bg-[#11152d] px-4 py-3">
+        <div className="mx-auto flex w-full max-w-[520px] flex-wrap items-center justify-between gap-2 border-b border-violet-300/20 bg-[#11152d] px-3 py-3">
           <div className="text-sm font-bold text-violet-100">ScrollChat · App per il telefono</div>
-          <button type="button" onClick={installScrollChat} disabled={isInstalled} className="rounded-full bg-violet-500 px-4 py-2 text-xs font-extrabold text-white disabled:cursor-default disabled:bg-emerald-700">
-            {isInstalled ? '✓ ScrollChat installata' : '⬇ Installa ScrollChat'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={shareScrollChatApp} aria-label="Condividi app ScrollChat" className="rounded-full border border-amber-300/60 bg-amber-300 px-3 py-2 text-xs font-extrabold text-slate-950">↗ Condividi</button>
+            <button type="button" onClick={installScrollChat} disabled={isInstalled} className="rounded-full bg-violet-500 px-3 py-2 text-xs font-extrabold text-white disabled:cursor-default disabled:bg-emerald-700">
+              {isInstalled ? '✓ Installata' : '⬇ Installa'}
+            </button>
+          </div>
           {installStatus && <p role="status" aria-live="polite" className="w-full text-xs leading-5 text-cyan-100">{installStatus}</p>}
         </div>
         <header className="scrollchat-mobile-header sticky top-0 z-40 border-b border-white/10 bg-[#080b18]/95 px-4 py-3 backdrop-blur-xl">
-          <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
+          <div className="mx-auto flex max-w-[520px] items-center justify-between gap-3">
             <button type="button" onClick={() => { setComposerOpen(true); fileRef.current?.click(); }} aria-label="Crea un contenuto" className="grid h-10 w-10 place-items-center rounded-full text-3xl text-white">＋</button>
             <button type="button" onClick={() => setTab(current => current === 'seguiti' ? 'per-te' : 'seguiti')} aria-label="Cambia feed" className="flex items-center gap-1 text-xl font-extrabold tracking-tight text-white">Per te <span className="text-sm text-slate-300">⌄</span></button>
             <button type="button" onClick={() => setActiveSection('notifiche')} aria-label="Notifiche" className="relative grid h-10 w-10 place-items-center rounded-full text-2xl text-white">♡</button>
           </div>
-          <div className="mx-auto mt-2 flex max-w-2xl items-center justify-center gap-7 text-sm font-bold">
+          <div className="mx-auto mt-2 flex max-w-[520px] items-center justify-center gap-7 text-sm font-bold">
             <button type="button" onClick={() => setTab('post')} className={tab === 'post' || tab === 'per-te' ? 'border-b-2 border-white pb-2 text-white' : 'pb-2 text-slate-500'}>Post</button>
             <button type="button" onClick={() => setTab('reel')} className={tab === 'reel' ? 'border-b-2 border-white pb-2 text-white' : 'pb-2 text-slate-500'}>Reel</button>
             <button type="button" onClick={() => setTab('seguiti')} className={tab === 'seguiti' ? 'border-b-2 border-white pb-2 text-white' : 'pb-2 text-slate-500'}>Seguiti</button>
           </div>
         </header>
-        <section className="scrollchat-mobile-content mx-auto max-w-2xl px-3 pb-28 pt-3">
+        <section className="scrollchat-mobile-content mx-auto max-w-[520px] px-3 pb-28 pt-3">
           {!currentUser && <div className="mb-3 rounded-2xl border border-cyan-200/20 bg-cyan-300/10 p-3 text-sm text-cyan-50">Accedi con SpaceSignals per pubblicare e interagire. <Link href="/riverspace-signals" className="ml-1 font-bold underline">Accedi</Link></div>}
           <section aria-label="Reel e storie recenti" className="mb-4 flex gap-4 overflow-x-auto py-2">
             <button type="button" onClick={() => { setComposerOpen(true); setTab('storie'); fileRef.current?.click(); }} className="flex w-16 shrink-0 flex-col items-center gap-1">
@@ -1119,7 +1141,7 @@ export default function ScrollChat() {
           {activeSection === 'cerca' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="font-bold">Cerca nella community</h2><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cerca persone, profili o didascalie…" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><p className="mt-2 text-xs text-slate-400">I risultati filtrano i contenuti già caricati nel feed.</p></section>}
           {['sicurezza','impostazioni'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-amber-300/20 bg-amber-400/[.06] p-4"><h2 className="font-extrabold text-amber-100">{{messaggi:'Messaggi privati',live:'Streaming Live',notifiche:'Centro notifiche',sicurezza:'Privacy e sicurezza',impostazioni:'Impostazioni account'}[activeSection]}</h2><p className="mt-2 text-sm leading-6 text-slate-200">{{messaggi:'La sezione è prevista per chat private, gruppi, invio di foto e gestione delle conversazioni. Il servizio messaggi deve ancora essere collegato al database.',live:'Qui troverai avvio diretta, elenco Live, spettatori, chat e moderazione. Per trasmettere davvero serve collegare un servizio streaming: non è ancora attivo.',notifiche:'Qui compariranno nuovi follower, Mi piace, commenti, menzioni e inviti alle dirette. Il centro notifiche deve ancora essere collegato.',sicurezza:'Qui saranno disponibili blocco utenti, segnalazioni, privacy del profilo e controllo dei contenuti. Le relative funzioni server devono ancora essere attivate.',impostazioni:'Qui saranno disponibili preferenze, sessioni, account e gestione della privacy. Le impostazioni avanzate sono ancora da collegare.'}[activeSection]}</p><span className="mt-3 inline-flex rounded-full border border-amber-200/20 px-3 py-1 text-[11px] font-bold text-amber-100">Sezione inserita · collegamento tecnico in lavorazione</span></section>}
           <nav aria-label="Navigazione ScrollChat" className="scrollchat-mobile-nav fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#080b18]/95 px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 backdrop-blur-xl">
-            <div className="mx-auto grid max-w-2xl grid-cols-5 gap-1">
+            <div className="mx-auto grid max-w-[520px] grid-cols-5 gap-1">
               <button type="button" onClick={()=>{setActiveSection('feed');setTab('per-te');}} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='feed'?'text-cyan-300':'text-slate-400'}`}><span className="text-xl">⌂</span>Home</button>
               <button type="button" onClick={()=>setActiveSection('cerca')} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='cerca'?'text-cyan-300':'text-slate-400'}`}><span className="text-xl">⌕</span>Cerca</button>
               <button type="button" onClick={()=>{setComposerOpen(true);fileRef.current?.click();}} className="flex flex-col items-center gap-1 rounded-xl py-1 text-[10px] font-bold text-white"><span className="grid h-9 w-10 place-items-center rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 text-2xl">＋</span>Crea</button>

@@ -736,7 +736,7 @@ test('RiverSpend app launcher opens the current ScrollChat release and prevents 
   const worker = read('public/sw.js');
   assert.ok(appPage.includes("href: '/scrollchat?release=20261216'"));
   assert.ok(appPage.includes('href="/scrollchat?release=20261216"'));
-  assert.ok(appShell.includes('/manifest-scrollchat.json?v=20261216'));
+  assert.ok(appShell.includes('/manifest-scrollchat.json?v=20261217'));
   assert.ok(config.includes("source: '/scrollchat'"));
   assert.ok(config.includes("source: '/app'"));
   assert.ok(config.includes("source: '/sw.js'"));
