@@ -706,7 +706,7 @@ export default function ScrollChat() {
   }
 
   async function shareScrollChat() {
-    const url = 'https://spacesignals-v2.vercel.app/scrollchat';
+    const url = 'https://spacesignals-v2-git-feature-riv-d900ff-mauryle75-8055s-projects.vercel.app/scrollchat';
     const text = 'Scopri ScrollChat by RiverSpend: video, storie e community. Entra e condividilo con gli amici!';
     try {
       if (navigator.share) await navigator.share({ title: 'ScrollChat · RiverSpend', text, url });
