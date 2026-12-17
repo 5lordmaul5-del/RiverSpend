@@ -6,7 +6,7 @@ import CookieConsent from '../components/CookieConsent';
 import AnalyticsTracker from '../components/AnalyticsTracker';
 
 const APP_MANIFESTS = [
-  { match: '/scrollchat', href: '/manifest-scrollchat.json?v=20261216', color: '#090d24' },
+  { match: '/scrollchat', href: '/manifest-scrollchat.json?v=20261217', color: '#090d24' },
   { match: '/electronics', href: '/manifest-electronics.json', color: '#10131b' },
   { match: '/river-ai', href: '/river-ai.webmanifest', color: '#06172b' },
   { match: '/servizi/sound-studio-live', href: '/manifest-soundstudioissa.json', color: '#7e22ce' },
@@ -15,7 +15,7 @@ const APP_MANIFESTS = [
   { match: '/park', href: '/manifest-park.json', color: '#0891b2' },
   { match: '/rs-control-center', href: '/manifest-panelcontrol.json', color: '#0f172a' },
   { match: '/riverssbank', href: '/manifest-riverssbank.json', color: '#063b4a' },
-  { match: '/riverspace-signals', href: '/manifest-signals.json?v=20261204', color: '#073b4c' },
+  { match: '/riverspace-signals', href: '/manifest-signals.json?v=20261217', color: '#073b4c' },
 ];
 
 export default function App({ Component, pageProps }) {
