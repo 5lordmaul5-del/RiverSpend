@@ -3,3 +3,9 @@ node_modules/
 .env.local
 
 .env.signals
+
+# Local secrets and service configuration
+.env
+**/.env
+!.env.example
+!**/.env.example
