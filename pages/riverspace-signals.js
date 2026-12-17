@@ -1,6 +1,7 @@
 // SpaceSignals production entrypoint; keep this route enabled on main.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
+import RiverSpendStickerImport from '../components/RiverSpendStickerImport';
 import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 import SignalsFieldTools from '../components/SignalsFieldTools';
@@ -1700,6 +1701,7 @@ export default function SpaceSignals() {
       <link rel="icon" href="/icons/space-signals-app.svg" type="image/svg+xml" />
       <link rel="apple-touch-icon" href="/icons/space-signals-app.svg" />
     </Head>
+    <RiverSpendStickerImport />
     {installPanelOpen && !isInstalled && <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-install-title">
       <section className="w-full max-w-sm rounded-3xl border border-amber-300/70 bg-white p-6 text-center shadow-2xl">
         <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-teal-50"><img src="/icons/space-signals-app.svg" alt="SpaceSignals" className="h-full w-full object-contain" /></div>
