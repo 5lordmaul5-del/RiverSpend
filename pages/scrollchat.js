@@ -229,6 +229,9 @@ export default function ScrollChat() {
   const [profiles, setProfiles] = useState({});
   const [followedIds, setFollowedIds] = useState([]);
   const [likedIds, setLikedIds] = useState([]);
+  const [savedPostIds, setSavedPostIds] = useState([]);
+  const [favoritePostIds, setFavoritePostIds] = useState([]);
+
   const [likeCounts, setLikeCounts] = useState({});
   const [comments, setComments] = useState({});
   const [commentDrafts, setCommentDrafts] = useState({});
@@ -243,6 +246,21 @@ export default function ScrollChat() {
   const [sponsAudience, setSponsAudience] = useState('automatico');
   const [sponsDraftReady, setSponsDraftReady] = useState(false);
   const selectedSponsPost = posts.find((post) => post.id === sponsPostId && post.user_id === currentUser?.id);
+  useEffect(() => {
+    if (!currentUser?.id) {
+      setSavedPostIds([]);
+      setFavoritePostIds([]);
+      return;
+    }
+    try {
+      setSavedPostIds(JSON.parse(window.localStorage.getItem('scrollchat:saved:' + currentUser.id) || '[]'));
+      setFavoritePostIds(JSON.parse(window.localStorage.getItem('scrollchat:favorites:' + currentUser.id) || '[]'));
+    } catch {
+      setSavedPostIds([]);
+      setFavoritePostIds([]);
+    }
+  }, [currentUser?.id]);
+
   const fileRef = useRef(null);
   const authUserIdRef = useRef(null);
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -774,6 +792,37 @@ export default function ScrollChat() {
     setLikeCounts((prev) => ({ ...prev, [postId]: Math.max(0, (prev[postId] || 0) + (liked ? -1 : 1)) }));
   }
 
+  function toggleLocalCollection(postId, collection) {
+    if (!currentUser) {
+      setMessage('Accedi con SpaceSignals per salvare i contenuti.');
+      return;
+    }
+    const isSaved = collection === 'saved';
+    const current = isSaved ? savedPostIds : favoritePostIds;
+    const setter = isSaved ? setSavedPostIds : setFavoritePostIds;
+    const next = current.includes(postId) ? current.filter((id) => id !== postId) : [...current, postId];
+    setter(next);
+    try {
+      window.localStorage.setItem('scrollchat:' + collection + ':' + currentUser.id, JSON.stringify(next));
+      setMessage(isSaved
+        ? (current.includes(postId) ? 'Contenuto rimosso dai salvati.' : 'Contenuto salvato su questo dispositivo.')
+        : (current.includes(postId) ? 'Contenuto rimosso dai preferiti.' : 'Contenuto aggiunto ai preferiti su questo dispositivo.'));
+    } catch {
+      setter(current);
+      setMessage('Non è stato possibile salvare la modifica su questo dispositivo.');
+    }
+  }
+
+  async function copyPostLink(post) {
+    const url = window.location.origin + '/scrollchat';
+    try {
+      await navigator.clipboard.writeText(url);
+      setMessage('Link ScrollChat copiato. Puoi condividerlo con chi vuoi.');
+    } catch {
+      setMessage('Copia link non disponibile su questo browser.');
+    }
+  }
+
   async function addComment(postId) {
     if (!currentUser) { setMessage('Accedi con SpaceSignals per commentare.'); return; }
     const body = (commentDrafts[postId] || '').trim();
@@ -984,11 +1033,17 @@ export default function ScrollChat() {
       {post.media_path ? (post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain" /> : (post.mediaUrls?.length > 1 ? <div className="relative"><div className="flex snap-x snap-mandatory overflow-x-auto"><div className="flex w-full shrink-0 snap-center">{post.mediaUrls.map((url, index) => <img key={url} src={url} alt={`${post.caption || 'Foto ScrollChat'} ${index + 1}`} loading="lazy" className="max-h-[70vh] w-full shrink-0 snap-center bg-black object-contain" />)}</div></div><div className="absolute bottom-3 right-3 rounded-full bg-black/70 px-3 py-1 text-xs font-bold">{post.mediaUrls.length} foto</div></div> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />)) : externalMedia?.kind === 'youtube' ? <iframe src={externalMedia.embedUrl} title="Video YouTube condiviso su ScrollChat" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-[9/16] max-h-[76dvh] w-full bg-black" /> : externalMedia?.kind === 'image' ? <img src={externalMedia.href} alt={post.caption || 'Foto condivisa su ScrollChat'} loading="lazy" referrerPolicy="no-referrer" className="max-h-[70vh] w-full bg-black object-contain" /> : externalMedia?.kind === 'video' ? <video src={externalMedia.href} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain" /> : <a href={post.media_url} target="_blank" rel="noopener noreferrer nofollow" className="m-4 flex items-center justify-between gap-3 rounded-xl border border-cyan-300/20 bg-cyan-400/5 p-4 text-sm text-cyan-100"><span className="min-w-0 break-all">🔗 Apri contenuto esterno · {externalMedia?.host || 'link'}</span><span>↗</span></a>}
       {isVideoPost && post.caption && <div className="pointer-events-none absolute bottom-4 left-4 right-20 z-10 rounded-xl bg-gradient-to-t from-black/80 via-black/35 to-transparent px-3 pb-3 pt-8 text-white"><p className="whitespace-pre-wrap text-sm leading-5">{post.caption}</p></div>}
       {currentUser && currentUser.id !== post.user_id && owner?.handle && <button type="button" onClick={() => { setMessageRecipient(owner.handle); setMessageText(''); setActiveSection('messaggi'); loadDirectMessages(); }} className="absolute left-3 top-3 z-20 rounded-full border border-cyan-200/40 bg-slate-950/80 px-3 py-2 text-xs font-bold text-cyan-100 shadow-lg">✉ Scrivi a @{owner.handle}</button>}
-      <div className="pointer-events-none absolute right-3 top-24 z-10 flex flex-col items-center gap-4">
-        <button type="button" onClick={() => toggleLike(post.id)} aria-label="Mi piace" className="pointer-events-auto flex h-11 w-11 flex-col items-center justify-center rounded-full bg-black/55 text-xl shadow-lg backdrop-blur"><span>{likedIds.includes(post.id) ? '♥' : '♡'}</span><span className="text-[9px] font-bold">{likeCounts[post.id] || 0}</span></button>
-        <button type="button" onClick={() => document.getElementById('scrollchat-comment-' + post.id)?.focus()} aria-label="Commenta" className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full bg-black/55 text-xl shadow-lg backdrop-blur">💬</button>
-        <button type="button" onClick={() => sharePost(post)} aria-label="Condividi" className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full bg-black/55 text-xl shadow-lg backdrop-blur">➤</button>
-        {currentUser && currentUser.id !== post.user_id && <button type="button" onClick={() => toggleFollow(post.user_id)} aria-label="Segui profilo" className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full bg-black/55 text-lg font-bold shadow-lg backdrop-blur">{followedIds.includes(post.user_id) ? '✓' : '+'}</button>}
+      <div className="pointer-events-none absolute inset-x-0 top-[38%] z-20 flex items-center justify-between px-2">
+        <div className="pointer-events-auto flex flex-col items-center gap-3">
+          <button type="button" onClick={() => sharePost(post)} aria-label="Invia contenuto" title="Invia" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-black/65 text-lg text-white shadow-lg backdrop-blur">➤</button>
+          <button type="button" onClick={() => toggleLocalCollection(post.id, 'saved')} aria-label="Salva contenuto" title="Salva" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-black/65 text-lg text-white shadow-lg backdrop-blur">{savedPostIds.includes(post.id) ? '🔖' : '♧'}</button>
+          <button type="button" onClick={() => toggleLocalCollection(post.id, 'favorites')} aria-label="Aggiungi ai preferiti" title="Preferiti" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-black/65 text-lg text-amber-300 shadow-lg backdrop-blur">{favoritePostIds.includes(post.id) ? '★' : '☆'}</button>
+        </div>
+        <div className="pointer-events-auto flex flex-col items-center gap-3">
+          <button type="button" onClick={() => toggleLike(post.id)} aria-label="Mi piace" title="Mi piace" className="flex h-10 w-10 flex-col items-center justify-center rounded-full border border-white/15 bg-black/65 text-lg text-white shadow-lg backdrop-blur"><span>{likedIds.includes(post.id) ? '♥' : '♡'}</span><span className="text-[9px] font-bold">{likeCounts[post.id] || 0}</span></button>
+          <button type="button" onClick={() => document.getElementById('scrollchat-comment-' + post.id)?.focus()} aria-label="Commenta" title="Commenta" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-black/65 text-lg text-white shadow-lg backdrop-blur">💬</button>
+          <button type="button" onClick={() => copyPostLink(post)} aria-label="Condividi link" title="Condividi" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-black/65 text-lg text-white shadow-lg backdrop-blur">↗</button>
+        </div>
       </div>
       {post.media_path && post.media_type === 'video' && <div className="px-4 pb-3"><button type="button" onClick={async () => { try { if (post.mediaProvider === 'rivercloud') { const session = await getScrollChatSession(); const signed = await callRiverCloud('read-url', { postId: post.id }, session.access_token); if (!signed.url) throw new Error('Link non disponibile'); window.location.assign(signed.url); } else { const { data, error } = await supabase.storage.from('scrollchat-media').createSignedUrl(post.media_path, 60, { download: true }); if (error || !data?.signedUrl) throw error || new Error('Link non disponibile'); window.location.assign(data.signedUrl); } } catch { setMessage('Download non disponibile. Riprova.'); } }} className="rounded-full border border-cyan-300/30 px-4 py-2 text-sm font-bold text-cyan-100">⬇ Scarica con RiverTurbo</button></div>}
       {post.caption && !isVideoPost && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
