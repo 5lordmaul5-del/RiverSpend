@@ -1813,8 +1813,11 @@ export default function SpaceSignals() {
                       <button type="button" onClick={() => mine ? openStatusStory(mine) : document.getElementById('signals-own-status-file')?.click()} className="grid h-24 w-24 place-items-center overflow-hidden rounded-full border-[3px] border-dashed border-teal-500 bg-teal-50 text-3xl text-teal-800" aria-label="Apri il mio stato">
                         {latest?.mediaUrl && latest.media_type === 'image' ? <img src={latest.mediaUrl} alt="Anteprima del mio stato" className="h-full w-full object-cover object-center" /> : latest?.media_type === 'video' ? '🎥' : latest?.caption ? '💬' : '📷'}
                       </button>
-                      <label className="absolute -bottom-1 -right-1 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-2 border-white bg-[#087e8b] text-lg text-white shadow" title="Aggiungi contenuto al mio stato">＋
-                        <input id="signals-own-status-file" type="file" accept="image/*,video/*" capture="environment" className="hidden" onChange={e => setStatusFile(e.target.files?.[0] || null)} />
+                      <label className="absolute -bottom-1 -right-1 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-2 border-white bg-[#087e8b] text-lg text-white shadow" title="Scegli foto o video dalla galleria">＋
+                        <input id="signals-own-status-file" type="file" accept="image/*,video/*" className="hidden" onChange={e => setStatusFile(e.target.files?.[0] || null)} />
+                      </label>
+                      <label className="absolute -bottom-1 -left-1 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-2 border-white bg-slate-800 text-sm text-white shadow" title="Scatta foto o registra video">📷
+                        <input type="file" accept="image/*,video/*" capture="environment" className="hidden" onChange={e => setStatusFile(e.target.files?.[0] || null)} />
                       </label>
                     </div>
                     <span className="mt-2 block text-xs font-semibold">Il mio stato{mine?.items?.length > 1 ? ` · ${mine.items.length}` : ''}</span>
