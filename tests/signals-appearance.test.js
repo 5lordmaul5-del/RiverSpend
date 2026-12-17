@@ -53,7 +53,8 @@ test('SpaceSignals groups multiple active statuses into one story per profile', 
 });
 
 test('SpaceSignals stories advance automatically and keep photos centered', () => {
-  assert.match(ui, /const duration = current\?\.media_type === 'video' \? 10000 : 5000/);
+  assert.match(ui, /const duration = current\?\.media_type === 'video' \? 60000 : 5000/);
+  assert.match(ui, /onEnded=\{\(\) => \{ if \(viewStatusIndex \+ 1 >= viewStatus\.items\.length\)/);
   assert.match(ui, /setTimeout\(\(\) =>/);
   assert.match(ui, /object-contain object-center/);
   assert.match(ui, /openStatusStory\(group\)/);
