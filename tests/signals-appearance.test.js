@@ -57,3 +57,9 @@ test('profile photo picker previews the selected image before saving', () => {
   assert.match(ui, /accept="image\/jpeg,image\/png,image\/webp" className="sr-only"/);
   assert.match(ui, /Anteprima pronta:/);
 });
+
+
+test('profile photos appear in the conversation list as well as the active chat header', () => {
+  assert.match(ui, /person\?\.appearance\?\.avatar_kind === 'photo' && person\?\.appearance\?\.avatarUrl/);
+  assert.match(ui, /otherProfile\?\.appearance\?\.avatar_kind === "photo"/);
+});
