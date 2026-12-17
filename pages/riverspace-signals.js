@@ -796,7 +796,9 @@ export default function SpaceSignals() {
   useEffect(() => {
     if (!viewStatus?.items?.length) return;
     const current = viewStatus.items[viewStatusIndex];
-    const duration = current?.media_type === 'video' ? 10000 : 5000;
+    // Le foto avanzano dopo 5 secondi; i video avanzano alla fine della riproduzione.
+    // Il timeout video è solo una protezione se il browser non emette onEnded.
+    const duration = current?.media_type === 'video' ? 60000 : 5000;
     const timer = setTimeout(() => {
       if (viewStatusIndex + 1 >= viewStatus.items.length) setViewStatus(null);
       else setViewStatusIndex(index => index + 1);
@@ -1988,7 +1990,7 @@ export default function SpaceSignals() {
           <div className="absolute left-3 right-3 top-3 z-20 flex gap-1">{viewStatus.items.map((item, index) => <span key={item.id} className="h-1 flex-1 overflow-hidden rounded bg-white/35"><span className={'block h-full ' + (index < viewStatusIndex ? 'w-full bg-white' : index === viewStatusIndex ? 'w-full bg-white animate-pulse' : 'w-0')} /></span>)}</div>
           <div className="absolute left-3 right-3 top-7 z-20 flex items-center justify-between"><span className="text-xs font-semibold">{profiles.find(p => p.id === viewStatus.userId)?.display_name || (viewStatus.userId === user.id ? 'Il mio stato' : 'Membro')}</span><button type="button" onClick={() => setViewStatus(null)} aria-label="Chiudi stato" className="rounded-full bg-black/60 px-3 py-1 text-xl">×</button></div>
           {activeStatus.media_type === 'image' && activeStatus.mediaUrl && <img src={activeStatus.mediaUrl} alt="Stato" className="h-full w-full object-contain object-center" />}
-          {activeStatus.media_type === 'video' && activeStatus.mediaUrl && <video key={activeStatus.id} src={activeStatus.mediaUrl} autoPlay muted playsInline className="h-full w-full object-contain object-center" />}
+          {activeStatus.media_type === 'video' && activeStatus.mediaUrl && <video key={activeStatus.id} src={activeStatus.mediaUrl} autoPlay muted playsInline onEnded={() => { if (viewStatusIndex + 1 >= viewStatus.items.length) setViewStatus(null); else setViewStatusIndex(index => index + 1); }} className="h-full w-full object-contain object-center" />}
           {activeStatus.caption && <p className="absolute bottom-8 w-full bg-black/45 p-4 text-center text-base">{activeStatus.caption}</p>}
           <div className="absolute inset-y-14 left-0 w-1/3" onClick={() => setViewStatusIndex(index => Math.max(0, index - 1))} />
           <div className="absolute inset-y-14 right-0 w-2/3" onClick={() => { if (viewStatusIndex + 1 >= viewStatus.items.length) setViewStatus(null); else setViewStatusIndex(index => index + 1); }} />
