@@ -1827,7 +1827,7 @@ export default function SpaceSignals() {
               const person = profiles.find(p => p.id === id);
               const label = c.conversation_type === 'group' ? (c.group_name || 'Gruppo RiverSpace') : (person?.display_name || 'Membro RiverSpend');
               return <button key={c.id} onClick={() => setActive(c.id)} className={`mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left ${active === c.id ? 'bg-teal-50 ring-1 ring-teal-200' : 'hover:bg-slate-50'}`}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? '👥' : '👤'}</span>
+                <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? '👥' : person?.appearance?.avatar_kind === 'photo' && person?.appearance?.avatarUrl ? <img src={person.appearance.avatarUrl} alt="Foto profilo" className="h-full w-full object-cover" /> : (person?.appearance?.avatar_preset || '👤')}</span>
                 <span className="min-w-0"><span className="block truncate font-semibold">{label}</span><span className="text-xs text-slate-500">{c.conversation_type === 'group' ? 'Gruppo · apri conversazione' : 'Apri conversazione'}</span></span>{(unreadCounts[c.id] || 0) > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}
               </button>;
             })}
