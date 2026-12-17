@@ -1073,18 +1073,18 @@ export default function ScrollChat() {
         <link rel="apple-touch-icon" href="/icons/scrollchat-official.svg?v=20261217" />
       </Head>
       <main className="scrollchat-mobile-shell min-h-screen bg-[#090d24] text-white">
-        <div className="mx-auto flex w-full max-w-[520px] flex-wrap items-center justify-between gap-2 border-b border-violet-300/20 bg-[#11152d] px-3 py-2">
-          <div className="text-base font-black tracking-tight"><span className="text-yellow-300">Scroll</span><span className="text-cyan-300">Chat</span><span className="ml-2 text-[10px] font-semibold text-slate-400">APP</span></div>
-          <button type="button" onClick={installScrollChat} disabled={isInstalled} className="rounded-full bg-violet-500 px-3 py-2 text-xs font-extrabold text-white disabled:cursor-default disabled:bg-emerald-700">
+        <div className="mx-auto grid w-full max-w-[520px] grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-violet-300/20 bg-[#11152d] px-3 py-2">
+          <button type="button" onClick={shareScrollChatApp} aria-label="Condividi l'app con i tuoi amici" className="justify-self-start whitespace-nowrap rounded-full border border-amber-300/50 bg-amber-300/10 px-2.5 py-2 text-[11px] font-bold text-amber-200">↗ Condividi</button>
+          <div className="text-center text-base font-black tracking-tight"><span className="text-yellow-300">Scroll</span><span className="text-cyan-300">Chat</span><span className="ml-1 text-[10px] font-semibold text-slate-400">APP</span></div>
+          <button type="button" onClick={installScrollChat} disabled={isInstalled} className="justify-self-end rounded-full bg-violet-500 px-3 py-2 text-xs font-extrabold text-white disabled:cursor-default disabled:bg-emerald-700">
             {isInstalled ? '✓ Installata' : '⬇ Installa'}
           </button>
-          {installStatus && <p role="status" aria-live="polite" className="w-full text-xs leading-5 text-cyan-100">{installStatus}</p>}
+          {installStatus && <p role="status" aria-live="polite" className="col-span-3 w-full text-xs leading-5 text-cyan-100">{installStatus}</p>}
         </div>
         <header className="scrollchat-mobile-header sticky top-0 z-40 border-b border-white/10 bg-[#080b18]/95 px-4 py-3 backdrop-blur-xl">
           <div className="mx-auto flex max-w-[520px] items-center justify-between gap-2">
             <div className="flex items-center gap-1">
               <button type="button" onClick={() => { setComposerOpen(true); fileRef.current?.click(); }} aria-label="Crea un contenuto" className="grid h-10 w-10 place-items-center rounded-full text-3xl text-white">＋</button>
-              <button type="button" onClick={shareScrollChatApp} aria-label="Condividi l'app con i tuoi amici" className="max-w-[108px] whitespace-nowrap rounded-full border border-amber-300/50 bg-amber-300/10 px-2 py-1.5 text-[10px] font-bold leading-tight text-amber-200">↗ Condividi app</button>
             </div>
             <button type="button" onClick={() => setTab(current => current === 'seguiti' ? 'per-te' : 'seguiti')} aria-label="Cambia feed" className="flex items-center gap-1 text-xl font-extrabold tracking-tight text-white">Per te <span className="text-sm text-slate-300">⌄</span></button>
             <button type="button" onClick={() => setActiveSection('notifiche')} aria-label="Notifiche" className="relative grid h-10 w-10 place-items-center rounded-full text-2xl text-white">♡</button>
