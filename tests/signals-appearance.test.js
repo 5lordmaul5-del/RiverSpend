@@ -59,3 +59,11 @@ test('SpaceSignals stories advance automatically and keep photos centered', () =
   assert.match(ui, /object-contain object-center/);
   assert.match(ui, /openStatusStory\(group\)/);
 });
+
+
+test('SpaceSignals status story keeps both gallery selection and camera capture', () => {
+  assert.match(ui, /title="Scegli foto o video dalla galleria"/);
+  assert.match(ui, /title="Scatta foto o registra video"/);
+  assert.match(ui, /accept="image\/\*,video\/\*"/);
+  assert.match(ui, /capture="environment"/);
+});
