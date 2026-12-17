@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Head from 'next/head';
+import RiverSpendStickerImport from '../components/RiverSpendStickerImport';
 import { supabase } from '../lib/supabase';
 
 const TYPES = [
@@ -190,6 +191,7 @@ export default function RiverSpendSocialNetwork() {
       <link rel="icon" href="/icons/riverspend-social.svg" type="image/svg+xml" />
       <link rel="apple-touch-icon" href="/icons/riverspend-social.svg" />
     </Head>
+    <RiverSpendStickerImport />
     <main className="min-h-screen bg-[#eef7f7] text-slate-900">
       <header className="sticky top-0 z-30 border-b border-teal-900/10 bg-white/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
