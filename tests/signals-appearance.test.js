@@ -43,3 +43,23 @@ test('both beam directions fade after the pulse and respect reduced motion', () 
   assert.match(css, /@keyframes signals-beam-reverse[\s\S]*?100% \{[^}]*opacity: 0/);
   assert.match(css, /prefers-reduced-motion: reduce[\s\S]*?signals-energy-beam\.is-reverse \{ animation: none !important; \}/);
 });
+
+
+test('profile photo editing is directly visible from the SpaceSignals contact panel', () => {
+  assert.match(ui, /Il tuo profilo/);
+  assert.match(ui, /Aggiungi o modifica la foto profilo/);
+  assert.match(ui, /onClick=\{\(\) => setAvatarDialogOpen\(true\)\}/);
+});
+
+test('profile photo picker previews the selected image before saving', () => {
+  assert.match(ui, /URL\.createObjectURL\(avatarFile\)/);
+  assert.match(ui, /URL\.revokeObjectURL\(preview\)/);
+  assert.match(ui, /accept="image\/jpeg,image\/png,image\/webp" className="sr-only"/);
+  assert.match(ui, /Anteprima pronta:/);
+});
+
+
+test('profile photos appear in the conversation list as well as the active chat header', () => {
+  assert.match(ui, /person\?\.appearance\?\.avatar_kind === 'photo' && person\?\.appearance\?\.avatarUrl/);
+  assert.match(ui, /otherProfile\?\.appearance\?\.avatar_kind === "photo"/);
+});
