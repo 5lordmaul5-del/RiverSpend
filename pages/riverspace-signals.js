@@ -808,7 +808,7 @@ export default function SpaceSignals() {
       return [item.user_id, { ...item, avatarUrl }];
     }));
     const byUser = Object.fromEntries(appearances);
-    setProfiles(rows.map(row => ({ ...row, appearance: byUser[row.id] || null })));
+    setProfiles(rows.filter(row => typeof row.display_name === 'string' && row.display_name.trim().length > 0).map(row => ({ ...row, appearance: byUser[row.id] || null })));
     setMyAppearance(byUser[uid] || { avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
   }, []);
   useEffect(() => {
