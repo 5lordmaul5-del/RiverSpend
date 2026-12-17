@@ -1,4 +1,5 @@
 import Head from 'next/head';
+import RiverSpendStickerImport from '../components/RiverSpendStickerImport';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
@@ -997,6 +998,7 @@ export default function ScrollChat() {
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
       </Head>
+    <RiverSpendStickerImport />
       <main className="scrollchat-mobile-shell min-h-screen bg-[#090d24] text-white">
         <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 border-b border-violet-300/20 bg-[#11152d] px-4 py-3">
           <div className="text-sm font-bold text-violet-100">ScrollChat · App per il telefono</div>
