@@ -1,0 +1,30 @@
+name: RiverCloud local foundation validation
+
+on:
+  pull_request:
+    paths:
+      - "infra/rivercloud/**"
+      - "tests/rivercloud-foundation.test.mjs"
+      - ".github/workflows/rivercloud-foundation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate local RiverCloud security and persistence contracts
+        run: node --test tests/rivercloud-foundation.test.mjs
+      - name: Validate Docker Compose configuration
+        working-directory: infra/rivercloud
+        run: |
+          cat > .env <<'EOF'
+          RIVERDB_PASSWORD=ci-test-riverdb-password-123456
+          RIVERCLOUD_ROOT_PASSWORD=ci-test-rivercloud-password-123456
+          EOF
+          docker compose config --quiet
