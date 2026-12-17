@@ -983,6 +983,7 @@ export default function ScrollChat() {
 
       {post.media_path ? (post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain" /> : (post.mediaUrls?.length > 1 ? <div className="relative"><div className="flex snap-x snap-mandatory overflow-x-auto"><div className="flex w-full shrink-0 snap-center">{post.mediaUrls.map((url, index) => <img key={url} src={url} alt={`${post.caption || 'Foto ScrollChat'} ${index + 1}`} loading="lazy" className="max-h-[70vh] w-full shrink-0 snap-center bg-black object-contain" />)}</div></div><div className="absolute bottom-3 right-3 rounded-full bg-black/70 px-3 py-1 text-xs font-bold">{post.mediaUrls.length} foto</div></div> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />)) : externalMedia?.kind === 'youtube' ? <iframe src={externalMedia.embedUrl} title="Video YouTube condiviso su ScrollChat" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-[9/16] max-h-[76dvh] w-full bg-black" /> : externalMedia?.kind === 'image' ? <img src={externalMedia.href} alt={post.caption || 'Foto condivisa su ScrollChat'} loading="lazy" referrerPolicy="no-referrer" className="max-h-[70vh] w-full bg-black object-contain" /> : externalMedia?.kind === 'video' ? <video src={externalMedia.href} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain" /> : <a href={post.media_url} target="_blank" rel="noopener noreferrer nofollow" className="m-4 flex items-center justify-between gap-3 rounded-xl border border-cyan-300/20 bg-cyan-400/5 p-4 text-sm text-cyan-100"><span className="min-w-0 break-all">🔗 Apri contenuto esterno · {externalMedia?.host || 'link'}</span><span>↗</span></a>}
       {isVideoPost && post.caption && <div className="pointer-events-none absolute bottom-4 left-4 right-20 z-10 rounded-xl bg-gradient-to-t from-black/80 via-black/35 to-transparent px-3 pb-3 pt-8 text-white"><p className="whitespace-pre-wrap text-sm leading-5">{post.caption}</p></div>}
+      {currentUser && currentUser.id !== post.user_id && owner?.handle && <button type="button" onClick={() => { setMessageRecipient(owner.handle); setMessageText(''); setActiveSection('messaggi'); loadDirectMessages(); }} className="absolute left-3 top-3 z-20 rounded-full border border-cyan-200/40 bg-slate-950/80 px-3 py-2 text-xs font-bold text-cyan-100 shadow-lg">✉ Scrivi a @{owner.handle}</button>}
       <div className="pointer-events-none absolute right-3 top-24 z-10 flex flex-col items-center gap-4">
         <button type="button" onClick={() => toggleLike(post.id)} aria-label="Mi piace" className="pointer-events-auto flex h-11 w-11 flex-col items-center justify-center rounded-full bg-black/55 text-xl shadow-lg backdrop-blur"><span>{likedIds.includes(post.id) ? '♥' : '♡'}</span><span className="text-[9px] font-bold">{likeCounts[post.id] || 0}</span></button>
         <button type="button" onClick={() => document.getElementById('scrollchat-comment-' + post.id)?.focus()} aria-label="Commenta" className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full bg-black/55 text-xl shadow-lg backdrop-blur">💬</button>
@@ -1017,19 +1018,19 @@ export default function ScrollChat() {
         <link rel="apple-touch-icon" href="/icons/scrollchat-official.svg?v=20261217" />
       </Head>
       <main className="scrollchat-mobile-shell min-h-screen bg-[#090d24] text-white">
-        <div className="mx-auto flex w-full max-w-[520px] flex-wrap items-center justify-between gap-2 border-b border-violet-300/20 bg-[#11152d] px-3 py-3">
-          <div className="text-sm font-bold text-violet-100">ScrollChat · App per il telefono</div>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={shareScrollChatApp} aria-label="Condividi app ScrollChat" className="rounded-full border border-amber-300/60 bg-amber-300 px-3 py-2 text-xs font-extrabold text-slate-950">↗ Condividi</button>
-            <button type="button" onClick={installScrollChat} disabled={isInstalled} className="rounded-full bg-violet-500 px-3 py-2 text-xs font-extrabold text-white disabled:cursor-default disabled:bg-emerald-700">
-              {isInstalled ? '✓ Installata' : '⬇ Installa'}
-            </button>
-          </div>
+        <div className="mx-auto flex w-full max-w-[520px] flex-wrap items-center justify-between gap-2 border-b border-violet-300/20 bg-[#11152d] px-3 py-2">
+          <div className="text-base font-black tracking-tight"><span className="text-yellow-300">Scroll</span><span className="text-cyan-300">Chat</span><span className="ml-2 text-[10px] font-semibold text-slate-400">APP</span></div>
+          <button type="button" onClick={installScrollChat} disabled={isInstalled} className="rounded-full bg-violet-500 px-3 py-2 text-xs font-extrabold text-white disabled:cursor-default disabled:bg-emerald-700">
+            {isInstalled ? '✓ Installata' : '⬇ Installa'}
+          </button>
           {installStatus && <p role="status" aria-live="polite" className="w-full text-xs leading-5 text-cyan-100">{installStatus}</p>}
         </div>
         <header className="scrollchat-mobile-header sticky top-0 z-40 border-b border-white/10 bg-[#080b18]/95 px-4 py-3 backdrop-blur-xl">
-          <div className="mx-auto flex max-w-[520px] items-center justify-between gap-3">
-            <button type="button" onClick={() => { setComposerOpen(true); fileRef.current?.click(); }} aria-label="Crea un contenuto" className="grid h-10 w-10 place-items-center rounded-full text-3xl text-white">＋</button>
+          <div className="mx-auto flex max-w-[520px] items-center justify-between gap-2">
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={() => { setComposerOpen(true); fileRef.current?.click(); }} aria-label="Crea un contenuto" className="grid h-10 w-10 place-items-center rounded-full text-3xl text-white">＋</button>
+              <button type="button" onClick={shareScrollChatApp} aria-label="Condividi l'app con i tuoi amici" className="max-w-[132px] rounded-full border border-amber-300/50 bg-amber-300/10 px-2.5 py-2 text-[10px] font-bold leading-tight text-amber-200">↗ Condividi l'app con i tuoi amici</button>
+            </div>
             <button type="button" onClick={() => setTab(current => current === 'seguiti' ? 'per-te' : 'seguiti')} aria-label="Cambia feed" className="flex items-center gap-1 text-xl font-extrabold tracking-tight text-white">Per te <span className="text-sm text-slate-300">⌄</span></button>
             <button type="button" onClick={() => setActiveSection('notifiche')} aria-label="Notifiche" className="relative grid h-10 w-10 place-items-center rounded-full text-2xl text-white">♡</button>
           </div>
