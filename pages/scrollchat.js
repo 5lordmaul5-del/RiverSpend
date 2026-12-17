@@ -1001,7 +1001,19 @@ export default function ScrollChat() {
     <>
       <Head>
         <title>ScrollChat by RiverSpend</title>
-        <meta name="description" content="Video brevi, storie e community RiverSpend." />
+        <meta name="description" content="ScrollChat by RiverSpend: video brevi, storie e community." />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="RiverSpend" />
+        <meta property="og:title" content="ScrollChat by RiverSpend" />
+        <meta property="og:description" content="Video brevi, storie e community RiverSpend." />
+        <meta property="og:url" content="https://spacesignals-v2.vercel.app/scrollchat" />
+        <meta property="og:image" content="https://spacesignals-v2.vercel.app/api/share/scrollchat-image" />
+        <meta property="og:image:secure_url" content="https://spacesignals-v2.vercel.app/api/share/scrollchat-image" />
+        <meta property="og:image:alt" content="Logo ufficiale ScrollChat by RiverSpend" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content="ScrollChat by RiverSpend" />
+        <meta name="twitter:description" content="Video brevi, storie e community RiverSpend." />
+        <meta name="twitter:image" content="https://spacesignals-v2.vercel.app/api/share/scrollchat-image" />
         <meta name="theme-color" content="#090d24" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content="ScrollChat" />
