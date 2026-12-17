@@ -3,8 +3,8 @@
   "name": "SpaceSignals by RiverSpend",
   "short_name": "SpaceSignals",
   "description": "SpaceSignals: chat, chiamate e strumenti personali di comunicazione.",
-  "start_url": "/riverspace-signals?app_version=20261214",
-  "scope": "/riverspace-signals",
+  "start_url": "/riverspace-signals?app_version=20261217",
+  "scope": "/",
   "display": "standalone",
   "display_override": [
     "standalone",
