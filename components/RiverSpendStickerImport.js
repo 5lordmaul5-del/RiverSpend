@@ -43,13 +43,43 @@ export default function RiverSpendStickerImport() {
     event.target.value = '';
   }
 
-  function saveTelegramLink() {
+  async function saveTelegramLink() {
     const value = telegramUrl.trim();
-    if (!/^https?:\/\/(www\.)?t\.me\/(addstickers|addemoji)\/[A-Za-z0-9_]+\/?$/i.test(value)) {
+    if (!/^https?:\\/\\/(www\\.)?t\\.me\\/(addstickers|addemoji)\\/[A-Za-z0-9_]+\\/?$/i.test(value)) {
       setNotice('Inserisci un link Telegram valido: t.me/addstickers/... oppure t.me/addemoji/...');
       return;
     }
-    setNotice('Link registrato. Il download automatico del pacchetto Telegram richiede ancora il collegamento al servizio server; il pacchetto non è stato importato.');
+    setNotice('Collegamento a Telegram in corso…');
+    try {
+      const response = await fetch('/api/stickers/telegram', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: value })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Importazione non riuscita.');
+      if (!result.stickers?.length) {
+        setNotice('Pacchetto trovato, ma non contiene sticker statici compatibili. Gli sticker animati e video non sono ancora supportati.');
+        return;
+      }
+      const imported = result.stickers.map(sticker => ({
+        id: 'tg-' + sticker.id,
+        name: (sticker.emoji || 'Telegram') + ' · ' + result.title,
+        src: sticker.src,
+        createdAt: Date.now(),
+        source: 'telegram'
+      }));
+      const merged = [...imported, ...items.filter(item => !imported.some(next => next.id === item.id))].slice(0, 60);
+      try {
+        localStorage.setItem(KEY, JSON.stringify(merged));
+        setItems(merged);
+        setNotice('Pacchetto «' + result.title + '»: aggiunti ' + Math.min(imported.length, 60) + ' sticker statici. ' + (result.skipped ? result.skipped + ' elementi animati/video o non compatibili esclusi.' : ''));
+      } catch {
+        setNotice('Pacchetto letto, ma la raccolta locale è piena. Elimina alcuni sticker e riprova.');
+      }
+    } catch (error) {
+      setNotice(error.message || 'Errore durante l’importazione.');
+    }
   }
 
   return <>
