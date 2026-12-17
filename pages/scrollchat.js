@@ -705,6 +705,16 @@ export default function ScrollChat() {
     finally { setSendingDirectMessage(false); }
   }
 
+  async function shareScrollChat() {
+    const url = 'https://spacesignals-v2.vercel.app/scrollchat';
+    const text = 'Scopri ScrollChat by RiverSpend: video, storie e community. Entra e condividilo con gli amici!';
+    try {
+      if (navigator.share) await navigator.share({ title: 'ScrollChat · RiverSpend', text, url });
+      else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text + '\\n' + url); setMessage('Link ScrollChat copiato. Invialo ai tuoi amici!'); }
+      else setMessage(url);
+    } catch (error) { if (error?.name !== 'AbortError') setMessage('Condivisione non riuscita. Riprova.'); }
+  }
+
   async function sharePost(post) {
     const shareUrl = typeof window !== 'undefined' ? window.location.origin + '/scrollchat' : '';
     const shareText = post.caption?.trim() || 'Guarda questo contenuto su ScrollChat by RiverSpend';
@@ -1002,7 +1012,7 @@ export default function ScrollChat() {
       <main className="scrollchat-mobile-shell min-h-screen bg-[#090d24] text-white">
         <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 border-b border-cyan-300/20 bg-[#11152d] px-4 py-3">
           <div className="text-sm font-bold text-cyan-100">ScrollChat · App per il telefono</div>
-          <button type="button" onClick={installScrollChat} disabled={isInstalled} className="rounded-full bg-cyan-500 px-4 py-2 text-xs font-extrabold text-white disabled:cursor-default disabled:bg-sky-700">
+          <button type="button" onClick={shareScrollChat} aria-label="Condividi ScrollChat con gli amici" className="rounded-full border border-cyan-300/50 bg-cyan-400/10 px-3 py-2 text-xs font-extrabold text-cyan-100">↗ Condividi</button>\n          <button type="button" onClick={installScrollChat} disabled={isInstalled} className="rounded-full bg-cyan-500 px-4 py-2 text-xs font-extrabold text-white disabled:cursor-default disabled:bg-sky-700">
             {isInstalled ? '✓ ScrollChat installata' : '⬇ Installa ScrollChat'}
           </button>
           {installStatus && <p role="status" aria-live="polite" className="w-full text-xs leading-5 text-cyan-100">{installStatus}</p>}
