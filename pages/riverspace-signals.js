@@ -995,7 +995,7 @@ export default function SpaceSignals() {
   }
 
   async function shareSpaceSignals() {
-    const url = 'https://spacesignals-v2.vercel.app/riverspace-signals';
+    const url = 'https://spacesignals-v2-git-feature-riv-d900ff-mauryle75-8055s-projects.vercel.app/riverspace-signals';
     const text = 'Entra in SpaceSignals, l’app di messaggistica RiverSpend. Registrati e iniziamo a chattare!';
     try {
       if (navigator.share) await navigator.share({ title: 'SpaceSignals · RiverSpend', text, url });
