@@ -1,6 +1,7 @@
 import React from 'react';
 
 export const RIVERSPEND_STICKERS = [
+  { id: 'uploaded-emoji-01-06', label: 'Emoji RiverSpend 01-06', image: '/riverspend-emoji/family-01-emoji-06.png', colors: ['#67e8f9','#075985'] },
   { id: 'river', label: 'Fiume', glyph: '🌊', colors: ['#00d9ff','#075985'] },
   { id: 'red-fish', label: 'Pesciolino', glyph: '🐠', colors: ['#fb7185','#be123c'] },
   { id: 'gold', label: 'Pepita', glyph: '🪙', colors: ['#fde68a','#b45309'] },
@@ -30,6 +31,7 @@ export const RIVERSPEND_STICKERS = [
 export function RiverSpendSticker({ id, size = 88, className = '' }) {
   const item = RIVERSPEND_STICKERS.find(sticker => sticker.id === id);
   if (!item) return null;
+  if (item.image) return <img src={item.image} width={size} height={size} alt={item.label} className={className} style={{ objectFit: 'contain' }} />;
   const gradientId = 'rs-' + id.replace(/[^a-z0-9]/gi, '');
   return <svg className={className} width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={'Sticker RiverSpend: ' + item.label}>
     <defs>
