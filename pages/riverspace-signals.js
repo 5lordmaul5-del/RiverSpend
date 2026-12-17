@@ -993,6 +993,24 @@ export default function SpaceSignals() {
     if (choice?.outcome === 'accepted') setInstallPanelOpen(false);
   }
 
+  async function shareSignalsApp() {
+    const url = typeof window !== 'undefined' ? window.location.origin + '/riverspace-signals' : '';
+    const shareData = { title: 'SpaceSignals by RiverSpend', text: 'Scarica e usa SpaceSignals: chat e comunicazioni RiverSpend.', url };
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share(shareData);
+        setNotice('Condivisione SpaceSignals completata.');
+      } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        setNotice('Link SpaceSignals copiato. Ora puoi inviarlo ai tuoi contatti.');
+      } else {
+        setNotice('Per condividere SpaceSignals, copia questo indirizzo: ' + url);
+      }
+    } catch (error) {
+      if (error?.name !== 'AbortError') setNotice('Condivisione non riuscita. Puoi copiare il link: ' + url);
+    }
+  }
+
   useEffect(() => {
     if (!authReady || typeof window === 'undefined') return;
     const url = new URL(window.location.href);
@@ -1721,10 +1739,11 @@ export default function SpaceSignals() {
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
-    <main ref={appShellRef} translate="no" className="signals-whatsapp-theme fixed inset-x-0 top-0 z-0 flex flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ height: "100dvh", left: 0, right: 0 }}>
+    <main ref={appShellRef} translate="no" className="signals-whatsapp-theme fixed inset-x-0 top-0 z-0 flex w-screen max-w-none flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ height: "100dvh", width: "100vw", maxWidth: "100vw", left: 0, right: 0 }}>
       <header className="shrink-0 bg-[#0b141a] px-3 py-3 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="min-w-0 flex-1"><div className="truncate text-2xl font-bold tracking-tight text-[#f1f3f4]">SpaceSignals</div></div>
+          <button type="button" onClick={shareSignalsApp} aria-label="Condividi app SpaceSignals" title="Condividi app SpaceSignals" className="flex h-11 shrink-0 items-center gap-1 rounded-xl border border-amber-300/60 bg-amber-300 px-2.5 text-xs font-extrabold text-slate-950 shadow-sm hover:bg-amber-200">↗ <span>Condividi</span></button>
           <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
           {moreMenuOpen && <nav aria-label="Opzioni SpaceSignals" className="absolute right-12 top-12 z-[60] max-h-[75dvh] w-[min(88vw,320px)] overflow-y-auto rounded-2xl border border-slate-200 bg-white py-1 text-sm text-slate-800 shadow-2xl">
             {activeConversation?.conversation_type === 'group' && <button type="button" onClick={() => { setMoreMenuOpen(false); openGroupManagement(); }} className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left font-semibold hover:bg-teal-50"><span className="text-lg">⚙️</span><span>Gestisci gruppo</span></button>}
@@ -1778,8 +1797,8 @@ export default function SpaceSignals() {
         <div className="mb-4 text-5xl">💬</div>
         <h1 className="text-xl font-bold text-[#073b4c]">SpaceSignals</h1>
         <p className="mt-2 text-sm text-slate-600">Accesso ospite temporaneamente non disponibile. Riprova tra poco.</p>
-      </section> : <section className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white shadow-xl md:grid-rows-1 md:grid-cols-[320px_1fr] md:rounded-3xl">
-        <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden md:block' : 'block'}`}>
+      </section> : <section className="mx-auto grid min-h-0 w-full max-w-[520px] flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white shadow-xl">
+        <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
             {lifetimeUnlocked ? (
             <div className="mb-3">
