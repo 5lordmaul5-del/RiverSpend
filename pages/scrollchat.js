@@ -1084,7 +1084,7 @@ export default function ScrollChat() {
           <div className="mx-auto flex max-w-[520px] items-center justify-between gap-2">
             <div className="flex items-center gap-1">
               <button type="button" onClick={() => { setComposerOpen(true); fileRef.current?.click(); }} aria-label="Crea un contenuto" className="grid h-10 w-10 place-items-center rounded-full text-3xl text-white">＋</button>
-              <button type="button" onClick={shareScrollChatApp} aria-label="Condividi l'app con i tuoi amici" className="max-w-[132px] rounded-full border border-amber-300/50 bg-amber-300/10 px-2.5 py-2 text-[10px] font-bold leading-tight text-amber-200">↗ Condividi l'app con i tuoi amici</button>
+              <button type="button" onClick={shareScrollChatApp} aria-label="Condividi l'app con i tuoi amici" className="max-w-[108px] whitespace-nowrap rounded-full border border-amber-300/50 bg-amber-300/10 px-2 py-1.5 text-[10px] font-bold leading-tight text-amber-200">↗ Condividi app</button>
             </div>
             <button type="button" onClick={() => setTab(current => current === 'seguiti' ? 'per-te' : 'seguiti')} aria-label="Cambia feed" className="flex items-center gap-1 text-xl font-extrabold tracking-tight text-white">Per te <span className="text-sm text-slate-300">⌄</span></button>
             <button type="button" onClick={() => setActiveSection('notifiche')} aria-label="Notifiche" className="relative grid h-10 w-10 place-items-center rounded-full text-2xl text-white">♡</button>
