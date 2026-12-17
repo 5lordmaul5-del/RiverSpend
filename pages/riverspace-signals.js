@@ -1705,7 +1705,19 @@ export default function SpaceSignals() {
   return <>
     <Head>
       <title>SpaceSignals</title>
-      <meta name="description" content="Messaggi privati SpaceSignals" />
+      <meta name="description" content="SpaceSignals by RiverSpend: messaggi privati, chiamate e community." />
+      <meta property="og:type" content="website" />
+      <meta property="og:site_name" content="RiverSpend" />
+      <meta property="og:title" content="SpaceSignals by RiverSpend" />
+      <meta property="og:description" content="Entra in SpaceSignals, l'app di messaggistica RiverSpend." />
+      <meta property="og:url" content="https://spacesignals-v2.vercel.app/riverspace-signals" />
+      <meta property="og:image" content="https://spacesignals-v2.vercel.app/api/share/spacesignals-image" />
+      <meta property="og:image:secure_url" content="https://spacesignals-v2.vercel.app/api/share/spacesignals-image" />
+      <meta property="og:image:alt" content="Logo ufficiale SpaceSignals by RiverSpend" />
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:title" content="SpaceSignals by RiverSpend" />
+      <meta name="twitter:description" content="Messaggi privati e chiamate RiverSpend." />
+      <meta name="twitter:image" content="https://spacesignals-v2.vercel.app/api/share/spacesignals-image" />
       <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
       <meta name="theme-color" content="#0b141a" />
       <link rel="icon" href="/icons/space-signals-app.svg" type="image/svg+xml" />
