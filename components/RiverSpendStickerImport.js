@@ -45,7 +45,13 @@ export default function RiverSpendStickerImport() {
 
   async function saveTelegramLink() {
     const value = telegramUrl.trim();
-    if (!/^https?:\\/\\/(www\\.)?t\\.me\\/(addstickers|addemoji)\\/[A-Za-z0-9_]+\\/?$/i.test(value)) {
+    let parsed;
+    try { parsed = new URL(value); } catch { parsed = null; }
+    const parts = parsed?.pathname.split('/').filter(Boolean) || [];
+    if (!parsed || !['https:', 'http:'].includes(parsed.protocol) ||
+        !['t.me', 'www.t.me'].includes(parsed.hostname.toLowerCase()) ||
+        parts.length !== 2 || !['addstickers', 'addemoji'].includes(parts[0]) ||
+        !/^[A-Za-z0-9_]+$/.test(parts[1])) {
       setNotice('Inserisci un link Telegram valido: t.me/addstickers/... oppure t.me/addemoji/...');
       return;
     }
