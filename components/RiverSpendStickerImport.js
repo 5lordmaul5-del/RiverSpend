@@ -44,10 +44,10 @@ export default function RiverSpendStickerImport() {
 
   return <>
     <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open}
-      className="fixed bottom-24 right-3 z-[90] rounded-full bg-cyan-400 px-4 py-3 text-sm font-extrabold text-[#062b40] ring-2 ring-cyan-100/70 shadow-xl">
+      className="fixed bottom-24 left-3 z-[90] rounded-full bg-cyan-400 px-4 py-3 text-sm font-extrabold text-[#062b40] ring-2 ring-cyan-100/70 shadow-xl">
       😊 Sticker Hub
     </button>
-    {open && <section className="fixed bottom-40 right-3 z-[90] max-h-[70vh] w-[min(92vw,380px)] overflow-y-auto rounded-2xl border border-cyan-300 bg-[#062b40] p-4 text-cyan-50 shadow-2xl" aria-label="RiverSpend Sticker Hub">
+    {open && <section className="fixed bottom-40 left-3 z-[90] max-h-[70vh] w-[min(92vw,380px)] overflow-y-auto rounded-2xl border border-cyan-300 bg-[#062b40] p-4 text-cyan-50 shadow-2xl" aria-label="RiverSpend Sticker Hub">
       <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-black">RiverSpend Sticker Hub</h2><button type="button" onClick={() => setOpen(false)} aria-label="Chiudi" className="rounded-lg px-3 py-1 text-xl">×</button></div>
       <p className="mt-1 text-xs text-cyan-100/75">La raccolta locale è condivisa tra le app RiverSpend su questo dispositivo.</p>
       <label className="mt-3 block rounded-xl border border-dashed border-cyan-300 p-3 text-center text-sm font-bold text-cyan-100">＋ Aggiungi immagini sticker
