@@ -5,28 +5,24 @@ self.addEventListener('push', (event) => {
   }
   const title = data.title || 'RiverSpendShop';
   const isSignalsCall = data.kind === 'signals-call';
+  const isSignalsMessage = data.kind === 'signals-message';
+  const isSignalsAlert = isSignalsCall || isSignalsMessage;
   const options = {
     body: data.body || 'Scopri le novità su RiverSpendShop.',
     icon: data.icon || (data.kind?.startsWith('signals-') ? '/icons/riverspace-signals-app.jpg' : '/icons/icon-192.png'),
     badge: data.badge || '/icons/riverspace-signals-app.jpg',
     data: { url: data.url || '/', kind: data.kind || '', callId: data.callId || '' },
     tag: data.tag || 'riverspend-notification',
-    renotify: isSignalsCall,
-    requireInteraction: isSignalsCall,
-    vibrate: isSignalsCall ? [450, 180, 450, 180, 700] : [120, 80, 120],
+    renotify: isSignalsAlert,
+    requireInteraction: isSignalsAlert,
+    silent: false,
+    timestamp: Date.now(),
+    vibrate: isSignalsCall ? [450, 180, 450, 180, 700] : isSignalsMessage ? [300, 120, 300] : [120, 80, 120],
     ...(isSignalsCall ? { actions: [{ action: 'open', title: 'Apri Signals' }] } : {})
   };
   event.waitUntil((async () => {
-    const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const focusedSignals = clientsList.find(client =>
-      client.url.startsWith(self.location.origin) &&
-      new URL(client.url).pathname.startsWith('/riverspace-signals') &&
-      client.visibilityState === 'visible' && client.focused
-    );
-    if (focusedSignals && data.kind?.startsWith('signals-')) {
-      focusedSignals.postMessage({ type: 'RS_SIGNALS_PUSH_RECEIVED', kind: data.kind });
-      return;
-    }
+    // Always surface a system notification, including when Signals is open.
+    // The app unread badge remains independent from the operating-system alert.
     await self.registration.showNotification(title, options);
   })());
 });
