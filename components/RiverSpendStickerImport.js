@@ -1,0 +1,73 @@
+import { useEffect, useState } from 'react';
+
+const KEY = 'riverspend-sticker-hub-v1';
+const MAX_BYTES = 2 * 1024 * 1024;
+
+export default function RiverSpendStickerImport() {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState([]);
+  const [notice, setNotice] = useState('');
+  const [telegramUrl, setTelegramUrl] = useState('');
+
+  useEffect(() => {
+    try { setItems(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { setItems([]); }
+  }, []);
+
+  function persist(next) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next));
+      setItems(next);
+      setNotice('Salvato nella raccolta su questo dispositivo.');
+    } catch {
+      setNotice('Spazio locale esaurito: elimina qualche sticker e riprova.');
+    }
+  }
+
+  function addFiles(event) {
+    const files = Array.from(event.target.files || []);
+    files.forEach(file => {
+      if (!file.type.startsWith('image/')) { setNotice('Per ora sono supportate immagini statiche.'); return; }
+      if (file.size > MAX_BYTES) { setNotice(file.name + ': supera il limite di 2 MB.'); return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const entry = { id: Date.now() + '-' + Math.random().toString(36).slice(2), name: file.name, src: reader.result, createdAt: Date.now() };
+        setItems(current => {
+          const next = [entry, ...current].slice(0, 60);
+          try { localStorage.setItem(KEY, JSON.stringify(next)); setNotice('Sticker aggiunto alla raccolta.'); }
+          catch { setNotice('Spazio locale esaurito: elimina qualche sticker.'); return current; }
+          return next;
+        });
+      };
+      reader.readAsDataURL(file);
+    });
+    event.target.value = '';
+  }
+
+  function saveTelegramLink() {
+    const value = telegramUrl.trim();
+    if (!/^https?:\/\/(www\.)?t\.me\/(addstickers|addemoji)\/[A-Za-z0-9_]+\/?$/i.test(value)) {
+      setNotice('Inserisci un link Telegram valido: t.me/addstickers/... oppure t.me/addemoji/...');
+      return;
+    }
+    setNotice('Link registrato. Il download automatico del pacchetto Telegram richiede ancora il collegamento al servizio server; il pacchetto non è stato importato.');
+  }
+
+  return <>
+    <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open}
+      className="fixed bottom-24 right-3 z-[90] rounded-full bg-teal-700 px-4 py-3 text-sm font-bold text-white shadow-xl">
+      😊 Sticker Hub
+    </button>
+    {open && <section className="fixed bottom-40 right-3 z-[90] max-h-[70vh] w-[min(92vw,380px)] overflow-y-auto rounded-2xl border border-teal-200 bg-white p-4 text-slate-900 shadow-2xl" aria-label="RiverSpend Sticker Hub">
+      <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-black">RiverSpend Sticker Hub</h2><button type="button" onClick={() => setOpen(false)} aria-label="Chiudi" className="rounded-lg px-3 py-1 text-xl">×</button></div>
+      <p className="mt-1 text-xs text-slate-600">La raccolta locale è condivisa tra le tre app sullo stesso browser e dispositivo.</p>
+      <label className="mt-3 block rounded-xl border border-dashed border-teal-400 p-3 text-center text-sm font-bold text-teal-800">＋ Aggiungi immagini sticker
+        <input type="file" accept="image/*" multiple onChange={addFiles} className="mt-2 block w-full text-xs font-normal text-slate-600" />
+      </label>
+      <div className="mt-3"><label className="block text-xs font-bold" htmlFor="rs-telegram-sticker-link">Link pacchetto Telegram</label><input id="rs-telegram-sticker-link" value={telegramUrl} onChange={e => setTelegramUrl(e.target.value)} placeholder="https://t.me/addstickers/..." className="mt-1 w-full rounded-lg border p-2 text-sm" /><button type="button" onClick={saveTelegramLink} className="mt-2 w-full rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold text-white">Registra link</button></div>
+      {notice && <p role="status" className="mt-2 text-xs text-teal-800">{notice}</p>}
+      <div className="mt-4 grid grid-cols-4 gap-2">{items.map(item => <div key={item.id} className="relative rounded-lg bg-slate-50 p-1"><img src={item.src} alt={item.name} className="aspect-square w-full object-contain" /><button type="button" onClick={() => persist(items.filter(x => x.id !== item.id))} aria-label={'Elimina ' + item.name} className="mt-1 w-full text-[10px] text-red-600">Elimina</button></div>)}</div>
+      {!items.length && <p className="mt-3 text-center text-xs text-slate-500">La raccolta è vuota. Aggiungi la prima immagine.</p>}
+      <p className="mt-3 text-[11px] leading-4 text-slate-500">Limite: 2 MB per immagine, massimo 60 elementi. GIF, video, animazioni Telegram e sincronizzazione account non sono ancora attivi.</p>
+    </section>}
+  </>;
+}
