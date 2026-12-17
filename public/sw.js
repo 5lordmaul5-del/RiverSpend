@@ -9,8 +9,8 @@ self.addEventListener('push', (event) => {
   const isSignalsAlert = isSignalsCall || isSignalsMessage;
   const options = {
     body: data.body || 'Scopri le novità su RiverSpendShop.',
-    icon: data.icon || (data.kind?.startsWith('signals-') ? '/icons/riverspace-signals-app.jpg' : '/icons/icon-192.png'),
-    badge: data.badge || '/icons/riverspace-signals-app.jpg',
+    icon: data.icon || (data.kind?.startsWith('signals-') ? '/icons/space-signals-official.svg?v=20261217' : '/icons/icon-192.png'),
+    badge: data.badge || '/icons/space-signals-official.svg?v=20261217',
     data: { url: data.url || '/', kind: data.kind || '', callId: data.callId || '' },
     tag: data.tag || 'riverspend-notification',
     renotify: isSignalsAlert,
