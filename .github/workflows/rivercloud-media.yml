@@ -22,6 +22,8 @@ jobs:
       - name: Install API dependencies
         working-directory: infra/rivercloud-media/api
         run: npm install --no-audit --no-fund
+      - name: Test RiverCloud Media security contracts
+        run: node --test tests/rivercloud-media.test.mjs
       - name: Check API syntax
         working-directory: infra/rivercloud-media/api
         run: node --check server.mjs
