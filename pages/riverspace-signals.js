@@ -994,6 +994,16 @@ export default function SpaceSignals() {
     if (choice?.outcome === 'accepted') setInstallPanelOpen(false);
   }
 
+  async function shareSpaceSignals() {
+    const url = 'https://spacesignals-v2.vercel.app/riverspace-signals';
+    const text = 'Entra in SpaceSignals, l’app di messaggistica RiverSpend. Registrati e iniziamo a chattare!';
+    try {
+      if (navigator.share) await navigator.share({ title: 'SpaceSignals · RiverSpend', text, url });
+      else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text + '\\n' + url); setNotice('Link SpaceSignals copiato. Invialo ai tuoi amici!'); }
+      else setNotice(url);
+    } catch (error) { if (error?.name !== 'AbortError') setNotice('Condivisione non riuscita. Riprova.'); }
+  }
+
   useEffect(() => {
     if (!authReady || typeof window === 'undefined') return;
     const url = new URL(window.location.href);
@@ -1727,7 +1737,7 @@ export default function SpaceSignals() {
       <header className="shrink-0 bg-[#0b141a] px-3 py-3 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="min-w-0 flex-1"><div className="truncate text-2xl font-bold tracking-tight text-[#f1f3f4]">SpaceSignals</div></div>
-          <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
+          <button type="button" onClick={shareSpaceSignals} aria-label="Condividi SpaceSignals con gli amici" title="Condividi SpaceSignals" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-cyan-400/15 text-xl text-cyan-100 shadow-sm hover:bg-cyan-400/25">↗</button>\n          <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
           {moreMenuOpen && <nav aria-label="Opzioni SpaceSignals" className="absolute right-12 top-12 z-[60] max-h-[75dvh] w-[min(88vw,320px)] overflow-y-auto rounded-2xl border border-slate-200 bg-white py-1 text-sm text-slate-800 shadow-2xl">
             {activeConversation?.conversation_type === 'group' && <button type="button" onClick={() => { setMoreMenuOpen(false); openGroupManagement(); }} className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left font-semibold hover:bg-cyan-50"><span className="text-lg">⚙️</span><span>Gestisci gruppo</span></button>}
             {[
