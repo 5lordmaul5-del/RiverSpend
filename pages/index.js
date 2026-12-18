@@ -1176,7 +1176,7 @@ export default function Home() {
             </div>
             <div className="rs-apps-download-strip flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-3">
               <a href="/river-ai" className="flex w-[136px] shrink-0 snap-start flex-col items-center gap-1 text-center" aria-label="RiverSSAI 10.0">
-                <img src="/icons/river-ssai-official.jpg" alt="RiverSSAI 10.0" className="h-24 w-24 rounded-2xl object-contain shadow-md ring-2 ring-amber-300 sm:h-28 sm:w-28" loading="lazy" />
+                <img src="/icons/river-ssai.svg" alt="RiverSSAI 10.0" className="h-24 w-24 rounded-2xl object-contain shadow-md ring-2 ring-amber-300 sm:h-28 sm:w-28" loading="lazy" />
                 <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">RiverSSAI 10.0</span>
                 <span className="text-[10px] font-bold text-amber-700">APRI / INSTALLA</span>
               </a>
