@@ -608,15 +608,42 @@ export default function ScrollChat() {
     setMessage('');
     const path = currentUser.id + '/avatars/' + crypto.randomUUID() + '.' + (file.name.split('.').pop()?.toLowerCase() || 'jpg');
     try {
-      const { error: uploadError } = await supabase.storage.from('scrollchat-media').upload(path, file, { contentType: file.type, upsert: false });
+      // Ensure the profile row exists before uploading. New/guest accounts may not
+      // have saved their public profile yet; the old flow uploaded and then deleted
+      // the image when this lookup returned no row.
+      const { data: existing, error: readError } = await supabase
+        .from('rs_scrollchat_profiles')
+        .select('user_id')
+        .eq('user_id', currentUser.id)
+        .maybeSingle();
+      if (readError) throw readError;
+      if (!existing) {
+        const requestedHandle = profile.handle.trim().replace(/^@/, '');
+        const validHandle = /^[a-zA-Z0-9_]{3,24}$/.test(requestedHandle);
+        const fallbackHandle = 'membro_' + currentUser.id.replace(/-/g, '').slice(0, 12);
+        const metadataName = currentUser.user_metadata?.full_name || currentUser.user_metadata?.name || '';
+        const displayName = (profile.display_name.trim() || String(metadataName).trim() || 'Membro ScrollChat').slice(0, 40);
+        const { error: createError } = await supabase.from('rs_scrollchat_profiles').upsert({
+          user_id: currentUser.id,
+          handle: validHandle ? requestedHandle : fallbackHandle,
+          display_name: displayName,
+          bio: profile.bio.trim().slice(0, 160),
+          avatar_url: null,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'user_id' });
+        if (createError) throw createError;
+      }
+      const { error: uploadError } = await supabase.storage
+        .from('scrollchat-media')
+        .upload(path, file, { contentType: file.type, upsert: false });
       if (uploadError) throw uploadError;
       const { data: publicData } = supabase.storage.from('scrollchat-media').getPublicUrl(path);
       const avatarUrl = publicData?.publicUrl;
       if (!avatarUrl) throw new Error('URL immagine non disponibile.');
-      const { data: existing, error: readError } = await supabase.from('rs_scrollchat_profiles').select('user_id').eq('user_id', currentUser.id).maybeSingle();
-      if (readError) throw readError;
-      if (!existing) throw new Error('Prima salva il tuo nome pubblico e il nome utente, poi potrai caricare la foto profilo.');
-      const { error: updateError } = await supabase.from('rs_scrollchat_profiles').update({ avatar_url: avatarUrl, updated_at: new Date().toISOString() }).eq('user_id', currentUser.id);
+      const { error: updateError } = await supabase
+        .from('rs_scrollchat_profiles')
+        .update({ avatar_url: avatarUrl, updated_at: new Date().toISOString() })
+        .eq('user_id', currentUser.id);
       if (updateError) throw updateError;
       setProfile((previous) => ({ ...previous, avatar_url: avatarUrl }));
       setProfiles((previous) => ({ ...previous, [currentUser.id]: { ...previous[currentUser.id], user_id: currentUser.id, avatar_url: avatarUrl } }));
