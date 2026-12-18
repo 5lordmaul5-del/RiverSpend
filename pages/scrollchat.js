@@ -679,7 +679,13 @@ export default function ScrollChat() {
         return;
       }
       setProfiles((prev) => ({ ...prev, [currentUser.id]: payload }));
-      setMessage('Profilo ScrollChat salvato.');
+      if (payload.avatar_url) {
+        setActiveSection('feed');
+        setTab('per-te');
+        setMessage('Profilo salvato. Ecco i post di ScrollChat.');
+      } else {
+        setMessage('Profilo salvato. Aggiungi una foto per completare il profilo e aprire il feed.');
+      }
     } catch (error) {
       setMessage(error?.message || 'Connessione non disponibile: profilo non salvato. Riprova.');
     } finally {
