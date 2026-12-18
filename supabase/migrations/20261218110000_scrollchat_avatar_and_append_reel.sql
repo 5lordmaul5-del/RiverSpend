@@ -2,9 +2,9 @@
 alter table public.rs_scrollchat_profiles
   add column if not exists avatar_url text;
 
--- Restrict client-side post updates to the media list and timestamp only.
+-- Restrict client-side post updates to the media list only.
 revoke update on table public.rs_scrollchat_posts from authenticated;
-grant update (media_paths, updated_at) on public.rs_scrollchat_posts to authenticated;
+grant update (media_paths) on public.rs_scrollchat_posts to authenticated;
 
 drop policy if exists "ScrollChat users append media to their own posts" on public.rs_scrollchat_posts;
 create policy "ScrollChat users append media to their own posts"
