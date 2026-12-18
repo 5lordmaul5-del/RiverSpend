@@ -225,7 +225,9 @@ export default function ScrollChat() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [message, setMessage] = useState('');
   const [currentUser, setCurrentUser] = useState(null);
-  const [profile, setProfile] = useState({ handle: '', display_name: '', bio: '' });
+  const [profile, setProfile] = useState({ handle: '', display_name: '', bio: '', avatar_url: '' });
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const avatarFileRef = useRef(null);
   const [profiles, setProfiles] = useState({});
   const [followedIds, setFollowedIds] = useState([]);
   const [likedIds, setLikedIds] = useState([]);
@@ -365,7 +367,7 @@ export default function ScrollChat() {
       setPosts(rows);
       setCurrentUser(user);
       if (user) {
-        const { data: ownProfile } = await supabase.from('rs_scrollchat_profiles').select('handle,display_name,bio').eq('user_id', user.id).maybeSingle();
+        const { data: ownProfile } = await supabase.from('rs_scrollchat_profiles').select('handle,display_name,bio,avatar_url').eq('user_id', user.id).maybeSingle();
         if (ownProfile) setProfile(ownProfile);
         const { data: follows } = await supabase.from('rs_scrollchat_follows').select('following_id').eq('follower_id', user.id);
         setFollowedIds((follows || []).map((row) => row.following_id));
@@ -382,7 +384,7 @@ export default function ScrollChat() {
         const commentUserIds = (commentRows || []).map((comment) => comment.user_id);
         const profileUserIds = [...new Set([...postUserIds, ...commentUserIds])];
         const { data: profileRows } = profileUserIds.length
-          ? await supabase.from('rs_scrollchat_profiles').select('user_id,handle,display_name,bio').in('user_id', profileUserIds)
+          ? await supabase.from('rs_scrollchat_profiles').select('user_id,handle,display_name,bio,avatar_url').in('user_id', profileUserIds)
           : { data: [] };
         const profileMap = {};
         (profileRows || []).forEach((item) => { profileMap[item.user_id] = item; });
@@ -422,7 +424,7 @@ export default function ScrollChat() {
     if (storyUserIds.length) {
       const { data: storyProfiles, error: profileError } = await supabase
         .from('rs_scrollchat_profiles')
-        .select('user_id,handle,display_name,bio')
+        .select('user_id,handle,display_name,bio,avatar_url')
         .in('user_id', storyUserIds);
       if (!profileError && storyProfiles) {
         setProfiles((previous) => ({
@@ -445,7 +447,7 @@ export default function ScrollChat() {
   }, []);
 
   const clearAccountScopedState = useCallback(() => {
-    setProfile({ handle: '', display_name: '', bio: '' });
+    setProfile({ handle: '', display_name: '', bio: '', avatar_url: '' });
     setFollowedIds([]);
     setLikedIds([]);
     setCommentDrafts({});
@@ -592,6 +594,40 @@ export default function ScrollChat() {
     setMessage(files.length > 1 ? `${files.length} foto pronte per la pubblicazione.` : 'File pronto per la pubblicazione.');
   }
 
+  async function uploadProfileAvatar(event) {
+    const file = event.target.files?.[0];
+    if (!file || !currentUser || uploadingAvatar) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setMessage('Scegli una foto JPG, PNG o WebP fino a 5 MB.');
+      event.target.value = '';
+      return;
+    }
+    setUploadingAvatar(true);
+    setMessage('');
+    const path = currentUser.id + '/avatars/' + crypto.randomUUID() + '.' + (file.name.split('.').pop()?.toLowerCase() || 'jpg');
+    try {
+      const { error: uploadError } = await supabase.storage.from('scrollchat-media').upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+      const { data: publicData } = supabase.storage.from('scrollchat-media').getPublicUrl(path);
+      const avatarUrl = publicData?.publicUrl;
+      if (!avatarUrl) throw new Error('URL immagine non disponibile.');
+      const { data: existing, error: readError } = await supabase.from('rs_scrollchat_profiles').select('user_id').eq('user_id', currentUser.id).maybeSingle();
+      if (readError) throw readError;
+      if (!existing) throw new Error('Prima salva il tuo nome pubblico e il nome utente, poi potrai caricare la foto profilo.');
+      const { error: updateError } = await supabase.from('rs_scrollchat_profiles').update({ avatar_url: avatarUrl, updated_at: new Date().toISOString() }).eq('user_id', currentUser.id);
+      if (updateError) throw updateError;
+      setProfile((previous) => ({ ...previous, avatar_url: avatarUrl }));
+      setProfiles((previous) => ({ ...previous, [currentUser.id]: { ...previous[currentUser.id], user_id: currentUser.id, avatar_url: avatarUrl } }));
+      setMessage('Foto profilo aggiornata.');
+    } catch (error) {
+      await supabase.storage.from('scrollchat-media').remove([path]);
+      setMessage(error?.message || 'Caricamento foto profilo non riuscito.');
+    } finally {
+      setUploadingAvatar(false);
+      event.target.value = '';
+    }
+  }
+
   async function saveProfile() {
     if (!currentUser || savingProfile) return;
     setMessage('');
@@ -611,6 +647,7 @@ export default function ScrollChat() {
       handle,
       display_name: displayName,
       bio: profile.bio.trim(),
+      avatar_url: profile.avatar_url || null,
       updated_at: new Date().toISOString()
     };
     try {
@@ -1116,6 +1153,10 @@ export default function ScrollChat() {
           </section>}
           {currentUser && activeSection === 'profilo' && <section className="mt-5 rounded-2xl border border-white/10 bg-white/[.04] p-4">
             <h2 className="text-sm font-extrabold">Il tuo profilo ScrollChat</h2>
+            <div className="mt-3 flex items-center gap-3">
+              <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-violet-300 bg-slate-800 text-xl font-bold">{profile.avatar_url ? <img src={profile.avatar_url} alt="Foto profilo" className="h-full w-full object-cover" /> : (profile.display_name || profile.handle || 'P').trim().charAt(0).toUpperCase()}</div>
+              <div className="min-w-0 flex-1"><input ref={avatarFileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadProfileAvatar} className="sr-only" aria-label="Carica foto profilo" /><button type="button" onClick={() => avatarFileRef.current?.click()} disabled={uploadingAvatar} className="rounded-full border border-violet-300/50 px-4 py-2 text-xs font-bold">{uploadingAvatar ? 'Caricamento…' : profile.avatar_url ? 'Cambia foto profilo' : 'Carica foto profilo'}</button><p className="mt-1 text-[11px] text-slate-400">JPG, PNG o WebP · massimo 5 MB</p></div>
+            </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <input aria-label="Nome pubblico" value={profile.display_name} onChange={(e) => setProfile((p) => ({ ...p, display_name: e.target.value.slice(0,40) }))} placeholder="Nome pubblico" maxLength={40} className="rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" />
               <input aria-label="Nome utente" value={profile.handle} onChange={(e) => setProfile((p) => ({ ...p, handle: e.target.value.replace(/[^a-zA-Z0-9_]/g,'').slice(0,24) }))} placeholder="nome_utente (3-24)" maxLength={24} className="rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" />
@@ -1202,7 +1243,7 @@ export default function ScrollChat() {
               <button type="button" onClick={()=>setActiveSection('cerca')} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='cerca'?'text-cyan-300':'text-slate-400'}`}><span className="text-xl">⌕</span>Cerca</button>
               <button type="button" onClick={()=>{setComposerOpen(true);fileRef.current?.click();}} className="flex flex-col items-center gap-1 rounded-xl py-1 text-[10px] font-bold text-white"><span className="grid h-9 w-10 place-items-center rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 text-2xl">＋</span>Crea</button>
               <button type="button" onClick={()=>setActiveSection('messaggi')} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='messaggi'?'text-cyan-300':'text-slate-400'}`}><span className="text-xl">✉</span>Chat</button>
-              <button type="button" onClick={()=>setActiveSection('profilo')} aria-label="Apri il tuo profilo" className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='profilo'?'text-cyan-300':'text-slate-400'}`}><span className="grid h-8 w-8 place-items-center overflow-hidden rounded-xl border border-cyan-300/50 bg-slate-800 text-sm font-extrabold text-cyan-100">{(currentUser?.user_metadata?.avatar_url || currentUser?.user_metadata?.picture) ? <img src={currentUser.user_metadata.avatar_url || currentUser.user_metadata.picture} alt="La tua immagine profilo" className="h-full w-full object-cover" /> : <span>{(profile.display_name || profile.handle || currentUser?.email || "P").trim().charAt(0).toUpperCase()}</span>}</span>Profilo</button>
+              <button type="button" onClick={()=>setActiveSection('profilo')} aria-label="Apri il tuo profilo" className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='profilo'?'text-cyan-300':'text-slate-400'}`}><span className="grid h-8 w-8 place-items-center overflow-hidden rounded-xl border border-cyan-300/50 bg-slate-800 text-sm font-extrabold text-cyan-100">{(profile.avatar_url || currentUser?.user_metadata?.avatar_url || currentUser?.user_metadata?.picture) ? <img src={profile.avatar_url || currentUser.user_metadata.avatar_url || currentUser.user_metadata.picture} alt="La tua immagine profilo" className="h-full w-full object-cover" /> : <span>{(profile.display_name || profile.handle || currentUser?.email || "P").trim().charAt(0).toUpperCase()}</span>}</span>Profilo</button>
             </div>
           </nav>
           {(preview || linkUrl.trim()) && <section className="mt-5 rounded-2xl border border-violet-300/30 bg-white/5 p-4">
