@@ -40,7 +40,7 @@ test('ScrollChat clears account-specific UI state when a different user signs in
   assert.ok(page.includes('if (authUserIdRef.current !== nextUserId)'));
   assert.ok(page.includes('authUserIdRef.current = nextUserId'));
   for (const reset of [
-    'setProfile({ handle: \'\', display_name: \'\', bio: \'\' })',
+    'setProfile({ handle: \'\', display_name: \'\', bio: \'\', avatar_url: \'\' })',
     'setFollowedIds([])',
     'setLikedIds([])',
     'setCommentDrafts({})',
@@ -692,7 +692,7 @@ test('ScrollChat feed uses a clean Instagram-style top bar and separates posts f
   assert.ok(page.includes("tab === 'reel' ? isVideo"));
   assert.ok(!page.includes('Condividi qualcosa con la community…'));
   assert.ok(!page.includes('>{ownerName}</div>'));
-  assert.ok(!page.includes('{ownerHandle}</div>'));
+  assert.ok(page.includes('{!isVideoPost && <div className="flex items-center gap-3'));
 });
 
 
