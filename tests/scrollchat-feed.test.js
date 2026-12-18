@@ -743,3 +743,24 @@ test('RiverSpend app launcher opens the current ScrollChat release and prevents 
   assert.ok(config.includes('no-store, no-cache, must-revalidate'));
   assert.ok(worker.includes('RiverSpend PWA release update: 2026-12-16'));
 });
+
+
+test('ScrollChat supports uploading and displaying a user profile photo', () => {
+  const avatarMigration = read('supabase/migrations/20261218110000_scrollchat_avatar_and_append_reel.sql');
+  assert.ok(page.includes('async function uploadProfileAvatar(event)'));
+  assert.ok(page.includes("from('scrollchat-media').upload(path, file"));
+  assert.ok(page.includes("avatar_url: avatarUrl"));
+  assert.ok(page.includes('owner?.avatar_url'));
+  assert.ok(avatarMigration.includes('add column if not exists avatar_url text'));
+});
+
+test('ScrollChat can append photos to an existing owned photo Reel without creating a second post', () => {
+  const appendMigration = read('supabase/migrations/20261218110000_scrollchat_avatar_and_append_reel.sql');
+  assert.ok(page.includes('Aggiungi foto al Reel'));
+  assert.ok(page.includes('const mergedPaths = [...existingPaths, ...uploadedPaths]'));
+  assert.ok(page.includes(".update({ media_paths: mergedPaths"));
+  assert.ok(page.includes('if (appendToPostId)'));
+  assert.ok(appendMigration.includes('grant update (media_paths, updated_at)'));
+  assert.ok(appendMigration.includes('using (auth.uid() = user_id)'));
+  assert.ok(appendMigration.includes('with check (auth.uid() = user_id)'));
+});
