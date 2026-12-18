@@ -714,7 +714,7 @@ test('SpaceSignals is listed as a standalone downloadable app and not as a mini 
   const homePage = read('pages/index.js');
   assert.ok(appPage.includes("name: 'SpaceSignals'"));
   assert.ok(appPage.includes("logo: '/icons/space-signals-official.svg?v=20261217'"));
-  assert.ok(appPage.includes("href: '/riverspace-signals?install=1'"));
+  assert.ok(appPage.includes("href: 'https://signals.riverspend.com/riverspace-signals'"));
   assert.ok(appPage.includes("action: 'Apri e installa SpaceSignals'"));
   assert.ok(!homePage.includes('aria-label="Scarica e installa SpaceSignals"'));
   assert.ok(!homePage.includes('title="Installa SpaceSignals"'));
