@@ -228,6 +228,7 @@ export default function ScrollChat() {
   const [currentUser, setCurrentUser] = useState(null);
   const [profile, setProfile] = useState({ handle: '', display_name: '', bio: '', avatar_url: '' });
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarMessage, setAvatarMessage] = useState('');
   const avatarFileRef = useRef(null);
   const [profiles, setProfiles] = useState({});
   const [followedIds, setFollowedIds] = useState([]);
@@ -597,15 +598,34 @@ export default function ScrollChat() {
   }
 
   async function uploadProfileAvatar(event) {
-    const file = event.target.files?.[0];
-    if (!file || !currentUser || uploadingAvatar) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setMessage('Scegli una foto JPG, PNG o WebP fino a 5 MB.');
-      event.target.value = '';
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) {
+      setAvatarMessage('Non è stata selezionata nessuna foto. Riprova dalla galleria.');
+      return;
+    }
+    if (!currentUser) {
+      setAvatarMessage('Sessione non disponibile. Esci e accedi di nuovo a ScrollChat.');
+      input.value = '';
+      return;
+    }
+    if (uploadingAvatar) {
+      setAvatarMessage('Un caricamento è già in corso. Attendi qualche secondo.');
+      input.value = '';
+      return;
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setAvatarMessage('Formato non supportato (' + (file.type || 'non riconosciuto') + '). Seleziona una foto JPG, PNG o WebP.');
+      input.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setAvatarMessage('La foto supera il limite di 5 MB. Scegli un’immagine più leggera.');
+      input.value = '';
       return;
     }
     setUploadingAvatar(true);
-    setMessage('');
+    setAvatarMessage('Foto selezionata: ' + file.name + '. Caricamento in corso…');
     const path = currentUser.id + '/avatars/' + crypto.randomUUID() + '.' + (file.name.split('.').pop()?.toLowerCase() || 'jpg');
     try {
       const { error: uploadError } = await supabase.storage.from('scrollchat-media').upload(path, file, { contentType: file.type, upsert: false });
@@ -620,13 +640,13 @@ export default function ScrollChat() {
       if (updateError) throw updateError;
       setProfile((previous) => ({ ...previous, avatar_url: avatarUrl }));
       setProfiles((previous) => ({ ...previous, [currentUser.id]: { ...previous[currentUser.id], user_id: currentUser.id, avatar_url: avatarUrl } }));
-      setMessage('Foto profilo aggiornata.');
+      setAvatarMessage('Foto profilo aggiornata correttamente.');
     } catch (error) {
-      await supabase.storage.from('scrollchat-media').remove([path]);
-      setMessage(error?.message || 'Caricamento foto profilo non riuscito.');
+      try { await supabase.storage.from('scrollchat-media').remove([path]); } catch {}
+      setAvatarMessage(error?.message || 'Caricamento foto profilo non riuscito.');
     } finally {
       setUploadingAvatar(false);
-      event.target.value = '';
+      input.value = '';
     }
   }
 
@@ -659,7 +679,13 @@ export default function ScrollChat() {
         return;
       }
       setProfiles((prev) => ({ ...prev, [currentUser.id]: payload }));
-      setMessage('Profilo ScrollChat salvato.');
+      if (payload.avatar_url) {
+        setActiveSection('feed');
+        setTab('per-te');
+        setMessage('Profilo salvato. Ecco i post di ScrollChat.');
+      } else {
+        setMessage('Profilo salvato. Aggiungi una foto per completare il profilo e aprire il feed.');
+      }
     } catch (error) {
       setMessage(error?.message || 'Connessione non disponibile: profilo non salvato. Riprova.');
     } finally {
@@ -1174,7 +1200,7 @@ export default function ScrollChat() {
             <h2 className="text-sm font-extrabold">Il tuo profilo ScrollChat</h2>
             <div className="mt-3 flex items-center gap-3">
               <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-violet-300 bg-slate-800 text-xl font-bold">{profile.avatar_url ? <img src={profile.avatar_url} alt="Foto profilo" className="h-full w-full object-cover" /> : (profile.display_name || profile.handle || 'P').trim().charAt(0).toUpperCase()}</div>
-              <div className="min-w-0 flex-1"><input ref={avatarFileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadProfileAvatar} className="sr-only" aria-label="Carica foto profilo" /><button type="button" onClick={() => avatarFileRef.current?.click()} disabled={uploadingAvatar} className="rounded-full border border-violet-300/50 px-4 py-2 text-xs font-bold">{uploadingAvatar ? 'Caricamento…' : profile.avatar_url ? 'Cambia foto profilo' : 'Carica foto profilo'}</button><p className="mt-1 text-[11px] text-slate-400">JPG, PNG o WebP · massimo 5 MB</p></div>
+              <div className="min-w-0 flex-1"><input ref={avatarFileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadProfileAvatar} className="sr-only" aria-label="Carica foto profilo" /><button type="button" onClick={() => avatarFileRef.current?.click()} disabled={uploadingAvatar} className="rounded-full border border-violet-300/50 px-4 py-2 text-xs font-bold">{uploadingAvatar ? 'Caricamento…' : profile.avatar_url ? 'Cambia foto profilo' : 'Carica foto profilo'}</button><p className="mt-1 text-[11px] text-slate-400">JPG, PNG o WebP · massimo 5 MB</p>{avatarMessage && <p role="status" aria-live="polite" className="mt-2 break-words text-xs text-cyan-200">{avatarMessage}</p>}</div>
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <input aria-label="Nome pubblico" value={profile.display_name} onChange={(e) => setProfile((p) => ({ ...p, display_name: e.target.value.slice(0,40) }))} placeholder="Nome pubblico" maxLength={40} className="rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" />
