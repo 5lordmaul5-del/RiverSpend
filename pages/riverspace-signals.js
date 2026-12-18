@@ -1854,7 +1854,7 @@ export default function SpaceSignals() {
           </div>
         </aside>
 
-        <div className={`flex h-0 min-h-0 flex-col overflow-hidden ${active ? 'flex' : 'hidden md:flex'}`}>
+        <div className={`flex h-full min-h-0 flex-col overflow-hidden ${active ? 'flex' : 'hidden md:flex'}`}>
           {active ? <>
             <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 px-3 py-1.5">
               <button onClick={() => setActive('')} className="rounded-lg px-1 py-0.5 text-lg md:hidden" aria-label="Torna ai contatti">‹</button>
