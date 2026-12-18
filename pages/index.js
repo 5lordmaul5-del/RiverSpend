@@ -97,36 +97,63 @@ export default function Home() {
   }, []);
   useEffect(() => {
     const track = document.querySelector('.rs-apps-download-strip');
-    if (!track) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    let paused = false;
-    const pause = () => { paused = true; };
-    const resume = () => { paused = false; };
-    let elapsed = 0;
-    const timer = window.setInterval(() => {
-      if (paused) return;
-      const maxScroll = track.scrollWidth - track.clientWidth;
-      if (maxScroll <= 2) return;
-      elapsed += 1;
-      if (elapsed % 1 === 0) {
-        if (track.scrollLeft >= maxScroll - 1) track.scrollTo({ left: 0, behavior: 'auto' });
-        else track.scrollLeft = Math.min(maxScroll, track.scrollLeft + 1);
+    if (!track || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    // Duplica una sola volta le schede per un ciclo continuo senza salto visibile.
+    if (!track.dataset.loopReady) {
+      const originalCards = Array.from(track.children);
+      originalCards.forEach((card) => {
+        const clone = card.cloneNode(true);
+        clone.setAttribute('aria-hidden', 'true');
+        clone.querySelectorAll('a, button, [tabindex]').forEach((item) => item.setAttribute('tabindex', '-1'));
+        track.appendChild(clone);
+      });
+      track.dataset.loopReady = 'true';
+    }
+
+    let frame = 0;
+    let previous = 0;
+    let paused = document.hidden;
+    const speed = 26;
+    const loopWidth = () => track.scrollWidth / 2;
+    const stop = () => { if (frame) window.cancelAnimationFrame(frame); frame = 0; previous = 0; };
+    const tick = (now) => {
+      if (paused || document.hidden) { stop(); return; }
+      if (previous) {
+        const delta = Math.min(50, now - previous);
+        const width = loopWidth();
+        if (width > 2) {
+          track.scrollLeft += (delta / 1000) * speed;
+          if (track.scrollLeft >= width) track.scrollLeft -= width;
+        }
       }
-    }, 16);
-    track.addEventListener('pointerenter', pause);
-    track.addEventListener('pointerleave', resume);
+      previous = now;
+      frame = window.requestAnimationFrame(tick);
+    };
+    const start = () => { paused = false; if (!frame && !document.hidden) frame = window.requestAnimationFrame(tick); };
+    const pause = () => { paused = true; stop(); };
+    const onVisibility = () => { if (document.hidden) pause(); else start(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    track.addEventListener('pointerdown', pause, { passive: true });
+    track.addEventListener('pointerup', start, { passive: true });
+    track.addEventListener('pointercancel', start, { passive: true });
     track.addEventListener('touchstart', pause, { passive: true });
-    track.addEventListener('touchend', resume, { passive: true });
+    track.addEventListener('touchend', start, { passive: true });
+    track.addEventListener('touchcancel', start, { passive: true });
     track.addEventListener('focusin', pause);
-    track.addEventListener('focusout', resume);
+    track.addEventListener('focusout', start);
+    start();
     return () => {
-      window.clearInterval(timer);
-      track.removeEventListener('pointerenter', pause);
-      track.removeEventListener('pointerleave', resume);
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+      track.removeEventListener('pointerdown', pause);
+      track.removeEventListener('pointerup', start);
+      track.removeEventListener('pointercancel', start);
       track.removeEventListener('touchstart', pause);
-      track.removeEventListener('touchend', resume);
+      track.removeEventListener('touchend', start);
+      track.removeEventListener('touchcancel', start);
       track.removeEventListener('focusin', pause);
-      track.removeEventListener('focusout', resume);
+      track.removeEventListener('focusout', start);
     };
   }, []);
 
@@ -1149,9 +1176,19 @@ export default function Home() {
             </div>
             <div className="rs-apps-download-strip flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-3">
               <a href="/river-ai" className="flex w-[136px] shrink-0 snap-start flex-col items-center gap-1 text-center" aria-label="RiverSSAI 10.0">
-                <img src="/icons/river-ssai.svg" alt="RiverSSAI 10.0" className="h-24 w-24 rounded-2xl object-contain shadow-md ring-2 ring-amber-300 sm:h-28 sm:w-28" loading="lazy" />
+                <img src="/icons/river-ssai-official.jpg" alt="RiverSSAI 10.0" className="h-24 w-24 rounded-2xl object-contain shadow-md ring-2 ring-amber-300 sm:h-28 sm:w-28" loading="lazy" />
                 <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">RiverSSAI 10.0</span>
                 <span className="text-[10px] font-bold text-amber-700">APRI / INSTALLA</span>
+              </a>
+              <a href="https://signals.riverspend.com/riverspace-signals" className="flex w-[136px] shrink-0 snap-start flex-col items-center gap-1 text-center" aria-label="SpaceSignals">
+                <img src="/icons/space-signals-official.svg?v=20261217" alt="SpaceSignals" className="h-24 w-24 rounded-2xl object-contain shadow-md ring-2 ring-teal-300 sm:h-28 sm:w-28" loading="lazy" />
+                <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">SpaceSignals</span>
+                <span className="text-[10px] font-bold text-teal-800">APRI / INSTALLA</span>
+              </a>
+              <a href="https://scrollchat.riverspend.com/scrollchat" className="flex w-[136px] shrink-0 snap-start flex-col items-center gap-1 text-center" aria-label="ScrollChat">
+                <img src="/icons/scrollchat-official.svg?v=20261217" alt="ScrollChat" className="h-24 w-24 rounded-2xl object-contain shadow-md ring-2 ring-violet-300 sm:h-28 sm:w-28" loading="lazy" />
+                <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">ScrollChat</span>
+                <span className="text-[10px] font-bold text-violet-800">APRI / INSTALLA</span>
               </a>
               <a href="/electronics" className="flex w-[136px] shrink-0 snap-start flex-col items-center gap-1 text-center" aria-label="RiverSpend Electronics">
                 <img src="/icons/rs-electronics.svg" alt="RS Electronics" className="h-24 w-24 rounded-2xl object-cover shadow-md ring-2 ring-cyan-300 sm:h-28 sm:w-28" loading="lazy" />
