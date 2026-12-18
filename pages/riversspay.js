@@ -1,27 +1,28 @@
-import Head from 'next/head';
+import Link from 'next/link';
+import FinancialAppShell from '../components/FinancialAppShell';
+
+const actions = [
+  ['🛍️', 'Paga nello Shop', 'Vai al checkout RiverSpendShop e scegli uno dei metodi di pagamento effettivamente disponibili.', '/checkout', 'Apri checkout'],
+  ['💳', 'Carta salvata', 'Integrazione prevista tramite token sicuri del provider: RiverSpend non conserverà numero completo e CVV.', null, 'In preparazione'],
+  ['🔁', 'Pagamenti ricorrenti', 'Abbonamenti solo con consenso esplicito, importo e frequenza chiari e possibilità di disdetta.', null, 'In preparazione'],
+  ['↩️', 'Rimborsi e ricevute', 'Consultazione degli esiti e delle ricevute restituiti dal provider di pagamento.', null, 'In preparazione']
+];
 
 export default function RiverSSPay() {
-  const actions = [
-    ['↗', 'Invia un pagamento', 'Flusso di pagamento tramite provider collegato'],
-    ['▣', 'Paga nello Shop', 'Checkout RiverSpend con metodi disponibili'],
-    ['⌁', 'Pagamenti rapidi', 'Esperienza pronta per i pagamenti istantanei supportati'],
-    ['🌍', 'Pagamenti internazionali', 'Servizi e valute in base ai partner disponibili']
-  ];
-  return <><Head><title>RiverSSPay | RiverSpend</title><meta name="description" content="RiverSSPay, l’esperienza pagamenti RiverSpend collegata a RiverPay."/><meta name="theme-color" content="#082f49"/></Head>
-    <main style={{minHeight:'100vh',background:'linear-gradient(160deg,#082f49,#041323)',color:'#effcff',padding:'28px 16px 52px'}}>
-      <div style={{maxWidth:900,margin:'0 auto'}}>
-        <a href="/app" style={{color:'#67e8f9',textDecoration:'none'}}>← App RiverSpend</a>
-        <header style={{textAlign:'center',padding:'44px 0 30px'}}>
-          <img src="/icons/riversspay.svg" alt="RiverSSPay" width="104" height="104" style={{margin:'0 auto 18px'}}/>
-          <div style={{color:'#fbbf24',fontWeight:900,letterSpacing:3,fontSize:12}}>FAST · CLEAR · PROTECTED</div>
-          <h1 style={{fontSize:'clamp(34px,7vw,56px)',fontWeight:950,margin:'10px 0'}}>RiverSSPay</h1>
-          <p style={{maxWidth:640,margin:'0 auto',color:'#c6e8ef',lineHeight:1.7}}>L’esperienza pagamenti RiverSpend: un accesso semplice ai pagamenti e al checkout, con RiverPay come motore di orchestrazione esistente.</p>
-        </header>
-        <section style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:14}}>
-          {actions.map(([icon,title,body])=><article key={title} style={{background:'rgba(255,255,255,.06)',border:'1px solid rgba(103,232,249,.25)',borderRadius:18,padding:20}}><div style={{fontSize:28,color:'#67e8f9'}}>{icon}</div><h2 style={{fontSize:19,fontWeight:900,margin:'10px 0 6px'}}>{title}</h2><p style={{fontSize:13,color:'#c6e8ef',lineHeight:1.6}}>{body}</p></article>)}
-        </section>
-        <div style={{marginTop:24,padding:18,border:'1px solid rgba(251,191,36,.4)',borderRadius:16,color:'#fef3c7',fontSize:13,lineHeight:1.6}}>RiverSSPay è l’interfaccia di prodotto: RiverPay resta il livello tecnico di pagamento. Questa pagina non esegue trasferimenti autonomi e non duplica il registro contabile. Le operazioni reali dipendono dai provider abilitati e dai relativi controlli.</div>
-        <div style={{textAlign:'center',marginTop:24}}><a href="/checkout" style={{display:'inline-block',background:'#fbbf24',color:'#082f49',padding:'12px 20px',borderRadius:999,fontWeight:900,textDecoration:'none'}}>Apri checkout RiverSpend →</a></div>
-      </div>
-    </main></>;
+  return <FinancialAppShell title="RiverSSPay" icon="💳" eyebrow="Pagamenti semplici e protetti" description="L'interfaccia di pagamento RiverSpend. RiverSSPay coordina l'esperienza utente mentre RiverPay resta il motore tecnico esistente: niente doppio circuito e niente doppio registro contabile.">
+    <section className="rounded-2xl border border-cyan-300/25 bg-gradient-to-br from-cyan-950/60 to-[#0b2b43] p-5">
+      <div className="text-xs font-black uppercase tracking-widest text-cyan-200">Checkout RiverSpend</div>
+      <h2 className="mt-2 text-2xl font-black">Paga nello Shop</h2>
+      <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-200">Gli acquisti vengono instradati al checkout esistente. I metodi mostrati e l'esito del pagamento dipendono dalla configurazione effettiva del provider.</p>
+      <Link href="/checkout" className="mt-4 inline-flex rounded-xl bg-cyan-400 px-4 py-3 text-sm font-black text-[#062b45]">Apri checkout RiverSpend →</Link>
+    </section>
+    <section className="grid gap-3 sm:grid-cols-2">
+      {actions.map(([icon,name,body,href,action]) => <article key={name} className="rounded-2xl border border-white/10 bg-white/[.05] p-5">
+        <div className="text-3xl">{icon}</div><h3 className="mt-3 text-lg font-black">{name}</h3><p className="mt-2 text-sm leading-6 text-slate-300">{body}</p>
+        {href ? <Link href={href} className="mt-3 inline-flex text-sm font-black text-cyan-200 underline underline-offset-4">{action} →</Link> : <span className="mt-3 inline-flex text-xs font-bold text-amber-200">{action}</span>}
+      </article>)}
+    </section>
+    <aside className="rounded-2xl border border-amber-200/25 bg-amber-950/20 p-4 text-sm leading-6 text-amber-50">RiverSSPay è l'interfaccia di prodotto; RiverPay resta il livello tecnico di pagamento. Questa pagina non esegue trasferimenti autonomi e non duplica il registro contabile. Le operazioni reali dipendono dai provider abilitati e dai relativi controlli.</aside>
+    <div className="text-center"><Link href="/riverssbank" className="text-sm font-bold text-cyan-200 underline">← Torna a RiverSSBank</Link></div>
+  </FinancialAppShell>;
 }
