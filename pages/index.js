@@ -97,36 +97,63 @@ export default function Home() {
   }, []);
   useEffect(() => {
     const track = document.querySelector('.rs-apps-download-strip');
-    if (!track) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    let paused = false;
-    const pause = () => { paused = true; };
-    const resume = () => { paused = false; };
-    let elapsed = 0;
-    const timer = window.setInterval(() => {
-      if (paused) return;
-      const maxScroll = track.scrollWidth - track.clientWidth;
-      if (maxScroll <= 2) return;
-      elapsed += 1;
-      if (elapsed % 1 === 0) {
-        if (track.scrollLeft >= maxScroll - 1) track.scrollTo({ left: 0, behavior: 'auto' });
-        else track.scrollLeft = Math.min(maxScroll, track.scrollLeft + 1);
+    if (!track || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    // Duplica una sola volta le schede per un ciclo continuo senza salto visibile.
+    if (!track.dataset.loopReady) {
+      const originalCards = Array.from(track.children);
+      originalCards.forEach((card) => {
+        const clone = card.cloneNode(true);
+        clone.setAttribute('aria-hidden', 'true');
+        clone.querySelectorAll('a, button, [tabindex]').forEach((item) => item.setAttribute('tabindex', '-1'));
+        track.appendChild(clone);
+      });
+      track.dataset.loopReady = 'true';
+    }
+
+    let frame = 0;
+    let previous = 0;
+    let paused = document.hidden;
+    const speed = 26;
+    const loopWidth = () => track.scrollWidth / 2;
+    const stop = () => { if (frame) window.cancelAnimationFrame(frame); frame = 0; previous = 0; };
+    const tick = (now) => {
+      if (paused || document.hidden) { stop(); return; }
+      if (previous) {
+        const delta = Math.min(50, now - previous);
+        const width = loopWidth();
+        if (width > 2) {
+          track.scrollLeft += (delta / 1000) * speed;
+          if (track.scrollLeft >= width) track.scrollLeft -= width;
+        }
       }
-    }, 16);
-    track.addEventListener('pointerenter', pause);
-    track.addEventListener('pointerleave', resume);
+      previous = now;
+      frame = window.requestAnimationFrame(tick);
+    };
+    const start = () => { paused = false; if (!frame && !document.hidden) frame = window.requestAnimationFrame(tick); };
+    const pause = () => { paused = true; stop(); };
+    const onVisibility = () => { if (document.hidden) pause(); else start(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    track.addEventListener('pointerdown', pause, { passive: true });
+    track.addEventListener('pointerup', start, { passive: true });
+    track.addEventListener('pointercancel', start, { passive: true });
     track.addEventListener('touchstart', pause, { passive: true });
-    track.addEventListener('touchend', resume, { passive: true });
+    track.addEventListener('touchend', start, { passive: true });
+    track.addEventListener('touchcancel', start, { passive: true });
     track.addEventListener('focusin', pause);
-    track.addEventListener('focusout', resume);
+    track.addEventListener('focusout', start);
+    start();
     return () => {
-      window.clearInterval(timer);
-      track.removeEventListener('pointerenter', pause);
-      track.removeEventListener('pointerleave', resume);
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+      track.removeEventListener('pointerdown', pause);
+      track.removeEventListener('pointerup', start);
+      track.removeEventListener('pointercancel', start);
       track.removeEventListener('touchstart', pause);
-      track.removeEventListener('touchend', resume);
+      track.removeEventListener('touchend', start);
+      track.removeEventListener('touchcancel', start);
       track.removeEventListener('focusin', pause);
-      track.removeEventListener('focusout', resume);
+      track.removeEventListener('focusout', start);
     };
   }, []);
 
