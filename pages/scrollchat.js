@@ -1001,7 +1001,7 @@ export default function ScrollChat() {
         const existingPaths = Array.isArray(target.media_paths) && target.media_paths.length ? target.media_paths : (target.media_path ? [target.media_path] : []);
         if (!uploadedPaths.length || existingPaths.length + uploadedPaths.length > MAX_POST_IMAGES) throw new Error('Il Reel può contenere al massimo 20 foto.');
         const mergedPaths = [...existingPaths, ...uploadedPaths];
-        const { error: appendError } = await supabase.from('rs_scrollchat_posts').update({ media_paths: mergedPaths, updated_at: new Date().toISOString() }).eq('id', target.id).eq('user_id', user.id);
+        const { error: appendError } = await supabase.from('rs_scrollchat_posts').update({ media_paths: mergedPaths }).eq('id', target.id).eq('user_id', user.id);
         if (appendError) throw appendError;
       } else {
       const { error: insertError } = await supabase.from('rs_scrollchat_posts').insert({
