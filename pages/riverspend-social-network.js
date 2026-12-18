@@ -185,8 +185,8 @@ export default function RiverSpendSocialNetwork() {
   return (
     <>
     <Head>
-      <title>RiverSpaceSignals · RiverSpend</title>
-      <meta name="theme-color" content="#082f45" />
+      <title>RiverSpend Social Network</title>
+      <meta name="theme-color" content="#061b36" />
       <link rel="icon" href="/icons/riverspend-social.svg" type="image/svg+xml" />
       <link rel="apple-touch-icon" href="/icons/riverspend-social.svg" />
     </Head>
