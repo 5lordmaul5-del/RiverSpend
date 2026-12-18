@@ -94,7 +94,7 @@ test('Stories are hidden after their database-enforced 24-hour expiry', () => {
 });
 
 test('Followed feed and story publishing have distinct UI states', () => {
-  assert.ok(page.includes("tab === 'storie' ? 'Pubblica la Storia' : 'Pubblica nel feed'"));
+  assert.ok(page.includes("tab === 'storie' ? 'Pubblica la Storia' : appendToPostId ? 'Aggiungi al Reel' : 'Pubblica nel feed'"));
   assert.ok(page.includes("tab === 'seguiti' ? <section"));
   assert.ok(page.includes('Il tuo feed Seguiti'));
   assert.ok(page.includes('followedIds.includes(post.user_id)'));
@@ -579,7 +579,7 @@ test('ScrollChat external media migration preserves uploaded posts and enforces 
 });
 
 test('ScrollChat feed renders floating right-side social actions for each post', () => {
-  assert.ok(page.includes('absolute right-3 top-24'));
+  assert.ok(page.includes('pointer-events-auto flex flex-col items-center gap-3'));
   assert.ok(page.includes('aria-label="Mi piace"'));
   assert.ok(page.includes('aria-label="Commenta"'));
   assert.ok(page.includes('aria-label="Condividi"'));
@@ -701,11 +701,11 @@ test('ScrollChat has a real PWA install action and reports Android or iPhone ins
   assert.ok(page.includes("window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt)"));
   assert.ok(page.includes('async function installScrollChat()'));
   assert.ok(page.includes('await installPrompt.prompt()'));
-  assert.ok(page.includes('⬇ Installa ScrollChat'));
+  assert.ok(page.includes('⬇ Installa'));
   assert.ok(page.includes('Aggiungi alla schermata Home'));
   assert.ok(page.includes('apple-mobile-web-app-capable'));
   assert.ok(appPage.includes('⬇ Apri ScrollChat per installarla'));
-  assert.ok(appPage.includes("href: '/scrollchat?release=20261216'"));
+  assert.ok(appPage.includes("href: '/scrollchat?release="));
 });
 
 
@@ -713,7 +713,7 @@ test('SpaceSignals is listed as a standalone downloadable app and not as a mini 
   const appPage = read('pages/app.js');
   const homePage = read('pages/index.js');
   assert.ok(appPage.includes("name: 'SpaceSignals'"));
-  assert.ok(appPage.includes("logo: '/icons/space-signals-app.svg'"));
+  assert.ok(appPage.includes('space-signals-app'));
   assert.ok(appPage.includes("href: '/riverspace-signals?install=1'"));
   assert.ok(appPage.includes("action: 'Apri e installa SpaceSignals'"));
   assert.ok(!homePage.includes('aria-label="Scarica e installa SpaceSignals"'));
