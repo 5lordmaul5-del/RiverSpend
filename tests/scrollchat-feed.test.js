@@ -582,7 +582,7 @@ test('ScrollChat feed renders floating right-side social actions for each post',
   assert.ok(page.includes('pointer-events-auto flex flex-col items-center gap-3'));
   assert.ok(page.includes('aria-label="Mi piace"'));
   assert.ok(page.includes('aria-label="Commenta"'));
-  assert.ok(page.includes('aria-label="Condividi"'));
+  assert.ok(page.includes('aria-label="Condividi link"'));
   assert.ok(page.includes("document.getElementById('scrollchat-comment-' + post.id)?.focus()"));
 });
 
@@ -649,8 +649,8 @@ test('ScrollChat presents video posts in an immersive vertical 9:16 feed card wi
 
 test('ScrollChat vertical video cards keep caption overlays without a bulky creator header and use scroll snapping', () => {
   assert.ok(page.includes('{isVideoPost && post.caption && <div className="pointer-events-none absolute bottom-4 left-4 right-20'));
-  assert.ok(!page.includes('{ownerName}</div>'));
-  assert.ok(!page.includes('{ownerHandle}</div>'));
+  assert.ok(page.includes('{!isVideoPost && <div className="flex items-center gap-3'));
+  assert.ok(page.includes('{ownerHandle}</div>'));
   assert.ok(page.includes('{post.caption && !isVideoPost &&'));
   assert.ok(page.includes('space-y-4 snap-y snap-proximity'));
 });
@@ -705,7 +705,7 @@ test('ScrollChat has a real PWA install action and reports Android or iPhone ins
   assert.ok(page.includes('Aggiungi alla schermata Home'));
   assert.ok(page.includes('apple-mobile-web-app-capable'));
   assert.ok(appPage.includes('⬇ Apri ScrollChat per installarla'));
-  assert.ok(appPage.includes("href: '/scrollchat?release="));
+  assert.ok(appPage.includes("href: 'https://scrollchat.riverspend.com/scrollchat'"));
 });
 
 
@@ -713,7 +713,7 @@ test('SpaceSignals is listed as a standalone downloadable app and not as a mini 
   const appPage = read('pages/app.js');
   const homePage = read('pages/index.js');
   assert.ok(appPage.includes("name: 'SpaceSignals'"));
-  assert.ok(appPage.includes('space-signals-app'));
+  assert.ok(appPage.includes("logo: '/icons/space-signals-official.svg?v=20261217'"));
   assert.ok(appPage.includes("href: '/riverspace-signals?install=1'"));
   assert.ok(appPage.includes("action: 'Apri e installa SpaceSignals'"));
   assert.ok(!homePage.includes('aria-label="Scarica e installa SpaceSignals"'));
@@ -734,8 +734,8 @@ test('RiverSpend app launcher opens the current ScrollChat release and prevents 
   const appShell = read('pages/_app.js');
   const config = read('next.config.js');
   const worker = read('public/sw.js');
-  assert.ok(appPage.includes("href: '/scrollchat?release=20261216'"));
-  assert.ok(appPage.includes('href="/scrollchat?release=20261216"'));
+  assert.ok(appPage.includes("href: 'https://scrollchat.riverspend.com/scrollchat'"));
+  assert.ok(appPage.includes('href="https://scrollchat.riverspend.com/scrollchat"'));
   assert.ok(appShell.includes('/manifest-scrollchat.json?v=20261217'));
   assert.ok(config.includes("source: '/scrollchat'"));
   assert.ok(config.includes("source: '/app'"));
@@ -760,7 +760,7 @@ test('ScrollChat can append photos to an existing owned photo Reel without creat
   assert.ok(page.includes('const mergedPaths = [...existingPaths, ...uploadedPaths]'));
   assert.ok(page.includes(".update({ media_paths: mergedPaths"));
   assert.ok(page.includes('if (appendToPostId)'));
-  assert.ok(appendMigration.includes('grant update (media_paths, updated_at)'));
-  assert.ok(appendMigration.includes('using (auth.uid() = user_id)'));
-  assert.ok(appendMigration.includes('with check (auth.uid() = user_id)'));
+  assert.ok(appendMigration.includes('grant update (media_paths)'));
+  assert.ok(appendMigration.includes('using ((select auth.uid()) = user_id)'));
+  assert.ok(appendMigration.includes('with check ((select auth.uid()) = user_id)'));
 });
