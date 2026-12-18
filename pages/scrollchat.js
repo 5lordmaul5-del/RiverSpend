@@ -222,10 +222,13 @@ export default function ScrollChat() {
   const [stories, setStories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
+  const [appendToPostId, setAppendToPostId] = useState('');
   const [uploadProgress, setUploadProgress] = useState(0);
   const [message, setMessage] = useState('');
   const [currentUser, setCurrentUser] = useState(null);
-  const [profile, setProfile] = useState({ handle: '', display_name: '', bio: '' });
+  const [profile, setProfile] = useState({ handle: '', display_name: '', bio: '', avatar_url: '' });
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const avatarFileRef = useRef(null);
   const [profiles, setProfiles] = useState({});
   const [followedIds, setFollowedIds] = useState([]);
   const [likedIds, setLikedIds] = useState([]);
@@ -365,7 +368,7 @@ export default function ScrollChat() {
       setPosts(rows);
       setCurrentUser(user);
       if (user) {
-        const { data: ownProfile } = await supabase.from('rs_scrollchat_profiles').select('handle,display_name,bio').eq('user_id', user.id).maybeSingle();
+        const { data: ownProfile } = await supabase.from('rs_scrollchat_profiles').select('handle,display_name,bio,avatar_url').eq('user_id', user.id).maybeSingle();
         if (ownProfile) setProfile(ownProfile);
         const { data: follows } = await supabase.from('rs_scrollchat_follows').select('following_id').eq('follower_id', user.id);
         setFollowedIds((follows || []).map((row) => row.following_id));
@@ -382,7 +385,7 @@ export default function ScrollChat() {
         const commentUserIds = (commentRows || []).map((comment) => comment.user_id);
         const profileUserIds = [...new Set([...postUserIds, ...commentUserIds])];
         const { data: profileRows } = profileUserIds.length
-          ? await supabase.from('rs_scrollchat_profiles').select('user_id,handle,display_name,bio').in('user_id', profileUserIds)
+          ? await supabase.from('rs_scrollchat_profiles').select('user_id,handle,display_name,bio,avatar_url').in('user_id', profileUserIds)
           : { data: [] };
         const profileMap = {};
         (profileRows || []).forEach((item) => { profileMap[item.user_id] = item; });
@@ -422,7 +425,7 @@ export default function ScrollChat() {
     if (storyUserIds.length) {
       const { data: storyProfiles, error: profileError } = await supabase
         .from('rs_scrollchat_profiles')
-        .select('user_id,handle,display_name,bio')
+        .select('user_id,handle,display_name,bio,avatar_url')
         .in('user_id', storyUserIds);
       if (!profileError && storyProfiles) {
         setProfiles((previous) => ({
@@ -445,7 +448,7 @@ export default function ScrollChat() {
   }, []);
 
   const clearAccountScopedState = useCallback(() => {
-    setProfile({ handle: '', display_name: '', bio: '' });
+    setProfile({ handle: '', display_name: '', bio: '', avatar_url: '' });
     setFollowedIds([]);
     setLikedIds([]);
     setCommentDrafts({});
@@ -458,6 +461,7 @@ export default function ScrollChat() {
     setPreviewItems([]);
     setLinkUrl('');
     setCaption('');
+    setAppendToPostId('');
     if (fileRef.current) fileRef.current.value = '';
   }, []);
 
@@ -592,6 +596,40 @@ export default function ScrollChat() {
     setMessage(files.length > 1 ? `${files.length} foto pronte per la pubblicazione.` : 'File pronto per la pubblicazione.');
   }
 
+  async function uploadProfileAvatar(event) {
+    const file = event.target.files?.[0];
+    if (!file || !currentUser || uploadingAvatar) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setMessage('Scegli una foto JPG, PNG o WebP fino a 5 MB.');
+      event.target.value = '';
+      return;
+    }
+    setUploadingAvatar(true);
+    setMessage('');
+    const path = currentUser.id + '/avatars/' + crypto.randomUUID() + '.' + (file.name.split('.').pop()?.toLowerCase() || 'jpg');
+    try {
+      const { error: uploadError } = await supabase.storage.from('scrollchat-media').upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+      const { data: publicData } = supabase.storage.from('scrollchat-media').getPublicUrl(path);
+      const avatarUrl = publicData?.publicUrl;
+      if (!avatarUrl) throw new Error('URL immagine non disponibile.');
+      const { data: existing, error: readError } = await supabase.from('rs_scrollchat_profiles').select('user_id').eq('user_id', currentUser.id).maybeSingle();
+      if (readError) throw readError;
+      if (!existing) throw new Error('Prima salva il tuo nome pubblico e il nome utente, poi potrai caricare la foto profilo.');
+      const { error: updateError } = await supabase.from('rs_scrollchat_profiles').update({ avatar_url: avatarUrl, updated_at: new Date().toISOString() }).eq('user_id', currentUser.id);
+      if (updateError) throw updateError;
+      setProfile((previous) => ({ ...previous, avatar_url: avatarUrl }));
+      setProfiles((previous) => ({ ...previous, [currentUser.id]: { ...previous[currentUser.id], user_id: currentUser.id, avatar_url: avatarUrl } }));
+      setMessage('Foto profilo aggiornata.');
+    } catch (error) {
+      await supabase.storage.from('scrollchat-media').remove([path]);
+      setMessage(error?.message || 'Caricamento foto profilo non riuscito.');
+    } finally {
+      setUploadingAvatar(false);
+      event.target.value = '';
+    }
+  }
+
   async function saveProfile() {
     if (!currentUser || savingProfile) return;
     setMessage('');
@@ -611,6 +649,7 @@ export default function ScrollChat() {
       handle,
       display_name: displayName,
       bio: profile.bio.trim(),
+      avatar_url: profile.avatar_url || null,
       updated_at: new Date().toISOString()
     };
     try {
@@ -907,6 +946,7 @@ export default function ScrollChat() {
     const external = linkUrl.trim() ? getExternalMedia(linkUrl) : null;
     const filesToPublish = selectedFiles.length ? selectedFiles : (selectedFile ? [selectedFile] : []);
     if ((!filesToPublish.length && !external) || publishing) return;
+    if (appendToPostId && (external || filesToPublish.some((file) => file.type.startsWith('video/')))) { setMessage('Puoi aggiungere solo foto a un Reel fotografico.'); return; }
     if (tab === 'storie' && !selectedFile) {
       setMessage('Per le Storie usa il caricamento di una foto o di un video dal telefono.');
       return;
@@ -955,6 +995,15 @@ export default function ScrollChat() {
         mediaType = file.type.startsWith('video/') ? 'video' : 'image';
         }
       }
+      if (appendToPostId) {
+        const target = posts.find((post) => post.id === appendToPostId && post.user_id === user.id && post.media_type === 'image');
+        if (!target) throw new Error('Il Reel selezionato non è più disponibile. Ricarica il feed.');
+        const existingPaths = Array.isArray(target.media_paths) && target.media_paths.length ? target.media_paths : (target.media_path ? [target.media_path] : []);
+        if (!uploadedPaths.length || existingPaths.length + uploadedPaths.length > MAX_POST_IMAGES) throw new Error('Il Reel può contenere al massimo 20 foto.');
+        const mergedPaths = [...existingPaths, ...uploadedPaths];
+        const { error: appendError } = await supabase.from('rs_scrollchat_posts').update({ media_paths: mergedPaths }).eq('id', target.id).eq('user_id', user.id);
+        if (appendError) throw appendError;
+      } else {
       const { error: insertError } = await supabase.from('rs_scrollchat_posts').insert({
         user_id: user.id,
         media_path: uploadedPaths[0] || null,
@@ -968,6 +1017,7 @@ export default function ScrollChat() {
         if (removable.length) await supabase.storage.from('scrollchat-media').remove(removable);
         throw insertError;
       }
+      }
       setPreview('');
       previewItems.forEach((item) => URL.revokeObjectURL(item.url));
       setPreviewItems([]);
@@ -975,8 +1025,9 @@ export default function ScrollChat() {
       setSelectedFile(null);
       setLinkUrl('');
       setCaption('');
+      setAppendToPostId('');
       if (fileRef.current) fileRef.current.value = '';
-      setMessage('Contenuto pubblicato nel feed ScrollChat.');
+      setMessage(appendToPostId ? 'Foto aggiunte al Reel esistente.' : 'Contenuto pubblicato nel feed ScrollChat.');
       await loadFeed();
     } catch (error) {
       const removable = uploadedPaths.filter((path) => !path.startsWith(`users/${(currentUser?.id || '')}/videos/`));
@@ -1029,9 +1080,14 @@ export default function ScrollChat() {
     const externalMedia = post.media_url ? getExternalMedia(post.media_url) : null;
     const isVideoPost = post.media_type === 'video' || externalMedia?.kind === 'video' || externalMedia?.kind === 'youtube';
     return <article key={post.id} data-scrollchat-post={post.id} className={`relative overflow-hidden rounded-3xl border border-white/10 bg-[#0d1224] ${isVideoPost ? 'snap-start' : ''}`}>
+      {!isVideoPost && <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
+        <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border border-violet-300/50 bg-slate-800 text-sm font-bold text-white">{owner?.avatar_url ? <img src={owner.avatar_url} alt={"Foto profilo di " + ownerName} className="h-full w-full object-cover" /> : ownerName.trim().charAt(0).toUpperCase()}</div>
+        <div className="min-w-0"><span className="truncate text-sm font-bold">{ownerName}</span><div className="truncate text-xs text-slate-400">{ownerHandle}</div></div>
+      </div>}
 
       {post.media_path ? (post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain" /> : (post.mediaUrls?.length > 1 ? <div className="relative"><div className="flex snap-x snap-mandatory overflow-x-auto"><div className="flex w-full shrink-0 snap-center">{post.mediaUrls.map((url, index) => <img key={url} src={url} alt={`${post.caption || 'Foto ScrollChat'} ${index + 1}`} loading="lazy" className="max-h-[70vh] w-full shrink-0 snap-center bg-black object-contain" />)}</div></div><div className="absolute bottom-3 right-3 rounded-full bg-black/70 px-3 py-1 text-xs font-bold">{post.mediaUrls.length} foto</div></div> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />)) : externalMedia?.kind === 'youtube' ? <iframe src={externalMedia.embedUrl} title="Video YouTube condiviso su ScrollChat" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-[9/16] max-h-[76dvh] w-full bg-black" /> : externalMedia?.kind === 'image' ? <img src={externalMedia.href} alt={post.caption || 'Foto condivisa su ScrollChat'} loading="lazy" referrerPolicy="no-referrer" className="max-h-[70vh] w-full bg-black object-contain" /> : externalMedia?.kind === 'video' ? <video src={externalMedia.href} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain" /> : <a href={post.media_url} target="_blank" rel="noopener noreferrer nofollow" className="m-4 flex items-center justify-between gap-3 rounded-xl border border-cyan-300/20 bg-cyan-400/5 p-4 text-sm text-cyan-100"><span className="min-w-0 break-all">🔗 Apri contenuto esterno · {externalMedia?.host || 'link'}</span><span>↗</span></a>}
       {isVideoPost && post.caption && <div className="pointer-events-none absolute bottom-4 left-4 right-20 z-10 rounded-xl bg-gradient-to-t from-black/80 via-black/35 to-transparent px-3 pb-3 pt-8 text-white"><p className="whitespace-pre-wrap text-sm leading-5">{post.caption}</p></div>}
+      {currentUser?.id === post.user_id && post.media_type === 'image' && (post.media_paths?.length || post.media_path) && <button type="button" onClick={() => { setAppendToPostId(post.id); setComposerOpen(true); setActiveSection('feed'); setTab('per-te'); setMessage('Seleziona altre foto da aggiungere a questo Reel.'); }} className="absolute right-3 top-3 z-20 rounded-full border border-violet-200/50 bg-slate-950/85 px-3 py-2 text-xs font-bold text-violet-100 shadow-lg">＋ Aggiungi foto al Reel</button>}
       {currentUser && currentUser.id !== post.user_id && owner?.handle && <button type="button" onClick={() => { setMessageRecipient(owner.handle); setMessageText(''); setActiveSection('messaggi'); loadDirectMessages(); }} className="absolute left-3 top-3 z-20 rounded-full border border-cyan-200/40 bg-slate-950/80 px-3 py-2 text-xs font-bold text-cyan-100 shadow-lg">✉ Scrivi a @{owner.handle}</button>}
       {isVideoPost && <div className="pointer-events-none absolute inset-x-0 top-[38%] z-20 flex items-center justify-between px-2">
         <div className="pointer-events-auto flex flex-col items-center gap-3">
@@ -1116,6 +1172,10 @@ export default function ScrollChat() {
           </section>}
           {currentUser && activeSection === 'profilo' && <section className="mt-5 rounded-2xl border border-white/10 bg-white/[.04] p-4">
             <h2 className="text-sm font-extrabold">Il tuo profilo ScrollChat</h2>
+            <div className="mt-3 flex items-center gap-3">
+              <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-violet-300 bg-slate-800 text-xl font-bold">{profile.avatar_url ? <img src={profile.avatar_url} alt="Foto profilo" className="h-full w-full object-cover" /> : (profile.display_name || profile.handle || 'P').trim().charAt(0).toUpperCase()}</div>
+              <div className="min-w-0 flex-1"><input ref={avatarFileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadProfileAvatar} className="sr-only" aria-label="Carica foto profilo" /><button type="button" onClick={() => avatarFileRef.current?.click()} disabled={uploadingAvatar} className="rounded-full border border-violet-300/50 px-4 py-2 text-xs font-bold">{uploadingAvatar ? 'Caricamento…' : profile.avatar_url ? 'Cambia foto profilo' : 'Carica foto profilo'}</button><p className="mt-1 text-[11px] text-slate-400">JPG, PNG o WebP · massimo 5 MB</p></div>
+            </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <input aria-label="Nome pubblico" value={profile.display_name} onChange={(e) => setProfile((p) => ({ ...p, display_name: e.target.value.slice(0,40) }))} placeholder="Nome pubblico" maxLength={40} className="rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" />
               <input aria-label="Nome utente" value={profile.handle} onChange={(e) => setProfile((p) => ({ ...p, handle: e.target.value.replace(/[^a-zA-Z0-9_]/g,'').slice(0,24) }))} placeholder="nome_utente (3-24)" maxLength={24} className="rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" />
@@ -1202,17 +1262,17 @@ export default function ScrollChat() {
               <button type="button" onClick={()=>setActiveSection('cerca')} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='cerca'?'text-cyan-300':'text-slate-400'}`}><span className="text-xl">⌕</span>Cerca</button>
               <button type="button" onClick={()=>{setComposerOpen(true);fileRef.current?.click();}} className="flex flex-col items-center gap-1 rounded-xl py-1 text-[10px] font-bold text-white"><span className="grid h-9 w-10 place-items-center rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 text-2xl">＋</span>Crea</button>
               <button type="button" onClick={()=>setActiveSection('messaggi')} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='messaggi'?'text-cyan-300':'text-slate-400'}`}><span className="text-xl">✉</span>Chat</button>
-              <button type="button" onClick={()=>setActiveSection('profilo')} aria-label="Apri il tuo profilo" className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='profilo'?'text-cyan-300':'text-slate-400'}`}><span className="grid h-8 w-8 place-items-center overflow-hidden rounded-xl border border-cyan-300/50 bg-slate-800 text-sm font-extrabold text-cyan-100">{(currentUser?.user_metadata?.avatar_url || currentUser?.user_metadata?.picture) ? <img src={currentUser.user_metadata.avatar_url || currentUser.user_metadata.picture} alt="La tua immagine profilo" className="h-full w-full object-cover" /> : <span>{(profile.display_name || profile.handle || currentUser?.email || "P").trim().charAt(0).toUpperCase()}</span>}</span>Profilo</button>
+              <button type="button" onClick={()=>setActiveSection('profilo')} aria-label="Apri il tuo profilo" className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='profilo'?'text-cyan-300':'text-slate-400'}`}><span className="grid h-8 w-8 place-items-center overflow-hidden rounded-xl border border-cyan-300/50 bg-slate-800 text-sm font-extrabold text-cyan-100">{(profile.avatar_url || currentUser?.user_metadata?.avatar_url || currentUser?.user_metadata?.picture) ? <img src={profile.avatar_url || currentUser.user_metadata.avatar_url || currentUser.user_metadata.picture} alt="La tua immagine profilo" className="h-full w-full object-cover" /> : <span>{(profile.display_name || profile.handle || currentUser?.email || "P").trim().charAt(0).toUpperCase()}</span>}</span>Profilo</button>
             </div>
           </nav>
           {(preview || linkUrl.trim()) && <section className="mt-5 rounded-2xl border border-violet-300/30 bg-white/5 p-4">
-            <div className="mb-3 flex items-center justify-between gap-2"><strong className="text-sm">Anteprima contenuto</strong><button onClick={() => { previewItems.forEach((item) => URL.revokeObjectURL(item.url)); if (preview && !previewItems.length) URL.revokeObjectURL(preview); setPreview(''); setPreviewItems([]); setSelectedFiles([]); setSelectedFile(null); setLinkUrl(''); setCaption(''); if(fileRef.current) fileRef.current.value=''; }} className="text-sm text-rose-200">Rimuovi</button></div>
+            <div className="mb-3 flex items-center justify-between gap-2"><strong className="text-sm">{appendToPostId ? "Aggiungi foto al Reel" : "Anteprima contenuto"}</strong><button onClick={() => { previewItems.forEach((item) => URL.revokeObjectURL(item.url)); if (preview && !previewItems.length) URL.revokeObjectURL(preview); setPreview(''); setPreviewItems([]); setSelectedFiles([]); setSelectedFile(null); setLinkUrl(''); setCaption(''); if(fileRef.current) fileRef.current.value=''; }} className="text-sm text-rose-200">Rimuovi</button></div>
             {selectedFiles.length > 1 ? <div className="grid grid-cols-2 gap-2">{previewItems.map((item, index) => <div key={item.url} className="relative"><img src={item.url} alt={`Anteprima foto ${index + 1}`} className="aspect-square w-full rounded-lg bg-black object-cover" /><span className="absolute bottom-1 right-1 rounded bg-black/70 px-2 py-1 text-[10px]">{index + 1}/{selectedFiles.length}</span></div>)}</div> : selectedFile?.type.startsWith('video/') ? <video src={preview} controls playsInline className="max-h-[55vh] w-full rounded-xl bg-black" /> : selectedFile ? <img src={preview} alt="Anteprima del contenuto" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'youtube' ? <iframe src={getExternalMedia(linkUrl).embedUrl} title="Anteprima YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-video w-full rounded-xl bg-black" /> : getExternalMedia(linkUrl)?.kind === 'image' ? <img src={getExternalMedia(linkUrl).href} alt="Anteprima della foto collegata" referrerPolicy="no-referrer" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'video' ? <video src={getExternalMedia(linkUrl).href} controls playsInline preload="metadata" className="max-h-[55vh] w-full rounded-xl bg-black" /> : <p className="rounded-xl bg-black/20 p-4 text-sm text-cyan-100">Link esterno: l’anteprima dipende dal sito. Nel post sarà disponibile un collegamento sicuro.</p>}
             <label className="mt-3 block text-sm font-semibold" htmlFor="scrollchat-caption">Didascalia</label>
             <textarea id="scrollchat-caption" value={caption} onChange={(event) => setCaption(event.target.value.slice(0,500))} maxLength={500} rows={3} placeholder="Scrivi qualcosa..." className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white placeholder:text-slate-400" />
             <p className="mt-1 text-right text-xs text-slate-400">{caption.length}/500 · Fino a 20 foto (15 MB ciascuna) oppure 1 video · Link HTTPS</p>
             {publishing && selectedFiles.some((file) => file.type.startsWith('video/')) && <div className="mt-3" role="status" aria-live="polite"><div className="mb-1 flex justify-between text-xs text-slate-300"><span>RiverTurbo · caricamento video</span><span>{uploadProgress}%</span></div><div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-400 transition-all" style={{ width: `${uploadProgress}%` }} /></div><p className="mt-1 text-xs text-slate-400">Trasferimento ottimizzato a blocchi; puoi riprendere selezionando di nuovo lo stesso file dopo un’interruzione.</p></div>}
-            <button disabled={publishing || (!selectedFiles.length && !selectedFile && !linkUrl.trim()) || (tab === 'storie' && !selectedFile)} onClick={tab === 'storie' ? publishStory : publishPost} className="mt-3 w-full rounded-full bg-violet-500 px-5 py-3 text-sm font-extrabold disabled:opacity-50">{publishing ? 'Pubblicazione…' : tab === 'storie' ? 'Pubblica la Storia' : 'Pubblica nel feed'}</button>
+            <button disabled={publishing || (!selectedFiles.length && !selectedFile && !linkUrl.trim()) || (tab === 'storie' && !selectedFile)} onClick={tab === 'storie' ? publishStory : publishPost} className="mt-3 w-full rounded-full bg-violet-500 px-5 py-3 text-sm font-extrabold disabled:opacity-50">{publishing ? 'Pubblicazione…' : tab === 'storie' ? 'Pubblica la Storia' : appendToPostId ? 'Aggiungi al Reel' : 'Pubblica nel feed'}</button>
           </section>}
           {message && <p role="status" className="mt-4 rounded-xl border border-white/10 bg-white/10 p-3 text-sm text-cyan-100">{message}</p>}
           {tab === 'seguiti' ? <section className="mt-5 space-y-4">
