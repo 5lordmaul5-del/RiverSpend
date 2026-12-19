@@ -153,7 +153,12 @@ test('ScrollChat database writes are owner-bound and cannot be reassigned by cli
 });
 
 test('Private messages subscribe to authenticated Supabase Realtime changes and clean up the channel', () => {
-  assert.ok(page.includes("channel('scrollchat-private-messages:' + currentUser.id)"));
+  assert.ok(page.includes("channel('scrollchat-private-messages:' + currentUser.id + ':' + Date.now())"));
+  assert.ok(page.includes("setDirectMessagesConnection('connecting')"));
+  assert.ok(page.includes("setDirectMessagesConnection('connected')"));
+  assert.ok(page.includes("setDirectMessagesConnection('reconnecting')"));
+  assert.ok(page.includes("status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED'"));
+  assert.ok(page.includes('retryDelay = Math.min(retryDelay * 2, 30000)'));
   assert.ok(page.includes("event: '*',"));
   assert.ok(page.includes("table: 'rs_scrollchat_messages'"));
   assert.ok(page.includes("payload.eventType === 'DELETE'"));
