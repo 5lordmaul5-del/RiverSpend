@@ -264,7 +264,7 @@ export default function ScrollChat() {
   const [confirmDeletePostId, setConfirmDeletePostId] = useState(null);
   const [showSponsPanel, setShowSponsPanel] = useState(false);
   const [sponsPostId, setSponsPostId] = useState('');
-  const [spons2. Scegli il budget, setSponsBudget] = useState('5');
+  const [sponsBudget, setSponsBudget] = useState('5');
   const [sponsDays, setSponsDays] = useState('3');
   const [sponsAudience, setSponsAudience] = useState('automatico');
   const [sponsDraftReady, setSponsDraftReady] = useState(false);
@@ -1635,7 +1635,21 @@ export default function ScrollChat() {
             </div>}
           </section> : <section className="mt-5 space-y-4 snap-y snap-proximity">
             {loading ? <p className="py-8 text-center text-sm text-slate-400">Caricamento feed…</p> :
-              visiblePosts.length ? visiblePosts.map(renderPostCard) : <div className="rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">🎬</div><h2 className="mt-3 text-xl font-extrabold">Il feed ti aspetta</h2><p className="mt-2 text-sm leading-6 text-slate-300">Pubblica il primo video o la prima foto per iniziare la community.</p></div>}
+              visiblePosts.length ? visiblePosts.flatMap((post, index) => [
+                renderPostCard(post),
+                ...(index === 2 ? [<article key="rs-spons-feed-invitation" className="overflow-hidden rounded-2xl border border-amber-300/40 bg-gradient-to-r from-[#0c4058] via-[#14536a] to-[#0d354b] p-4 shadow-lg">
+                  <div className="flex items-start gap-3">
+                    <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-amber-300/50 bg-amber-300/10 text-2xl text-amber-200">★</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] font-extrabold uppercase tracking-[.18em] text-amber-200">RS Spons · Dai valore al tuo talento</p>
+                      <h3 className="mt-1 text-base font-extrabold text-white">Vuoi far conoscere i tuoi lavori?</h3>
+                      <p className="mt-1 text-sm leading-5 text-cyan-50/90">Promuovi i tuoi post, fai crescere il profilo e candidati per collaborare con aziende e brand. Se hai una community, potresti essere scelto per campagne retribuite.</p>
+                      <button type="button" onClick={() => { setActiveSection('profilo'); setShowSponsPanel(true); setSponsDraftReady(false); }} className="mt-3 rounded-full border border-amber-300 bg-amber-300 px-4 py-2.5 text-xs font-extrabold text-[#102d3b] shadow-md">Scopri RS Spons e promuovi i tuoi lavori →</button>
+                      <p className="mt-2 text-[10px] leading-4 text-cyan-100/70">Le collaborazioni con aziende sono soggette a selezione e approvazione. Le campagne e i pagamenti non sono ancora attivi.</p>
+                    </div>
+                  </div>
+                </article>] : [])
+              ]) : <div className="rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center"><div className="text-4xl">🎬</div><h2 className="mt-3 text-xl font-extrabold">Il feed ti aspetta</h2><p className="mt-2 text-sm leading-6 text-slate-300">Pubblica il primo video o la prima foto per iniziare la community.</p></div>}
           </section>}
           <footer className="mt-6 text-center text-xs text-slate-500">ScrollChat by RiverSpend · Collegato a SpaceSignals</footer>
         </section>
