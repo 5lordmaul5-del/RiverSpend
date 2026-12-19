@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import ScrollChatLiveStudio from '../components/ScrollChatLiveStudio';
+import { RiverSpendEmojiPicker } from '../components/SignalsRiverSpendStickers';
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const MAX_POST_IMAGES = 20;
@@ -234,6 +235,7 @@ export default function ScrollChat() {
   const [activeMediaIndex, setActiveMediaIndex] = useState({});
   const [linkUrl, setLinkUrl] = useState('');
   const [caption, setCaption] = useState('');
+  const [riverEmojiOpen, setRiverEmojiOpen] = useState(false);
   const [posts, setPosts] = useState([]);
   const [stories, setStories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1595,6 +1597,7 @@ export default function ScrollChat() {
             {selectedFiles.length > 1 ? <div className="grid grid-cols-2 gap-2">{previewItems.map((item, index) => <div key={item.url} className="relative"><img src={item.url} alt={`Anteprima foto ${index + 1}`} className="aspect-square w-full rounded-lg bg-black object-cover" /><span className="absolute bottom-1 right-1 rounded bg-black/70 px-2 py-1 text-[10px]">{index + 1}/{selectedFiles.length}</span></div>)}</div> : selectedFile?.type.startsWith('video/') ? <video src={preview} controls playsInline className="max-h-[55vh] w-full rounded-xl bg-black" /> : selectedFile ? <img src={preview} alt="Anteprima del contenuto" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'youtube' ? <iframe src={getExternalMedia(linkUrl).embedUrl} title="Anteprima YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-video w-full rounded-xl bg-black" /> : getExternalMedia(linkUrl)?.kind === 'image' ? <img src={getExternalMedia(linkUrl).href} alt="Anteprima della foto collegata" referrerPolicy="no-referrer" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'video' ? <video src={getExternalMedia(linkUrl).href} controls playsInline preload="metadata" className="max-h-[55vh] w-full rounded-xl bg-black" /> : <p className="rounded-xl bg-black/20 p-4 text-sm text-cyan-100">Link esterno: l’anteprima dipende dal sito. Nel post sarà disponibile un collegamento sicuro.</p>}
             <label className="mt-3 block text-sm font-semibold" htmlFor="scrollchat-caption">Didascalia</label>
             <textarea id="scrollchat-caption" value={caption} onChange={(event) => setCaption(event.target.value.slice(0,500))} maxLength={500} rows={3} placeholder="Scrivi qualcosa..." className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white placeholder:text-slate-400" />
+            <div className="mt-2"><button type="button" onClick={() => setRiverEmojiOpen((open) => !open)} aria-expanded={riverEmojiOpen} className="rounded-full border border-cyan-200/30 bg-[#0b526b] px-3 py-2 text-xs font-bold text-cyan-50">🌊 RiverSpendEmoji · {riverEmojiOpen ? 'Chiudi' : 'Apri'}</button>{riverEmojiOpen && <div className="mt-2 rounded-xl border border-cyan-200/20 bg-[#082f43] p-3"><p className="mb-2 text-xs font-semibold text-cyan-100">RiverSpendEmoji v1.0 · scegli una faccina</p><RiverSpendEmojiPicker onSelect={(glyph) => setCaption((value) => (value + glyph).slice(0,500))} /></div>}</div>
             <p className="mt-1 text-right text-xs text-slate-400">{caption.length}/500 · Fino a 20 foto (15 MB ciascuna) oppure 1 video · Link HTTPS</p>
             {publishing && selectedFiles.some((file) => file.type.startsWith('video/')) && <div className="mt-3" role="status" aria-live="polite"><div className="mb-1 flex justify-between text-xs text-slate-300"><span>RiverTurbo · caricamento video</span><span>{uploadProgress}%</span></div><div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-400 transition-all" style={{ width: `${uploadProgress}%` }} /></div><p className="mt-1 text-xs text-slate-400">Trasferimento ottimizzato a blocchi; puoi riprendere selezionando di nuovo lo stesso file dopo un’interruzione.</p></div>}
             <button disabled={publishing || (!selectedFiles.length && !selectedFile && !linkUrl.trim()) || (tab === 'storie' && !selectedFile)} onClick={tab === 'storie' ? publishStory : publishPost} className="mt-3 w-full rounded-full bg-violet-500 px-5 py-3 text-sm font-extrabold disabled:opacity-50">{publishing ? 'Pubblicazione…' : tab === 'storie' ? 'Pubblica la Storia' : appendToPostId ? 'Aggiungi al Reel' : 'Pubblica nel feed'}</button>
