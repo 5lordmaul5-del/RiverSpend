@@ -308,15 +308,15 @@ test('RS Spons campaign draft uses only the signed-in user posts and records bud
   assert.ok(page.includes("const [sponsBudget, setSponsBudget] = useState('5')"));
   assert.ok(page.includes("const [sponsDays, setSponsDays] = useState('3')"));
   assert.ok(page.includes("posts.filter((post) => post.user_id === currentUser.id)"));
-  assert.ok(page.includes('Prepara bozza RS Spons'));
-  assert.ok(page.includes('Bozza non inviata: nessun pagamento effettuato e nessuna campagna pubblicata.'));
+  assert.ok(page.includes('Continua · Riepilogo promozione'));
+  assert.ok(page.includes('Riepilogo dimostrativo: non è stato effettuato alcun pagamento e la promozione non è ancora attiva.'));
   assert.ok(page.includes('value="5">5 €</option><option value="15">15 €</option><option value="30">30 €</option>'));
 });
 
 test('RS Spons draft summary identifies the selected owned post and every campaign setting', () => {
   assert.ok(page.includes('const selectedSponsPost = posts.find((post) => post.id === sponsPostId && post.user_id === currentUser?.id)'));
   assert.ok(page.includes('disabled={!selectedSponsPost}'));
-  assert.ok(page.includes('Riepilogo della bozza'));
+  assert.ok(page.includes('La tua promozione'));
   assert.ok(page.includes("selectedSponsPost.media_type === 'video' ? 'Video' : 'Foto'"));
   assert.ok(page.includes("selectedSponsPost.caption?.trim() || 'Senza didascalia'"));
   assert.ok(page.includes('<strong>Budget:</strong>'));
