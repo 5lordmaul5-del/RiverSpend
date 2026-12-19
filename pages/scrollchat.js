@@ -1390,6 +1390,11 @@ export default function ScrollChat() {
           </section>}
           {currentUser && activeSection === 'profilo' && <section className="mt-1 min-h-[calc(100vh-150px)] rounded-2xl border border-amber-300/20 bg-[#071426] bg-cover bg-center p-4 shadow-[0_0_24px_rgba(250,204,21,0.08)]" style={profile.background_url ? { backgroundImage: 'linear-gradient(rgba(3,10,22,.58), rgba(3,10,22,.78)), url("' + profile.background_url + '")' } : undefined}>
             <h2 className="text-sm font-extrabold">Il tuo profilo ScrollChat</h2>
+            <div className="mt-3">
+              <button type="button" onClick={() => setMenuOpen(true)} aria-haspopup="dialog" className="flex w-full items-center justify-between rounded-2xl border border-amber-300/45 bg-[#0b1c32] px-4 py-4 text-left text-sm font-extrabold text-amber-100 shadow-[0_0_18px_rgba(250,204,21,0.08)]">
+                <span className="flex items-center gap-3"><span className="text-2xl text-amber-300">☰</span><span><span className="block">Menu</span><span className="mt-0.5 block text-[11px] font-medium text-slate-400">Account, attività e impostazioni</span></span></span><span className="text-xl text-amber-200">›</span>
+              </button>
+            </div>
             <div className="mt-3 flex items-center gap-3">
               <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-violet-300 bg-slate-800 text-xl font-bold">{profile.avatar_url ? <img src={profile.avatar_url} alt="Foto profilo" className="h-full w-full object-cover" /> : (profile.display_name || profile.handle || 'P').trim().charAt(0).toUpperCase()}</div>
               <div className="min-w-0 flex-1"><input ref={avatarFileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadProfileAvatar} className="sr-only" aria-label="Carica foto profilo" /><button type="button" onClick={() => avatarFileRef.current?.click()} disabled={uploadingAvatar} className="rounded-full border border-violet-300/50 px-4 py-2 text-xs font-bold">{uploadingAvatar ? 'Caricamento…' : profile.avatar_url ? 'Cambia foto profilo' : 'Carica foto profilo'}</button><p className="mt-1 text-[11px] text-slate-400">JPG, PNG o WebP · massimo 5 MB</p>{avatarMessage && <p role="status" aria-live="polite" className="mt-2 break-words text-xs text-cyan-200">{avatarMessage}</p>}</div>
@@ -1472,11 +1477,7 @@ export default function ScrollChat() {
               </button>)}
             </div>
             {posts.filter((post) => post.user_id === currentUser.id && (profileContentTab === 'post' ? post.media_type !== 'video' : profileContentTab === 'reel' ? (post.is_reel === true || post.content_type === 'reel' || post.type === 'reel') : post.media_type === 'video' && post.is_reel !== true && post.content_type !== 'reel' && post.type !== 'reel')).length === 0 && <p className="py-6 text-center text-xs text-slate-400">Non hai ancora contenuti in questa sezione.</p>}
-            <div className="mt-6">
-              <button type="button" onClick={() => setMenuOpen(true)} aria-haspopup="dialog" className="flex w-full items-center justify-between rounded-2xl border border-amber-300/45 bg-[#0b1c32] px-4 py-4 text-left text-sm font-extrabold text-amber-100 shadow-[0_0_18px_rgba(250,204,21,0.08)]">
-                <span className="flex items-center gap-3"><span className="text-2xl text-amber-300">☰</span><span><span className="block">Menu</span><span className="mt-0.5 block text-[11px] font-medium text-slate-400">Account, attività e impostazioni</span></span></span><span className="text-xl text-amber-200">›</span>
-              </button>
-            </div>
+
           </section>}
           {menuOpen && <div className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm" onClick={()=>setMenuOpen(false)}>
             <aside role="dialog" aria-modal="true" aria-label="Menu ScrollChat" onClick={e=>e.stopPropagation()} className="absolute left-0 top-0 flex h-full w-[min(84vw,340px)] flex-col border-r border-white/10 bg-[#0c1022] p-5 shadow-2xl">
