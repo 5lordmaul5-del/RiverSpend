@@ -264,7 +264,7 @@ export default function ScrollChat() {
   const [confirmDeletePostId, setConfirmDeletePostId] = useState(null);
   const [showSponsPanel, setShowSponsPanel] = useState(false);
   const [sponsPostId, setSponsPostId] = useState('');
-  const [sponsBudget, setSponsBudget] = useState('5');
+  const [spons2. Scegli il budget, setSponsBudget] = useState('5');
   const [sponsDays, setSponsDays] = useState('3');
   const [sponsAudience, setSponsAudience] = useState('automatico');
   const [sponsDraftReady, setSponsDraftReady] = useState(false);
@@ -1411,14 +1411,14 @@ export default function ScrollChat() {
             <textarea aria-label="Biografia" value={profile.bio} onChange={(e) => setProfile((p) => ({ ...p, bio: e.target.value.slice(0,160) }))} maxLength={160} rows={2} placeholder="Una breve descrizione..." className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" />
             <div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs text-slate-400">La tua scheda è pubblica</span><button onClick={saveProfile} disabled={savingProfile || !profile.handle.trim() || !profile.display_name.trim()} className="rounded-full bg-amber-300 text-slate-950 px-4 py-2 text-xs font-bold disabled:opacity-50">{savingProfile ? 'Salvo…' : 'Salva profilo'}</button></div>
             <button type="button" onClick={() => setShowSponsPanel((open) => !open)} aria-expanded={showSponsPanel} className="mt-4 w-full rounded-xl border border-amber-300/40 bg-gradient-to-r from-amber-500/15 to-cyan-500/10 px-4 py-3 text-left">
-              <span className="block text-sm font-extrabold text-amber-200">★ Diventa Influencer · RS Spons</span>
-              <span className="mt-1 block text-xs text-slate-300">Promuovi i tuoi contenuti e raggiungi più persone.</span>
+              <span className="block text-sm font-extrabold text-amber-200">★ Fai crescere il tuo profilo · RS Spons</span>
+              <span className="mt-1 block text-xs text-slate-300">Dai più visibilità ai tuoi post: scegli quanto investire e per quanto tempo.</span>
             </button>
             {showSponsPanel && <div className="mt-3 rounded-xl border border-amber-300/20 bg-black/20 p-4">
-              <h3 className="font-bold text-amber-100">La tua promozione, con RS Spons</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-300">Prepara la tua prima bozza di promozione: scegli un tuo contenuto, il budget e la durata.</p>
+              <h3 className="font-bold text-amber-100">Promuovi un post</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-300">Scegli un post, imposta un piccolo budget e decidi per quanti giorni vuoi promuoverlo.</p>
               <div className="mt-3 space-y-3">
-                <label className="block text-xs font-semibold text-slate-300">Contenuto da promuovere
+                <label className="block text-xs font-semibold text-slate-300">1. Scegli il post
                   <select value={sponsPostId} onChange={(event) => { setSponsPostId(event.target.value); setSponsDraftReady(false); }} className="mt-1 w-full rounded-xl border border-white/15 bg-slate-900 p-3 text-sm text-white">
                     <option value="">Seleziona un tuo post</option>
                     {posts.filter((post) => post.user_id === currentUser.id).map((post) => <option key={post.id} value={post.id}>{post.caption?.trim() || (post.media_type === 'video' ? 'Video senza didascalia' : 'Foto senza didascalia')}</option>)}
@@ -1430,13 +1430,13 @@ export default function ScrollChat() {
                       <option value="5">5 €</option><option value="15">15 €</option><option value="30">30 €</option>
                     </select>
                   </label>
-                  <label className="block text-xs font-semibold text-slate-300">Durata
+                  <label className="block text-xs font-semibold text-slate-300">Durata della promozione
                     <select value={sponsDays} onChange={(event) => { setSponsDays(event.target.value); setSponsDraftReady(false); }} className="mt-1 w-full rounded-xl border border-white/15 bg-slate-900 p-3 text-sm text-white">
                       <option value="1">1 giorno</option><option value="3">3 giorni</option><option value="7">7 giorni</option>
                     </select>
                   </label>
                 </div>
-                <label className="block text-xs font-semibold text-slate-300">Pubblico
+                <label className="block text-xs font-semibold text-slate-300">A chi vuoi arrivare?
                   <select value={sponsAudience} onChange={(event) => { setSponsAudience(event.target.value); setSponsDraftReady(false); }} className="mt-1 w-full rounded-xl border border-white/15 bg-slate-900 p-3 text-sm text-white">
                     <option value="automatico">Consigliato da River AI (automatico)</option>
                     <option value="moda">Moda e lifestyle</option>
@@ -1448,9 +1448,9 @@ export default function ScrollChat() {
                     <option value="viaggi">Viaggi e tempo libero</option>
                   </select>
                 </label>
-                <button type="button" disabled={!selectedSponsPost} onClick={() => setSponsDraftReady(true)} className="w-full rounded-full bg-amber-400 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-40">Prepara bozza RS Spons</button>
+                <button type="button" disabled={!selectedSponsPost} onClick={() => setSponsDraftReady(true)} className="w-full rounded-full bg-amber-400 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-40">Continua · Riepilogo promozione</button>
                 {sponsDraftReady && selectedSponsPost && <div role="status" className="space-y-2 rounded-xl border border-amber-300/20 bg-amber-400/10 p-3 text-sm text-amber-100">
-                  <div className="font-extrabold">Riepilogo della bozza</div>
+                  <div className="font-extrabold">La tua promozione</div>
                   {selectedSponsPost.media_type === 'video'
                     ? <video src={selectedSponsPost.mediaUrl} controls playsInline preload="metadata" aria-label="Anteprima del video da promuovere" className="max-h-56 w-full rounded-xl bg-black object-contain" />
                     : <img src={selectedSponsPost.mediaUrl} alt="Anteprima della foto da promuovere" loading="lazy" className="max-h-56 w-full rounded-xl bg-black object-contain" />}
@@ -1458,14 +1458,14 @@ export default function ScrollChat() {
                   <p><strong>Budget:</strong> {Number(sponsBudget).toFixed(2).replace('.', ',')} €</p>
                   <p><strong>Durata:</strong> {sponsDays} {sponsDays === '1' ? 'giorno' : 'giorni'}</p>
                   <p><strong>Pubblico:</strong> {SPONS_AUDIENCE_LABELS[sponsAudience] || SPONS_AUDIENCE_LABELS.automatico}</p>
-                  <p className="text-xs text-amber-200">Bozza non inviata: nessun pagamento effettuato e nessuna campagna pubblicata.</p>
+                  <p className="text-xs text-amber-200">Riepilogo dimostrativo: non è stato effettuato alcun pagamento e la promozione non è ancora attiva.</p>
                   <div className="grid grid-cols-2 gap-2">
                     <button type="button" onClick={() => setSponsDraftReady(false)} className="rounded-full border border-amber-200/30 px-3 py-2 text-xs font-bold text-amber-100">Modifica bozza</button>
                     <button type="button" onClick={() => { setSponsDraftReady(false); setSponsPostId(''); setSponsBudget('5'); setSponsDays('3'); setSponsAudience('automatico'); }} className="rounded-full border border-amber-200/30 px-3 py-2 text-xs font-bold text-amber-100">Annulla bozza</button>
                   </div>
                 </div>}
               </div>
-              <p className="mt-3 rounded-lg bg-white/5 p-3 text-xs text-slate-300">Anteprima non vincolante. Pagamenti, campagne e distribuzione pubblicitaria non sono ancora attivi. Nessun addebito viene effettuato.</p>
+              <p className="mt-3 rounded-lg bg-white/5 p-3 text-xs text-slate-300">RS Spons è in preparazione: pagamento e pubblicazione delle promozioni non sono ancora disponibili. Non ti verrà addebitato nulla.</p>
             </div>}
             <div className="mt-5 grid grid-cols-4 gap-2 rounded-2xl border border-amber-300/20 bg-black/20 p-3 text-center">
               <div><strong className="block text-lg text-amber-200">{posts.filter((post) => post.user_id === currentUser.id).length}</strong><span className="text-[11px] text-slate-300">Contenuti</span></div>
