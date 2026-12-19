@@ -163,9 +163,14 @@ function getExternalMedia(value) {
     const url = new URL(String(value || '').trim());
     if (url.protocol !== 'https:' || url.username || url.password) return null;
     const host = url.hostname.toLowerCase().replace(/^www\./, '');
+    const isYoutubeHost = ['youtube.com','m.youtube.com','music.youtube.com'].includes(host);
     const youtubeId = host === 'youtu.be' ? url.pathname.slice(1).split('/')[0]
-      : ['youtube.com','m.youtube.com','music.youtube.com'].includes(host)
+      : isYoutubeHost
         ? (url.pathname === '/watch' ? url.searchParams.get('v') : url.pathname.match(/^\/(?:embed|shorts|live)\/([^/?]+)/)?.[1]) : null;
+    const playlistId = isYoutubeHost && url.pathname === '/playlist' ? url.searchParams.get('list') : null;
+    if (playlistId && /^[a-zA-Z0-9_-]{10,80}$/.test(playlistId)) {
+      return { kind: 'youtube', embedUrl: 'https://www.youtube-nocookie.com/embed/videoseries?list=' + encodeURIComponent(playlistId), href: url.href, playlist: true };
+    }
     if (youtubeId && /^[a-zA-Z0-9_-]{11}$/.test(youtubeId)) return { kind: 'youtube', embedUrl: 'https://www.youtube-nocookie.com/embed/' + youtubeId, href: url.href };
     const path = url.pathname.toLowerCase();
     if (/\.(?:jpe?g|png|webp|gif|avif)$/.test(path)) return { kind: 'image', href: url.href };
