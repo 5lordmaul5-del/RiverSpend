@@ -1165,11 +1165,8 @@ export default function ScrollChat() {
         </div>
         <header className="scrollchat-mobile-header sticky top-0 z-40 border-b border-white/10 bg-[#06172b]/95 px-4 py-3 shadow-[0_8px_30px_rgba(0,190,220,0.10)] backdrop-blur-xl">
           <div className="mx-auto flex max-w-[520px] items-center justify-between gap-2">
-            <div className="flex items-center gap-1">
-              <button type="button" onClick={() => setActiveSection('messaggi')} aria-label="Apri i messaggi" className="grid h-11 w-11 place-items-center rounded-full text-[30px] text-white">✉</button>
-            </div>
             <button type="button" onClick={() => setTab(current => current === 'seguiti' ? 'per-te' : 'seguiti')} aria-label="Cambia feed" className="flex items-center gap-1 text-xl font-extrabold tracking-tight text-white">Per te <span className="text-sm text-slate-300">⌄</span></button>
-            <button type="button" onClick={() => setActiveSection('notifiche')} aria-label="Notifiche" className="relative grid h-11 w-11 place-items-center rounded-full text-[32px] leading-none text-white">♡</button>
+            <button type="button" onClick={() => setActiveSection('notifiche')} aria-label="Notifiche" className="relative grid h-12 w-12 place-items-center rounded-full text-[42px] leading-none text-white">♡</button>
           </div>
           <div className="mx-auto mt-2 flex max-w-[520px] items-center justify-center gap-7 text-sm font-bold">
             <button type="button" onClick={() => setTab('post')} className={tab === 'post' || tab === 'per-te' ? 'border-b-2 border-white pb-2 text-white' : 'pb-2 text-slate-500'}>Post</button>
