@@ -1233,7 +1233,7 @@ export default function ScrollChat() {
               <span className="h-16 w-16 overflow-hidden rounded-2xl border border-cyan-300/35 bg-[#11162b] shadow-md">{story.media_type === 'video' ? <video src={story.mediaUrl} muted playsInline className="h-full w-full object-cover" /> : <img src={story.mediaUrl} alt="" className="h-full w-full object-cover" />}</span>
               <span className="w-full truncate text-center text-[11px] text-slate-300">Reel</span>
             </button>)}
-          </section>
+          </section>}
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple className="hidden" onChange={chooseMedia} />
           {activeSection !== 'profilo' && composerOpen && <section className="mb-4 rounded-2xl border border-violet-300/20 bg-[#11162b] p-4">
             <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Crea contenuto</h2><button type="button" onClick={()=>setComposerOpen(false)} aria-label="Chiudi creazione" className="text-xl text-slate-300">×</button></div>
