@@ -1157,7 +1157,7 @@ export default function ScrollChat() {
       <main className="scrollchat-mobile-shell min-h-screen bg-[#090d24] text-white">
         <div className="mx-auto grid w-full max-w-[520px] grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-cyan-300/25 bg-gradient-to-r from-[#071b35] via-[#0b3154] to-[#073b55] px-3 py-2">
           <button type="button" onClick={shareScrollChatApp} aria-label="Condividi l'app con i tuoi amici" className="justify-self-start whitespace-nowrap rounded-full border border-amber-300/50 bg-amber-300/10 px-2.5 py-2 text-[11px] font-bold text-amber-200">↗ Condividi</button>
-          <div className="text-center text-base font-black tracking-tight"><span className="text-cyan-200">Scroll</span><span className="text-sky-400">Chat</span><span className="ml-1 text-[10px] font-semibold text-slate-400">APP</span></div>
+          <div className="text-center"><span className="inline-flex items-center rounded-xl border-2 border-amber-300 bg-[#071b35] px-3 py-1 text-2xl font-black tracking-tight text-white shadow-[0_0_14px_rgba(251,191,36,0.28)] sm:text-3xl"><span className="text-cyan-200">Scroll</span><span className="text-sky-400">Chat</span></span><span className="ml-1 text-[10px] font-semibold text-slate-400">APP</span></div>
           <button type="button" onClick={installScrollChat} disabled={isInstalled} className="justify-self-end rounded-full bg-violet-500 px-3 py-2 text-xs font-extrabold text-white disabled:cursor-default disabled:bg-emerald-700">
             {isInstalled ? '✓ Installata' : '⬇ Installa'}
           </button>
