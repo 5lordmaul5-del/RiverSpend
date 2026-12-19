@@ -1,0 +1,43 @@
+name: RiverCloud Media validation
+
+on:
+  pull_request:
+    paths:
+      - "infra/rivercloud-media/**"
+      - ".github/workflows/rivercloud-media.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/rivercloud-media/**"
+      - ".github/workflows/rivercloud-media.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install API dependencies
+        working-directory: infra/rivercloud-media/api
+        run: npm install --no-audit --no-fund
+      - name: Test RiverCloud Media security contracts
+        run: node --test tests/rivercloud-media.test.mjs
+      - name: Check API syntax
+        working-directory: infra/rivercloud-media/api
+        run: node --check server.mjs
+      - name: Verify 4 GiB multipart configuration and private storage
+        run: |
+          grep -Fq 'MAX_UPLOAD_BYTES: "4294967296"' infra/rivercloud-media/docker-compose.yml
+          grep -Fq 'PART_SIZE_BYTES: "16777216"' infra/rivercloud-media/docker-compose.yml
+          grep -Fq 'mc anonymous set none' infra/rivercloud-media/docker-compose.yml
+          grep -Fq '127.0.0.1:8788:8788' infra/rivercloud-media/docker-compose.yml
+          grep -Fq 'CreateMultipartUploadCommand' infra/rivercloud-media/api/server.mjs
+          grep -Fq 'CompleteMultipartUploadCommand' infra/rivercloud-media/api/server.mjs
+          grep -Fq 'AbortMultipartUploadCommand' infra/rivercloud-media/api/server.mjs
+          grep -Fq 'GetObjectCommand' infra/rivercloud-media/api/server.mjs
+          grep -Fq 'S3_PUBLIC_ENDPOINT' infra/rivercloud-media/docker-compose.yml
+          grep -Fq 'publicEndpoint' infra/rivercloud-media/api/server.mjs
+          grep -Fq 'presignS3 || s3' infra/rivercloud-media/api/server.mjs
+          grep -Fq '/v1/uploads/read-url' infra/rivercloud-media/api/server.mjs
