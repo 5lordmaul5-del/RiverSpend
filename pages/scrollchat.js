@@ -1420,7 +1420,6 @@ export default function ScrollChat() {
                   sicurezza:[['loginAlerts','Avvisi di accesso','Mostra gli avvisi di sicurezza disponibili.']],
                   saved:[['saveOriginals','Salva copie originali','Preferenza per il salvataggio dei contenuti.']],
                   archive:[['archiveStories','Archivia automaticamente le storie','Conserva le storie nell’archivio quando la funzione sarà attiva.']],
-                  time:[['timeReminder','Promemoria di utilizzo','Attiva un promemoria per fare una pausa.']],
                   'account-type':[['creatorAccount','Profilo Creator','Abilita la preferenza Creator; gli strumenti professionali richiedono attivazione dedicata.']],
                   'close-friends':[['closeFriendsOnly','Usa la cerchia ristretta','Limita i contenuti selezionati alla cerchia che configurerai.']],
                   'cross-post':[['crossPosting','Consenti cross-posting','Autorizza la condivisione esterna quando il servizio sarà collegato.']],
@@ -1441,7 +1440,6 @@ export default function ScrollChat() {
                   permissions:[['cameraPermissionHint','Ricorda autorizzazioni','Le autorizzazioni effettive si gestiscono nelle impostazioni Android.']],
                   downloads:[['dataSaver','Risparmio dati','Riduci il consumo di dati durante la navigazione.']],
                   accessibility:[['reduceMotion','Riduci animazioni','Preferisci animazioni ridotte.'],['captions','Mostra sottotitoli','Preferisci i sottotitoli quando disponibili.']],
-                  language:[['language','Lingua','Seleziona la lingua preferita.']],
                   data:[['highQualityUploads','Caricamenti in alta qualità','Preferisci la qualità più alta quando la rete lo consente.']],
                   'connected-apps':[['externalApps','Consenti app collegate','I collegamenti esterni saranno gestiti solo quando integrati e autorizzati.']],
                   orders:[['orderEmails','Aggiornamenti ordini via email','Preferenza per gli aggiornamenti degli ordini.']],
@@ -1453,7 +1451,7 @@ export default function ScrollChat() {
                   privacy:1,sicurezza:1,saved:1,archive:1,time:1,'account-type':1,'close-friends':1,'cross-post':1,'story-privacy':1,'feed-activity':1,mentions:1,comments:1,sharing:1,avatars:1,restricted:1,limits:1,'hidden-words':1,invite:1,favorites:1,muted:1,'content-preferences':1,likes:1,permissions:1,downloads:1,accessibility:1,language:1,data:1,'connected-apps':1,orders:1,fundraisers:1
                 })[settingsDetail.key]) && <p className="text-xs leading-5 text-slate-400">Questa voce è stata inserita nel centro impostazioni. Il relativo servizio dedicato verrà collegato nel passaggio successivo; non viene simulata un'operazione non ancora disponibile.</p>}
               </div>
-              <button type="button" disabled={savingUserSettings} onClick={saveUserSettings} className="mt-4 w-full rounded-xl bg-amber-300 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-50">{savingUserSettings ? 'Salvataggio…' : 'Salva preferenze'}</button>
+              <button type="button" disabled={!currentUser || savingUserSettings} onClick={saveUserSettings} className="mt-4 w-full rounded-xl bg-amber-300 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-50">{savingUserSettings ? 'Salvataggio…' : 'Salva preferenze'}</button>
               {settingsSaveState && <p role="status" className="mt-2 text-xs text-cyan-100">{settingsSaveState}</p>}
             </section>}
             {[
@@ -1472,7 +1470,7 @@ export default function ScrollChat() {
               if (!filtered.length) return null;
               return <div key={group.title} className="overflow-hidden rounded-xl border border-white/10 bg-[#0a1a2e]">
                 <h3 className="border-b border-white/10 px-4 py-3 text-[11px] font-extrabold tracking-wider text-slate-400">{group.title}</h3>
-                {filtered.map(([key,label,description]) => <button key={key} type="button" onClick={() => { setSettingsDetail({key,label,description}); if (['account','abbonamenti','dashboard','usage','blocked','notifiche','messaggi','spons'].includes(key)) { toggleActiveSection(key === 'messaggi' ? 'messaggi' : key); if (key === 'blocked') loadBlockedUsers(); if (key === 'spons') setShowSponsPanel(true); } }} className="flex w-full items-center gap-3 border-b border-white/[.06] px-4 py-3.5 text-left last:border-b-0">
+                {filtered.map(([key,label,description]) => <button key={key} type="button" onClick={async () => { if (key === 'logout') { await supabase.auth.signOut(); return; } setSettingsDetail({key,label,description}); if (['account','abbonamenti','dashboard','usage','blocked','notifiche','messaggi','spons'].includes(key)) { toggleActiveSection(key === 'messaggi' ? 'messaggi' : key); if (key === 'blocked') loadBlockedUsers(); if (key === 'spons') setShowSponsPanel(true); } }} className="flex w-full items-center gap-3 border-b border-white/[.06] px-4 py-3.5 text-left last:border-b-0">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-amber-300/20 bg-amber-300/[.06] text-lg text-amber-200">{({account:'♙',privacy:'◈',sicurezza:'⌑',saved:'▣',archive:'◷',usage:'⌁',notifiche:'♧',time:'◷',abbonamenti:'◇',dashboard:'▥', 'account-type':'♙',spons:'★',blocked:'⊘',messages:'✉',mentions:'@',comments:'◯',sharing:'↗',favorites:'☆',muted:'◌',permissions:'▣',downloads:'↓',accessibility:'◎',language:'文',data:'▥',orders:'▤',help:'?',status:'!',about:'ⓘ',logout:'↪'})[key] || '›'}</span>
                   <span className="min-w-0 flex-1"><strong className="block text-sm font-semibold text-slate-100">{label}</strong><span className="mt-0.5 block text-[11px] leading-4 text-slate-400">{description}</span></span>
                   <span className="text-xl text-slate-500">›</span>
