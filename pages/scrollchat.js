@@ -489,7 +489,8 @@ export default function ScrollChat() {
   }, []);
 
   const clearAccountScopedState = useCallback(() => {
-    setProfile({ handle: '', display_name: '', bio: '', avatar_url: '', background_url: '' });
+    setProfile({ handle: '', display_name: '', bio: '', avatar_url: '' });
+    setProfile((previous) => ({ ...previous, background_url: '' }));
     setFollowedIds([]);
     setLikedIds([]);
     setCommentDrafts({});
