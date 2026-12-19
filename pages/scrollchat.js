@@ -206,6 +206,7 @@ export default function ScrollChat() {
   const [messageRecipient, setMessageRecipient] = useState('');
   const [messageText, setMessageText] = useState('');
   const [directMessages, setDirectMessages] = useState([]);
+  const [directMessagesConnection, setDirectMessagesConnection] = useState('disconnected');
   const [directMessageActionId, setDirectMessageActionId] = useState('');
   const [directMessageEditId, setDirectMessageEditId] = useState('');
   const [directMessageEditDraft, setDirectMessageEditDraft] = useState('');
@@ -558,39 +559,62 @@ export default function ScrollChat() {
   useEffect(() => {
     if (!currentUser?.id) {
       setDirectMessages([]);
+      setDirectMessagesConnection('disconnected');
       return undefined;
     }
 
-    // Keep private conversations in sync across devices and browser sessions.
-    // The database publication must include rs_scrollchat_messages.
-    const channel = supabase
-      .channel('scrollchat-private-messages:' + currentUser.id)
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'rs_scrollchat_messages'
-      }, (payload) => {
-        const isDelete = payload.eventType === 'DELETE';
-        const row = isDelete ? payload.old : payload.new;
-        if (!row?.id || (row.sender_id !== currentUser.id && row.recipient_id !== currentUser.id)) return;
+    let disposed = false;
+    let retryTimer = null;
+    let retryDelay = 1000;
+    let channel = null;
 
-        setDirectMessages((previous) => {
-          if (isDelete) return previous.filter((item) => item.id !== row.id);
-          const exists = previous.some((item) => item.id === row.id);
-          const next = exists
-            ? previous.map((item) => item.id === row.id ? { ...item, ...row } : item)
-            : [...previous, row];
-          return next.sort((left, right) => new Date(left.created_at).getTime() - new Date(right.created_at).getTime());
+    const connect = () => {
+      if (disposed) return;
+      setDirectMessagesConnection('connecting');
+      channel = supabase
+        .channel('scrollchat-private-messages:' + currentUser.id + ':' + Date.now())
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'rs_scrollchat_messages'
+        }, (payload) => {
+          const isDelete = payload.eventType === 'DELETE';
+          const row = isDelete ? payload.old : payload.new;
+          if (!row?.id || (row.sender_id !== currentUser.id && row.recipient_id !== currentUser.id)) return;
+
+          setDirectMessages((previous) => {
+            if (isDelete) return previous.filter((item) => item.id !== row.id);
+            const exists = previous.some((item) => item.id === row.id);
+            const next = exists
+              ? previous.map((item) => item.id === row.id ? { ...item, ...row } : item)
+              : [...previous, row];
+            return next.sort((left, right) => new Date(left.created_at).getTime() - new Date(right.created_at).getTime());
+          });
+        })
+        .subscribe((status) => {
+          if (disposed) return;
+          if (status === 'SUBSCRIBED') {
+            retryDelay = 1000;
+            setDirectMessagesConnection('connected');
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            setDirectMessagesConnection('reconnecting');
+            if (retryTimer) clearTimeout(retryTimer);
+            retryTimer = setTimeout(() => {
+              if (channel) void supabase.removeChannel(channel);
+              channel = null;
+              connect();
+            }, retryDelay);
+            retryDelay = Math.min(retryDelay * 2, 30000);
+          }
         });
-      })
-      .subscribe((status) => {
-        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          setMessage('Connessione chat in tempo reale interrotta. Riprova ad aprire i messaggi.');
-        }
-      });
+    };
 
+    connect();
     return () => {
-      void supabase.removeChannel(channel);
+      disposed = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      if (channel) void supabase.removeChannel(channel);
+      setDirectMessagesConnection('disconnected');
     };
   }, [currentUser?.id]);
 
