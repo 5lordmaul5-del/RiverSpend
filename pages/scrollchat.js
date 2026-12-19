@@ -1160,23 +1160,23 @@ export default function ScrollChat() {
         <link rel="apple-touch-icon" href="/icons/scrollchat-official.svg?v=20261217" />
       </Head>
       <main className="scrollchat-mobile-shell min-h-screen bg-[#090d24] text-white">
-        <div className="mx-auto grid w-full max-w-[520px] grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-cyan-300/25 bg-gradient-to-r from-[#071b35] via-[#0b3154] to-[#073b55] px-3 py-2">
-          <button type="button" onClick={shareScrollChatApp} aria-label="Condividi l'app con i tuoi amici" className="justify-self-start whitespace-nowrap rounded-full border border-amber-300/50 bg-amber-300/10 px-2.5 py-2 text-[11px] font-bold text-amber-200">↗ Condividi</button>
-          <div className="text-center"><span className="inline-flex items-center rounded-xl border-2 border-amber-300 bg-[#071b35] px-3 py-1 text-2xl font-black tracking-tight text-white shadow-[0_0_14px_rgba(251,191,36,0.28)] sm:text-3xl"><span className="text-cyan-200">Scroll</span><span className="text-sky-400">Chat</span></span><span className="ml-1 text-[10px] font-semibold text-slate-400">APP</span></div>
-          <button type="button" onClick={installScrollChat} disabled={isInstalled} className="justify-self-end rounded-full bg-violet-500 px-3 py-2 text-xs font-extrabold text-white disabled:cursor-default disabled:bg-emerald-700">
-            {isInstalled ? '✓ Installata' : '⬇ Installa'}
+        <div className="mx-auto grid w-full max-w-[520px] grid-cols-[auto_1fr_auto] items-center gap-2 border-b border-cyan-300/25 bg-gradient-to-r from-[#071b35] via-[#0b3154] to-[#073b55] px-3 py-2">
+          <button type="button" onClick={shareScrollChatApp} aria-label="Condividi l'app con i tuoi amici" className="justify-self-start whitespace-nowrap rounded-full border border-amber-300/50 bg-transparent px-2 py-1.5 text-[10px] font-semibold text-amber-200">↗ Condividi</button>
+          <div className="justify-self-end pr-1 text-right"><span className="inline-flex items-center rounded-xl border-2 border-amber-300 bg-[#071b35] px-3 py-1 text-2xl font-black tracking-tight text-white shadow-[0_0_14px_rgba(251,191,36,0.28)] sm:text-3xl"><span className="text-cyan-200">Scroll</span><span className="text-sky-400">Chat</span></span><span className="ml-1 text-[10px] font-semibold text-slate-400">APP</span></div>
+          <button type="button" onClick={installScrollChat} aria-label="⬇ Installa ScrollChat" disabled={isInstalled} className="justify-self-end whitespace-nowrap rounded-full border border-amber-300/50 bg-transparent px-2 py-1.5 text-[10px] font-semibold text-amber-200 disabled:cursor-default disabled:text-emerald-300">
+            {isInstalled ? '✓ Installata' : '↓ Installa'}
           </button>
           {installStatus && <p role="status" aria-live="polite" className="col-span-3 w-full text-xs leading-5 text-cyan-100">{installStatus}</p>}
         </div>
         <header className="scrollchat-mobile-header sticky top-0 z-40 border-b border-white/10 bg-[#06172b]/95 px-4 py-3 shadow-[0_8px_30px_rgba(0,190,220,0.10)] backdrop-blur-xl">
-          <div className="mx-auto flex max-w-[520px] items-center justify-between gap-2">
-            <button type="button" onClick={() => setTab(current => current === 'seguiti' ? 'per-te' : 'seguiti')} aria-label="Cambia feed" className="flex items-center gap-1 text-xl font-extrabold tracking-tight text-white">Per te <span className="text-sm text-slate-300">⌄</span></button>
-            <button type="button" onClick={() => toggleActiveSection('notifiche')} aria-label="Notifiche" className="relative grid h-12 w-12 place-items-center rounded-full text-[42px] leading-none text-white">♡</button>
-          </div>
-          <div className="mx-auto mt-2 flex max-w-[520px] items-center justify-center gap-7 text-sm font-bold">
-            <button type="button" onClick={() => setTab('post')} className={tab === 'post' || tab === 'per-te' ? 'border-b-2 border-white pb-2 text-white' : 'pb-2 text-slate-500'}>Post</button>
-            <button type="button" onClick={() => setTab('reel')} className={tab === 'reel' ? 'border-b-2 border-white pb-2 text-white' : 'pb-2 text-slate-500'}>Reel</button>
-            <button type="button" onClick={() => setTab('seguiti')} className={tab === 'seguiti' ? 'border-b-2 border-white pb-2 text-white' : 'pb-2 text-slate-500'}>Seguiti</button>
+          <div className="mx-auto flex max-w-[520px] items-center gap-3">
+            <button type="button" onClick={() => setTab(current => current === 'seguiti' ? 'per-te' : 'seguiti')} aria-label="Cambia feed" className="flex shrink-0 items-center gap-1 text-base font-extrabold tracking-tight text-white">Per te <span className="text-xs text-slate-300">⌄</span></button>
+            <nav aria-label="Filtri del feed" className="flex min-w-0 flex-1 items-center justify-center gap-5 text-[13px] font-bold">
+              <button type="button" onClick={() => setTab('post')} className={tab === 'post' || tab === 'per-te' ? 'border-b-2 border-white pb-1 text-white' : 'pb-1 text-slate-500'}>Post</button>
+              <button type="button" onClick={() => setTab('reel')} className={tab === 'reel' ? 'border-b-2 border-white pb-1 text-white' : 'pb-1 text-slate-500'}>Reel</button>
+              <button type="button" onClick={() => setTab('seguiti')} className={tab === 'seguiti' ? 'border-b-2 border-white pb-1 text-white' : 'pb-1 text-slate-500'}>Seguiti</button>
+            </nav>
+            <button type="button" onClick={() => toggleActiveSection('notifiche')} aria-label="Notifiche" className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full text-[34px] leading-none text-white">♡</button>
           </div>
         </header>
         <section className="scrollchat-mobile-content mx-auto max-w-[520px] px-3 pb-28 pt-3">
