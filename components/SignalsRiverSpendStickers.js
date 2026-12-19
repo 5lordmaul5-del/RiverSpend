@@ -9,8 +9,8 @@ export const RIVERSPEND_STICKERS = [
   { id: 'robot', label: 'Nova', glyph: '🤖', colors: ['#67e8f9','#164e63'] },
   { id: 'heart', label: 'Cuore', glyph: '💗', colors: ['#f9a8d4','#9d174d'] },
   { id: 'hug', label: 'Abbraccio', glyph: '🤗', colors: ['#fcd34d','#b45309'] },
-  { id: 'rocket', label: 'Razzo', glyph: '🚀', colors: ['#c4b5fd','#5b21b6'] },
-  { id: 'planet', label: 'Pianeta', glyph: '🪐', colors: ['#c4b5fd','#312e81'] },
+  { id: 'rocket', label: 'Razzo', glyph: '🚀', colors: ['#7dd3fc','#075985'] },
+  { id: 'planet', label: 'Pianeta', glyph: '🪐', colors: ['#a5f3fc','#155e75'] },
   { id: 'shield', label: 'Protezione', glyph: '🛡️', colors: ['#6ee7b7','#065f46'] },
   { id: 'package', label: 'Pacco', glyph: '📦', colors: ['#fcd34d','#92400e'] },
   { id: 'shop', label: 'Market', glyph: '🛍️', colors: ['#67e8f9','#155e75'] },
@@ -18,7 +18,7 @@ export const RIVERSPEND_STICKERS = [
   { id: 'rsp', label: 'Punti RSP', glyph: '🏅', colors: ['#fef08a','#a16207'] },
   { id: 'team', label: 'Community', glyph: '🤝', colors: ['#93c5fd','#1e40af'] },
   { id: 'spark', label: 'Energia', glyph: '✨', colors: ['#fef08a','#a16207'] },
-  { id: 'party', label: 'Festa', glyph: '🥳', colors: ['#f9a8d4','#7e22ce'] },
+  { id: 'party', label: 'Festa', glyph: '🥳', colors: ['#fcd34d','#92400e'] },
   { id: 'nature', label: 'Natura', glyph: '🍀', colors: ['#86efac','#166534'] },
   { id: 'delivery', label: 'Consegna', glyph: '🚚', colors: ['#7dd3fc','#075985'] },
   { id: 'diamond', label: 'Diamante', glyph: '💎', colors: ['#a5f3fc','#155e75'] },
@@ -51,5 +51,41 @@ export default function RiverSpendStickerPicker({ onSelect }) {
       <RiverSpendSticker id={item.id} size={58} />
       <span className="w-full truncate text-[10px] font-semibold">{item.label}</span>
     </button>)}
+  </div>;
+}
+
+
+// RiverSpendEmoji v1.0 — shared original sticker/emoji catalogue.
+export const RIVERSPEND_EMOJI_VERSION = '1.0.0';
+export const RIVERSPEND_EMOJI = [
+  { id: 'wave', label: 'Onda', glyph: '🌊', category: 'River' },
+  { id: 'fish', label: 'Pesce rosso', glyph: '🐠', category: 'River' },
+  { id: 'gold', label: 'Pepita', glyph: '🪙', category: 'River' },
+  { id: 'net', label: 'Rete', glyph: '🕸️', category: 'River' },
+  { id: 'nova', label: 'Nova', glyph: '🤖', category: 'River' },
+  { id: 'heart', label: 'Cuore', glyph: '💗', category: 'Emozioni' },
+  { id: 'hug', label: 'Abbraccio', glyph: '🤗', category: 'Emozioni' },
+  { id: 'smile', label: 'Sorriso', glyph: '😁', category: 'Emozioni' },
+  { id: 'laugh', label: 'Risata', glyph: '🤣', category: 'Emozioni' },
+  { id: 'cool', label: 'Occhiali', glyph: '😎', category: 'Emozioni' },
+  { id: 'spark', label: 'Scintille', glyph: '✨', category: 'Energia' },
+  { id: 'rocket', label: 'Razzo', glyph: '🚀', category: 'Energia' },
+  { id: 'fire', label: 'Fuoco', glyph: '🔥', category: 'Energia' },
+  { id: 'planet', label: 'Pianeta', glyph: '🪐', category: 'Energia' },
+  { id: 'shield', label: 'Protezione', glyph: '🛡️', category: 'RiverSpend' },
+  { id: 'package', label: 'Pacco', glyph: '📦', category: 'RiverSpend' },
+  { id: 'shop', label: 'Market', glyph: '🛍️', category: 'RiverSpend' },
+  { id: 'money', label: 'RiverMoney', glyph: '💰', category: 'RiverSpend' },
+  { id: 'medal', label: 'Punti RSP', glyph: '🏅', category: 'RiverSpend' },
+  { id: 'team', label: 'Community', glyph: '🤝', category: 'Community' },
+  { id: 'nature', label: 'Natura', glyph: '🍀', category: 'Community' },
+  { id: 'delivery', label: 'Consegna', glyph: '🚚', category: 'RiverSpend' },
+  { id: 'diamond', label: 'Diamante', glyph: '💎', category: 'RiverSpend' },
+  { id: 'crown', label: 'Reale', glyph: '👑', category: 'RiverSpend' },
+];
+
+export function RiverSpendEmojiPicker({ onSelect }) {
+  return <div className="grid grid-cols-6 gap-2 sm:grid-cols-8" aria-label="RiverSpendEmoji">
+    {RIVERSPEND_EMOJI.map((item) => <button key={item.id} type="button" onClick={() => onSelect(item.glyph)} title={item.label} aria-label={item.label} className="grid aspect-square place-items-center rounded-xl border border-cyan-200/20 bg-[#0b526b] text-2xl transition hover:border-amber-300/70 hover:bg-[#116b83] active:scale-95">{item.glyph}</button>)}
   </div>;
 }
