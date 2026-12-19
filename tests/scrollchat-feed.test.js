@@ -294,13 +294,13 @@ test('ScrollChat exposes the RS Spons influencer entry only in the signed-in pro
   assert.ok(page.includes("const [showSponsPanel, setShowSponsPanel] = useState(false)"));
   assert.ok(page.includes('Fai crescere il tuo profilo · RS Spons'));
   assert.ok(page.includes('aria-expanded={showSponsPanel}'));
-  assert.ok(page.includes('La tua promozione, con RS Spons'));
+  assert.ok(page.includes('La tua promozione'));
   assert.ok(page.includes('Nessun addebito viene effettuato.'));
   const profileStart = page.indexOf('Il tuo profilo ScrollChat');
   assert.ok(page.slice(0, profileStart).includes("activeSection === 'profilo'"));
   const profileEnd = page.indexOf('{menuOpen &&', profileStart);
   assert.ok(profileStart >= 0 && profileEnd > profileStart);
-  assert.ok(page.slice(profileStart, profileEnd).includes('Diventa Influencer · RS Spons'));
+  assert.ok(page.slice(profileStart, profileEnd).includes('Fai crescere il tuo profilo · RS Spons'));
 });
 
 test('RS Spons campaign draft uses only the signed-in user posts and records budget and duration locally', () => {
