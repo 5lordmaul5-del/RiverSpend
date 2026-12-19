@@ -769,3 +769,16 @@ test('ScrollChat can append photos to an existing owned photo Reel without creat
   assert.ok(appendMigration.includes('using ((select auth.uid()) = user_id)'));
   assert.ok(appendMigration.includes('with check ((select auth.uid()) = user_id)'));
 });
+
+test('ScrollChat notification bell shows live unread count and opens a real notification dropdown', () => {
+  assert.ok(page.includes('const unreadNotificationCount = notifications.filter((item) => !item.read_at).length'));
+  assert.ok(page.includes('aria-expanded={notificationsOpen}'));
+  assert.ok(page.includes('role="dialog" aria-label="Menu notifiche"'));
+  assert.ok(page.includes('aria-label={unreadNotificationCount ?'));
+  assert.ok(page.includes("table: 'rs_scrollchat_notifications'"));
+  assert.ok(page.includes("filter: 'user_id=eq.' + currentUser.id"));
+  assert.ok(page.includes('async function markAllNotificationsRead()'));
+  assert.ok(page.includes(".is('read_at', null)"));
+  assert.ok(page.includes('Segna tutte come lette'));
+  assert.ok(page.includes('Apri elenco'));
+});
