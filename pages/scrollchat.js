@@ -227,10 +227,13 @@ export default function ScrollChat() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [message, setMessage] = useState('');
   const [currentUser, setCurrentUser] = useState(null);
-  const [profile, setProfile] = useState({ handle: '', display_name: '', bio: '', avatar_url: '' });
+  const [profile, setProfile] = useState({ handle: '', display_name: '', bio: '', avatar_url: '', background_url: '' });
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [avatarMessage, setAvatarMessage] = useState('');
   const avatarFileRef = useRef(null);
+  const [uploadingBackground, setUploadingBackground] = useState(false);
+  const [backgroundMessage, setBackgroundMessage] = useState('');
+  const backgroundFileRef = useRef(null);
   const [profiles, setProfiles] = useState({});
   const [followedIds, setFollowedIds] = useState([]);
   const [likedIds, setLikedIds] = useState([]);
@@ -375,7 +378,7 @@ export default function ScrollChat() {
       setPosts(rows);
       setCurrentUser(user);
       if (user) {
-        const { data: ownProfile } = await supabase.from('rs_scrollchat_profiles').select('handle,display_name,bio,avatar_url').eq('user_id', user.id).maybeSingle();
+        const { data: ownProfile } = await supabase.from('rs_scrollchat_profiles').select('handle,display_name,bio,avatar_url,background_url').eq('user_id', user.id).maybeSingle();
         if (ownProfile) setProfile(ownProfile);
         const { data: follows } = await supabase.from('rs_scrollchat_follows').select('following_id').eq('follower_id', user.id);
         setFollowedIds((follows || []).map((row) => row.following_id));
@@ -455,7 +458,7 @@ export default function ScrollChat() {
   }, []);
 
   const clearAccountScopedState = useCallback(() => {
-    setProfile({ handle: '', display_name: '', bio: '', avatar_url: '' });
+    setProfile({ handle: '', display_name: '', bio: '', avatar_url: '', background_url: '' });
     setFollowedIds([]);
     setLikedIds([]);
     setCommentDrafts({});
@@ -656,6 +659,44 @@ export default function ScrollChat() {
     }
   }
 
+  async function uploadProfileBackground(event) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!currentUser) { setBackgroundMessage('Accedi per personalizzare lo sfondo.'); input.value = ''; return; }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setBackgroundMessage('Scegli un’immagine JPG, PNG o WebP.');
+      input.value = '';
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setBackgroundMessage('L’immagine supera il limite di 10 MB.');
+      input.value = '';
+      return;
+    }
+    setUploadingBackground(true);
+    setBackgroundMessage('Caricamento dello sfondo…');
+    const path = currentUser.id + '/profile-backgrounds/' + crypto.randomUUID() + '.' + (file.name.split('.').pop()?.toLowerCase() || 'jpg');
+    try {
+      const { error: uploadError } = await supabase.storage.from('scrollchat-media').upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+      const { data: publicData } = supabase.storage.from('scrollchat-media').getPublicUrl(path);
+      const backgroundUrl = publicData?.publicUrl;
+      if (!backgroundUrl) throw new Error('URL immagine non disponibile.');
+      const { error: updateError } = await supabase.from('rs_scrollchat_profiles').update({ background_url: backgroundUrl, updated_at: new Date().toISOString() }).eq('user_id', currentUser.id);
+      if (updateError) throw updateError;
+      setProfile((previous) => ({ ...previous, background_url: backgroundUrl }));
+      setProfiles((previous) => ({ ...previous, [currentUser.id]: { ...previous[currentUser.id], user_id: currentUser.id, background_url: backgroundUrl } }));
+      setBackgroundMessage('Il tuo sfondo è stato aggiornato.');
+    } catch (error) {
+      try { await supabase.storage.from('scrollchat-media').remove([path]); } catch {}
+      setBackgroundMessage(error?.message || 'Caricamento dello sfondo non riuscito.');
+    } finally {
+      setUploadingBackground(false);
+      input.value = '';
+    }
+  }
+
   async function saveProfile() {
     if (!currentUser || savingProfile) return;
     setMessage('');
@@ -676,6 +717,7 @@ export default function ScrollChat() {
       display_name: displayName,
       bio: profile.bio.trim(),
       avatar_url: profile.avatar_url || null,
+      background_url: profile.background_url || null,
       updated_at: new Date().toISOString()
     };
     try {
@@ -1199,7 +1241,7 @@ export default function ScrollChat() {
             <label htmlFor="scrollchat-external-link" className="mt-3 block text-xs font-semibold text-cyan-100">Oppure incolla un link HTTPS</label>
             <input id="scrollchat-external-link" type="url" inputMode="url" maxLength={2048} value={linkUrl} onChange={(event) => { setLinkUrl(event.target.value.slice(0,2048)); if (event.target.value.trim()) { setSelectedFile(null); setSelectedFiles([]); previewItems.forEach((item) => URL.revokeObjectURL(item.url)); setPreviewItems([]); if (preview) URL.revokeObjectURL(preview); setPreview(''); if (fileRef.current) fileRef.current.value = ''; } }} placeholder="https://…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white placeholder:text-slate-400" />
           </section>}
-          {currentUser && activeSection === 'profilo' && <section className="mt-1 min-h-[calc(100vh-150px)] rounded-2xl border border-amber-300/20 bg-gradient-to-b from-[#0b2440] via-[#08182d] to-[#050d1c] p-4 shadow-[0_0_24px_rgba(250,204,21,0.08)]">
+          {currentUser && activeSection === 'profilo' && <section className="mt-1 min-h-[calc(100vh-150px)] rounded-2xl border border-amber-300/20 bg-[#071426] bg-cover bg-center p-4 shadow-[0_0_24px_rgba(250,204,21,0.08)]" style={profile.background_url ? { backgroundImage: 'linear-gradient(rgba(3,10,22,.58), rgba(3,10,22,.78)), url("' + profile.background_url + '")' } : undefined}>
             <h2 className="text-sm font-extrabold">Il tuo profilo ScrollChat</h2>
             <div className="mt-3 flex items-center gap-3">
               <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-violet-300 bg-slate-800 text-xl font-bold">{profile.avatar_url ? <img src={profile.avatar_url} alt="Foto profilo" className="h-full w-full object-cover" /> : (profile.display_name || profile.handle || 'P').trim().charAt(0).toUpperCase()}</div>
