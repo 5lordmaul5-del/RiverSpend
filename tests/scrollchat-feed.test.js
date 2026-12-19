@@ -704,11 +704,11 @@ test('ScrollChat has a real PWA install action and reports Android or iPhone ins
   assert.ok(page.includes("window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt)"));
   assert.ok(page.includes('async function installScrollChat()'));
   assert.ok(page.includes('await installPrompt.prompt()'));
-  assert.ok(page.includes('⬇ Installa ScrollChat'));
+  assert.ok(page.includes("{isInstalled ? '✓ Installata' : '⬇ Installa'}"));
   assert.ok(page.includes('Aggiungi alla schermata Home'));
   assert.ok(page.includes('apple-mobile-web-app-capable'));
   assert.ok(appPage.includes('⬇ Apri ScrollChat per installarla'));
-  assert.ok(appPage.includes("href: '/scrollchat?release=20261216'"));
+  assert.ok(appPage.includes("href: 'https://scrollchat.riverspend.com/scrollchat'"));
 });
 
 
@@ -716,8 +716,8 @@ test('SpaceSignals is listed as a standalone downloadable app and not as a mini 
   const appPage = read('pages/app.js');
   const homePage = read('pages/index.js');
   assert.ok(appPage.includes("name: 'SpaceSignals'"));
-  assert.ok(appPage.includes("logo: '/icons/space-signals-app.svg'"));
-  assert.ok(appPage.includes("href: '/riverspace-signals?install=1'"));
+  assert.ok(appPage.includes("logo: '/icons/space-signals-official.svg?v=20261217'"));
+  assert.ok(appPage.includes("href: 'https://signals.riverspend.com/riverspace-signals'"));
   assert.ok(appPage.includes("action: 'Apri e installa SpaceSignals'"));
   assert.ok(!homePage.includes('aria-label="Scarica e installa SpaceSignals"'));
   assert.ok(!homePage.includes('title="Installa SpaceSignals"'));
@@ -738,7 +738,7 @@ test('RiverSpend app launcher opens the current ScrollChat release and prevents 
   const config = read('next.config.js');
   const worker = read('public/sw.js');
   assert.ok(appPage.includes("href: '/scrollchat?release=20261216'"));
-  assert.ok(appPage.includes('href="/scrollchat?release=20261216"'));
+  assert.ok(appPage.includes('href="https://scrollchat.riverspend.com/scrollchat"'));
   assert.ok(appShell.includes('/manifest-scrollchat.json?v=20261217'));
   assert.ok(config.includes("source: '/scrollchat'"));
   assert.ok(config.includes("source: '/app'"));
