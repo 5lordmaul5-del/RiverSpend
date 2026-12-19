@@ -197,6 +197,9 @@ export default function ScrollChat() {
   const [profileContentTab, setProfileContentTab] = useState('post');
   const [settingsSearch, setSettingsSearch] = useState('');
   const [settingsDetail, setSettingsDetail] = useState(null);
+  const [userSettings, setUserSettings] = useState({});
+  const [settingsSaveState, setSettingsSaveState] = useState('');
+  const [savingUserSettings, setSavingUserSettings] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -258,6 +261,30 @@ export default function ScrollChat() {
   const [sponsAudience, setSponsAudience] = useState('automatico');
   const [sponsDraftReady, setSponsDraftReady] = useState(false);
   const selectedSponsPost = posts.find((post) => post.id === sponsPostId && post.user_id === currentUser?.id);
+  async function saveUserSettings() {
+    if (!currentUser || savingUserSettings) return;
+    setSavingUserSettings(true);
+    setSettingsSaveState('');
+    const { error } = await supabase.from('rs_scrollchat_user_settings').upsert({
+      user_id: currentUser.id,
+      preferences: userSettings,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' });
+    setSavingUserSettings(false);
+    setSettingsSaveState(error ? 'Salvataggio non riuscito: controlla che la migrazione delle impostazioni sia stata applicata.' : 'Preferenze salvate sul tuo account.');
+  }
+
+  useEffect(() => {
+    if (!currentUser?.id) { setUserSettings({}); return; }
+    let cancelled = false;
+    supabase.from('rs_scrollchat_user_settings').select('preferences').eq('user_id', currentUser.id).maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (!error && data?.preferences && typeof data.preferences === 'object') setUserSettings(data.preferences);
+      });
+    return () => { cancelled = true; };
+  }, [currentUser?.id]);
+
   function toggleActiveSection(nextSection) {
     setActiveSection((current) => current === nextSection && nextSection !== 'feed' ? 'feed' : nextSection);
     setComposerOpen(false);
@@ -1385,6 +1412,50 @@ export default function ScrollChat() {
               <p className="mt-1 text-xs text-slate-400">Il centro di controllo del tuo account ScrollChat.</p>
               <input value={settingsSearch} onChange={(event) => setSettingsSearch(event.target.value)} placeholder="⌕ Cerca nelle impostazioni" className="mt-3 w-full rounded-xl border border-white/10 bg-white/[.08] px-4 py-3 text-sm text-white outline-none placeholder:text-slate-400 focus:border-amber-300/60" />
             </div>
+            {settingsDetail && !['account','abbonamenti','dashboard','usage','blocked','notifiche','messaggi','spons'].includes(settingsDetail.key) && <section className="rounded-xl border border-amber-300/25 bg-black/20 p-4">
+              <div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-amber-100">{settingsDetail.label}</h3><p className="mt-1 text-xs leading-5 text-slate-400">{settingsDetail.description}</p></div><button type="button" onClick={() => { setSettingsDetail(null); setSettingsSaveState(''); }} className="rounded-lg border border-white/15 px-3 py-1 text-xs">Chiudi</button></div>
+              <div className="mt-4 space-y-3">
+                {({
+                  privacy:[['privateAccount','Account privato','Solo le persone che approvi potranno vedere i tuoi contenuti.']],
+                  sicurezza:[['loginAlerts','Avvisi di accesso','Mostra gli avvisi di sicurezza disponibili.']],
+                  saved:[['saveOriginals','Salva copie originali','Preferenza per il salvataggio dei contenuti.']],
+                  archive:[['archiveStories','Archivia automaticamente le storie','Conserva le storie nell’archivio quando la funzione sarà attiva.']],
+                  time:[['timeReminder','Promemoria di utilizzo','Attiva un promemoria per fare una pausa.']],
+                  'account-type':[['creatorAccount','Profilo Creator','Abilita la preferenza Creator; gli strumenti professionali richiedono attivazione dedicata.']],
+                  'close-friends':[['closeFriendsOnly','Usa la cerchia ristretta','Limita i contenuti selezionati alla cerchia che configurerai.']],
+                  'cross-post':[['crossPosting','Consenti cross-posting','Autorizza la condivisione esterna quando il servizio sarà collegato.']],
+                  'story-privacy':[['storyReplies','Consenti risposte alle storie','Permetti risposte alle tue storie.'],['shareLocation','Condividi la posizione','La posizione resta disattivata finché non la abiliti esplicitamente.']],
+                  'feed-activity':[['showFeedActivity','Mostra attività agli amici','Consenti la visualizzazione delle attività nel feed amici.']],
+                  mentions:[['allowMentions','Consenti menzioni','Permetti agli altri di menzionare il tuo profilo.']],
+                  comments:[['allowComments','Consenti commenti','Permetti commenti ai tuoi contenuti.']],
+                  sharing:[['allowReshare','Consenti ricondivisione','Permetti la ricondivisione dei tuoi contenuti.']],
+                  avatars:[['avatarInteractions','Consenti interazioni avatar','Preferenza per le interazioni con avatar.']],
+                  restricted:[['restrictUnknown','Limita account sconosciuti','Riduci le interazioni da account che non segui.']],
+                  limits:[['limitInteractions','Limita temporaneamente le interazioni','Attiva una preferenza di limitazione.']],
+                  'hidden-words':[['filterHiddenWords','Filtra parole nascoste','Attiva il filtro delle parole e dei commenti indesiderati.']],
+                  invite:[['friendInvites','Consenti inviti','Consenti inviti e suggerimenti di amicizia.']],
+                  favorites:[['favoritePriority','Dai priorità ai preferiti','Mostra prima i contenuti dei profili preferiti.']],
+                  muted:[['hideMuted','Nascondi contenuti silenziati','Nascondi i contenuti degli account silenziati.']],
+                  'content-preferences':[['personalizedFeed','Personalizza il feed','Usa le tue interazioni per ordinare i suggerimenti.']],
+                  likes:[['showLikeCounts','Mostra conteggio Mi piace','Mostra il numero di Mi piace sui contenuti.']],
+                  permissions:[['cameraPermissionHint','Ricorda autorizzazioni','Le autorizzazioni effettive si gestiscono nelle impostazioni Android.']],
+                  downloads:[['dataSaver','Risparmio dati','Riduci il consumo di dati durante la navigazione.']],
+                  accessibility:[['reduceMotion','Riduci animazioni','Preferisci animazioni ridotte.'],['captions','Mostra sottotitoli','Preferisci i sottotitoli quando disponibili.']],
+                  language:[['language','Lingua','Seleziona la lingua preferita.']],
+                  data:[['highQualityUploads','Caricamenti in alta qualità','Preferisci la qualità più alta quando la rete lo consente.']],
+                  'connected-apps':[['externalApps','Consenti app collegate','I collegamenti esterni saranno gestiti solo quando integrati e autorizzati.']],
+                  orders:[['orderEmails','Aggiornamenti ordini via email','Preferenza per gli aggiornamenti degli ordini.']],
+                  fundraisers:[['fundraiserUpdates','Aggiornamenti raccolte fondi','Ricevi aggiornamenti sulle raccolte fondi.']]
+                }[settingsDetail.key] || []).map(([key,label,description]) => <label key={key} className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[.03] p-3"><span className="min-w-0"><strong className="block text-sm text-slate-100">{label}</strong><span className="mt-1 block text-[11px] leading-4 text-slate-400">{description}</span></span><input type="checkbox" checked={Boolean(userSettings[key])} onChange={(event) => setUserSettings((previous) => ({ ...previous, [key]: event.target.checked }))} className="h-5 w-5 accent-amber-300" /></label>)}
+                {settingsDetail.key === 'language' && <select value={userSettings.language || 'it'} onChange={(event) => setUserSettings((previous) => ({ ...previous, language: event.target.value }))} className="w-full rounded-lg border border-white/15 bg-[#071426] p-3 text-sm text-white"><option value="it">Italiano</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option></select>}
+                {settingsDetail.key === 'time' && <select value={userSettings.timeReminder || 'off'} onChange={(event) => setUserSettings((previous) => ({ ...previous, timeReminder: event.target.value }))} className="w-full rounded-lg border border-white/15 bg-[#071426] p-3 text-sm text-white"><option value="off">Disattivato</option><option value="30">30 minuti</option><option value="60">1 ora</option><option value="120">2 ore</option></select>}
+                {(!({
+                  privacy:1,sicurezza:1,saved:1,archive:1,time:1,'account-type':1,'close-friends':1,'cross-post':1,'story-privacy':1,'feed-activity':1,mentions:1,comments:1,sharing:1,avatars:1,restricted:1,limits:1,'hidden-words':1,invite:1,favorites:1,muted:1,'content-preferences':1,likes:1,permissions:1,downloads:1,accessibility:1,language:1,data:1,'connected-apps':1,orders:1,fundraisers:1
+                })[settingsDetail.key]) && <p className="text-xs leading-5 text-slate-400">Questa voce è stata inserita nel centro impostazioni. Il relativo servizio dedicato verrà collegato nel passaggio successivo; non viene simulata un'operazione non ancora disponibile.</p>}
+              </div>
+              <button type="button" disabled={savingUserSettings} onClick={saveUserSettings} className="mt-4 w-full rounded-xl bg-amber-300 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-50">{savingUserSettings ? 'Salvataggio…' : 'Salva preferenze'}</button>
+              {settingsSaveState && <p role="status" className="mt-2 text-xs text-cyan-100">{settingsSaveState}</p>}
+            </section>}
             {[
               {title:'IL TUO ACCOUNT',items:[['account','Centro gestione account','Password, sicurezza, dati personali e account collegati'],['privacy','Privacy dell’account','Pubblico o privato e visibilità dei contenuti'],['sicurezza','Sicurezza e accesso','Protezione dell’account e sessioni'],['impostazioni','Preferenze generali','Lingua, aspetto e preferenze']]},
               {title:'COME USI SCROLLCHAT',items:[['saved','Salvati','Rivedi post e video salvati'],['archive','Archivio','Contenuti e storie archiviate'],['usage','La tua attività','Riepilogo delle tue attività'],['notifiche','Notifiche','Messaggi, commenti, follower e aggiornamenti'],['time','Gestione del tempo','Promemoria e strumenti per il tempo di utilizzo']]},
@@ -1401,7 +1472,7 @@ export default function ScrollChat() {
               if (!filtered.length) return null;
               return <div key={group.title} className="overflow-hidden rounded-xl border border-white/10 bg-[#0a1a2e]">
                 <h3 className="border-b border-white/10 px-4 py-3 text-[11px] font-extrabold tracking-wider text-slate-400">{group.title}</h3>
-                {filtered.map(([key,label,description]) => <button key={key} type="button" onClick={() => { setSettingsDetail({key,label,description}); if (['account','abbonamenti','dashboard','usage','blocked','notifiche','messaggi','spons'].includes(key)) { toggleActiveSection(key); if (key === 'blocked') loadBlockedUsers(); if (key === 'spons') setShowSponsPanel(true); } }} className="flex w-full items-center gap-3 border-b border-white/[.06] px-4 py-3.5 text-left last:border-b-0">
+                {filtered.map(([key,label,description]) => <button key={key} type="button" onClick={() => { setSettingsDetail({key,label,description}); if (['account','abbonamenti','dashboard','usage','blocked','notifiche','messaggi','spons'].includes(key)) { toggleActiveSection(key === 'messaggi' ? 'messaggi' : key); if (key === 'blocked') loadBlockedUsers(); if (key === 'spons') setShowSponsPanel(true); } }} className="flex w-full items-center gap-3 border-b border-white/[.06] px-4 py-3.5 text-left last:border-b-0">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-amber-300/20 bg-amber-300/[.06] text-lg text-amber-200">{({account:'♙',privacy:'◈',sicurezza:'⌑',saved:'▣',archive:'◷',usage:'⌁',notifiche:'♧',time:'◷',abbonamenti:'◇',dashboard:'▥', 'account-type':'♙',spons:'★',blocked:'⊘',messages:'✉',mentions:'@',comments:'◯',sharing:'↗',favorites:'☆',muted:'◌',permissions:'▣',downloads:'↓',accessibility:'◎',language:'文',data:'▥',orders:'▤',help:'?',status:'!',about:'ⓘ',logout:'↪'})[key] || '›'}</span>
                   <span className="min-w-0 flex-1"><strong className="block text-sm font-semibold text-slate-100">{label}</strong><span className="mt-0.5 block text-[11px] leading-4 text-slate-400">{description}</span></span>
                   <span className="text-xl text-slate-500">›</span>
