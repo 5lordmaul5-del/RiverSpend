@@ -748,7 +748,7 @@ test('RiverSpend app launcher opens the current ScrollChat release and prevents 
 test('ScrollChat supports uploading and displaying a user profile photo', () => {
   const avatarMigration = read('supabase/migrations/20261218110000_scrollchat_avatar_and_append_reel.sql');
   assert.ok(page.includes('async function uploadProfileAvatar(event)'));
-  assert.ok(page.includes("from('scrollchat-media').upload(path, file"));
+  assert.match(page, /from\(['"]scrollchat-media['"]\)[\s\S]*?\.upload\(path, file,/);
   assert.ok(page.includes("avatar_url: avatarUrl"));
   assert.ok(page.includes('owner?.avatar_url'));
   assert.ok(avatarMigration.includes('add column if not exists avatar_url text'));
