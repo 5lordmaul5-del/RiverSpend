@@ -158,7 +158,10 @@ test('Private messages subscribe to authenticated Supabase Realtime changes and 
   assert.ok(page.includes("table: 'rs_scrollchat_messages'"));
   assert.ok(page.includes("payload.eventType === 'DELETE'"));
   assert.ok(page.includes('setDirectMessages((previous) =>'));
-  assert.ok(page.includes('supabase.removeChannel(channel)'));
+  assert.ok(page.includes('supabase.removeChannel(activeChannel)'));
+  assert.ok(page.includes("status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED'"));
+  assert.ok(page.includes('retryTimer = setTimeout(async () =>'));
+  assert.ok(page.includes("setDirectMessagesConnection('Chat in tempo reale connessa.')"));
 });
 
 test('ScrollChat UI exposes profile editing, follow, likes and comments', () => {

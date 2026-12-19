@@ -225,6 +225,7 @@ export default function ScrollChat() {
   const [appendToPostId, setAppendToPostId] = useState('');
   const [uploadProgress, setUploadProgress] = useState(0);
   const [message, setMessage] = useState('');
+  const [directMessagesConnection, setDirectMessagesConnection] = useState('');
   const [currentUser, setCurrentUser] = useState(null);
   const [profile, setProfile] = useState({ handle: '', display_name: '', bio: '', avatar_url: '' });
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -522,39 +523,68 @@ export default function ScrollChat() {
   useEffect(() => {
     if (!currentUser?.id) {
       setDirectMessages([]);
+      setDirectMessagesConnection('');
       return undefined;
     }
 
-    // Keep private conversations in sync across devices and browser sessions.
-    // The database publication must include rs_scrollchat_messages.
-    const channel = supabase
-      .channel('scrollchat-private-messages:' + currentUser.id)
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'rs_scrollchat_messages'
-      }, (payload) => {
-        const isDelete = payload.eventType === 'DELETE';
-        const row = isDelete ? payload.old : payload.new;
-        if (!row?.id || (row.sender_id !== currentUser.id && row.recipient_id !== currentUser.id)) return;
+    // Keep private conversations in sync and recreate the channel after transient
+    // Realtime failures instead of leaving the user with a stale connection.
+    let disposed = false;
+    let activeChannel = null;
+    let retryTimer = null;
+    let retryAttempt = 0;
 
-        setDirectMessages((previous) => {
-          if (isDelete) return previous.filter((item) => item.id !== row.id);
-          const exists = previous.some((item) => item.id === row.id);
-          const next = exists
-            ? previous.map((item) => item.id === row.id ? { ...item, ...row } : item)
-            : [...previous, row];
-          return next.sort((left, right) => new Date(left.created_at).getTime() - new Date(right.created_at).getTime());
+    const connect = () => {
+      if (disposed) return;
+      setDirectMessagesConnection(retryAttempt ? 'Riconnessione in corso…' : 'Connessione in corso…');
+      activeChannel = supabase
+        .channel('scrollchat-private-messages:' + currentUser.id)
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'rs_scrollchat_messages'
+        }, (payload) => {
+          const isDelete = payload.eventType === 'DELETE';
+          const row = isDelete ? payload.old : payload.new;
+          if (!row?.id || (row.sender_id !== currentUser.id && row.recipient_id !== currentUser.id)) return;
+
+          setDirectMessages((previous) => {
+            if (isDelete) return previous.filter((item) => item.id !== row.id);
+            const exists = previous.some((item) => item.id === row.id);
+            const next = exists
+              ? previous.map((item) => item.id === row.id ? { ...item, ...row } : item)
+              : [...previous, row];
+            return next.sort((left, right) => new Date(left.created_at).getTime() - new Date(right.created_at).getTime());
+          });
+        })
+        .subscribe((status) => {
+          if (disposed) return;
+          if (status === 'SUBSCRIBED') {
+            retryAttempt = 0;
+            setDirectMessagesConnection('Chat in tempo reale connessa.');
+            return;
+          }
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            setDirectMessagesConnection('Connessione interrotta. Nuovo tentativo automatico…');
+            if (retryTimer) return;
+            const delay = Math.min(30000, 1000 * (2 ** Math.min(retryAttempt, 5)));
+            retryAttempt += 1;
+            retryTimer = setTimeout(async () => {
+              retryTimer = null;
+              const previousChannel = activeChannel;
+              activeChannel = null;
+              if (previousChannel) await supabase.removeChannel(previousChannel);
+              if (!disposed) connect();
+            }, delay);
+          }
         });
-      })
-      .subscribe((status) => {
-        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          setMessage('Connessione chat in tempo reale interrotta. Riprova ad aprire i messaggi.');
-        }
-      });
+    };
 
+    connect();
     return () => {
-      void supabase.removeChannel(channel);
+      disposed = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      if (activeChannel) void supabase.removeChannel(activeChannel);
     };
   }, [currentUser?.id]);
 
@@ -761,12 +791,21 @@ export default function ScrollChat() {
 
   async function loadDirectMessages() {
     if (!currentUser) { setMessage('Accedi con SpaceSignals per usare i messaggi.'); return; }
-    const { data, error } = await supabase.from('rs_scrollchat_messages')
-      .select('id,sender_id,recipient_id,body,created_at,edited_at,deleted_at')
-      .or('sender_id.eq.' + currentUser.id + ',recipient_id.eq.' + currentUser.id)
-      .order('created_at', { ascending: true }).limit(100);
-    if (error) { setMessage('Messaggi non disponibili: applica prima l’aggiornamento database ScrollChat.'); return; }
-    setDirectMessages(data || []);
+    try {
+      const { data, error } = await supabase.from('rs_scrollchat_messages')
+        .select('id,sender_id,recipient_id,body,created_at,edited_at,deleted_at')
+        .or('sender_id.eq.' + currentUser.id + ',recipient_id.eq.' + currentUser.id)
+        .order('created_at', { ascending: true }).limit(100);
+      if (error) {
+        console.error('ScrollChat loadDirectMessages:', error);
+        setMessage('Caricamento messaggi non riuscito: ' + (error.message || 'errore di connessione.'));
+        return;
+      }
+      setDirectMessages(data || []);
+    } catch (error) {
+      console.error('ScrollChat loadDirectMessages:', error);
+      setMessage('Caricamento messaggi non riuscito. Controlla la connessione e riprova.');
+    }
   }
 
   async function saveDirectMessageEdit(messageId) {
@@ -802,7 +841,7 @@ export default function ScrollChat() {
       const { error } = await supabase.from('rs_scrollchat_messages').insert({
         sender_id: currentUser.id, recipient_id: target.user_id, body
       });
-      if (error) { setMessage('Invio non riuscito. Verifica che la migrazione Messaggi sia stata applicata.'); return; }
+      if (error) { console.error('ScrollChat sendDirectMessage:', error); setMessage('Invio non riuscito: ' + (error.message || 'controlla destinatario e connessione.')); return; }
       setMessageText('');
       setMessage('Messaggio inviato a @' + target.handle + '.');
       await loadDirectMessages();
@@ -1281,7 +1320,7 @@ export default function ScrollChat() {
           </div>}
           {activeSection === 'live' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><div><h2 className="font-extrabold">🎥 RS Live</h2><p className="mt-1 text-xs text-slate-400">Prepara e gestisci le tue sale</p></div><button type="button" onClick={loadLiveRooms} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><div className="mt-4 rounded-xl border border-cyan-300/15 bg-black/20 p-3"><label className="text-xs font-bold text-cyan-100">Titolo della sala</label><input value={liveTitle} onChange={(event) => setLiveTitle(event.target.value.slice(0,80))} maxLength={80} placeholder="Es. Benvenuti nella mia diretta" className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 p-3 text-sm text-white"/><label className="mt-3 block text-xs font-bold text-cyan-100">Descrizione (facoltativa)</label><textarea value={liveDescription} onChange={(event) => setLiveDescription(event.target.value.slice(0,300))} maxLength={300} rows={2} placeholder="Di cosa parlerai?" className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 p-3 text-sm text-white"/><button type="button" disabled={savingLiveRoom || liveTitle.trim().length < 3} onClick={prepareLiveRoom} className="mt-3 w-full rounded-full bg-cyan-500 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-40">{savingLiveRoom ? 'Preparo…' : 'Prepara sala Live'}</button><p className="mt-2 text-[11px] leading-5 text-amber-200">Nota: questa fase crea la sala e la rende visibile. Audio/video in diretta e spettatori saranno attivati con il server di trasmissione.</p></div><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Sale recenti</h3>{liveRooms.length ? liveRooms.map((room) => <article key={room.id} className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="break-words text-sm font-bold">{room.title}</p>{room.description && <p className="mt-1 text-xs text-slate-300">{room.description}</p>}<p className="mt-2 text-[11px] text-slate-400">{formatDate(room.created_at)} · {room.status === 'live' ? 'Diretta in corso' : room.status === 'scheduled' ? 'Sala preparata' : 'Sala chiusa'}</p></div><span className="shrink-0 rounded-full border border-white/15 px-2 py-1 text-[10px]">{room.status === 'live' ? 'LIVE' : room.status === 'scheduled' ? 'PREPARATA' : 'CHIUSA'}</span></div>{currentUser?.id === room.host_id && room.status !== 'closed' && <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => setSelectedLiveRoom({ ...room, role: 'host' })} className="rounded-full bg-cyan-500 px-3 py-2 text-xs font-extrabold text-slate-950">Avvia diretta</button><button type="button" onClick={() => closeLiveRoom(room)} className="rounded-full border border-rose-300/30 px-3 py-2 text-xs font-bold text-rose-200">Chiudi sala</button></div>}{currentUser?.id !== room.host_id && room.status === 'live' && currentUser?.id !== room.host_id && <button type="button" onClick={() => setSelectedLiveRoom({ ...room, role: 'viewer' })} className="mt-3 rounded-full border border-cyan-300/30 px-3 py-2 text-xs font-bold text-cyan-100">Entra nella sala</button>}{selectedLiveRoom?.id === room.id && <ScrollChatLiveStudio roomId={room.id} role={selectedLiveRoom.role} onClose={() => { setSelectedLiveRoom(null); loadLiveRooms(); }} />}</article>) : <p className="text-sm text-slate-400">Ancora nessuna sala. Puoi preparare la prima.</p>}</div></section>}
           {activeSection === 'notifiche' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between"><h2 className="font-extrabold">Centro notifiche</h2><button type="button" onClick={loadNotifications} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><div className="mt-3 space-y-2">{notifications.length ? notifications.map((item) => <article key={item.id} className="rounded-xl bg-black/20 p-3"><p className="text-sm font-bold">{item.kind === 'like' ? '❤️ Nuovo Mi piace' : item.kind === 'follow' ? '👥 Nuovo follower' : item.kind === 'comment' ? '💬 Nuovo commento' : 'Attività ScrollChat'}</p><p className="mt-1 text-xs text-slate-400">{formatDate(item.created_at)}</p></article>) : <p className="text-sm text-slate-400">Nessuna notifica ancora. Premi Aggiorna per controllare.</p>}</div></section>}
-          {activeSection === 'messaggi' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-extrabold">Messaggi privati</h2><button type="button" onClick={loadDirectMessages} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><p className="mt-1 text-xs text-slate-400">Invia un messaggio a un profilo ScrollChat tramite nome utente.</p><input value={messageRecipient} onChange={(event) => setMessageRecipient(event.target.value.slice(0,25))} placeholder="Nome utente destinatario" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><textarea value={messageText} onChange={(event) => setMessageText(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Scrivi il tuo messaggio…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><button type="button" disabled={sendingDirectMessage || !messageRecipient.trim() || !messageText.trim()} onClick={sendDirectMessage} className="mt-2 w-full rounded-full bg-violet-600 px-4 py-3 text-sm font-bold disabled:opacity-40">{sendingDirectMessage ? 'Invio…' : 'Invia messaggio'}</button><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Ultimi messaggi del tuo account</h3>{directMessages.length ? directMessages.map((item) => <article key={item.id} onClick={() => item.sender_id === currentUser?.id && !item.deleted_at && setDirectMessageActionId(current => current === item.id ? '' : item.id)} className="cursor-pointer rounded-xl bg-black/20 p-3"><p className="text-xs text-cyan-200">{item.sender_id === currentUser?.id ? 'Inviato' : 'Ricevuto'} · {formatDate(item.created_at)}</p>{directMessageEditId === item.id ? <div onClick={e => e.stopPropagation()} className="mt-2 space-y-2"><textarea value={directMessageEditDraft} onChange={e => setDirectMessageEditDraft(e.target.value.slice(0,2000))} rows={2} maxLength={2000} className="w-full rounded-lg border border-white/20 bg-black/30 p-2 text-sm text-white"/><div className="flex gap-2"><button type="button" onClick={() => saveDirectMessageEdit(item.id)} className="rounded-lg bg-violet-600 px-3 py-1 text-xs font-bold">Salva</button><button type="button" onClick={() => setDirectMessageEditId('')} className="rounded-lg border border-white/20 px-3 py-1 text-xs">Annulla</button></div></div> : <p className={'mt-1 whitespace-pre-wrap text-sm ' + (item.deleted_at ? 'italic text-slate-400' : '')}>{item.deleted_at ? 'Messaggio eliminato' : item.body}</p>}{item.edited_at && !item.deleted_at && <span className="text-[10px] text-slate-400">Modificato</span>}{directMessageActionId === item.id && item.sender_id === currentUser?.id && !item.deleted_at && <div onClick={e => e.stopPropagation()} className="mt-2 flex gap-2 border-t border-white/10 pt-2"><button type="button" onClick={() => {setDirectMessageEditId(item.id);setDirectMessageEditDraft(item.body);}} className="rounded-lg border border-white/20 px-3 py-1 text-xs font-bold">Modifica</button><button type="button" onClick={() => recallDirectMessage(item.id)} className="rounded-lg border border-rose-300/30 px-3 py-1 text-xs font-bold text-rose-200">Richiama per tutti</button></div>}</article>) : <p className="text-xs text-slate-400">Nessun messaggio caricato. Premi Aggiorna per controllare la casella.</p>}</div></section>}
+          {activeSection === 'messaggi' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-extrabold">Messaggi privati</h2><button type="button" onClick={loadDirectMessages} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><p className="mt-1 text-xs text-slate-400">Invia un messaggio a un profilo ScrollChat tramite nome utente.</p><p role="status" aria-live="polite" className="mt-2 text-xs text-cyan-200">{directMessagesConnection}</p><input value={messageRecipient} onChange={(event) => setMessageRecipient(event.target.value.slice(0,25))} placeholder="Nome utente destinatario" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><textarea value={messageText} onChange={(event) => setMessageText(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Scrivi il tuo messaggio…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><button type="button" disabled={sendingDirectMessage || !messageRecipient.trim() || !messageText.trim()} onClick={sendDirectMessage} className="mt-2 w-full rounded-full bg-violet-600 px-4 py-3 text-sm font-bold disabled:opacity-40">{sendingDirectMessage ? 'Invio…' : 'Invia messaggio'}</button><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Ultimi messaggi del tuo account</h3>{directMessages.length ? directMessages.map((item) => <article key={item.id} onClick={() => item.sender_id === currentUser?.id && !item.deleted_at && setDirectMessageActionId(current => current === item.id ? '' : item.id)} className="cursor-pointer rounded-xl bg-black/20 p-3"><p className="text-xs text-cyan-200">{item.sender_id === currentUser?.id ? 'Inviato' : 'Ricevuto'} · {formatDate(item.created_at)}</p>{directMessageEditId === item.id ? <div onClick={e => e.stopPropagation()} className="mt-2 space-y-2"><textarea value={directMessageEditDraft} onChange={e => setDirectMessageEditDraft(e.target.value.slice(0,2000))} rows={2} maxLength={2000} className="w-full rounded-lg border border-white/20 bg-black/30 p-2 text-sm text-white"/><div className="flex gap-2"><button type="button" onClick={() => saveDirectMessageEdit(item.id)} className="rounded-lg bg-violet-600 px-3 py-1 text-xs font-bold">Salva</button><button type="button" onClick={() => setDirectMessageEditId('')} className="rounded-lg border border-white/20 px-3 py-1 text-xs">Annulla</button></div></div> : <p className={'mt-1 whitespace-pre-wrap text-sm ' + (item.deleted_at ? 'italic text-slate-400' : '')}>{item.deleted_at ? 'Messaggio eliminato' : item.body}</p>}{item.edited_at && !item.deleted_at && <span className="text-[10px] text-slate-400">Modificato</span>}{directMessageActionId === item.id && item.sender_id === currentUser?.id && !item.deleted_at && <div onClick={e => e.stopPropagation()} className="mt-2 flex gap-2 border-t border-white/10 pt-2"><button type="button" onClick={() => {setDirectMessageEditId(item.id);setDirectMessageEditDraft(item.body);}} className="rounded-lg border border-white/20 px-3 py-1 text-xs font-bold">Modifica</button><button type="button" onClick={() => recallDirectMessage(item.id)} className="rounded-lg border border-rose-300/30 px-3 py-1 text-xs font-bold text-rose-200">Richiama per tutti</button></div>}</article>) : <p className="text-xs text-slate-400">Nessun messaggio caricato. Premi Aggiorna per controllare la casella.</p>}</div></section>}
           {activeSection === 'cerca' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="font-bold">Cerca nella community</h2><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cerca persone, profili o didascalie…" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><p className="mt-2 text-xs text-slate-400">I risultati filtrano i contenuti già caricati nel feed.</p></section>}
           {['sicurezza','impostazioni'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-amber-300/20 bg-amber-400/[.06] p-4"><h2 className="font-extrabold text-amber-100">{{messaggi:'Messaggi privati',live:'Streaming Live',notifiche:'Centro notifiche',sicurezza:'Privacy e sicurezza',impostazioni:'Impostazioni account'}[activeSection]}</h2><p className="mt-2 text-sm leading-6 text-slate-200">{{messaggi:'La sezione è prevista per chat private, gruppi, invio di foto e gestione delle conversazioni. Il servizio messaggi deve ancora essere collegato al database.',live:'Qui troverai avvio diretta, elenco Live, spettatori, chat e moderazione. Per trasmettere davvero serve collegare un servizio streaming: non è ancora attivo.',notifiche:'Qui compariranno nuovi follower, Mi piace, commenti, menzioni e inviti alle dirette. Il centro notifiche deve ancora essere collegato.',sicurezza:'Qui saranno disponibili blocco utenti, segnalazioni, privacy del profilo e controllo dei contenuti. Le relative funzioni server devono ancora essere attivate.',impostazioni:'Qui saranno disponibili preferenze, sessioni, account e gestione della privacy. Le impostazioni avanzate sono ancora da collegare.'}[activeSection]}</p><span className="mt-3 inline-flex rounded-full border border-amber-200/20 px-3 py-1 text-[11px] font-bold text-amber-100">Sezione inserita · collegamento tecnico in lavorazione</span></section>}
           <nav aria-label="Navigazione ScrollChat" className="scrollchat-mobile-nav fixed inset-x-0 bottom-0 z-30 border-t border-cyan-300/20 bg-[#06172b]/95 px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 backdrop-blur-xl">
