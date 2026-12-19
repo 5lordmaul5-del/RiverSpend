@@ -292,15 +292,15 @@ test('ScrollChat profile save always releases loading state after request failur
 
 test('ScrollChat exposes the RS Spons influencer entry only in the signed-in profile area', () => {
   assert.ok(page.includes("const [showSponsPanel, setShowSponsPanel] = useState(false)"));
-  assert.ok(page.includes('Diventa Influencer · RS Spons'));
+  assert.ok(page.includes('Fai crescere il tuo profilo · RS Spons'));
   assert.ok(page.includes('aria-expanded={showSponsPanel}'));
-  assert.ok(page.includes('La tua promozione, con RS Spons'));
-  assert.ok(page.includes('Nessun addebito viene effettuato.'));
+  assert.ok(page.includes('La tua promozione'));
+  assert.ok(page.includes('Riepilogo dimostrativo: non è stato effettuato alcun pagamento e la promozione non è ancora attiva.'));
   const profileStart = page.indexOf('Il tuo profilo ScrollChat');
   assert.ok(page.slice(0, profileStart).includes("activeSection === 'profilo'"));
   const profileEnd = page.indexOf('{menuOpen &&', profileStart);
   assert.ok(profileStart >= 0 && profileEnd > profileStart);
-  assert.ok(page.slice(profileStart, profileEnd).includes('Diventa Influencer · RS Spons'));
+  assert.ok(page.slice(profileStart, profileEnd).includes('Fai crescere il tuo profilo · RS Spons'));
 });
 
 test('RS Spons campaign draft uses only the signed-in user posts and records budget and duration locally', () => {
@@ -308,21 +308,21 @@ test('RS Spons campaign draft uses only the signed-in user posts and records bud
   assert.ok(page.includes("const [sponsBudget, setSponsBudget] = useState('5')"));
   assert.ok(page.includes("const [sponsDays, setSponsDays] = useState('3')"));
   assert.ok(page.includes("posts.filter((post) => post.user_id === currentUser.id)"));
-  assert.ok(page.includes('Prepara bozza RS Spons'));
-  assert.ok(page.includes('Bozza non inviata: nessun pagamento effettuato e nessuna campagna pubblicata.'));
+  assert.ok(page.includes('Continua · Riepilogo promozione'));
+  assert.ok(page.includes('Riepilogo dimostrativo: non è stato effettuato alcun pagamento e la promozione non è ancora attiva.'));
   assert.ok(page.includes('value="5">5 €</option><option value="15">15 €</option><option value="30">30 €</option>'));
 });
 
 test('RS Spons draft summary identifies the selected owned post and every campaign setting', () => {
   assert.ok(page.includes('const selectedSponsPost = posts.find((post) => post.id === sponsPostId && post.user_id === currentUser?.id)'));
   assert.ok(page.includes('disabled={!selectedSponsPost}'));
-  assert.ok(page.includes('Riepilogo della bozza'));
+  assert.ok(page.includes('La tua promozione'));
   assert.ok(page.includes("selectedSponsPost.media_type === 'video' ? 'Video' : 'Foto'"));
   assert.ok(page.includes("selectedSponsPost.caption?.trim() || 'Senza didascalia'"));
   assert.ok(page.includes('<strong>Budget:</strong>'));
   assert.ok(page.includes('<strong>Durata:</strong>'));
   assert.ok(page.includes('<strong>Pubblico:</strong>'));
-  assert.ok(page.includes('Bozza non inviata: nessun pagamento effettuato e nessuna campagna pubblicata.'));
+  assert.ok(page.includes('Riepilogo dimostrativo: non è stato effettuato alcun pagamento e la promozione non è ancora attiva.'));
 });
 
 test('RS Spons draft can be cancelled and its settings reset', () => {
@@ -563,6 +563,9 @@ test('ScrollChat accepts HTTPS links and previews supported external media safel
   assert.ok(page.includes('function getExternalMedia(value)'));
   assert.ok(page.includes("url.protocol !== 'https:'"));
   assert.ok(page.includes('youtube-nocookie.com/embed/'));
+  assert.ok(page.includes("url.pathname === '/playlist' ? url.searchParams.get('list') : null"));
+  assert.ok(page.includes('youtube-nocookie.com/embed/videoseries?list='));
+  assert.ok(page.includes('encodeURIComponent(playlistId)'));
   assert.ok(page.includes("kind: 'image'"));
   assert.ok(page.includes("kind: 'video'"));
   assert.ok(page.includes('noopener noreferrer nofollow'));
