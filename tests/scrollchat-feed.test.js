@@ -292,7 +292,7 @@ test('ScrollChat profile save always releases loading state after request failur
 
 test('ScrollChat exposes the RS Spons influencer entry only in the signed-in profile area', () => {
   assert.ok(page.includes("const [showSponsPanel, setShowSponsPanel] = useState(false)"));
-  assert.ok(page.includes('Diventa Influencer · RS Spons'));
+  assert.ok(page.includes('Fai crescere il tuo profilo · RS Spons'));
   assert.ok(page.includes('aria-expanded={showSponsPanel}'));
   assert.ok(page.includes('La tua promozione, con RS Spons'));
   assert.ok(page.includes('Nessun addebito viene effettuato.'));
@@ -322,7 +322,7 @@ test('RS Spons draft summary identifies the selected owned post and every campai
   assert.ok(page.includes('<strong>Budget:</strong>'));
   assert.ok(page.includes('<strong>Durata:</strong>'));
   assert.ok(page.includes('<strong>Pubblico:</strong>'));
-  assert.ok(page.includes('Bozza non inviata: nessun pagamento effettuato e nessuna campagna pubblicata.'));
+  assert.ok(page.includes('Riepilogo dimostrativo: non è stato effettuato alcun pagamento e la promozione non è ancora attiva.'));
 });
 
 test('RS Spons draft can be cancelled and its settings reset', () => {
