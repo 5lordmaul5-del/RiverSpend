@@ -212,6 +212,8 @@ export default function ScrollChat() {
   const [directMessageEditDraft, setDirectMessageEditDraft] = useState('');
   const [sendingDirectMessage, setSendingDirectMessage] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const unreadNotificationCount = notifications.filter((item) => !item.read_at).length;
   const [blockedUsers, setBlockedUsers] = useState([]);
   const [loadingBlockedUsers, setLoadingBlockedUsers] = useState(false);
   const [reportReason, setReportReason] = useState('contenuto inappropriato');
@@ -867,6 +869,29 @@ export default function ScrollChat() {
     setNotifications(data || []);
   }
 
+  async function markAllNotificationsRead() {
+    if (!currentUser || unreadNotificationCount === 0) return;
+    const readAt = new Date().toISOString();
+    const { error } = await supabase.from('rs_scrollchat_notifications')
+      .update({ read_at: readAt }).eq('user_id', currentUser.id).is('read_at', null);
+    if (error) { setMessage('Non sono riuscito ad aggiornare le notifiche. Riprova.'); return; }
+    setNotifications((previous) => previous.map((item) => item.read_at ? item : { ...item, read_at: readAt }));
+  }
+
+  useEffect(() => {
+    if (!currentUser?.id) {
+      setNotifications([]);
+      setNotificationsOpen(false);
+      return undefined;
+    }
+    void loadNotifications();
+    const channel = supabase.channel('scrollchat-notifications:' + currentUser.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_scrollchat_notifications', filter: 'user_id=eq.' + currentUser.id }, () => {
+        void loadNotifications();
+      }).subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [currentUser?.id]);
+
   async function reportPost(post) {
     if (!currentUser) { setMessage('Accedi per segnalare un contenuto.'); return; }
     const { error } = await supabase.from('rs_scrollchat_reports').insert({
@@ -1330,7 +1355,18 @@ export default function ScrollChat() {
               <button type="button" onClick={() => setTab('reel')} className={tab === 'reel' ? 'border-b-2 border-white pb-1 text-white' : 'pb-1 text-slate-500'}>Reel</button>
               <button type="button" onClick={() => setTab('seguiti')} className={tab === 'seguiti' ? 'border-b-2 border-white pb-1 text-white' : 'pb-1 text-slate-500'}>Seguiti</button>
             </nav>
-            <button type="button" onClick={() => toggleActiveSection('notifiche')} aria-label="Notifiche" className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full text-[34px] leading-none text-white">♡</button>
+            <div className="relative shrink-0">
+              <button type="button" onClick={() => setNotificationsOpen((open) => !open)} aria-label={unreadNotificationCount ? `Notifiche, ${unreadNotificationCount} non lette` : 'Notifiche'} aria-expanded={notificationsOpen} className="relative grid h-9 w-9 place-items-center rounded-full text-[25px] leading-none text-white">♧
+                {unreadNotificationCount > 0 && <span aria-label={`${unreadNotificationCount} notifiche non lette`} className="absolute -right-1 -top-1 grid min-h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-[#06172b] bg-red-600 px-1 text-[10px] font-black leading-none text-white">{unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}</span>}
+              </button>
+              {notificationsOpen && <div role="dialog" aria-label="Menu notifiche" className="absolute right-0 top-11 z-50 w-[min(88vw,340px)] overflow-hidden rounded-2xl border border-amber-300/30 bg-[#0b1c31] text-left shadow-2xl">
+                <div className="flex items-center justify-between border-b border-white/10 px-4 py-3"><h2 className="text-sm font-extrabold">Notifiche</h2><button type="button" onClick={() => setNotificationsOpen(false)} aria-label="Chiudi notifiche" className="text-xl text-slate-300">×</button></div>
+                <div className="max-h-[55vh] space-y-1 overflow-y-auto p-2">
+                  {notifications.length ? notifications.slice(0, 20).map((item) => <div key={item.id} className={`rounded-xl px-3 py-2 ${item.read_at ? 'bg-white/[.03]' : 'bg-amber-300/[.09]'}`}><div className="flex items-start gap-2"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-red-500" style={{ opacity: item.read_at ? 0 : 1 }} /><div className="min-w-0 flex-1"><p className="text-xs font-bold">{item.kind === 'like' ? '❤️ Nuovo Mi piace' : item.kind === 'follow' ? '👥 Nuovo follower' : item.kind === 'comment' ? '💬 Nuovo commento' : 'Attività ScrollChat'}</p><p className="mt-1 text-[10px] text-slate-400">{formatDate(item.created_at)}</p></div></div></div>) : <p className="px-3 py-5 text-center text-xs text-slate-400">Nessuna notifica al momento.</p>}
+                </div>
+                <div className="flex items-center justify-between gap-2 border-t border-white/10 p-3"><button type="button" onClick={markAllNotificationsRead} disabled={!unreadNotificationCount} className="rounded-full border border-amber-300/30 px-3 py-2 text-[11px] font-bold text-amber-100 disabled:opacity-40">Segna tutte come lette</button><button type="button" onClick={() => { setNotificationsOpen(false); toggleActiveSection('notifiche'); }} className="rounded-full bg-amber-300 px-3 py-2 text-[11px] font-extrabold text-slate-950">Apri elenco</button></div>
+              </div>}
+            </div>
           </div>
         </header>}
         <section className="scrollchat-mobile-content mx-auto max-w-[520px] px-3 pb-28 pt-3">
