@@ -295,7 +295,7 @@ test('ScrollChat exposes the RS Spons influencer entry only in the signed-in pro
   assert.ok(page.includes('Fai crescere il tuo profilo · RS Spons'));
   assert.ok(page.includes('aria-expanded={showSponsPanel}'));
   assert.ok(page.includes('La tua promozione'));
-  assert.ok(page.includes('Nessun addebito viene effettuato.'));
+  assert.ok(page.includes('Riepilogo dimostrativo: non è stato effettuato alcun pagamento e la promozione non è ancora attiva.'));
   const profileStart = page.indexOf('Il tuo profilo ScrollChat');
   assert.ok(page.slice(0, profileStart).includes("activeSection === 'profilo'"));
   const profileEnd = page.indexOf('{menuOpen &&', profileStart);
