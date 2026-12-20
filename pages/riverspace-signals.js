@@ -967,11 +967,25 @@ export default function SpaceSignals() {
         }
       }
       if (message.attachment_path) {
-        const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
-        if (!signedError && signed?.signedUrl) {
+        let mediaUrl = null;
+        const isRiverCloudVideo = message.message_type === 'video' && message.attachment_path.startsWith(`users/${message.sender_id}/videos/`);
+        if (isRiverCloudVideo) {
+          try {
+            const { data: sessionData } = await supabase.auth.getSession();
+            const accessToken = sessionData?.session?.access_token;
+            if (accessToken) {
+              const signed = await callSignalsRiverCloud('read-url', { messageId: message.id }, accessToken);
+              mediaUrl = signed.url || null;
+            }
+          } catch (readError) { console.warn('Signals RiverCloud media URL:', readError.message); }
+        } else {
+          const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
+          if (!signedError && signed?.signedUrl) mediaUrl = signed.signedUrl;
+        }
+        if (mediaUrl) {
           if (message.metadata?.enigma && message.metadata?.enigma_file && conversations.find(c => c.id === conversationId)?.conversation_type !== 'group') {
             try {
-              const response = await fetch(signed.signedUrl);
+              const response = await fetch(mediaUrl);
               if (!response.ok) throw new Error('Download cifrato non riuscito');
               const encryptedBlob = await response.blob();
               const peerId = message.sender_id === user?.id ? otherId : message.sender_id;
@@ -980,7 +994,7 @@ export default function SpaceSignals() {
               media[message.id] = URL.createObjectURL(result.blob);
               row.attachment_name = result.meta.name; row.attachment_mime = result.meta.mime;
             } catch { row.displayBody = '🔒 Allegato ENIGMA: impossibile decifrare su questo dispositivo.'; }
-          } else media[message.id] = signed.signedUrl;
+          } else media[message.id] = mediaUrl;
         }
       }
       return row;
