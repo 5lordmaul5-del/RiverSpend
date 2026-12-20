@@ -204,10 +204,14 @@ const server = http.createServer(async (req, res) => {
       const title = String(body.title || "").slice(0, 160).trim();
       const content = String(body.content || "").slice(0, 4000).trim();
       const category = String(body.category || "note").slice(0, 40);
+      const ownerId = body.ownerId === undefined ? "owner" : String(body.ownerId);
       if (!title || !content) return send(res, 400, { error: "Titolo e contenuto sono obbligatori." });
+      if (ownerId !== "owner" && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+        return send(res, 400, { error: "Identificativo account non valido." });
+      }
       const result = await pool.query(
-        "INSERT INTO river_ai_memories(title,content,category) VALUES($1,$2,$3) RETURNING id,created_at",
-        [title, content, category]
+        "INSERT INTO river_ai_memories(owner_id,title,content,category) VALUES($1,$2,$3,$4) RETURNING id,created_at",
+        [ownerId, title, content, category]
       );
       await pool.query(
         "INSERT INTO river_ai_audit(action,status,details) VALUES($1,$2,$3)",
