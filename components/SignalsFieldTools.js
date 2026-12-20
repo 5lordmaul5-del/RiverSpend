@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import SignalsBrevityCodes from "./SignalsBrevityCodes";
 
 const NATO = {
   A: "Alfa", B: "Bravo", C: "Charlie", D: "Delta", E: "Echo", F: "Foxtrot",
@@ -58,7 +59,7 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
   const pressHeldRef = useRef(false);
   const audioContextRef = useRef(null);
 
-  useEffect(() => { if (open && ["nato", "morse", "ptt"].includes(initialTab)) setTab(initialTab); }, [open, initialTab]);
+  useEffect(() => { if (open && ["nato", "morse", "ptt", "brevity"].includes(initialTab)) setTab(initialTab); }, [open, initialTab]);
 
   const natoOutput = encodeNato(text);
   const morseOutput = morseMode === "encode" ? encodeMorse(morseText) : decodeMorse(morseText);
@@ -236,7 +237,7 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
           <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full border border-white/40 text-2xl" aria-label="Chiudi strumenti">×</button>
         </header>
         <nav className="flex gap-2 overflow-x-auto border-b border-emerald-900/15 bg-[#e8eee2] p-3">
-          {[["nato","🔠 NATO / ICAO"],["morse","〰 Morse"],["ptt","📻 Walkie PTT"]].map(([id,label]) => <button key={id} type="button" onClick={() => setTab(id)} className={"shrink-0 rounded-full px-4 py-2 text-xs font-bold " + (tab === id ? "bg-[#263b2a] text-white" : "bg-white text-[#263b2a]")}>{label}</button>)}
+          {[["nato","🔠 NATO / ICAO"],["morse","〰 Morse"],["ptt","📻 Walkie PTT"],["brevity","📡 Brevity Codes"]].map(([id,label]) => <button key={id} type="button" onClick={() => setTab(id)} className={"shrink-0 rounded-full px-4 py-2 text-xs font-bold " + (tab === id ? "bg-[#263b2a] text-white" : "bg-white text-[#263b2a]")}>{label}</button>)}
         </nav>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {tab === "nato" && <div>
@@ -272,6 +273,7 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
             </div>
             <p className="mt-2 text-[11px] text-slate-500">Supporta lettere A–Z, numeri 0–9 e punteggiatura comune. Le lettere accentate vengono convertite nella lettera base.</p>
           </div>}
+          {tab === "brevity" && <SignalsBrevityCodes />}
           {tab === "ptt" && <div>
             <div className="rounded-2xl border border-emerald-900/20 bg-white p-4">
               <div className="text-center text-5xl">📻</div>
