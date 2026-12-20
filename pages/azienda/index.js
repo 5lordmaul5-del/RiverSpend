@@ -21,6 +21,8 @@ export default function CompanyRegistrationPage() {
   const [session, setSession] = useState(null);
   const [authMode, setAuthMode] = useState('signup');
   const [emailPending, setEmailPending] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [form, setForm] = useState(emptyForm);
@@ -35,7 +37,8 @@ export default function CompanyRegistrationPage() {
       if (error) setMessage(error.message);
       setSession(data.session);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'PASSWORD_RECOVERY') setRecoveryMode(true);
       setSession(nextSession);
       setCompany(null);
       setMessage('');
@@ -177,6 +180,27 @@ export default function CompanyRegistrationPage() {
     }
   };
 
+  const saveNewPassword = async (event) => {
+    event.preventDefault();
+    if (newPassword.length < 8) {
+      setMessage('La nuova password deve contenere almeno 8 caratteri.');
+      return;
+    }
+    setLoading(true);
+    setMessage('');
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setRecoveryMode(false);
+      setNewPassword('');
+      setMessage('Password aggiornata. Ora puoi continuare con il tuo account RiverSpend.');
+    } catch (error) {
+      setMessage(error?.message || 'Non è stato possibile aggiornare la password.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const signOut = async () => {
     await supabase.auth.signOut();
     setCompany(null);
@@ -212,7 +236,13 @@ export default function CompanyRegistrationPage() {
               <div><strong>Account collegato</strong><div style={{ color: '#45636a', marginTop: 4 }}>{session.user.email}</div></div>
               <button type="button" onClick={signOut} style={linkButtonStyle}>Esci</button>
             </div>
-            {company ? (
+            {recoveryMode ? (
+              <form onSubmit={saveNewPassword} style={{ marginTop: 22 }}>
+                <h2>Imposta una nuova password</h2>
+                <label style={labelStyle}>Nuova password<input required type="password" minLength={8} autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} style={inputStyle} /></label>
+                <button disabled={loading || newPassword.length < 8} style={buttonStyle}>{loading ? 'Aggiornamento…' : 'Salva nuova password'}</button>
+              </form>
+            ) : company ? (
               <div style={{ marginTop: 22 }}>
                 <h2>{company.display_name}</h2>
                 <p>Identificativo: <strong>{company.slug}</strong></p>
