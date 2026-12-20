@@ -23,7 +23,7 @@ services:
       redis:
         condition: service_healthy
       minio:
-        condition: service_healthy
+        condition: service_started
     networks: [rivercloud-private]
 
   postgres:
@@ -64,11 +64,6 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in infra/rivercloud/.env}
     volumes:
       - rivercloud_objects:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
     networks: [rivercloud-private]
 
 volumes:
