@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { supabase } from '../lib/supabase';
+import { ensureSignalsUser } from '../lib/signals-auth-session';
 import SignalsFieldTools from '../components/SignalsFieldTools';
 import SignalsArea51 from '../components/SignalsArea51';
 import SignalsGroupMeeting from '../components/SignalsGroupMeeting';
@@ -1081,9 +1082,6 @@ export default function SpaceSignals() {
     let authEventReceived = false;
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!alive) return;
-      // Supabase emits INITIAL_SESSION with a null session before the
-      // anonymous sign-in attempt completes. Do not let that initial event
-      // suppress signInAnonymously() below.
       if (event === 'INITIAL_SESSION' && !session?.user) return;
       authEventReceived = true;
       setUser(session?.user || null);
@@ -1091,22 +1089,13 @@ export default function SpaceSignals() {
     });
     (async () => {
       try {
-        const { data: current, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError) throw sessionError;
+        const authenticatedUser = await ensureSignalsUser(supabase.auth);
         if (!alive || authEventReceived) return;
-        if (current?.session?.user) {
-          setUser(current.session.user);
-          setAuthReady(true);
-          return;
-        }
-        const { data, error: guestError } = await supabase.auth.signInAnonymously();
-        if (guestError) throw guestError;
-        if (!alive || authEventReceived) return;
-        setUser(data?.user || data?.session?.user || null);
+        setUser(authenticatedUser);
         setAuthReady(true);
       } catch (guestError) {
         if (!alive || authEventReceived) return;
-        setError('Accesso ospite non disponibile: abilita Anonymous Sign-Ins in Supabase Auth. ' + (guestError?.message || ''));
+        setError('Accesso ospite non disponibile: verifica la connessione e la configurazione di Supabase Auth. ' + (guestError?.message || ''));
         setAuthReady(true);
       }
     })();
