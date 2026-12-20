@@ -71,7 +71,7 @@ Disallow: /admin/
 Crawl-delay: 3.5
 `);
   assert.equal(robots.isAllowed("/public/item"), true);
-  assert.equal(robots.isAllowed("/admin"), false);
+  assert.equal(robots.isAllowed("/admin/settings"), false);
   assert.equal(robots.isAllowed("/other"), true);
   assert.equal(robots.crawlDelaySeconds, 3.5);
 });
