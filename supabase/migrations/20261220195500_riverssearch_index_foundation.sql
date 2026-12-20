@@ -91,19 +91,17 @@ as $$
   offset least(greatest(coalesce(p_offset, 0), 0), 10000);
 $$;
 
-create index if not exists rs_riverssearch_documents_search_idx
-  on public.rs_riverssearch_documents using gin (search_vector);
-create index if not exists rs_riverssearch_documents_source_idx
-  on public.rs_riverssearch_documents (source_id, crawled_at desc);
-
 alter table public.rs_riverssearch_sources enable row level security;
 alter table public.rs_riverssearch_crawl_jobs enable row level security;
 alter table public.rs_riverssearch_documents enable row level security;
 
--- No client-facing policies: browser/anon/authenticated roles cannot read or mutate
--- crawler configuration, queue state or indexed content. Server-side service role only.
+-- No client-facing policies: browser/anon/authenticated roles cannot read or mutate.
 revoke all on public.rs_riverssearch_sources from anon, authenticated;
 revoke all on public.rs_riverssearch_crawl_jobs from anon, authenticated;
 revoke all on public.rs_riverssearch_documents from anon, authenticated;
+grant all on public.rs_riverssearch_sources to service_role;
+grant all on public.rs_riverssearch_crawl_jobs to service_role;
+grant all on public.rs_riverssearch_documents to service_role;
+grant usage, select on all sequences in schema public to service_role;
 revoke all on function public.rs_riverssearch_query(text, integer, integer) from public, anon, authenticated;
 grant execute on function public.rs_riverssearch_query(text, integer, integer) to service_role;
