@@ -34,7 +34,7 @@ const chat = async (ownerId, content) => request("/v1/chat", {
   method: "POST",
   body: JSON.stringify({ ownerId, agent: "nova", messages: [{ role: "user", content }] })
 });
-const inspect = async () => request("/__inspect", { headers: {} });
+const inspect = async () => { const response = await fetch("http://127.0.0.1:11434/__inspect"); assert.equal(response.status, 200); return response.json(); };
 
 const responseA = await chat(ownerA, "Rispondi brevemente al test A.");
 assert.equal(responseA.memory, "saved");
