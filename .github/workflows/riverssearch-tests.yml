@@ -1,0 +1,41 @@
+name: RiverSSearch crawler tests
+
+on:
+  pull_request:
+    paths:
+      - "lib/riverssearch/**"
+      - "tests/riverssearch-*.test.js"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/riverssearch-tests.yml"
+  push:
+    branches:
+      - main
+      - "feat/riverssearch-*"
+    paths:
+      - "lib/riverssearch/**"
+      - "tests/riverssearch-*.test.js"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/riverssearch-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  crawler-tests:
+    name: Node crawler security and parser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run RiverSSearch tests
+        run: npm run test:riverssearch
