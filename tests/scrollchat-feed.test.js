@@ -55,7 +55,7 @@ test('ScrollChat clears account-specific UI state when a different user signs in
 test('ScrollChat validates media types and upload size', () => {
   assert.ok(page.includes('const ALLOWED_TYPES = new Set'));
   assert.ok(page.includes('MAX_IMAGE_BYTES = 15 * 1024 * 1024'));
-  assert.ok(page.includes('MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024'));
+  assert.ok(page.includes('MAX_VIDEO_BYTES = 1 * 1024 * 1024 * 1024'));
   assert.ok(page.includes('ALLOWED_TYPES.has(file.type)'));
 });
 
@@ -595,7 +595,7 @@ test('ScrollChat feed renders floating right-side social actions for each post',
 });
 
 test('ScrollChat uploads videos to RiverCloud and keeps Supabase signed downloads for legacy media', () => {
-  assert.ok(page.includes('const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024'));
+  assert.ok(page.includes('const MAX_VIDEO_BYTES = 1 * 1024 * 1024 * 1024'));
   assert.ok(page.includes('uploadScrollChatVideoRiverCloud'));
   assert.ok(page.includes('const SUPABASE_VIDEO_MAX_BYTES = 50 * 1024 * 1024'));
   assert.ok(page.includes('uploadScrollChatVideoTus(file, target.objectPath'));
@@ -667,7 +667,7 @@ test('ScrollChat vertical video cards keep caption overlays without a bulky crea
 test('RiverCloud API validates authenticated upload ownership, file limits and signed URLs', () => {
   const api = read('pages/api/scrollchat/rivercloud.js');
   assert.ok(api.includes('auth.auth.getUser(accessToken)'));
-  assert.ok(api.includes('const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024'));
+  assert.ok(api.includes('const MAX_VIDEO_BYTES = 1 * 1024 * 1024 * 1024'));
   assert.ok(api.includes('VIDEO_TYPES.has(contentType)'));
   assert.ok(api.includes('validVideoKey(input.key, ownerId)'));
   assert.ok(api.includes('validUploadId(input.uploadId)'));
