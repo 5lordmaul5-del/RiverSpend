@@ -966,6 +966,14 @@ export default function SpaceSignals() {
       });
       setMediaUrls(current => ({ ...current, ...media }));
       if ((data || []).length < 100) setHasOlderMessages(false);
+    } else if (options.preserveExisting) {
+      setMessages(current => {
+        const merged = new Map(current.map(item => [item.id, item]));
+        chronological.forEach(item => merged.set(item.id, item));
+        return [...merged.values()].sort((left, right) => new Date(left.created_at).getTime() - new Date(right.created_at).getTime());
+      });
+      setMediaUrls(current => ({ ...current, ...media }));
+      // A realtime refresh must not reset whether older history is available.
     } else {
       setMessages(chronological);
       setMediaUrls(media);
@@ -1255,7 +1263,7 @@ export default function SpaceSignals() {
     const channel = supabase.channel('signals-messages-' + active)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_chat_messages', filter: 'conversation_id=eq.' + active }, payload => {
         if (payload.eventType === 'INSERT' && payload.new?.id) setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
-        loadMessages(active).catch(e => setError(e.message));
+        loadMessages(active, { preserveExisting: true }).catch(e => setError(e.message));
       }).subscribe();
     return () => {
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
@@ -1325,7 +1333,9 @@ export default function SpaceSignals() {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'rs_chat_messages' }, payload => {
         const msg = payload.new;
         if (!msg || msg.sender_id === user.id) return;
-        if (msg.conversation_id === active) { loadMessages(active).catch(e => setError(e.message)); return; }
+        // The conversation-scoped channel handles active-chat inserts and edits.
+        // Avoid a second concurrent refresh that could overwrite the visible history.
+        if (msg.conversation_id === active) return;
         refreshUnreadCounts(user.id);
         setIncomingToast('Nuovo messaggio ricevuto');
         if (typeof document !== 'undefined' && document.visibilityState !== 'visible' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
