@@ -58,6 +58,44 @@ create index if not exists rs_riverssearch_documents_search_idx
 create index if not exists rs_riverssearch_documents_source_idx
   on public.rs_riverssearch_documents (source_id, crawled_at desc);
 
+create or replace function public.rs_riverssearch_query(
+  p_query text,
+  p_limit integer default 20,
+  p_offset integer default 0
+)
+returns table (
+  canonical_url text,
+  title text,
+  description text,
+  language text,
+  crawled_at timestamptz,
+  rank real
+)
+language sql
+stable
+security invoker
+set search_path = public, pg_temp
+as $$
+  select
+    d.canonical_url,
+    d.title,
+    d.description,
+    d.language,
+    d.crawled_at,
+    ts_rank_cd(d.search_vector, websearch_to_tsquery('simple', left(coalesce(p_query, ''), 256))) as rank
+  from public.rs_riverssearch_documents d
+  where length(trim(coalesce(p_query, ''))) > 0
+    and d.search_vector @@ websearch_to_tsquery('simple', left(p_query, 256))
+  order by rank desc, d.crawled_at desc
+  limit least(greatest(coalesce(p_limit, 20), 1), 50)
+  offset least(greatest(coalesce(p_offset, 0), 0), 10000);
+$$;
+
+create index if not exists rs_riverssearch_documents_search_idx
+  on public.rs_riverssearch_documents using gin (search_vector);
+create index if not exists rs_riverssearch_documents_source_idx
+  on public.rs_riverssearch_documents (source_id, crawled_at desc);
+
 alter table public.rs_riverssearch_sources enable row level security;
 alter table public.rs_riverssearch_crawl_jobs enable row level security;
 alter table public.rs_riverssearch_documents enable row level security;
@@ -67,3 +105,5 @@ alter table public.rs_riverssearch_documents enable row level security;
 revoke all on public.rs_riverssearch_sources from anon, authenticated;
 revoke all on public.rs_riverssearch_crawl_jobs from anon, authenticated;
 revoke all on public.rs_riverssearch_documents from anon, authenticated;
+revoke all on function public.rs_riverssearch_query(text, integer, integer) from public, anon, authenticated;
+grant execute on function public.rs_riverssearch_query(text, integer, integer) to service_role;
