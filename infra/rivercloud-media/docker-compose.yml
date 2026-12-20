@@ -51,7 +51,6 @@ services:
       MAX_UPLOAD_BYTES: "4294967296"
       PART_SIZE_BYTES: "16777216"
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:?Set exact trusted app origin}
-    ports:
     networks: [rivercloud-private]
 
   gateway:
