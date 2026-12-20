@@ -568,7 +568,7 @@ test('ScrollChat accepts HTTPS links and previews supported external media safel
   assert.ok(page.includes('encodeURIComponent(playlistId)'));
   assert.ok(page.includes("kind: 'image'"));
   assert.ok(page.includes("kind: 'video'"));
-  assert.ok(page.includes('noopener noreferrer nofollow'));
+  assert.ok(read('components/LinkPreviewCard.js').includes('noopener noreferrer nofollow'));
   assert.ok(page.includes('scrollchat-external-link'));
   assert.ok(page.includes('media_url: external?.href || null'));
   assert.ok(page.includes("external?.kind === 'youtube' ? 'link' : external?.kind || null"));
