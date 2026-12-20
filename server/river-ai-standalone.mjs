@@ -281,7 +281,7 @@ const server = http.createServer(async (req, res) => {
       answer = await callLocalModel([
         { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext + "\nRUOLO ATTIVO: " + getAgentPrompt(requestedAgent) },
         ...safe
-      ], 1200);
+      ], MAX_RESPONSE_TOKENS);
       agentsUsed = [requestedAgent];
     }
 
