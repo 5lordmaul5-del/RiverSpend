@@ -4,16 +4,16 @@ on:
   pull_request:
     paths:
       - "infra/rivercloud/**"
-      - "server/rivercloud-core.mjs"
-      - "tests/rivercloud-core.test.mjs"
+      - "server/rivercloud-*.mjs"
+      - "tests/rivercloud-*.test.mjs"
       - ".github/workflows/rivercloud-lab.yml"
   push:
     branches:
       - main
     paths:
       - "infra/rivercloud/**"
-      - "server/rivercloud-core.mjs"
-      - "tests/rivercloud-core.test.mjs"
+      - "server/rivercloud-*.mjs"
+      - "tests/rivercloud-*.test.mjs"
       - ".github/workflows/rivercloud-lab.yml"
 
 permissions:
@@ -26,9 +26,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Check Node.js syntax
-        run: node --check server/rivercloud-core.mjs
-      - name: Run RiverCloud Core tests
-        run: node --test tests/rivercloud-core.test.mjs
+        run: |
+          node --check server/rivercloud-core.mjs
+          node --check server/rivercloud-api-keys.mjs
+      - name: Run RiverCloud tests
+        run: node --test tests/rivercloud-*.test.mjs
       - name: Validate Compose configuration
         run: docker compose --env-file infra/rivercloud/.env.example -f infra/rivercloud/compose.yml config --quiet
       - name: Build RiverCloud Core image
