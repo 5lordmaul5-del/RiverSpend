@@ -157,58 +157,9 @@ export default function Home() {
     };
   }, []);
 
-  // Carosello RiverSpend: sospende solo mentre la pagina è nascosta o l'utente interagisce.
-  // Al ritorno dal dettaglio riaggancia il frame loop senza lasciare il carosello congelato.
-  useEffect(() => {
-    const track = document.querySelector('.rs-apps-grid');
-    if (!track || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    let frame = 0;
-    let previous = 0;
-    let paused = document.hidden;
-    const speed = 34;
-    const stop = () => { if (frame) window.cancelAnimationFrame(frame); frame = 0; previous = 0; };
-    const tick = (now) => {
-      if (paused || document.hidden) { stop(); return; }
-      if (previous) {
-        const maxScroll = track.scrollWidth - track.clientWidth;
-        if (maxScroll > 2) {
-          const delta = Math.min(50, now - previous);
-          track.scrollLeft += (delta / 1000) * speed;
-          if (track.scrollLeft >= maxScroll - 1) track.scrollLeft = 0;
-        }
-      }
-      previous = now;
-      frame = window.requestAnimationFrame(tick);
-    };
-    const start = () => { paused = false; if (!frame && !document.hidden) frame = window.requestAnimationFrame(tick); };
-    const onVisibility = () => { if (document.hidden) { paused = true; stop(); } else start(); };
-    const onPageShow = () => start();
-    const onPageHide = () => { paused = true; stop(); };
-    const onInteractionStart = () => { paused = true; stop(); };
-    const onInteractionEnd = () => start();
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pageshow', onPageShow);
-    window.addEventListener('pagehide', onPageHide);
-    track.addEventListener('pointerdown', onInteractionStart, { passive: true });
-    track.addEventListener('pointerup', onInteractionEnd, { passive: true });
-    track.addEventListener('pointercancel', onInteractionEnd, { passive: true });
-    track.addEventListener('touchstart', onInteractionStart, { passive: true });
-    track.addEventListener('touchend', onInteractionEnd, { passive: true });
-    track.addEventListener('touchcancel', onInteractionEnd, { passive: true });
-    start();
-    return () => {
-      stop();
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pageshow', onPageShow);
-      window.removeEventListener('pagehide', onPageHide);
-      track.removeEventListener('pointerdown', onInteractionStart);
-      track.removeEventListener('pointerup', onInteractionEnd);
-      track.removeEventListener('pointercancel', onInteractionEnd);
-      track.removeEventListener('touchstart', onInteractionStart);
-      track.removeEventListener('touchend', onInteractionEnd);
-      track.removeEventListener('touchcancel', onInteractionEnd);
-    };
-  }, []);
+  // Il carosello promozionale è controllato dall'utente: niente autoplay.
+  // Evita conflitti tra requestAnimationFrame, swipe nativo Android e scroll-snap.
+
 
   const [prodotti, setProdotti] = useState([]);
   const [errore, setErrore] = useState('');
@@ -1765,7 +1716,8 @@ export default function Home() {
         @keyframes nova-hand-wave { 0%,72%,100% { transform: rotate(0deg); } 78% { transform: rotate(-18deg); } 84% { transform: rotate(14deg); } 90% { transform: rotate(-12deg); } 96% { transform: rotate(5deg); } }
         @media (prefers-reduced-motion: reduce) { .nova-animated-head, .nova-wave-hand { animation:none !important; } }
 
-        .rs-apps-grid { display:flex !important; flex-direction:row; flex-wrap:nowrap; width:100%; max-width:100%; box-sizing:border-box; overflow-x:auto; overflow-y:hidden; gap:10px; align-items:stretch; justify-content:flex-start; margin-left:auto; margin-right:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; }
+        .rs-apps-grid { display:flex !important; flex-direction:row; flex-wrap:nowrap; width:100%; max-width:100%; box-sizing:border-box; overflow-x:auto; overflow-y:hidden; gap:10px; align-items:stretch; justify-content:flex-start; margin-left:auto; margin-right:auto; scroll-snap-type:x proximity; scroll-behavior:auto; overscroll-behavior-x:contain; touch-action:pan-x pan-y; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+.rs-apps-grid::-webkit-scrollbar { display:none; }
 .rs-apps-grid > .rs-banner-slide { flex:0 0 160px !important; width:160px !important; min-width:160px !important; max-width:160px !important; height:228px !important; min-height:228px !important; max-height:228px !important; margin-bottom:0 !important; scroll-snap-align:start; box-sizing:border-box; overflow:hidden; position:relative; }
 .rs-apps-grid > .rs-park-banner { flex:0 0 160px !important; width:160px !important; min-width:160px !important; max-width:160px !important; height:228px !important; min-height:228px !important; max-height:228px !important; }
 .rs-apps-grid > .rs-ecology-banner { flex:0 0 160px !important; width:160px !important; min-width:160px !important; max-width:160px !important; height:228px !important; min-height:228px !important; max-height:228px !important; }
@@ -2001,7 +1953,7 @@ export default function Home() {
           align-items:stretch !important;
           overflow-x:auto !important;
           overflow-y:hidden !important;
-          scroll-snap-type:x mandatory !important;
+          scroll-snap-type:x proximity !important;
           -webkit-overflow-scrolling:touch;
         }
         .rs-apps-grid > .rs-feature-card,
