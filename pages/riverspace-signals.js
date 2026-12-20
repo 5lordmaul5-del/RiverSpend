@@ -33,6 +33,10 @@ export default function SpaceSignals() {
   const [pushSubscriptionReady, setPushSubscriptionReady] = useState(false);
   const [incomingToast, setIncomingToast] = useState('');
   const [messages, setMessages] = useState([]);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
+  const [hasOlderMessages, setHasOlderMessages] = useState(true);
+  const loadingOlderMessagesRef = useRef(false);
+  const scrollRestoreRef = useRef(null);
   const [beamSignal, setBeamSignal] = useState(null);
   const [peerTyping, setPeerTyping] = useState(false);
   const typingChannelRef = useRef(null);
@@ -894,13 +898,14 @@ export default function SpaceSignals() {
     setUnreadCounts(counts);
   }, [conversations]);
 
-  const loadMessages = useCallback(async (conversationId) => {
-    if (!conversationId) return setMessages([]);
-    const { data, error: e } = await supabase.from('rs_chat_messages')
+  const loadMessages = useCallback(async (conversationId, options = {}) => {
+    if (!conversationId) { setMessages([]); setHasOlderMessages(false); return; }
+    const before = options.before || null;
+    let query = supabase.from('rs_chat_messages')
       .select('id,conversation_id,sender_id,body,created_at,read_at,message_type,attachment_path,attachment_name,attachment_mime,attachment_size,metadata')
-      .eq('conversation_id', conversationId)
-      .order('created_at', { ascending: true })
-      .limit(300);
+      .eq('conversation_id', conversationId);
+    if (before) query = query.lt('created_at', before);
+    const { data, error: e } = await query.order('created_at', { ascending: false }).limit(100);
     if (e) throw e;
     // Mark incoming messages as read as soon as the active conversation is loaded.
     // This is scoped to the signed-in user and the currently open conversation.
@@ -912,6 +917,7 @@ export default function SpaceSignals() {
         else refreshUnreadCounts(user.id).catch(() => {});
       }
     }
+    if (before && (!data || data.length === 0)) { setHasOlderMessages(false); return; }
     const media = {};
     const decoded = await Promise.all((data || []).map(async message => {
       const row = { ...message, displayBody: message.body };
@@ -949,9 +955,42 @@ export default function SpaceSignals() {
     Object.values(mediaUrlsRef.current).forEach(url => {
       if (typeof url === 'string' && url.startsWith('blob:') && !nextMediaValues.includes(url)) URL.revokeObjectURL(url);
     });
-    mediaUrlsRef.current = media;
-    setMessages(decoded); setMediaUrls(media);
+    mediaUrlsRef.current = { ...mediaUrlsRef.current, ...media };
+    if (before) {
+      setMessages(current => {
+        const existing = new Set(current.map(item => item.id));
+        return [...decoded.filter(item => !existing.has(item.id)), ...current];
+      });
+      setMediaUrls(current => ({ ...current, ...media }));
+      if ((data || []).length < 100) setHasOlderMessages(false);
+    } else {
+      setMessages(decoded);
+      setMediaUrls(media);
+      setHasOlderMessages((data || []).length === 100);
+    }
   }, [user, otherId, refreshUnreadCounts]);
+
+  const loadOlderMessages = useCallback(async () => {
+    if (!active || loadingOlderMessagesRef.current || !hasOlderMessages || !messages.length) return;
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    loadingOlderMessagesRef.current = true;
+    setLoadingOlderMessages(true);
+    const previousHeight = container.scrollHeight;
+    const oldest = messages[0]?.created_at;
+    try {
+      await loadMessages(active, { before: oldest });
+      requestAnimationFrame(() => {
+        const current = messagesContainerRef.current;
+        if (current) current.scrollTop += current.scrollHeight - previousHeight;
+      });
+    } catch (e) {
+      setError(e.message || 'Impossibile caricare i messaggi precedenti.');
+    } finally {
+      loadingOlderMessagesRef.current = false;
+      setLoadingOlderMessages(false);
+    }
+  }, [active, hasOlderMessages, messages, loadMessages]);
 
   useEffect(() => {
     function beforeInstall(event) {
@@ -1900,7 +1939,10 @@ export default function SpaceSignals() {
             <div ref={messagesContainerRef} onScroll={event => {
               const element = event.currentTarget;
               shouldStickToBottomRef.current = element.scrollHeight - element.scrollTop - element.clientHeight < 100;
+              if (element.scrollTop < 80) void loadOlderMessages();
             }} className="h-0 min-h-0 flex-1 touch-pan-y space-y-3 overflow-y-auto overscroll-y-contain bg-[#f4fafa] p-3 md:p-4">
+              {loadingOlderMessages && <div role="status" className="py-2 text-center text-xs text-slate-500">Caricamento messaggi precedenti…</div>}
+              {!hasOlderMessages && messages.length > 0 && <div className="py-2 text-center text-[10px] text-slate-400">Inizio della conversazione</div>}
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
               {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
