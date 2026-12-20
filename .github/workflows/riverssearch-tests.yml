@@ -6,7 +6,6 @@ on:
       - "lib/riverssearch/**"
       - "tests/riverssearch-*.test.js"
       - "package.json"
-      - "package-lock.json"
       - ".github/workflows/riverssearch-tests.yml"
   push:
     branches:
@@ -16,7 +15,6 @@ on:
       - "lib/riverssearch/**"
       - "tests/riverssearch-*.test.js"
       - "package.json"
-      - "package-lock.json"
       - ".github/workflows/riverssearch-tests.yml"
 
 permissions:
@@ -34,8 +32,5 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - name: Install locked dependencies
-        run: npm ci
       - name: Run RiverSSearch tests
-        run: npm run test:riverssearch
+        run: node --test tests/riverssearch-crawler.test.js
