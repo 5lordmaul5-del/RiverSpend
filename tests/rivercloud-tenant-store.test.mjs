@@ -57,8 +57,8 @@ test("returns only active membership in an active tenant", async () => {
   const pool = fakePool({ rows: [{ role: "admin", membership_status: "active", tenant_status: "active" }] });
   const result = await findActiveMembership(pool, { tenantId, userId });
   assert.deepEqual(result, { role: "admin", status: "active" });
-  assert.equal(pool.calls.at(-1).params[0], tenantId);
-  assert.equal(pool.calls.at(-1).params[1], userId);
+  const membershipQuery = pool.calls.find(call => call.sql.startsWith("SELECT m.role"));
+  assert.deepEqual(membershipQuery.params, [tenantId, userId]);
 });
 
 test("denies suspended or missing memberships and invalid users", async () => {
