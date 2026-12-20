@@ -1,0 +1,31 @@
+name: RiverCloud local lab checks
+
+on:
+  pull_request:
+    paths:
+      - "infra/rivercloud/**"
+      - "server/rivercloud-core.mjs"
+      - ".github/workflows/rivercloud-lab.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "infra/rivercloud/**"
+      - "server/rivercloud-core.mjs"
+      - ".github/workflows/rivercloud-lab.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Check Node.js syntax
+        run: node --check server/rivercloud-core.mjs
+      - name: Validate Compose configuration
+        run: docker compose --env-file infra/rivercloud/.env.example -f infra/rivercloud/compose.yml config --quiet
+      - name: Build RiverCloud Core image
+        run: docker build -f infra/rivercloud/Dockerfile -t rivercloud-core:ci .
