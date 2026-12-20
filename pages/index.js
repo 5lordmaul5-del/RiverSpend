@@ -1180,6 +1180,11 @@ export default function Home() {
                 <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">RiverSSAI 10.0</span>
                 <span className="text-[10px] font-bold text-amber-700">APRI / INSTALLA</span>
               </a>
+              <a href="/multiverss" className="flex w-[136px] shrink-0 snap-start flex-col items-center gap-1 text-center" aria-label="MultiVerSS">
+                <img src="/icons/multiverss.svg" alt="MultiVerSS" className="h-24 w-24 rounded-2xl object-contain shadow-md ring-2 ring-cyan-300 sm:h-28 sm:w-28" loading="lazy" />
+                <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">MultiVerSS</span>
+                <span className="text-[10px] font-bold text-cyan-800">APRI / INSTALLA</span>
+              </a>
               <a href="https://signals.riverspend.com/riverspace-signals" className="flex w-[136px] shrink-0 snap-start flex-col items-center gap-1 text-center" aria-label="SpaceSignals">
                 <img src="/icons/space-signals-official.svg?v=20261217" alt="SpaceSignals" className="h-24 w-24 rounded-2xl object-contain shadow-md ring-2 ring-teal-300 sm:h-28 sm:w-28" loading="lazy" />
                 <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">SpaceSignals</span>
