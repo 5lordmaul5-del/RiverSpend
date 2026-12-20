@@ -53,7 +53,7 @@ export default async function handler(req, res) {
 
   const action = req.body.action;
   const input = req.body.payload;
-  const paths = { create: "/v1/uploads", "part-url": "/v1/uploads/part-url", complete: "/v1/uploads/complete", abort: "/v1/uploads/abort", "read-url": "/v1/uploads/read-url" };
+  const paths = { create: "/v1/uploads", "part-url": "/v1/uploads/part-url", complete: "/v1/uploads/complete", abort: "/v1/uploads/abort", "read-url": "/v1/uploads/read-url", "compress-create": "/v1/compress/jobs", "compress-status": "/v1/compress/jobs/status" };
   if (!Object.hasOwn(paths, action)) return reply(res, 400, { error: "Operazione RiverCloud non valida." });
 
   let payload = { ownerId: userId };
@@ -64,6 +64,12 @@ export default async function handler(req, res) {
       return reply(res, 400, { error: "Video non valido o oltre il limite di 2 GiB." });
     }
     payload = { ...payload, fileName: input.fileName.trim(), contentType: input.contentType, size: input.size };
+  } else if (action === "compress-create") {
+    if (!validKey(input.sourceKey, userId) || !["high", "balanced", "data_saver"].includes(input.profile)) return reply(res, 400, { error: "Richiesta di compressione non valida." });
+    payload = { ownerId: userId, sourceKey: input.sourceKey, profile: input.profile };
+  } else if (action === "compress-status") {
+    if (typeof input.jobId !== "string" || !/^[0-9]+$/.test(input.jobId)) return reply(res, 400, { error: "Lavorazione non valida." });
+    payload = { ownerId: userId, jobId: input.jobId };
   } else if (action === "read-url") {
     const messageId = String(input.messageId || "");
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(messageId)) {
