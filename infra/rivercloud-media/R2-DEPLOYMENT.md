@@ -14,7 +14,7 @@ This deployment keeps RiverCloud's API, Redis and FFmpeg worker on a Linux host 
 
 1. Create an R2 bucket named as configured by R2_BUCKET.
 2. Create an R2 API token restricted to that bucket. Keep the access key and secret private.
-3. Copy .env.r2.example to .env.r2 and set the R2 endpoint, bucket, credentials, API token, domain and exact app origin.
+3. Copy `.env.r2.example` to `.env.r2` and set the R2 endpoint, bucket, credentials, API token, domain and exact app origin.
 4. Configure the bucket's CORS policy to allow the exact app origin and PUT/GET/HEAD, with ETag exposed. The RiverCloud API also attempts to set this policy at startup; verify it in the R2 dashboard.
 5. Point the media subdomain to the Linux host and ensure ports 80/443 reach Caddy.
 6. Start the stack from the repository root:
