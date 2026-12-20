@@ -57,6 +57,20 @@ async function uploadSignalsVideoRiverCloud(file, accessToken, onProgress) {
   onProgress(100); return checkpoint.key;
 }
 
+
+async function compressRiverCloudVideo(sourceKey, accessToken, profile = 'balanced', onProgress = () => {}) {
+  const started = await callSignalsRiverCloud('compress-create', { sourceKey, profile }, accessToken);
+  if (!started.jobId) throw new Error('RiverCloud non ha restituito il codice della lavorazione.');
+  for (let attempt = 0; attempt < 900; attempt += 1) {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    const status = await callSignalsRiverCloud('compress-status', { jobId: String(started.jobId) }, accessToken);
+    onProgress(Number.isFinite(status.progress) ? status.progress : 0);
+    if (status.state === 'completed' && status.result?.outputKey) return status.result.outputKey;
+    if (status.state === 'failed') throw new Error(status.error || 'Compressione non riuscita.');
+  }
+  throw new Error('La compressione sta richiedendo troppo tempo. L’originale è conservato; puoi riprovare.');
+}
+
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
@@ -1657,6 +1671,16 @@ export default function SpaceSignals() {
           const accessToken = sessionData?.session?.access_token;
           if (!accessToken) throw new Error('Sessione scaduta: accedi nuovamente a SpaceSignals.');
           uploadedPath = await uploadSignalsVideoRiverCloud(uploadFile, accessToken, setUploadProgress);
+          if (!enigmaActive) {
+            const originalPath = uploadedPath;
+            try {
+              uploadedPath = await compressRiverCloudVideo(originalPath, accessToken, 'balanced', setUploadProgress);
+              messageMetadata = { ...messageMetadata, compression_profile: 'balanced', compression_original_path: originalPath };
+            } catch (compressionError) {
+              messageMetadata = { ...messageMetadata, compression_status: 'failed', compression_original_path: originalPath };
+              setError('Video caricato senza compressione; l’originale è conservato. ' + (compressionError?.message || ''));
+            }
+          }
         } else {
           const { error: uploadError } = await supabase.storage.from('signals-private-media').upload(attachmentPath, uploadFile, { contentType: uploadFile.type || 'application/octet-stream', upsert: false });
           if (uploadError) throw uploadError;
