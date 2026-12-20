@@ -66,7 +66,7 @@ const worker = new Worker(queueName, async job => {
     const videoKbps = totalKbps - p.audioKbps;
     if (videoKbps < 80) throw new Error("Video troppo lungo per il profilo scelto: seleziona una qualità superiore o il file originale.");
     await job.updateProgress(10);
-    await runFfmpeg(["-y","-i",inputPath,"-vf",`scale='min(\${p.maxHeight}*16/9,iw)':'min(\${p.maxHeight},ih)':force_original_aspect_ratio=decrease`,"-c:v","libx264","-preset","veryfast","-b:v",`${videoKbps}k`,"-maxrate",`${videoKbps}k`,"-bufsize",`${videoKbps*2}k`,"-c:a","aac","-b:a",`${p.audioKbps}k`,"-movflags","+faststart","-fs",String(p.target),outputPath]);
+    await runFfmpeg(["-y","-i",inputPath,"-vf",`scale='min(\${p.maxHeight}*16/9,iw)':'min(\${p.maxHeight},ih)':force_original_aspect_ratio=decrease`,"-c:v","libx264","-preset","veryfast","-b:v",`${videoKbps}k`,"-maxrate",`${videoKbps}k`,"-bufsize",`${videoKbps*2}k`,"-c:a","aac","-b:a",`${p.audioKbps}k`,"-movflags","+faststart",outputPath]);
     const outputStat = await stat(outputPath);
     if (!outputStat.size || outputStat.size > p.target || outputStat.size > maxOutputBytes) throw new Error("Compressed output did not meet the selected size target");
     const outputKey = `users/${ownerId}/videos/compressed-${crypto.randomUUID()}.mp4`;
