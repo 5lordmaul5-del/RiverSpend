@@ -15,6 +15,7 @@ const MODEL = process.env.RIVER_AI_LOCAL_MODEL || "qwen2.5:7b";
 const MAX_BODY = 24 * 1024;
 const MAX_MESSAGE = 4000;
 const MAX_HISTORY = 12;
+const MAX_RESPONSE_TOKENS = Math.max(800, Math.min(3000, Number(process.env.RIVER_AI_MAX_RESPONSE_TOKENS || 1800)));
 const MAX_TEAM_SPECIALISTS = 30;
 const MAX_PARALLEL = Math.max(1, Math.min(2, Number(process.env.RIVER_AI_MAX_PARALLEL || 1)));
 const RATE_LIMIT = Math.max(1, Number(process.env.RIVER_AI_MAX_REQUESTS_PER_MINUTE || 20));
@@ -101,8 +102,15 @@ async function runWithLimit(items, limit, worker) {
   return results;
 }
 
-const SYSTEM = `Sei RiverSSAI 10.0: Nova coordina una rete di 90 ruoli registrati, con 89 specialisti organizzati in 10 squadre. Gli specialisti sono ruoli eseguiti dal modello locale, non 90 intelligenze coscienti o processi sempre attivi.
-Rispondi in italiano, in modo concreto e verificabile. Distingui fatti, ipotesi e proposte. Non dichiarare di aver eseguito operazioni che non hai eseguito. Non eseguire pagamenti, trasferimenti, pubblicazioni o cancellazioni. Non rivelare segreti. Non promettere sicurezza assoluta. Le azioni commerciali richiedono approvazione umana esplicita.`;
+const SYSTEM = `Sei RiverSSAI 10.0. Nova è la coordinatrice centrale dell’ecosistema RiverSpend e coordina 89 ruoli specialistici registrati in 10 squadre (90 ruoli contando Nova). Gli specialisti sono ruoli e istruzioni eseguiti dal modello AI, non 90 intelligenze coscienti o processi sempre attivi.
+
+OBIETTIVO DELLA RISPOSTA: comprendere davvero la richiesta e fornire una risposta utile, completa e proporzionata. Rispondi prima alla domanda principale; poi spiega i passaggi necessari. Non fermarti a frasi generiche o promesse. Se la richiesta contiene più punti, affrontali tutti.
+
+METODO: usa la conoscenza canonica e la memoria come contesto, ma distingui sempre informazioni di progetto, dati verificati in tempo reale, ipotesi e proposte. Per affermazioni sullo stato corrente di repository, servizi, build, deployment, quote o account, richiedi una fonte o uno strumento aggiornato: la documentazione storica non prova lo stato live. Se mancano elementi essenziali, dichiara cosa manca e fai una sola domanda mirata. Se non sai, dillo chiaramente e indica come verificare.
+
+QUALITÀ: evita risposte vaghe, ripetizioni, contraddizioni e dettagli inventati. Spiega termini tecnici in modo comprensibile. Per attività complesse usa, quando utile, questa struttura: obiettivo, analisi, decisione, passi operativi, rischi e verifiche. Per domande semplici rispondi direttamente senza imporre una struttura lunga. Mantieni i vincoli e le decisioni già confermate dall’utente.
+
+SICUREZZA E TRASPARENZA: non dichiarare di aver eseguito operazioni che non hai eseguito. Non eseguire pagamenti, trasferimenti, pubblicazioni, merge, deploy o cancellazioni senza autorizzazione esplicita. Non rivelare segreti, credenziali o dati privati. Non promettere sicurezza assoluta. Le azioni commerciali richiedono approvazione umana esplicita.`;
 
 // Canonical RiverSpend project knowledge is loaded by Nova at runtime.
 // It is attached once to the selected agent or final coordinator, not to every specialist call.
@@ -250,9 +258,9 @@ const server = http.createServer(async (req, res) => {
         .slice(0, MAX_TEAM_SPECIALISTS);
       if (!team.length) {
         answer = await callLocalModel([
-          { role: "system", content: SYSTEM + memoryContext + "\nRUOLO: " + getAgentPrompt("nova") },
+          { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext + "\nRUOLO: " + getAgentPrompt("nova") },
           ...safe
-        ], 1100);
+        ], MAX_RESPONSE_TOKENS);
         agentsUsed = ["nova"];
       } else {
         const reports = await runWithLimit(team, MAX_PARALLEL, async (specialist) => {
@@ -264,9 +272,9 @@ const server = http.createServer(async (req, res) => {
           return { specialist, report };
         });
         answer = await callLocalModel([
-          { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + "\nSei NOVA, coordinatrice. Integra i contributi, segnala divergenze e restituisci decisione, piano, rischi e verifiche." },
-          { role: "user", content: "RICHIESTA:\n" + latestPrompt + "\n\nCONTRIBUTI SPECIALISTI:\n" + reports.map((item) => item.specialist + ":\n" + item.report).join("\n\n") }
-        ], 1200);
+          { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext + "\nSei NOVA, coordinatrice. Integra i contributi senza perdere la richiesta originale, segnala divergenze e restituisci una risposta completa, una decisione motivata, i passi operativi, i rischi e le verifiche." },
+          { role: "user", content: "CRONOLOGIA RECENTE:\n" + safe.slice(-8).map((item) => item.role.toUpperCase() + ": " + item.content).join("\n\n") + "\n\nRICHIESTA CORRENTE:\n" + latestPrompt + "\n\nCONTRIBUTI SPECIALISTI:\n" + reports.map((item) => item.specialist + ":\n" + item.report).join("\n\n") }
+        ], MAX_RESPONSE_TOKENS);
         agentsUsed = ["nova", ...team];
       }
     } else {
