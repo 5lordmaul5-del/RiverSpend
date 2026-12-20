@@ -45,7 +45,7 @@ export default function App() {
   const [locality, setLocality] = useState('');
   const [province, setProvince] = useState('');
   const [publishMessage, setPublishMessage] = useState('');
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<any>(null);\n  const [companies, setCompanies] = useState<any[]>([]);\n  const [selectedCompanyId, setSelectedCompanyId] = useState('');
   const [showAuth, setShowAuth] = useState(false);
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
@@ -80,6 +80,33 @@ export default function App() {
       listener.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!supabase || !user?.id) {
+      setCompanies([]);
+      setSelectedCompanyId('');
+      return () => { active = false; };
+    }
+    supabase.from('rivercloud_company_memberships')
+      .select('company_id, role, status, rivercloud_companies(id, display_name, status)')
+      .eq('user_id', user.id)
+      .eq('status', 'active')
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setCompanies([]);
+          setSelectedCompanyId('');
+          return;
+        }
+        const available = (data || [])
+          .filter((item: any) => item.rivercloud_companies?.status === 'active')
+          .map((item: any) => ({ id: item.company_id, name: item.rivercloud_companies.display_name, role: item.role }));
+        setCompanies(available);
+        setSelectedCompanyId(current => available.some((item: any) => item.id === current) ? current : '');
+      });
+    return () => { active = false; };
+  }, [user?.id]);
 
   const handleAuth = async () => {
     if (!supabase) {
@@ -184,7 +211,7 @@ export default function App() {
         description: description.trim(),
         image: uploaded.find((item) => item.media_type === 'image')?.media_url || null,
         seller_id: user.id,
-        seller_type: 'Privato',
+        seller_type: selectedCompanyId ? 'Professionista' : 'Privato',\n        company_id: selectedCompanyId || null,
         locality: locality.trim() || null,
         province: province.trim() || null,
         original_language: 'it',
@@ -361,6 +388,19 @@ export default function App() {
             <TextInput value={title} onChangeText={setTitle} placeholder="Titolo prodotto" placeholderTextColor="#789096" style={styles.field} />
             <TextInput value={price} onChangeText={setPrice} placeholder="Prezzo €" placeholderTextColor="#789096" keyboardType="decimal-pad" style={styles.field} />
             <TextInput value={stock} onChangeText={setStock} placeholder="Quantità disponibile (min. 1)" placeholderTextColor="#789096" keyboardType="number-pad" style={styles.field} />
+            {companies.length > 0 && (
+              <View style={{ marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: '#eefaf8', borderWidth: 1, borderColor: '#b8e9eb' }}>
+                <Text style={{ fontSize: 12, fontWeight: '900', color: '#0f766e' }}>🏢 Profilo venditore</Text>
+                <Pressable onPress={() => setSelectedCompanyId('')} style={{ marginTop: 8, padding: 9, borderRadius: 10, backgroundColor: selectedCompanyId ? '#fff' : '#ccefeb' }}>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#12343a' }}>Privato</Text>
+                </Pressable>
+                {companies.map((item) => (
+                  <Pressable key={item.id} onPress={() => setSelectedCompanyId(item.id)} style={{ marginTop: 6, padding: 9, borderRadius: 10, backgroundColor: selectedCompanyId === item.id ? '#ccefeb' : '#fff' }}>
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#12343a' }}>Azienda · {item.name}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
             <TextInput value={description} onChangeText={setDescription} placeholder="Descrizione" placeholderTextColor="#789096" multiline style={[styles.field, styles.textArea]} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.choiceRow}>
               {['Nuovo','Usato','Come nuovo'].map((item) => (
