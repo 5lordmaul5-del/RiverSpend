@@ -50,7 +50,8 @@ export default function Vendi() {
 
   const [foto, setFoto] = useState([]);
   const [session, setSession] = useState(null);
-  const [companies, setCompanies] = useState([]);\n  const [selectedCompanyId, setSelectedCompanyId] = useState('');
+  const [companies, setCompanies] = useState([]);
+  const [selectedCompanyId, setSelectedCompanyId] = useState('');
   const [email, setEmail] = useState('');
   const [caricamento, setCaricamento] = useState(false);
   const [messaggio, setMessaggio] = useState('');
