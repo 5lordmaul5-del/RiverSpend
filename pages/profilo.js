@@ -154,6 +154,10 @@ export default function Profilo() {
                 <h2 className="text-2xl font-bold text-slate-900">Il mio pannello di controllo</h2>
                 <p className="mt-1 text-sm text-slate-600">Gestisci il tuo account e le tue attività su RiverSpendShop.</p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <Link href="/azienda" className="rounded-2xl border-2 border-teal-500 bg-teal-50 p-4 text-left text-teal-950">
+                    <span className="block text-lg font-bold">🏢 RiverCloud · Area azienda</span>
+                    <span className="mt-1 block text-sm">Registra la tua azienda, diventa titolare e prepara la gestione dei collaboratori e dei prodotti professionali su RiverSpendShop.</span>
+                  </Link>
                   <Link href="/vendi" className="rounded-2xl border border-teal-200 bg-teal-50 p-4 text-left text-teal-900">
                     <span className="block text-lg font-bold">📦 I miei annunci</span>
                     <span className="mt-1 block text-sm">Consulta gli annunci pubblicati e gestisci le disponibilità. La modifica del prezzo compare qui dopo la pubblicazione dell’aggiornamento.</span>
