@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeCrawlUrl, parseHtmlDocument, contentFingerprint } from "../lib/riverssearch/crawler-core.js";
+import { fetchAllowedHtml } from "../lib/riverssearch/fetcher.js";
 
 test("crawler accepts only allowlisted HTTP(S) hosts and removes fragments", () => {
   assert.deepEqual(normalizeCrawlUrl("https://www.example.org/page#section", ["example.org"]), {
@@ -30,4 +31,21 @@ test("HTML parser extracts title, description, canonical URL, language and visib
 
 test("fingerprint normalizes whitespace and case", () => {
   assert.equal(contentFingerprint(" River  Spend\nSearch "), "river spend search");
+});
+
+test("fetcher blocks DNS answers that resolve to private addresses", async () => {
+  const result = await fetchAllowedHtml("https://example.org/", ["example.org"], {
+    resolver: async () => [{ address: "10.0.0.8", family: 4 }],
+  });
+  assert.deepEqual(result, { ok: false, reason: "dns_blocked_address" });
+});
+
+test("fetcher fails closed when DNS returns an IPv6 or mixed private address", async () => {
+  const result = await fetchAllowedHtml("https://example.org/", ["example.org"], {
+    resolver: async () => [
+      { address: "93.184.216.34", family: 4 },
+      { address: "fd00::1", family: 6 },
+    ],
+  });
+  assert.deepEqual(result, { ok: false, reason: "dns_blocked_address" });
 });
