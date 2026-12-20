@@ -979,14 +979,10 @@ export default function SpaceSignals() {
     if (!container) return;
     loadingOlderMessagesRef.current = true;
     setLoadingOlderMessages(true);
-    const previousHeight = container.scrollHeight;
+    scrollRestoreRef.current = { height: container.scrollHeight, top: container.scrollTop };
     const oldest = messages[0]?.created_at;
     try {
       await loadMessages(active, { before: oldest });
-      requestAnimationFrame(() => {
-        const current = messagesContainerRef.current;
-        if (current) current.scrollTop += current.scrollHeight - previousHeight;
-      });
     } catch (e) {
       setError(e.message || 'Impossibile caricare i messaggi precedenti.');
     } finally {
@@ -1271,7 +1267,13 @@ export default function SpaceSignals() {
   }, [active, loadMessages, user?.id]);
 
   useEffect(() => {
+    const restore = scrollRestoreRef.current;
     const container = messagesContainerRef.current;
+    if (restore && container) {
+      container.scrollTop = restore.top + (container.scrollHeight - restore.height);
+      scrollRestoreRef.current = null;
+      return;
+    }
     if (!container || !shouldStickToBottomRef.current) return;
     // Follow new messages only while the reader is already at the bottom.
     // Scrolling up to read history must never be interrupted by a refresh.
