@@ -321,6 +321,9 @@ export default function App() {
           <Pressable style={styles.accountButton} onPress={() => user ? signOut() : setShowAuth(true)}>
             <Text style={styles.accountButtonText}>{user ? 'Esci' : 'Accedi'}</Text>
           </Pressable>
+          <Pressable style={[styles.accountButton, { marginLeft: 6 }]} onPress={() => Linking.openURL('https://www.riverspend.com/azienda')}>
+            <Text style={styles.accountButtonText}>Azienda</Text>
+          </Pressable>
         </View>
 
         <View style={styles.searchBox}>
