@@ -37,6 +37,8 @@ jobs:
         run: node --test tests/riverSSAI/standaloneMemoryIsolation.test.mjs
       - name: Test zero-cost and server-token guardrails
         run: node --test tests/riverSSAI/zeroCostSecurity.test.mjs
+      - name: Test Nova response quality safeguards
+        run: node --test tests/riverSSAI/responseQuality.test.mjs
       - name: Validate JavaScript syntax
         run: |
           node --check server/river-ai-standalone.mjs
