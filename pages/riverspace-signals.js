@@ -1263,6 +1263,10 @@ export default function SpaceSignals() {
     const channel = supabase.channel('signals-messages-' + active)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_chat_messages', filter: 'conversation_id=eq.' + active }, payload => {
         if (payload.eventType === 'INSERT' && payload.new?.id) setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
+        if (payload.eventType === 'DELETE' && payload.old?.id) {
+          setMessages(current => current.filter(message => message.id !== payload.old.id));
+          return;
+        }
         loadMessages(active, { preserveExisting: true }).catch(e => setError(e.message));
       }).subscribe();
     return () => {
