@@ -52,7 +52,7 @@ const sections = [
     ["Trattamento", "Usa bollitura o sistemi certificati seguendo esattamente tempi e istruzioni del produttore. Alcuni contaminanti chimici non vengono eliminati dalla bollitura."],
     ["Cibo", "Porta alimenti stabili, confezionati e adatti alle tue esigenze. Non consumare piante, funghi o bacche selvatiche se non identificati con certezza da esperti."],
     ["Igiene", "Lava o igienizza le mani prima di mangiare e conserva i rifiuti in sacchetti, riportandoli a valle."]
-  ]}
+  ]},
   { id: "nbcr", title: "Emergenze NBCR", icon: "☢️", entries: [
     ["Che cosa significa", "NBCR indica rischi nucleari, biologici, chimici e radiologici. Le azioni corrette dipendono dalla sostanza, dalla zona e dalle istruzioni delle autorità: non improvvisare identificazioni o trattamenti."],
     ["Prima regola: allontanati e avvisa", "Non avvicinarti alla nube, al liquido, alla polvere, al contenitore o alla zona sospetta. Evita di toccare oggetti e persone potenzialmente contaminati. Avvisa il 112 appena sei in posizione sicura e riferisci ciò che hai osservato senza esporti."],
