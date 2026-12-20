@@ -17,9 +17,10 @@ RiverCloud Media is a self-hostable, S3-compatible media service intended to rem
 1. Install Docker Engine and Docker Compose.
 2. Copy the template: `cp infra/rivercloud-media/.env.example infra/rivercloud-media/.env`, then replace every placeholder with long random secrets.
 3. From the repository root, run `docker compose --env-file infra/rivercloud-media/.env -f infra/rivercloud-media/docker-compose.yml up -d --build`. The explicit `--env-file` is required because the configuration file is inside a subdirectory.
-4. Create a DNS A/AAAA record for `RIVERCLOUD_DOMAIN` pointing to the host's public IP; allow inbound TCP 80/443 (and UDP 443 for HTTP/3). Caddy obtains and renews the HTTPS certificate automatically.\n5. Check `https://RIVERCLOUD_DOMAIN/health`.
+4. Create a DNS A/AAAA record for `RIVERCLOUD_DOMAIN` pointing to the host's public IP; allow inbound TCP 80/443 (and UDP 443 for HTTP/3). Caddy obtains and renews the HTTPS certificate automatically.
+5. Check `https://RIVERCLOUD_DOMAIN/health`.
 
-Required environment variables: `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` (at least 32 random characters), `RIVERCLOUD_API_TOKEN` (at least 32 random characters), and `RIVERCLOUD_DOMAIN` (a public DNS name pointing to the host running RiverCloud). `ALLOWED_ORIGIN` must be the exact trusted app origin. Do not set `S3_PUBLIC_ENDPOINT` to a Docker-only hostname or localhost.
+Required environment variables: `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` (at least 32 random characters), `RIVERCLOUD_API_TOKEN` (at least 32 random characters), and `RIVERCLOUD_DOMAIN` (a public DNS name pointing to the host running RiverCloud). `ALLOWED_ORIGIN` must be the exact trusted app origin. 
 
 ## API contract
 
