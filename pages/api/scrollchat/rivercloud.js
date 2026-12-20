@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
-const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 1 * 1024 * 1024 * 1024;
 const MAX_PARTS = 512;
 const VIDEO_TYPES = new Set(["video/mp4", "video/webm", "video/quicktime"]);
 
@@ -105,7 +105,7 @@ export default async function handler(req, res) {
         /[\\/\\u0000-\\u001f]/.test(fileName) ||
         !VIDEO_TYPES.has(contentType) ||
         !Number.isSafeInteger(size) || size < 1 || size > MAX_VIDEO_BYTES) {
-      return reply(res, 400, { error: "File video non valido o oltre il limite di 2 GiB." });
+      return reply(res, 400, { error: "File video non valido o oltre il limite di 1 GiB." });
     }
     Object.assign(payload, { fileName: fileName.trim(), contentType, size });
   } else if (action === "read-url") {
