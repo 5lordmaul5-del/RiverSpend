@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS rivercloud_memberships (
   tenant_id uuid NOT NULL REFERENCES rivercloud_tenants(id) ON DELETE CASCADE,
   user_id uuid NOT NULL,
   role text NOT NULL CHECK (role IN ('owner', 'admin', 'developer', 'billing', 'viewer')),
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, user_id)
 );
