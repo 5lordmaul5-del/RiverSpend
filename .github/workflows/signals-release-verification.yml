@@ -46,6 +46,7 @@ jobs:
       - name: Check RiverCloud API syntax and private video contract
         run: |
           node --check infra/rivercloud-media/api/server.mjs
+          node --check infra/rivercloud-media/api/worker.mjs
           node --test tests/rivercloud-signals-contract.test.js
       - name: Next.js production build (dummy build-time config only)
         env:
