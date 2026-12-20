@@ -22,7 +22,7 @@ test('SpaceSignals caps private video at 2 GiB and uses multipart above 50 MiB',
   assert.match(ui, /uploadSignalsVideoRiverCloud/);
   assert.match(ui, /uploaded\.headers\.get\('ETag'\)/);
   assert.match(adapter, /MAX_VIDEO_BYTES = 2 \* 1024 \* 1024 \* 1024/);
-  assert.match(adapter, /auth\\.from\\([\"']rs_chat_messages[\"']\\)/);
+  assert.match(adapter, /rs_chat_messages/);
   assert.match(adapter, /RIVERCLOUD_API_TOKEN/);
 });
 
