@@ -124,6 +124,7 @@ export default function SpaceSignals() {
   const [mediaUrls, setMediaUrls] = useState({});
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [compressionProfile, setCompressionProfile] = useState('balanced');
   const [recording, setRecording] = useState('');
   const [moneyAction, setMoneyAction] = useState('');
   const [moneyAmount, setMoneyAmount] = useState('');
@@ -1674,7 +1675,7 @@ export default function SpaceSignals() {
           if (!enigmaActive) {
             const originalPath = uploadedPath;
             try {
-              uploadedPath = await compressRiverCloudVideo(originalPath, accessToken, 'balanced', setUploadProgress);
+              uploadedPath = await compressRiverCloudVideo(originalPath, accessToken, compressionProfile, setUploadProgress);
               messageMetadata = { ...messageMetadata, compression_profile: 'balanced', compression_original_path: originalPath };
             } catch (compressionError) {
               messageMetadata = { ...messageMetadata, compression_status: 'failed', compression_original_path: originalPath };
@@ -2088,6 +2089,7 @@ export default function SpaceSignals() {
               {stickerOpen && <div className="absolute bottom-16 left-2 z-30 flex max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><div><div className="text-sm font-black text-[#073b4c]">RiverSpend Exclusive</div><div className="text-[10px] text-slate-500">Sticker originali · SpaceSignals</div></div><button type="button" aria-label="Chiudi sticker" onClick={() => setStickerOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="min-h-0 overflow-y-auto overscroll-contain"><RiverSpendStickerPicker onSelect={sendSticker} /></div><div className="mt-2 shrink-0 border-t border-slate-100 pt-2 text-center text-[10px] text-slate-400">Collezione RiverSpend · {24} sticker</div></div>}
               {emojiOpen && <div className="absolute bottom-16 left-2 z-30 max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex items-center justify-between"><div><div className="text-sm font-black text-[#073b4c]">RiverSpendEmoji</div><div className="text-[10px] text-slate-500">100 emoji · Collezione RiverSpend</div></div><button type="button" aria-label="Chiudi emoji" onClick={() => setEmojiOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="max-h-[min(58dvh,440px)] overflow-y-auto overscroll-contain"><RiverSpendEmojiPicker onSelect={addEmoji} /></div></div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
+              {attachment?.type.startsWith('video/') && attachment.size > 50 * 1024 * 1024 && !enigmaActive && <label className="block w-full text-xs font-semibold text-cyan-100">Compressione video <select value={compressionProfile} onChange={e => setCompressionProfile(e.target.value)} className="mt-1 w-full rounded-lg border border-cyan-200/30 bg-[#172b35] p-2 text-sm text-white"><option value="high">Alta qualità · obiettivo 500 MB</option><option value="balanced">Bilanciato · obiettivo 250 MB</option><option value="data_saver">Risparmio dati · obiettivo 50 MB</option></select><span className="mt-1 block font-normal text-slate-400">L’originale viene conservato; il peso finale dipende da durata e qualità.</span></label>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
               <textarea value={draft} onChange={e => handleDraftChange(e.target.value)} rows={1} placeholder="Scrivi un messaggio…" className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
               <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{uploading ? (uploadProgress ? `Carico ${uploadProgress}%` : 'Preparo…') : busy ? '…' : 'Invia'}</button>
