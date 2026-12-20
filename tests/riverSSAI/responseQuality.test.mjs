@@ -14,6 +14,7 @@ test("Nova has a configurable bounded response budget", () => {
   assert.match(runtime, /RIVER_AI_MAX_RESPONSE_TOKENS \|\| 1800/);
   assert.match(runtime, /Math\.max\(800, Math\.min\(3000/);
   assert.match(runtime, /\], MAX_RESPONSE_TOKENS\);/);
+  assert.match(runtime, /\], MAX_RESPONSE_TOKENS\);\n      agentsUsed = \[requestedAgent\]/);
 });
 
 test("team fallback and final synthesis receive canonical knowledge and recent conversation", () => {
