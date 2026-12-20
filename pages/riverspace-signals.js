@@ -10,6 +10,39 @@ import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigma
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 import RiverSpendStickerPicker, { RiverSpendSticker, RiverSpendEmojiPicker } from '../components/SignalsRiverSpendStickers';
 
+const SIGNALS_MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
+
+async function callSignalsRiverCloud(action, payload, accessToken) {
+  const response = await fetch('/api/signals/rivercloud', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ action, payload }), cache: 'no-store' });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `RiverCloud non disponibile (${response.status}).`);
+  return result;
+}
+
+async function uploadSignalsVideoRiverCloud(file, accessToken, onProgress) {
+  const created = await callSignalsRiverCloud('create', { fileName: file.name, contentType: file.type, size: file.size }, accessToken);
+  if (!created.uploadId || !created.key || !created.partCount || !created.partSize) throw new Error('Sessione RiverCloud non valida.');
+  const parts = []; let sent = 0;
+  try {
+    for (let partNumber = 1; partNumber <= created.partCount; partNumber += 1) {
+      const start = (partNumber - 1) * created.partSize;
+      const chunk = file.slice(start, Math.min(start + created.partSize, file.size));
+      const signed = await callSignalsRiverCloud('part-url', { key: created.key, uploadId: created.uploadId, partNumber }, accessToken);
+      const uploaded = await fetch(signed.url, { method: 'PUT', body: chunk });
+      if (!uploaded.ok) throw new Error(`Blocco video ${partNumber} non caricato (${uploaded.status}).`);
+      const etag = uploaded.headers.get('ETag');
+      if (!etag) throw new Error('Conferma del blocco non ricevuta.');
+      parts.push({ partNumber, etag }); sent += chunk.size;
+      onProgress(Math.min(99, Math.round(sent / file.size * 100)));
+    }
+    await callSignalsRiverCloud('complete', { key: created.key, uploadId: created.uploadId, parts }, accessToken);
+    onProgress(100); return created.key;
+  } catch (error) {
+    try { await callSignalsRiverCloud('abort', { key: created.key, uploadId: created.uploadId }, accessToken); } catch {}
+    throw error;
+  }
+}
+
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
@@ -62,6 +95,7 @@ export default function SpaceSignals() {
   const [attachment, setAttachment] = useState(null);
   const [mediaUrls, setMediaUrls] = useState({});
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [recording, setRecording] = useState('');
   const [moneyAction, setMoneyAction] = useState('');
   const [moneyAmount, setMoneyAmount] = useState('');
@@ -1562,12 +1596,12 @@ export default function SpaceSignals() {
     const body = draft.trim(), file = selectedFile || attachment, conversationId = active, conversation = activeConversation;
     if ((!body && !file) || !conversationId || !user || busy) return;
     const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'file';
-    if (file && ((messageType === 'image' && file.size > 10 * 1024 * 1024) || (messageType === 'video' && file.size > 50 * 1024 * 1024))) {
-      setError(messageType === 'image' ? 'Foto troppo grande: limite Signals 10 MB per immagine.' : 'Video troppo grande: limite Signals 50 MB per video.'); return;
+    if (file && ((messageType === 'image' && file.size > 10 * 1024 * 1024) || (messageType === 'video' && file.size > SIGNALS_MAX_VIDEO_BYTES))) {
+      setError(messageType === 'image' ? 'Foto troppo grande: limite Signals 10 MB per immagine.' : 'Video troppo grande: limite SpaceSignals 2 GB per video.'); return;
     }
     if (file && !['image','video'].includes(messageType) && !lifetimeUnlocked) { setError('Nel piano gratuito sono consentite solo foto e video.'); openLifetimeUpgrade('Allegati avanzati'); return; }
     if (!lifetimeUnlocked && !isFreeSignalsMessage({ conversationType: conversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) { setError('Questa funzione è riservata a Signals Premium.'); openLifetimeUpgrade('Questo tipo di messaggio'); return; }
-    setBusy(true); setUploading(Boolean(file)); setError('');
+    setBusy(true); setUploading(Boolean(file)); setUploadProgress(0); setError('');
     let storedBody = body || (messageType === 'image' ? 'Immagine' : 'Video messaggio'), uploadFile = file;
     let messageMetadata = file ? { upload_status: 'uploading' } : {};
     let storedName = file?.name || null, storedMime = file?.type || null, storedSize = file?.size || null;
@@ -1590,9 +1624,16 @@ export default function SpaceSignals() {
       }
       // Upload first: never create a visible message pointing to a missing object.
       if (file) {
-        const { error: uploadError } = await supabase.storage.from('signals-private-media').upload(attachmentPath, uploadFile, { contentType: uploadFile.type || 'application/octet-stream', upsert: false });
-        if (uploadError) throw uploadError;
-        uploadedPath = attachmentPath;
+        if (messageType === 'video' && uploadFile.size > 50 * 1024 * 1024 && !enigmaActive) {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const accessToken = sessionData?.session?.access_token;
+          if (!accessToken) throw new Error('Sessione scaduta: accedi nuovamente a SpaceSignals.');
+          uploadedPath = await uploadSignalsVideoRiverCloud(uploadFile, accessToken, setUploadProgress);
+        } else {
+          const { error: uploadError } = await supabase.storage.from('signals-private-media').upload(attachmentPath, uploadFile, { contentType: uploadFile.type || 'application/octet-stream', upsert: false });
+          if (uploadError) throw uploadError;
+          uploadedPath = attachmentPath;
+        }
       }
       const messageId = createCallId();
       const { error: insertError } = await supabase.from('rs_chat_messages').insert({
