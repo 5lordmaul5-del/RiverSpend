@@ -29,6 +29,7 @@ jobs:
         run: |
           node --check server/rivercloud-core.mjs
           node --check server/rivercloud-api-keys.mjs
+          node --check server/rivercloud-authorization.mjs
       - name: Run RiverCloud tests
         run: node --test tests/rivercloud-*.test.mjs
       - name: Validate Compose configuration
