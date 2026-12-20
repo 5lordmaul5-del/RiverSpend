@@ -52,3 +52,24 @@ test('RiverCloud gateway keeps API and MinIO behind HTTPS reverse proxy', () => 
   assert.match(caddy, /reverse_proxy api:8788/);
   assert.match(caddy, /reverse_proxy minio:9000/);
 });
+
+
+test('RiverCloud R2 deployment uses private S3 storage and keeps compute separate', () => {
+  const compose = read('infra/rivercloud-media/docker-compose.r2.yml');
+  const caddy = read('infra/rivercloud-media/Caddyfile.r2');
+  const env = read('infra/rivercloud-media/.env.r2.example');
+  const guide = read('infra/rivercloud-media/R2-DEPLOYMENT.md');
+  assert.match(compose, /R2_S3_ENDPOINT/);
+  assert.match(compose, /R2_ACCESS_KEY_ID/);
+  assert.match(compose, /R2_SECRET_ACCESS_KEY/);
+  assert.match(compose, /compressor:/);
+  assert.match(compose, /redis:/);
+  assert.match(compose, /S3_PUBLIC_ENDPOINT/);
+  assert.match(compose, /internal: true/);
+  assert.doesNotMatch(compose, /minio:/);
+  assert.match(caddy, /reverse_proxy api:8788/);
+  assert.doesNotMatch(caddy, /reverse_proxy minio/);
+  assert.match(env, /R2_BUCKET=rivercloud-media/);
+  assert.match(guide, /R2 is storage only|R2 stores objects/i);
+  assert.match(guide, /Linux host/i);
+});
