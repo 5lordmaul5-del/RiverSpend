@@ -8,6 +8,8 @@ test("standalone Nova scopes memory reads and writes to the authenticated owner 
   assert.match(runtime, /WHERE owner_id=\$1 ORDER BY created_at DESC LIMIT 8/);
   assert.match(runtime, /\[ownerId\]/);
   assert.match(runtime, /INSERT INTO river_ai_memories\(owner_id,title,content,category,source\)/);
+  assert.match(runtime, /INSERT INTO river_ai_memories\(owner_id,title,content,category\) VALUES\(\$1,\$2,\$3,\$4\)/);
+  assert.match(runtime, /\[ownerId, title, content, category\]/);
   assert.doesNotMatch(runtime, /WHERE owner_id='owner'/);
   assert.match(runtime, /\["\/health", "\/ready"\]\.includes\(url\.pathname\) && !authorized\(req\)/);
   const compose = await readFile(new URL("../../infra/river-ai/docker-compose.yml", import.meta.url), "utf8");
