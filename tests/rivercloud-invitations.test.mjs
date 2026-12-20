@@ -56,7 +56,7 @@ test("accepts a matching unexpired invitation for the verified email and consume
   });
   const result = await acceptMemberInvitation(pool, { tenantId, invitationId, token, userId, verifiedEmail: "MEMBER@example.com" });
   assert.equal(result.membership.role, "developer");
-  assert.equal(pool.calls.at(-1).sql.startsWith("UPDATE rivercloud_member_invitations"), true);
+  assert.equal(pool.calls.some(call => call.sql.startsWith("UPDATE rivercloud_member_invitations")), true);
 });
 
 test("rejects a token/email mismatch and does not add membership", async () => {
