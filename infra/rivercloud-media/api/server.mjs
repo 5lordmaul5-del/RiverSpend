@@ -1,5 +1,6 @@
 import http from "node:http";
 import crypto from "node:crypto";
+import { Queue, Job } from "bullmq";
 import {
   S3Client, CreateMultipartUploadCommand, UploadPartCommand,
   CompleteMultipartUploadCommand, AbortMultipartUploadCommand,
@@ -23,6 +24,9 @@ const s3 = new S3Client({ ...s3Config, endpoint: process.env.S3_ENDPOINT || "htt
 const publicEndpoint = process.env.S3_PUBLIC_ENDPOINT || "";
 if (!publicEndpoint || new URL(publicEndpoint).protocol !== "https:") throw new Error("S3_PUBLIC_ENDPOINT must be a public HTTPS gateway URL");
 const presignS3 = new S3Client({ ...s3Config, endpoint: publicEndpoint });
+const redisUrl = new URL(process.env.REDIS_URL || "redis://redis:6379");
+const queueConnection = { host: redisUrl.hostname, port: Number(redisUrl.port || 6379), username: redisUrl.username || undefined, password: redisUrl.password || undefined, maxRetriesPerRequest: null };
+const compressionQueue = new Queue("river-video-compress", { connection: queueConnection });
 
 function send(res, status, data) {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
@@ -115,6 +119,28 @@ const server = http.createServer(async (req, res) => {
       if (!ownsObject(input.ownerId, input.key) || !input.uploadId) return send(res, 400, { error: "Invalid abort request" });
       await s3.send(new AbortMultipartUploadCommand({ Bucket: BUCKET, Key: String(input.key), UploadId: String(input.uploadId) }));
       return send(res, 200, { ok: true });
+    }
+    if (req.method === "POST" && url.pathname === "/v1/compress/jobs") {
+      const input = await body(req);
+      const ownerId = String(input.ownerId || "");
+      const sourceKey = String(input.sourceKey || "");
+      const profile = String(input.profile || "");
+      if (!ownsObject(ownerId, sourceKey) || !["high", "balanced", "data_saver"].includes(profile)) return send(res, 400, { error: "Invalid compression request" });
+      const source = await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: sourceKey }));
+      if (!source.ContentLength || source.ContentLength > 2147483648 || !String(source.ContentType || "").startsWith("video/")) return send(res, 413, { error: "Source video is invalid or exceeds 2 GiB" });
+      const job = await compressionQueue.add("compress", { ownerId, sourceKey, profile }, { attempts: 2, backoff: { type: "exponential", delay: 5000 }, removeOnComplete: { age: 86400, count: 1000 }, removeOnFail: { age: 604800, count: 2000 } });
+      return send(res, 202, { jobId: String(job.id), state: "queued" });
+    }
+    if (req.method === "POST" && url.pathname === "/v1/compress/jobs/status") {
+      const input = await body(req);
+      const ownerId = String(input.ownerId || "");
+      const jobId = String(input.jobId || "");
+      if (!/^[0-9a-f-]{36}$/i.test(ownerId) || !/^[0-9]+$/.test(jobId)) return send(res, 400, { error: "Invalid compression job request" });
+      const job = await Job.fromId(compressionQueue, jobId);
+      if (!job || job.data.ownerId !== ownerId) return send(res, 404, { error: "Compression job not found" });
+      const state = await job.getState();
+      const result = job.returnvalue || null;
+      return send(res, 200, { jobId, state, progress: Number(job.progress || 0), result: state === "completed" ? result : null, error: state === "failed" ? String(job.failedReason || "Compression failed").slice(0, 300) : null });
     }
     return send(res, 404, { error: "Not found" });
   } catch (error) {
