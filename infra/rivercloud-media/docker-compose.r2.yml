@@ -58,7 +58,7 @@ services:
       - rivercloud_compress_tmp:/work
     read_only: true
     tmpfs:
-      - /tmp:size=4g,mode=1777
+      - /tmp:size=2300m,mode=1777
     security_opt:
       - no-new-privileges:true
 
@@ -73,7 +73,7 @@ services:
       - "443:443"
       - "443:443/udp"
     volumes:
-      - ./infra/rivercloud-media/Caddyfile.r2:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile.r2:/etc/caddy/Caddyfile:ro
       - rivercloud_caddy_data:/data
       - rivercloud_caddy_config:/config
     networks: [rivercloud-private, rivercloud-edge]
