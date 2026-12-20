@@ -46,7 +46,9 @@ test('membership helper functions cannot be used to probe another account', () =
 test('client free-tier send path checks media size, type and upload failure state', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
   assert.match(ui, /file\.size > 10 \* 1024 \* 1024/);
-  assert.match(ui, /file\.size > 50 \* 1024 \* 1024/);
+  assert.match(ui, /SIGNALS_MAX_VIDEO_BYTES = 2 \* 1024 \* 1024 \* 1024/);
+  assert.match(ui, /file\.size > SIGNALS_MAX_VIDEO_BYTES/);
+  assert.match(ui, /uploadSignalsVideoRiverCloud/);
   assert.match(ui, /isFreeSignalsMessage\([\s\S]*conversationType:[\s\S]*messageType/);
   assert.match(ui, /upload_status: 'uploading'/);
   assert.match(ui, /upload_status: 'sent'/);
