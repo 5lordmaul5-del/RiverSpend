@@ -951,20 +951,23 @@ export default function SpaceSignals() {
       }
       return row;
     }));
-    const nextMediaValues = Object.values(media);
-    Object.values(mediaUrlsRef.current).forEach(url => {
-      if (typeof url === 'string' && url.startsWith('blob:') && !nextMediaValues.includes(url)) URL.revokeObjectURL(url);
-    });
+    if (!before) {
+      const nextMediaValues = Object.values(media);
+      Object.values(mediaUrlsRef.current).forEach(url => {
+        if (typeof url === 'string' && url.startsWith('blob:') && !nextMediaValues.includes(url)) URL.revokeObjectURL(url);
+      });
+    }
     mediaUrlsRef.current = { ...mediaUrlsRef.current, ...media };
+    const chronological = decoded.reverse();
     if (before) {
       setMessages(current => {
         const existing = new Set(current.map(item => item.id));
-        return [...decoded.filter(item => !existing.has(item.id)), ...current];
+        return [...chronological.filter(item => !existing.has(item.id)), ...current];
       });
       setMediaUrls(current => ({ ...current, ...media }));
       if ((data || []).length < 100) setHasOlderMessages(false);
     } else {
-      setMessages(decoded);
+      setMessages(chronological);
       setMediaUrls(media);
       setHasOlderMessages((data || []).length === 100);
     }
