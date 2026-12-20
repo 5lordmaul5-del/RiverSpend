@@ -1628,9 +1628,12 @@ export default function SpaceSignals() {
     setAttachment(file);
     setAttachMenuOpen(false);
     const isChatMedia = file.type.startsWith('image/') || file.type.startsWith('video/');
-    if (isChatMedia) {
-      // WhatsApp-style: selecting a photo/video in the open chat starts sending immediately.
+    if (file.type.startsWith('image/')) {
+      // Photos keep the immediate-send flow. Videos remain in the composer so
+      // the sender can choose the compression profile before uploading.
       void sendMessage(null, file);
+    } else if (file.type.startsWith('video/')) {
+      setNotice('Video pronto: scegli la compressione e premi Invia.');
     }
   }
 
