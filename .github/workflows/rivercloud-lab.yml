@@ -5,6 +5,7 @@ on:
     paths:
       - "infra/rivercloud/**"
       - "server/rivercloud-core.mjs"
+      - "tests/rivercloud-core.test.mjs"
       - ".github/workflows/rivercloud-lab.yml"
   push:
     branches:
@@ -12,6 +13,7 @@ on:
     paths:
       - "infra/rivercloud/**"
       - "server/rivercloud-core.mjs"
+      - "tests/rivercloud-core.test.mjs"
       - ".github/workflows/rivercloud-lab.yml"
 
 permissions:
@@ -25,6 +27,8 @@ jobs:
         uses: actions/checkout@v4
       - name: Check Node.js syntax
         run: node --check server/rivercloud-core.mjs
+      - name: Run RiverCloud Core tests
+        run: node --test tests/rivercloud-core.test.mjs
       - name: Validate Compose configuration
         run: docker compose --env-file infra/rivercloud/.env.example -f infra/rivercloud/compose.yml config --quiet
       - name: Build RiverCloud Core image
