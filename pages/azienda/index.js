@@ -20,6 +20,7 @@ function makeSlug(value) {
 export default function CompanyRegistrationPage() {
   const [session, setSession] = useState(null);
   const [authMode, setAuthMode] = useState('signup');
+  const [emailPending, setEmailPending] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [form, setForm] = useState(emptyForm);
@@ -68,6 +69,7 @@ export default function CompanyRegistrationPage() {
         : await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (result.error) throw result.error;
       if (authMode === 'signup' && !result.data.session) {
+        setEmailPending(true);
         setMessage('Account creato. Controlla la tua email e conferma l’indirizzo; poi torna qui per accedere.');
       } else {
         setSession(result.data.session);
@@ -139,6 +141,42 @@ export default function CompanyRegistrationPage() {
     }
   };
 
+  const resendConfirmation = async () => {
+    if (!email.trim()) {
+      setMessage('Inserisci prima l’indirizzo email usato per la registrazione.');
+      return;
+    }
+    setLoading(true);
+    setMessage('');
+    try {
+      const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: window.location.origin + '/azienda' } });
+      if (error) throw error;
+      setMessage('Nuova email di conferma richiesta. Controlla anche Spam e Promozioni.');
+    } catch (error) {
+      setMessage(error?.message || 'Non è stato possibile reinviare la conferma.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const recoverPassword = async () => {
+    if (!email.trim()) {
+      setMessage('Inserisci l’indirizzo email del tuo account.');
+      return;
+    }
+    setLoading(true);
+    setMessage('');
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin + '/azienda' });
+      if (error) throw error;
+      setMessage('Se l’account esiste, riceverai un link per reimpostare la password. Controlla anche Spam e Promozioni.');
+    } catch (error) {
+      setMessage(error?.message || 'Non è stato possibile inviare il link di recupero.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const signOut = async () => {
     await supabase.auth.signOut();
     setCompany(null);
@@ -162,7 +200,9 @@ export default function CompanyRegistrationPage() {
               <label style={labelStyle}>Password<input required type="password" minLength={8} autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} style={inputStyle} /></label>
               <button disabled={loading} style={buttonStyle}>{loading ? 'Attendi…' : authMode === 'signup' ? 'Crea account e invia conferma email' : 'Accedi'}</button>
             </form>
-            <button type="button" onClick={() => { setAuthMode(authMode === 'signup' ? 'login' : 'signup'); setMessage(''); }} style={linkButtonStyle}>
+            {emailPending && <button type="button" disabled={loading} onClick={resendConfirmation} style={linkButtonStyle}>Reinvia email di conferma</button>}
+            <button type="button" disabled={loading} onClick={recoverPassword} style={linkButtonStyle}>Hai dimenticato la password?</button>
+            <button type="button" onClick={() => { setAuthMode(authMode === 'signup' ? 'login' : 'signup'); setEmailPending(false); setMessage(''); }} style={linkButtonStyle}>
               {authMode === 'signup' ? 'Hai già un account? Accedi' : 'Nuovo su RiverSpend? Crea account'}
             </button>
           </section>
