@@ -9,7 +9,7 @@ import LinkPreviewCard from '../components/LinkPreviewCard';
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const MAX_POST_IMAGES = 20;
 // Supabase organization is currently on Free: global Storage upload limit is 50 MB.
-const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 1 * 1024 * 1024 * 1024;
 // Supabase Free limits individual objects to 50 MB; larger videos need RiverCloud.
 const SUPABASE_VIDEO_MAX_BYTES = 50 * 1024 * 1024;
 const TUS_CHUNK_BYTES = 6 * 1024 * 1024;

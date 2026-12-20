@@ -67,7 +67,7 @@ La baseline contiene implementazioni o strutture per:
 Limiti e meccanismi rilevati nel codice:
 
 - immagini: limite applicativo indicato di 15 MB;
-- video: limite applicativo massimo indicato di 2 GB;
+- video: limite applicativo massimo indicato di 1 GiB (1.073.741.824 byte);
 - Supabase Storage: il codice considera 50 MB come soglia oltre la quale instradare i video su RiverCloud;
 - caricamenti TUS riprendibili: chunk da 6 MB e logica di retry;
 - RiverCloud: endpoint API dedicato, flusso multipart e validazioni lato server;
@@ -75,7 +75,7 @@ Limiti e meccanismi rilevati nel codice:
 
 La route `pages/api/scrollchat/rivercloud.js` effettua controlli di sessione Supabase tramite `auth.getUser`, verifica input e tipi MIME ammessi, controlla dimensioni/parti, usa chiavi associate al proprietario e valida URL firmati HTTPS. Sono richiesti gli ambienti `NEXT_PUBLIC_SUPABASE_URL`, una chiave Supabase publishable/anon e `RIVERCLOUD_API_URL` / `RIVERCLOUD_API_TOKEN`.
 
-**Non attestato:** il limite di 2 GB, la ripresa reale dopo interruzione, la compatibilità con ogni dispositivo e l'intero flusso RiverCloud non risultano certificati da un collaudo manuale end-to-end nella documentazione di questa baseline. Non presentarli come collaudati finché non vengono provati.
+**Non attestato:** il limite di 1 GiB, la ripresa reale dopo interruzione, la compatibilità con ogni dispositivo e l'intero flusso RiverCloud non risultano certificati da un collaudo manuale end-to-end nella documentazione di questa baseline. Non presentarli come collaudati finché non vengono provati.
 
 ## 6. Identità e autenticazione
 
