@@ -7,7 +7,7 @@ services:
   create-bucket:
     profiles: ["local-minio-only"]
   api:
-    depends_on:
+    depends_on: !override
       redis:
         condition: service_healthy
     environment:
@@ -26,4 +26,4 @@ services:
       S3_SECRET_KEY: ${R2_SECRET_ACCESS_KEY:?Set R2_SECRET_ACCESS_KEY}
   gateway:
     volumes:
-      - ./infra/rivercloud-media/Caddyfile.r2:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile.r2:/etc/caddy/Caddyfile:ro
