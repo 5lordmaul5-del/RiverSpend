@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeCrawlUrl, parseHtmlDocument, contentFingerprint } from "../lib/riverssearch/crawler-core.js";
 import { fetchAllowedHtml } from "../lib/riverssearch/fetcher.js";
+import { parseRobotsTxt } from "../lib/riverssearch/robots-policy.js";
 
 test("crawler accepts only allowlisted HTTP(S) hosts and removes fragments", () => {
   assert.deepEqual(normalizeCrawlUrl("https://www.example.org/page#section", ["example.org"]), {
@@ -48,4 +49,29 @@ test("fetcher fails closed when DNS returns an IPv6 or mixed private address", a
     ],
   });
   assert.deepEqual(result, { ok: false, reason: "dns_blocked_address" });
+});
+
+test("robots policy blocks disallowed paths and allows the more specific exception", () => {
+  const robots = parseRobotsTxt(`User-agent: *
+Disallow: /private/
+Allow: /private/public$
+`);
+  assert.equal(robots.isAllowed("/private/secret"), false);
+  assert.equal(robots.isAllowed("/private/public"), true);
+  assert.equal(robots.isAllowed("/catalog"), true);
+});
+
+test("robots policy selects the RiverSSearch agent group and honors crawl-delay", () => {
+  const robots = parseRobotsTxt(`User-agent: *
+Disallow: /
+
+User-agent: RiverSSearchBot
+Allow: /public/
+Disallow: /admin/
+Crawl-delay: 3.5
+`);
+  assert.equal(robots.isAllowed("/public/item"), true);
+  assert.equal(robots.isAllowed("/admin"), false);
+  assert.equal(robots.isAllowed("/other"), true);
+  assert.equal(robots.crawlDelaySeconds, 3.5);
 });
