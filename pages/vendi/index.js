@@ -49,7 +49,7 @@ export default function Vendi() {
   const [deliveryOptions, setDeliveryOptions] = useState(['home_delivery', 'seller_pickup', 'rs_local']);
 
   const [foto, setFoto] = useState([]);
-  const [session, setSession] = useState(null);
+  const [session, setSession] = useState(null);\n  const [companies, setCompanies] = useState([]);\n  const [selectedCompanyId, setSelectedCompanyId] = useState('');
   const [email, setEmail] = useState('');
   const [caricamento, setCaricamento] = useState(false);
   const [messaggio, setMessaggio] = useState('');
@@ -121,6 +121,28 @@ export default function Vendi() {
       setVenditeRicevute([]);
       setErroreVendite('');
     }
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    let active = true;
+    if (!session?.user?.id) {
+      setCompanies([]);
+      setSelectedCompanyId('');
+      return () => { active = false; };
+    }
+    supabase.from('rivercloud_company_memberships')
+      .select('company_id, role, status, rivercloud_companies(id, display_name, status)')
+      .eq('user_id', session.user.id)
+      .eq('status', 'active')
+      .then(({ data, error }) => {
+        if (!active) return;
+        const available = error ? [] : (data || [])
+          .filter((item) => item.rivercloud_companies?.status === 'active' && ['owner', 'admin', 'catalog_manager'].includes(item.role))
+          .map((item) => ({ id: item.company_id, name: item.rivercloud_companies.display_name }));
+        setCompanies(available);
+        setSelectedCompanyId(current => available.some(item => item.id === current) ? current : '');
+      });
+    return () => { active = false; };
   }, [session?.user?.id]);
 
   async function salvaPrezzo(prodotto) {
@@ -525,7 +547,7 @@ export default function Vendi() {
           description: descrizione.trim(),
           image: immaginiCaricate[0],
           seller_id: session.user.id,
-          seller_type: 'Privato',
+          seller_type: selectedCompanyId ? 'Professionista' : 'Privato',\n          company_id: selectedCompanyId || null,
           seller_country: sellerCountry.trim() || null,
           locality: locality.trim() || null,
           province: province.trim() || null,
@@ -678,6 +700,18 @@ export default function Vendi() {
               </button>
             </div>
 
+            {companies.length > 0 && (
+              <section className="mb-5 rounded-2xl border border-teal-200 bg-teal-50 p-4">
+                <h2 className="font-extrabold text-teal-950">🏢 Profilo venditore</h2>
+                <p className="mt-1 text-sm text-teal-900">Scegli se pubblicare come privato o per un’azienda RiverCloud attiva.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setSelectedCompanyId('')} className={`rounded-xl border px-4 py-2 text-sm font-bold ${selectedCompanyId ? 'border-teal-200 bg-white text-teal-900' : 'border-teal-700 bg-teal-700 text-white'}`}>Privato</button>
+                  {companies.map((item) => (
+                    <button key={item.id} type="button" onClick={() => setSelectedCompanyId(item.id)} className={`rounded-xl border px-4 py-2 text-sm font-bold ${selectedCompanyId === item.id ? 'border-teal-700 bg-teal-700 text-white' : 'border-teal-200 bg-white text-teal-900'}`}>Azienda · {item.name}</button>
+                  ))}
+                </div>
+              </section>
+            )}
             <form
               onSubmit={handleSubmit}
               className="bg-white rounded-2xl shadow p-5 mb-8"
