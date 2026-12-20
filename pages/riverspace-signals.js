@@ -63,6 +63,8 @@ export default function SpaceSignals() {
   const [mediaUrls, setMediaUrls] = useState({});
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState('');
+  const [recordingPreviewStream, setRecordingPreviewStream] = useState(null);
+  const recordingPreviewRef = useRef(null);
   const [moneyAction, setMoneyAction] = useState('');
   const [moneyAmount, setMoneyAmount] = useState('');
   const [moneyReason, setMoneyReason] = useState('');
@@ -734,6 +736,16 @@ export default function SpaceSignals() {
       });
     return () => { supabase.removeChannel(channel); };
   }, [user]);
+
+  useEffect(() => {
+    const video = recordingPreviewRef.current;
+    if (!video || !recordingPreviewStream) return;
+    video.srcObject = recordingPreviewStream;
+    video.muted = true;
+    video.playsInline = true;
+    video.play().catch(error => console.warn('Signals recording preview autoplay:', error?.message || error));
+    return () => { if (video.srcObject === recordingPreviewStream) video.srcObject = null; };
+  }, [recordingPreviewStream]);
 
   useEffect(() => {
     if (localVideoRef.current && localStream) localVideoRef.current.srcObject = localStream;
@@ -1632,18 +1644,19 @@ export default function SpaceSignals() {
     try {
       setError('');
       const stream = await navigator.mediaDevices.getUserMedia(kind === 'video' ? { audio: true, video: { facingMode: 'user' } } : { audio: true });
+      if (kind === 'video') setRecordingPreviewStream(stream);
       const candidates = kind === 'video' ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'] : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
       const mimeType = candidates.find(value => MediaRecorder.isTypeSupported?.(value));
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       const chunks = []; recorderRef.current = recorder;
       recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
-      recorder.onerror = () => { setError('Errore durante la registrazione.'); stream.getTracks().forEach(track => track.stop()); recorderRef.current = null; setRecording(''); };
+      recorder.onerror = () => { setError('Errore durante la registrazione.'); stream.getTracks().forEach(track => track.stop()); recorderRef.current = null; setRecording(''); setRecordingPreviewStream(null); };
       recorder.onstop = () => {
         const type = recorder.mimeType || (kind === 'video' ? 'video/webm' : 'audio/webm');
         const blob = new Blob(chunks, { type });
         const extension = type.includes('mp4') ? (kind === 'video' ? 'mp4' : 'm4a') : 'webm';
         if (blob.size) setAttachment(new File([blob], (kind === 'video' ? 'video-messaggio-' : 'messaggio-vocale-') + Date.now() + '.' + extension, { type }));
-        stream.getTracks().forEach(track => track.stop()); recorderRef.current = null; setRecording('');
+        stream.getTracks().forEach(track => track.stop()); recorderRef.current = null; setRecording(''); setRecordingPreviewStream(null);
       };
       recorder.start(500); setRecording(kind); setAttachMenuOpen(false);
     } catch (e) { setError(e.message || 'Accesso a microfono o fotocamera non riuscito.'); }
@@ -1994,6 +2007,7 @@ export default function SpaceSignals() {
               </div>}
               {stickerOpen && <div className="absolute bottom-16 left-2 z-30 flex max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><div><div className="text-sm font-black text-[#073b4c]">RiverSpend Exclusive</div><div className="text-[10px] text-slate-500">Sticker originali · SpaceSignals</div></div><button type="button" aria-label="Chiudi sticker" onClick={() => setStickerOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="min-h-0 overflow-y-auto overscroll-contain"><RiverSpendStickerPicker onSelect={sendSticker} /></div><div className="mt-2 shrink-0 border-t border-slate-100 pt-2 text-center text-[10px] text-slate-400">Collezione RiverSpend · {24} sticker</div></div>}
               {emojiOpen && <div className="absolute bottom-16 left-2 z-30 max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex items-center justify-between"><div><div className="text-sm font-black text-[#073b4c]">RiverSpendEmoji</div><div className="text-[10px] text-slate-500">100 emoji · Collezione RiverSpend</div></div><button type="button" aria-label="Chiudi emoji" onClick={() => setEmojiOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="max-h-[min(58dvh,440px)] overflow-y-auto overscroll-contain"><RiverSpendEmojiPicker onSelect={addEmoji} /></div></div>}
+              {recording === 'video' && recordingPreviewStream && <div className="mb-2 w-full overflow-hidden rounded-2xl border border-teal-300 bg-slate-950"><video ref={recordingPreviewRef} autoPlay muted playsInline className="block max-h-[42dvh] w-full object-contain" /><div className="px-3 py-1.5 text-center text-xs font-semibold text-white">Anteprima fotocamera · registrazione in corso</div></div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
               <textarea value={draft} onChange={e => handleDraftChange(e.target.value)} rows={1} placeholder="Scrivi un messaggio…" className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
