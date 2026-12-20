@@ -1,0 +1,19 @@
+{
+  "id": "/multiverss-app",
+  "name": "MultiVerSS by RiverSpend",
+  "short_name": "MultiVerSS",
+  "description": "Ricerca e scoperta nell'universo RiverSpend.",
+  "start_url": "/multiverss?source=pwa",
+  "scope": "/multiverss",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#071827",
+  "theme_color": "#071827",
+  "lang": "it",
+  "categories": ["search", "utilities"],
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "/icons/multiverss.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
