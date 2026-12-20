@@ -52,6 +52,20 @@ async function uploadScrollChatVideoRiverCloud(file, accessToken, onProgress) {
   return created.key;
 }
 
+
+async function compressRiverCloudVideo(sourceKey, accessToken, profile = 'balanced', onProgress = () => {}) {
+  const started = await callRiverCloud('compress-create', { sourceKey, profile }, accessToken);
+  if (!started.jobId) throw new Error('RiverCloud non ha restituito il codice della lavorazione.');
+  for (let attempt = 0; attempt < 900; attempt += 1) {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    const status = await callRiverCloud('compress-status', { jobId: String(started.jobId) }, accessToken);
+    onProgress(Number.isFinite(status.progress) ? status.progress : 0);
+    if (status.state === 'completed' && status.result?.outputKey) return status.result.outputKey;
+    if (status.state === 'failed') throw new Error(status.error || 'Compressione non riuscita.');
+  }
+  throw new Error('La compressione sta richiedendo troppo tempo. L’originale è conservato; puoi riprovare.');
+}
+
 function encodeTusMetadata(value) {
   return btoa(unescape(encodeURIComponent(String(value))));
 }
@@ -1203,6 +1217,12 @@ export default function ScrollChat() {
           } else {
             // Larger videos require the separately configured RiverCloud multipart service.
             uploadedPath = await uploadScrollChatVideoRiverCloud(file, session.access_token, setUploadProgress);
+            try {
+              const originalPath = uploadedPath;
+              uploadedPath = await compressRiverCloudVideo(originalPath, session.access_token, 'balanced');
+            } catch (compressionError) {
+              setMessage('Video caricato. Compressione non completata: verrà pubblicato l’originale. ' + (compressionError?.message || ''));
+            }
           }
         } else {
           uploadedPath = user.id + '/' + crypto.randomUUID() + '.' + extension;
