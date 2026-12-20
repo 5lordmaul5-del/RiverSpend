@@ -20,27 +20,41 @@ async function callSignalsRiverCloud(action, payload, accessToken) {
 }
 
 async function uploadSignalsVideoRiverCloud(file, accessToken, onProgress) {
-  const created = await callSignalsRiverCloud('create', { fileName: file.name, contentType: file.type, size: file.size }, accessToken);
-  if (!created.uploadId || !created.key || !created.partCount || !created.partSize) throw new Error('Sessione RiverCloud non valida.');
-  const parts = []; let sent = 0;
-  try {
-    for (let partNumber = 1; partNumber <= created.partCount; partNumber += 1) {
-      const start = (partNumber - 1) * created.partSize;
-      const chunk = file.slice(start, Math.min(start + created.partSize, file.size));
-      const signed = await callSignalsRiverCloud('part-url', { key: created.key, uploadId: created.uploadId, partNumber }, accessToken);
-      const uploaded = await fetch(signed.url, { method: 'PUT', body: chunk });
-      if (!uploaded.ok) throw new Error(`Blocco video ${partNumber} non caricato (${uploaded.status}).`);
-      const etag = uploaded.headers.get('ETag');
-      if (!etag) throw new Error('Conferma del blocco non ricevuta.');
-      parts.push({ partNumber, etag }); sent += chunk.size;
-      onProgress(Math.min(99, Math.round(sent / file.size * 100)));
-    }
-    await callSignalsRiverCloud('complete', { key: created.key, uploadId: created.uploadId, parts }, accessToken);
-    onProgress(100); return created.key;
-  } catch (error) {
-    try { await callSignalsRiverCloud('abort', { key: created.key, uploadId: created.uploadId }, accessToken); } catch {}
-    throw error;
+  const fingerprint = [file.name, file.size, file.lastModified, file.type].join(':');
+  const checkpointKey = `signals-rivercloud-upload:${fingerprint}`;
+  let checkpoint = null;
+  try { checkpoint = JSON.parse(sessionStorage.getItem(checkpointKey) || 'null'); } catch {}
+  if (!checkpoint || checkpoint.fileSize !== file.size || checkpoint.fileName !== file.name) {
+    const created = await callSignalsRiverCloud('create', { fileName: file.name, contentType: file.type, size: file.size }, accessToken);
+    if (!created.uploadId || !created.key || !created.partCount || !created.partSize) throw new Error('Sessione RiverCloud non valida.');
+    checkpoint = { uploadId: created.uploadId, key: created.key, partCount: created.partCount, partSize: created.partSize, fileSize: file.size, fileName: file.name, parts: [] };
+    try { sessionStorage.setItem(checkpointKey, JSON.stringify(checkpoint)); } catch {}
   }
+  if (!checkpoint.uploadId || !checkpoint.key || !checkpoint.partCount || !checkpoint.partSize || !Array.isArray(checkpoint.parts)) {
+    throw new Error('Ripresa caricamento non disponibile: seleziona nuovamente il video.');
+  }
+  const completed = new Map(checkpoint.parts.map(part => [part.partNumber, part.etag]));
+  let sent = checkpoint.parts.reduce((sum, part) => sum + Math.min(checkpoint.partSize, file.size - (part.partNumber - 1) * checkpoint.partSize), 0);
+  onProgress(Math.min(99, Math.round(sent / file.size * 100)));
+  for (let partNumber = 1; partNumber <= checkpoint.partCount; partNumber += 1) {
+    if (completed.has(partNumber)) continue;
+    const start = (partNumber - 1) * checkpoint.partSize;
+    const chunk = file.slice(start, Math.min(start + checkpoint.partSize, file.size));
+    const signed = await callSignalsRiverCloud('part-url', { key: checkpoint.key, uploadId: checkpoint.uploadId, partNumber }, accessToken);
+    const uploaded = await fetch(signed.url, { method: 'PUT', body: chunk });
+    if (!uploaded.ok) throw new Error(`Blocco video ${partNumber} non caricato (${uploaded.status}). Il caricamento è conservato: riseleziona lo stesso video per riprendere.`);
+    const etag = uploaded.headers.get('ETag');
+    if (!etag) throw new Error('Conferma del blocco non ricevuta. Il caricamento è conservato: riseleziona lo stesso video per riprendere.');
+    completed.set(partNumber, etag);
+    checkpoint.parts = Array.from(completed, ([number, value]) => ({ partNumber: number, etag: value })).sort((a, b) => a.partNumber - b.partNumber);
+    try { sessionStorage.setItem(checkpointKey, JSON.stringify(checkpoint)); } catch {}
+    sent += chunk.size;
+    onProgress(Math.min(99, Math.round(sent / file.size * 100)));
+  }
+  const parts = Array.from(completed, ([partNumber, etag]) => ({ partNumber, etag })).sort((a, b) => a.partNumber - b.partNumber);
+  await callSignalsRiverCloud('complete', { key: checkpoint.key, uploadId: checkpoint.uploadId, parts }, accessToken);
+  try { sessionStorage.removeItem(checkpointKey); } catch {}
+  onProgress(100); return checkpoint.key;
 }
 
 export default function SpaceSignals() {
