@@ -26,6 +26,23 @@ test('SpaceSignals caps private video at 2 GiB and uses multipart above 50 MiB',
   assert.match(adapter, /RIVERCLOUD_API_TOKEN/);
 });
 
+test('RiverVideo compression has a private queue, isolated FFmpeg worker and bounded profiles', () => {
+  const api = read('infra/rivercloud-media/api/server.mjs');
+  const worker = read('infra/rivercloud-media/api/worker.mjs');
+  const compose = read('infra/rivercloud-media/docker-compose.yml');
+  assert.match(api, /\/v1\/compress\/jobs/);
+  assert.match(api, /\/v1\/compress\/jobs\/status/);
+  assert.match(api, /compressionQueue\.add/);
+  assert.match(worker, /spawn\("ffmpeg"/);
+  assert.match(worker, /high: \{ target: 524288000/);
+  assert.match(worker, /balanced: \{ target: 262144000/);
+  assert.match(worker, /data_saver: \{ target: 52428800/);
+  assert.match(worker, /sourceKey\.startsWith/);
+  assert.match(compose, /compressor:/);
+  assert.match(compose, /redis:/);
+  assert.match(compose, /read_only: true/);
+});
+
 test('RiverCloud gateway keeps API and MinIO behind HTTPS reverse proxy', () => {
   const compose = read('infra/rivercloud-media/docker-compose.yml');
   const caddy = read('infra/rivercloud-media/Caddyfile');
