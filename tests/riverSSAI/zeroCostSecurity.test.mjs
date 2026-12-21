@@ -18,3 +18,19 @@ test("RiverSSAI defaults to local Ollama and does not route to paid cloud provid
   assert.match(compose, /127\.0\.0\.1:8787:8787/);
   assert.doesNotMatch(compose, /11434:\s*11434/);
 });
+
+test("RiverSSAI supports the local Termux PostgreSQL variables and bounded model timeout", () => {
+  assert.match(runtime, /process\.env\.PGHOST/);
+  assert.match(runtime, /process\.env\.PGPORT/);
+  assert.match(runtime, /process\.env\.PGDATABASE/);
+  assert.match(runtime, /process\.env\.PGUSER/);
+  assert.match(runtime, /process\.env\.PGPASSWORD/);
+  assert.match(runtime, /RIVER_AI_PROVIDER_TIMEOUT_MS/);
+  assert.match(runtime, /AbortSignal\.timeout\(PROVIDER_TIMEOUT_MS\)/);
+});
+
+test("RiverSSAI readiness supports both Ollama and llama.cpp local servers", () => {
+  assert.match(runtime, /\/api\/tags/);
+  assert.match(runtime, /\/health/);
+  assert.match(runtime, /llama\.cpp's OpenAI-compatible server/);
+});
