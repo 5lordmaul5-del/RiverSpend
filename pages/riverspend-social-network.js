@@ -207,9 +207,7 @@ export default function RiverSpendSocialNetwork() {
     setCommentDrafts(current => ({ ...current, [postId]: '' }));
     setOpenComments(current => ({ ...current, [postId]: true }));
     setActiveCommentPostId(postId);
-    const { data } = await supabase.from('rs_social_comments').select('id,post_id,user_id,body,created_at').eq('post_id', postId).order('created_at', { ascending: true });
-    const { data: profile } = await supabase.from('profiles').select('id,display_name').eq('id', user.id).maybeSingle();
-    setComments(current => [...current.filter(c => c.post_id !== postId), ...(data || []).map(c => ({ ...c, author_name: c.user_id === user.id ? (profile?.display_name || '') : (current.find(x => x.user_id === c.user_id)?.author_name || '') }))]);
+    await loadPostComments(postId, true);
   }
 
   async function deleteComment(comment) {
