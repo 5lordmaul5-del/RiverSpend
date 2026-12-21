@@ -8,10 +8,11 @@ import { selectTeam } from "../lib/riverSSAI/router.mjs";
 
 const { Pool } = pg;
 const PORT = Number(process.env.PORT || 8787);
-const DATABASE_URL = process.env.DATABASE_URL;
+const DATABASE_URL = process.env.DATABASE_URL || "";
 const ADMIN_TOKEN = process.env.RIVER_AI_ADMIN_TOKEN || "";
 const MODEL_URL = process.env.RIVER_AI_LOCAL_URL || "http://127.0.0.1:11434/v1/chat/completions";
 const MODEL = process.env.RIVER_AI_LOCAL_MODEL || "qwen2.5:7b";
+const PROVIDER_TIMEOUT_MS = Math.max(10000, Math.min(120000, Number(process.env.RIVER_AI_PROVIDER_TIMEOUT_MS || 90000)));
 const MAX_BODY = 24 * 1024;
 const MAX_MESSAGE = 4000;
 const MAX_HISTORY = 12;
@@ -22,12 +23,21 @@ const RATE_LIMIT = Math.max(1, Number(process.env.RIVER_AI_MAX_REQUESTS_PER_MINU
 const ALLOWED_TEAM_SIZES = [2, 4, 8, 10, 20, 30];
 const hits = new Map();
 
-if (!DATABASE_URL || ADMIN_TOKEN.length < 32) {
-  throw new Error("DATABASE_URL and a RIVER_AI_ADMIN_TOKEN of at least 32 characters are required.");
+const databaseConfig = DATABASE_URL
+  ? { connectionString: DATABASE_URL }
+  : {
+      host: process.env.PGHOST || "127.0.0.1",
+      port: Number(process.env.PGPORT || 5432),
+      database: process.env.PGDATABASE || "riverssai",
+      user: process.env.PGUSER || "riverai",
+      password: process.env.PGPASSWORD || ""
+    };
+if ((!DATABASE_URL && !databaseConfig.password) || ADMIN_TOKEN.length < 32) {
+  throw new Error("Database credentials and a RIVER_AI_ADMIN_TOKEN of at least 32 characters are required.");
 }
 const pool = new Pool({
-  connectionString: DATABASE_URL,
-  max: 10,
+  ...databaseConfig,
+  max: 5,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
   ssl: process.env.DATABASE_SSL === "require" ? { rejectUnauthorized: true } : undefined
@@ -75,8 +85,14 @@ async function callLocalModel(messages, maxTokens = 900) {
   const response = await fetch(MODEL_URL, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ model: MODEL, messages, temperature: 0.25, max_tokens: maxTokens }),
-    signal: AbortSignal.timeout(90000)
+    body: JSON.stringify({
+      model: MODEL,
+      messages,
+      temperature: 0.25,
+      max_tokens: maxTokens,
+      chat_template_kwargs: { enable_thinking: false }
+    }),
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS)
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -156,16 +172,24 @@ const server = http.createServer(async (req, res) => {
       database = "unavailable";
     }
     try {
-      const ollamaOrigin = new URL(MODEL_URL).origin;
-      const response = await fetch(ollamaOrigin + "/api/tags", {
+      const providerOrigin = new URL(MODEL_URL).origin;
+      // Ollama exposes /api/tags; llama.cpp's OpenAI-compatible server exposes /health.
+      const tagsResponse = await fetch(providerOrigin + "/api/tags", {
         signal: AbortSignal.timeout(3000)
-      });
-      if (!response.ok) {
-        modelStatus = "unreachable";
-      } else {
-        const payload = await response.json();
+      }).catch(() => null);
+      if (tagsResponse?.ok) {
+        const payload = await tagsResponse.json().catch(() => ({}));
         const models = Array.isArray(payload.models) ? payload.models : [];
-        modelStatus = models.some((item) => item?.name === MODEL) ? "available" : "not-installed";
+        const wanted = String(MODEL).toLowerCase();
+        modelStatus = models.some((item) => {
+          const name = String(item?.name || item?.model || "").toLowerCase();
+          return name === wanted || name.startsWith(wanted + ":") || wanted.startsWith(name + ":");
+        }) ? "available" : "not-installed";
+      } else {
+        const healthResponse = await fetch(providerOrigin + "/health", {
+          signal: AbortSignal.timeout(3000)
+        }).catch(() => null);
+        modelStatus = healthResponse?.ok ? "available" : "unreachable";
       }
     } catch {
       modelStatus = "unreachable";
