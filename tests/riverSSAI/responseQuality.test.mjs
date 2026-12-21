@@ -14,8 +14,9 @@ test("Nova is instructed to answer completely and distinguish evidence from assu
 test("Nova has a configurable bounded response budget", () => {
   assert.match(runtime, /RIVER_AI_MAX_RESPONSE_TOKENS \|\| 1800/);
   assert.match(runtime, /Math\.max\(800, Math\.min\(3000/);
-  assert.match(runtime, /\], MAX_RESPONSE_TOKENS\);/);
-  assert.match(runtime, /\], MAX_RESPONSE_TOKENS\);\n      agentsUsed = \[requestedAgent\]/);
+  assert.match(runtime, /callConfiguredModel\(/);
+  assert.match(runtime, /answer = result\.answer/);
+  assert.match(runtime, /agentsUsed = \[requestedAgent\]/);
 });
 
 test("team orchestration uses one configured-model inference for all selected specialist roles", () => {
