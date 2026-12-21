@@ -96,3 +96,12 @@ test('Morse and ENIGMA have visible, mobile-wrapping entry points', () => {
   assert.match(ui, /Apri una chat privata per attivare ENIGMA/);
   assert.match(ui, /requireLifetimeUnlock\('Morse e Walkie'\)/);
 });
+
+test('SpaceSignals shares one guest sign-in attempt across overlapping entry effects', () => {
+  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(ui, /let signalsGuestSignInPromise = null/);
+  assert.match(ui, /async function getOrCreateSignalsGuestSession\(\)/);
+  assert.match(ui, /if \(!signalsGuestSignInPromise\)/);
+  assert.match(ui, /signalsGuestSignInPromise = \(async \(\) =>/);
+  assert.match(ui, /const current = await getOrCreateSignalsGuestSession\(\)/);
+});
