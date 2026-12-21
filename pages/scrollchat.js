@@ -260,6 +260,9 @@ export default function ScrollChat() {
 
   const [likeCounts, setLikeCounts] = useState({});
   const [comments, setComments] = useState({});
+  const [commentOffsets, setCommentOffsets] = useState({});
+  const [commentHasMore, setCommentHasMore] = useState({});
+  const [loadingComments, setLoadingComments] = useState(false);
   const [commentDrafts, setCommentDrafts] = useState({});
   const [activeCommentPostId, setActiveCommentPostId] = useState(null);
   const [activeSharePostId, setActiveSharePostId] = useState(null);
@@ -450,12 +453,10 @@ export default function ScrollChat() {
       const postUserIds = rows.map((post) => post.user_id);
       const postIds = rows.map((post) => post.id);
       if (postIds.length) {
-        const [{ data: likeRows }, { data: commentRows }] = await Promise.all([
+        const [{ data: likeRows }] = await Promise.all([
           supabase.from('rs_scrollchat_likes').select('post_id').in('post_id', postIds),
-          supabase.from('rs_scrollchat_comments').select('id,post_id,user_id,body,created_at').in('post_id', postIds).order('created_at', { ascending: true })
         ]);
-        const commentUserIds = (commentRows || []).map((comment) => comment.user_id);
-        const profileUserIds = [...new Set([...postUserIds, ...commentUserIds])];
+        const profileUserIds = [...new Set(postUserIds)];
         const { data: profileRows } = profileUserIds.length
           ? await supabase.from('rs_scrollchat_profiles').select('user_id,handle,display_name,bio,avatar_url').in('user_id', profileUserIds)
           : { data: [] };
@@ -465,13 +466,15 @@ export default function ScrollChat() {
         const counts = {};
         (likeRows || []).forEach((item) => { counts[item.post_id] = (counts[item.post_id] || 0) + 1; });
         setLikeCounts(counts);
-        const commentMap = {};
-        (commentRows || []).forEach((item) => { (commentMap[item.post_id] ||= []).push(item); });
-        setComments(commentMap);
+        setComments({});
+        setCommentOffsets({});
+        setCommentHasMore({});
       } else {
         setProfiles({});
         setLikeCounts({});
         setComments({});
+        setCommentOffsets({});
+        setCommentHasMore({});
       }
     }
     } catch (error) {
@@ -480,6 +483,26 @@ export default function ScrollChat() {
       setLoading(false);
     }
   }, []);
+
+  async function loadPostComments(postId, reset = true) {
+    if (loadingComments) return;
+    setLoadingComments(true);
+    try {
+      const offset = reset ? 0 : (commentOffsets[postId] || 0);
+      const { data, error } = await supabase.from('rs_scrollchat_comments')
+        .select('id,post_id,user_id,body,created_at').eq('post_id', postId)
+        .order('created_at', { ascending: true }).range(offset, offset + 29);
+      if (error) throw error;
+      const rows = data || [];
+      const ids = [...new Set(rows.map(row => row.user_id).filter(Boolean))];
+      const { data: profileRows } = ids.length ? await supabase.from('rs_scrollchat_profiles').select('user_id,handle,display_name,bio,avatar_url').in('user_id', ids) : { data: [] };
+      if (profileRows?.length) setProfiles(current => ({ ...current, ...Object.fromEntries(profileRows.map(row => [row.user_id, row])) }));
+      setComments(current => ({ ...current, [postId]: reset ? rows : [...(current[postId] || []), ...rows] }));
+      setCommentOffsets(current => ({ ...current, [postId]: offset + rows.length }));
+      setCommentHasMore(current => ({ ...current, [postId]: rows.length === 30 }));
+    } catch (error) { setMessage(error?.message || 'Impossibile caricare altri commenti.'); }
+    finally { setLoadingComments(false); }
+  }
 
   const loadStories = useCallback(async () => {
     const { data, error } = await supabase.from('rs_scrollchat_stories')
@@ -1123,7 +1146,7 @@ export default function ScrollChat() {
       .insert({ post_id: postId, user_id: currentUser.id, body })
       .select('id,post_id,user_id,body,created_at').single();
     if (error) { setMessage(error.message || 'Commento non pubblicato.'); return; }
-    setComments((prev) => ({ ...prev, [postId]: [...(prev[postId] || []), data] }));
+    await loadPostComments(postId, true);
     setCommentDrafts((prev) => ({ ...prev, [postId]: '' }));
     setActiveCommentPostId(postId);
   }
@@ -1381,7 +1404,7 @@ export default function ScrollChat() {
         </div>
         <div className="pointer-events-auto flex items-center justify-end gap-1.5 rounded-2xl border border-cyan-300/25 bg-[#08283b]/90 p-1.5 shadow-lg backdrop-blur">
           <button type="button" onClick={() => toggleLike(post.id)} aria-label="Mi piace" title="Mi piace" className="flex min-w-[54px] flex-col items-center justify-center rounded-xl px-2 py-1 text-cyan-100"><span className="text-xl">{likedIds.includes(post.id) ? '❤️' : '♡'}</span><span className="text-[10px] font-bold">{likeCounts[post.id] || 0}</span></button>
-          <button type="button" onClick={() => setActiveCommentPostId(post.id)} aria-label="Apri commenti" title="Commenti" className="flex min-w-[54px] flex-col items-center justify-center rounded-xl px-2 py-1 text-cyan-100"><span className="text-xl">💬</span><span className="text-[10px] font-bold">{(comments[post.id] || []).length}</span></button>
+          <button type="button" onClick={() => { setActiveCommentPostId(post.id); loadPostComments(post.id, true); }} aria-label="Apri commenti" title="Commenti" className="flex min-w-[54px] flex-col items-center justify-center rounded-xl px-2 py-1 text-cyan-100"><span className="text-xl">💬</span><span className="text-[10px] font-bold">{(comments[post.id] || []).length}</span></button>
           <button type="button" onClick={() => sharePost(post)} aria-label="Condividi" title="Condividi" className="flex min-w-[54px] flex-col items-center justify-center rounded-xl px-2 py-1 text-cyan-100"><span className="text-xl">↗</span><span className="text-[10px] font-bold">Condividi</span></button>
         </div>
       </div>}
@@ -1401,7 +1424,7 @@ export default function ScrollChat() {
 
   return (
     <>
-      {activeCommentPostId && (() => { const post = posts.find(p => p.id === activeCommentPostId); const rows = comments[activeCommentPostId] || []; if (!post) return null; return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Commenti del post"><section className="flex max-h-[88vh] w-full max-w-[560px] flex-col rounded-t-3xl border border-cyan-300/30 bg-[#0b2940] p-4 sm:rounded-3xl"><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-black">Commenti · {rows.length}</h2><button onClick={() => setActiveCommentPostId(null)} className="rounded-full border border-white/20 px-3 py-2">Chiudi ✕</button></div><div className="mb-3 min-h-0 flex-1 space-y-3 overflow-y-auto">{rows.length ? rows.map(c => <div key={c.id} className="rounded-xl bg-white/10 p-3"><div className="flex justify-between gap-2"><b className="text-xs text-cyan-200">{profiles[c.user_id]?.display_name || 'Membro'}</b>{currentUser?.id === c.user_id && <button disabled={deletingCommentId === c.id} onClick={() => deleteComment(c)} className="text-xs text-rose-300">{deletingCommentId === c.id ? 'Elimino…' : 'Elimina'}</button>}</div><p className="mt-2 whitespace-pre-wrap break-words text-sm">{c.body}</p></div>) : <p className="text-sm text-slate-300">Nessun commento ancora.</p>}</div>{currentUser ? <div className="flex gap-2"><input value={commentDrafts[activeCommentPostId] || ''} onChange={e => setCommentDrafts(prev => ({...prev,[activeCommentPostId]:e.target.value.slice(0,500)}))} maxLength={500} placeholder="Scrivi un commento…" className="min-w-0 flex-1 rounded-xl bg-black/30 p-3 text-sm"/><button onClick={() => addComment(activeCommentPostId)} className="rounded-xl bg-cyan-700 px-4 font-bold">Invia</button></div> : <p>Accedi per commentare.</p>}</section></div>; })()}
+      {activeCommentPostId && (() => { const post = posts.find(p => p.id === activeCommentPostId); const rows = comments[activeCommentPostId] || []; if (!post) return null; return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Commenti del post"><section className="flex max-h-[88vh] w-full max-w-[560px] flex-col rounded-t-3xl border border-cyan-300/30 bg-[#0b2940] p-4 sm:rounded-3xl"><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-black">Commenti · {rows.length}</h2><button onClick={() => setActiveCommentPostId(null)} className="rounded-full border border-white/20 px-3 py-2">Chiudi ✕</button></div><div className="mb-3 min-h-0 flex-1 space-y-3 overflow-y-auto">{rows.length ? rows.map(c => <div key={c.id} className="rounded-xl bg-white/10 p-3"><div className="flex justify-between gap-2"><b className="text-xs text-cyan-200">{profiles[c.user_id]?.display_name || 'Membro'}</b>{currentUser?.id === c.user_id && <button disabled={deletingCommentId === c.id} onClick={() => deleteComment(c)} className="text-xs text-rose-300">{deletingCommentId === c.id ? 'Elimino…' : 'Elimina'}</button>}</div><p className="mt-2 whitespace-pre-wrap break-words text-sm">{c.body}</p></div>) : <p className="text-sm text-slate-300">Nessun commento ancora.</p>}</div>{commentHasMore[activeCommentPostId] && <button type="button" disabled={loadingComments} onClick={() => loadPostComments(activeCommentPostId, false)} className="mb-3 rounded-xl border border-white/20 px-3 py-2 text-sm font-bold">{loadingComments ? 'Caricamento…' : 'Carica altri commenti'}</button>}{currentUser ? <div className="flex gap-2"><input value={commentDrafts[activeCommentPostId] || ''} onChange={e => setCommentDrafts(prev => ({...prev,[activeCommentPostId]:e.target.value.slice(0,500)}))} maxLength={500} placeholder="Scrivi un commento…" className="min-w-0 flex-1 rounded-xl bg-black/30 p-3 text-sm"/><button onClick={() => addComment(activeCommentPostId)} className="rounded-xl bg-cyan-700 px-4 font-bold">Invia</button></div> : <p>Accedi per commentare.</p>}</section></div>; })()}
       {activeSharePostId && (() => { const post = posts.find(p => p.id === activeSharePostId); if (!post) return null; return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Condividi post"><section className="w-full max-w-[440px] rounded-t-3xl bg-[#0b2940] p-5 sm:rounded-3xl"><div className="mb-4 flex justify-between"><h2 className="text-lg font-black">Condividi post</h2><button onClick={() => setActiveSharePostId(null)}>Chiudi ✕</button></div><button onClick={() => sharePost(post)} className="mb-2 w-full rounded-xl bg-cyan-700 p-3 font-bold">Condividi con…</button><button onClick={() => copyPostLink(post)} className="w-full rounded-xl border border-white/20 p-3 font-bold">Copia link del post</button></section></div>; })()}
       <Head>
         <title>ScrollChat by RiverSpend</title>
