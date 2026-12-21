@@ -8,6 +8,10 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { "content-type": "application/json" });
     return res.end(JSON.stringify({ models: [{ name: MODEL }] }));
   }
+  if (req.method === "GET" && req.url === "/v1/models") {
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify({ data: [{ id: "openai/gpt-oss-20b" }] }));
+  }
   if (req.method === "POST" && req.url === "/v1/chat/completions") {
     let raw = "";
     for await (const chunk of req) raw += chunk;
