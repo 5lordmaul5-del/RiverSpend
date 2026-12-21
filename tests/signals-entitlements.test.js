@@ -119,3 +119,12 @@ test('full conversation refreshes ignore stale out-of-order responses', () => {
   assert.match(ui, /refreshSequence !== messageRefreshSequenceRef\.current/);
   assert.match(ui, /messageRefreshSequenceRef\.current \+= 1/);
 });
+
+test('Android chat shell does not rewrite fixed viewport geometry on visualViewport events', () => {
+  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(ui, /className="signals-whatsapp-theme fixed inset-x-0 top-0/);
+  assert.match(ui, /height: "100dvh"/);
+  assert.doesNotMatch(ui, /visualViewport\?\.addEventListener\('scroll'/);
+  assert.doesNotMatch(ui, /shell\.style\.height\s*=/);
+  assert.doesNotMatch(ui, /shell\.style\.top\s*=/);
+});
