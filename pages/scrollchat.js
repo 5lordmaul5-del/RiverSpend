@@ -265,6 +265,9 @@ export default function ScrollChat() {
   const [deletingStoryId, setDeletingStoryId] = useState(null);
   const [deletingPostId, setDeletingPostId] = useState(null);
   const [confirmDeletePostId, setConfirmDeletePostId] = useState(null);
+  const [editingPostId, setEditingPostId] = useState(null);
+  const [editingPostCaption, setEditingPostCaption] = useState('');
+  const [savingPostEdit, setSavingPostEdit] = useState(false);
   const [showSponsPanel, setShowSponsPanel] = useState(false);
   const [sponsPostId, setSponsPostId] = useState('');
   const [sponsBudget, setSponsBudget] = useState('5');
@@ -997,8 +1000,22 @@ export default function ScrollChat() {
     finally { setSendingDirectMessage(false); }
   }
 
+  function getPostShareUrl(post) {
+    if (typeof window === 'undefined') return '';
+    return window.location.origin + '/scrollchat?post=' + encodeURIComponent(post.id) + '#scrollchat-post-' + encodeURIComponent(post.id);
+  }
+
+  function startSendPost(post) {
+    const shareUrl = getPostShareUrl(post);
+    const shareText = post.caption?.trim() || 'Guarda questo contenuto su ScrollChat by RiverSpend';
+    setMessageRecipient('');
+    setMessageText((shareText + '\n' + shareUrl).slice(0, 2000));
+    setActiveSection('messaggi');
+    setMessage('Post pronto da inviare: inserisci il nome utente del destinatario e premi Invia.');
+  }
+
   async function sharePost(post) {
-    const shareUrl = typeof window !== 'undefined' ? window.location.origin + '/scrollchat' : '';
+    const shareUrl = getPostShareUrl(post);
     const shareText = post.caption?.trim() || 'Guarda questo contenuto su ScrollChat by RiverSpend';
     try {
       if (typeof navigator !== 'undefined' && navigator.share) {
@@ -1071,7 +1088,7 @@ export default function ScrollChat() {
   }
 
   async function copyPostLink(post) {
-    const url = window.location.origin + '/scrollchat';
+    const url = getPostShareUrl(post);
     try {
       await navigator.clipboard.writeText(url);
       setMessage('Link ScrollChat copiato. Puoi condividerlo con chi vuoi.');
@@ -1256,6 +1273,20 @@ export default function ScrollChat() {
     }
   }
 
+  async function savePostEdit(post) {
+    const caption = editingPostCaption.trim();
+    if (!currentUser || post?.user_id !== currentUser.id || editingPostId !== post.id || savingPostEdit) return;
+    if (caption.length > 2000) { setMessage('La descrizione non può superare 2000 caratteri.'); return; }
+    setSavingPostEdit(true);
+    try {
+      const { data, error } = await supabase.from('rs_scrollchat_posts').update({ caption }).eq('id', post.id).eq('user_id', currentUser.id).select('id,caption').maybeSingle();
+      if (error || !data) throw error || new Error('Il post non è stato aggiornato.');
+      setPosts((previous) => previous.map((item) => item.id === post.id ? { ...item, caption: data.caption } : item));
+      setEditingPostId(null); setEditingPostCaption(''); setMessage('Descrizione del post modificata.');
+    } catch (error) { setMessage(error?.message || 'Modifica del post non riuscita.'); }
+    finally { setSavingPostEdit(false); }
+  }
+
   async function deletePost(post) {
     if (!currentUser || post?.user_id !== currentUser.id || deletingPostId) return;
     if (confirmDeletePostId !== post.id) {
@@ -1297,7 +1328,7 @@ export default function ScrollChat() {
     const ownerHandle = owner?.handle ? '@' + owner.handle : 'profilo non configurato';
     const externalMedia = post.media_url ? getExternalMedia(post.media_url) : null;
     const isVideoPost = post.media_type === 'video' || externalMedia?.kind === 'video' || externalMedia?.kind === 'youtube';
-    return <article key={post.id} data-scrollchat-post={post.id} className={`relative overflow-hidden rounded-3xl border border-white/10 bg-[#12364b] ${isVideoPost ? 'snap-start' : ''}`}>
+    return <article key={post.id} id={'scrollchat-post-' + post.id} data-scrollchat-post={post.id} className={`relative overflow-hidden rounded-3xl border border-white/10 bg-[#12364b] ${isVideoPost ? 'snap-start' : ''}`}>
       {!isVideoPost && <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
         <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border border-violet-300/50 bg-slate-800 text-sm font-bold text-white">{owner?.avatar_url ? <img src={owner.avatar_url} alt={"Foto profilo di " + ownerName} className="h-full w-full object-cover" /> : ownerName.trim().charAt(0).toUpperCase()}</div>
         <div className="min-w-0"><span className="truncate text-sm font-bold">{ownerName}</span><div className="truncate text-xs text-slate-400">{ownerHandle}</div></div>
@@ -1320,10 +1351,10 @@ export default function ScrollChat() {
         </div>
       </div>}
       {post.media_path && post.media_type === 'video' && <div className="px-4 pb-3"><button type="button" onClick={async () => { try { if (post.mediaProvider === 'rivercloud') { const session = await getScrollChatSession(); const signed = await callRiverCloud('read-url', { postId: post.id }, session.access_token); if (!signed.url) throw new Error('Link non disponibile'); window.location.assign(signed.url); } else { const { data, error } = await supabase.storage.from('scrollchat-media').createSignedUrl(post.media_path, 60, { download: true }); if (error || !data?.signedUrl) throw error || new Error('Link non disponibile'); window.location.assign(data.signedUrl); } } catch { setMessage('Download non disponibile. Riprova.'); } }} className="rounded-full border border-cyan-300/30 px-4 py-2 text-sm font-bold text-cyan-100">⬇ Scarica con RiverTurbo</button></div>}
-      {post.caption && !isVideoPost && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
+      {editingPostId === post.id ? <div className="space-y-2 px-4 py-3"><textarea aria-label="Modifica descrizione del post" value={editingPostCaption} onChange={(event) => setEditingPostCaption(event.target.value.slice(0, 2000))} maxLength={2000} rows={3} className="w-full rounded-xl border border-cyan-300/30 bg-slate-950/70 p-3 text-sm text-white" /><div className="flex justify-end gap-2"><button type="button" onClick={() => { setEditingPostId(null); setEditingPostCaption(''); }} className="rounded-full border border-white/20 px-3 py-2 text-xs font-bold">Annulla</button><button type="button" disabled={savingPostEdit} onClick={() => savePostEdit(post)} className="rounded-full bg-cyan-600 px-3 py-2 text-xs font-bold disabled:opacity-50">{savingPostEdit ? 'Salvo…' : 'Salva modifica'}</button></div></div> : post.caption && !isVideoPost && <p className="whitespace-pre-wrap px-4 py-3 text-sm">{post.caption}</p>}
       <div className="border-t border-white/10 px-4 py-3">
         {currentUser && currentUser.id !== post.user_id && <div className="mb-2 flex flex-wrap gap-3 text-xs"><button type="button" onClick={() => reportPost(post)} className="text-amber-200">Segnala</button><button type="button" onClick={() => blockProfile(post.user_id)} className="text-rose-200">Blocca profilo</button></div>}
-        {currentUser?.id === post.user_id && <div className="absolute right-3 top-3 z-30 flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full border border-rose-300/50 bg-slate-950/90 p-1.5 shadow-lg backdrop-blur"><span className="px-2 text-[10px] font-bold text-rose-100">{confirmDeletePostId === post.id ? 'Eliminare questo post?' : 'Gestisci post'}</span>{confirmDeletePostId === post.id ? <><button type="button" onClick={() => setConfirmDeletePostId(null)} className="rounded-full border border-white/20 px-3 py-1.5 text-xs font-bold text-slate-200">Annulla</button><button type="button" disabled={deletingPostId === post.id} onClick={() => deletePost(post)} className="rounded-full bg-rose-600 px-3 py-1.5 text-xs font-extrabold text-white disabled:opacity-50">{deletingPostId === post.id ? 'Elimino…' : 'Conferma'}</button></> : <button type="button" disabled={deletingPostId === post.id} onClick={() => setConfirmDeletePostId(post.id)} className="rounded-full bg-rose-600 px-3 py-1.5 text-xs font-extrabold text-white disabled:opacity-50">Elimina post</button>}</div>}
+        {currentUser?.id === post.user_id && <div className="absolute right-2 top-2 z-30 flex max-w-[calc(100%-1rem)] flex-wrap items-center justify-end gap-1.5 rounded-2xl border border-amber-300/40 bg-slate-950/95 p-2 shadow-lg backdrop-blur">{confirmDeletePostId === post.id ? <><span className="px-1 text-[10px] font-bold text-rose-100">Eliminare?</span><button type="button" onClick={() => setConfirmDeletePostId(null)} className="rounded-full border border-white/20 px-2.5 py-1.5 text-[11px] font-bold text-slate-200">Annulla</button><button type="button" disabled={deletingPostId === post.id} onClick={() => deletePost(post)} className="rounded-full bg-rose-600 px-2.5 py-1.5 text-[11px] font-extrabold text-white disabled:opacity-50">{deletingPostId === post.id ? 'Elimino…' : 'Conferma'}</button></> : <><button type="button" onClick={() => { setEditingPostId(post.id); setEditingPostCaption(post.caption || ''); setConfirmDeletePostId(null); }} className="rounded-full border border-cyan-300/40 px-2.5 py-1.5 text-[11px] font-bold text-cyan-100">Modifica</button><button type="button" onClick={() => startSendPost(post)} className="rounded-full border border-amber-300/40 px-2.5 py-1.5 text-[11px] font-bold text-amber-100">Invia</button><button type="button" onClick={() => sharePost(post)} className="rounded-full border border-emerald-300/40 px-2.5 py-1.5 text-[11px] font-bold text-emerald-100">Condividi</button><button type="button" disabled={deletingPostId === post.id} onClick={() => setConfirmDeletePostId(post.id)} className="rounded-full bg-rose-600 px-2.5 py-1.5 text-[11px] font-extrabold text-white disabled:opacity-50">Elimina</button></>}</div>}
         <div className="flex flex-wrap items-center gap-4">
           <button onClick={() => toggleLike(post.id)} className="text-sm font-bold text-pink-200">{likedIds.includes(post.id) ? '♥ Ti piace' : '♡ Mi piace'} · {likeCounts[post.id] || 0}</button>
           <button type="button" onClick={() => sharePost(post)} className="text-sm font-semibold text-cyan-200">➤ Condividi</button>
