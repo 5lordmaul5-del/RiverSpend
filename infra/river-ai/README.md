@@ -16,7 +16,8 @@ This branch contains an isolated self-hostable PostgreSQL + Ollama runtime with 
 ## Architecture
 - **RiverDB:** PostgreSQL data layer for memory and audit.
 - **RiverSSAI:** Node.js API and Nova orchestration.
-- **Ollama:** local inference engine, default model qwen2.5:7b.
+- **Groq (optional primary):** when the server-side `GROQ_API_KEY` is configured, RiverSSAI uses `openai/gpt-oss-20b` by default; set `RIVER_AI_GROQ_MODEL` to change it. The model ID is configurable and must be available to the Groq account.
+- **Ollama (local fallback):** local inference engine, default model `qwen2.5:7b`; it is used when Groq is not configured or a cloud request fails. Without a Groq key, Ollama remains the primary provider.
 - **90 registered roles:** Nova plus 89 specialists organized into 10 squads.
 - **RiverBackup:** planned encrypted, independently restorable backups.
 - **RiverSecurity:** planned authentication, authorization, audit, and secret management.
@@ -30,7 +31,9 @@ The 90 entries are registered specialist roles, not 90 always-running independen
 3. In infra/river-ai, create a private .env file with:
    - RIVERDB_PASSWORD: long random database password.
    - RIVER_AI_ADMIN_TOKEN: random secret of at least 32 characters.
-   - RIVER_AI_LOCAL_MODEL: model suitable for available RAM/CPU/GPU (default qwen2.5:7b).
+   - RIVER_AI_LOCAL_MODEL: model suitable for available RAM/CPU/GPU (default `qwen2.5:7b`).
+   - Optional `GROQ_API_KEY`: server-side Groq key; if present, Groq is primary and Ollama is fallback.
+   - Optional `RIVER_AI_GROQ_MODEL`: cloud model ID (default `openai/gpt-oss-20b`).
 4. Start: docker compose up -d --build.
 5. Download the model once: docker compose exec ollama ollama pull qwen2.5:7b.
 6. Check locally: curl http://127.0.0.1:8787/health.
