@@ -228,7 +228,7 @@ const server = http.createServer(async (req, res) => {
       database = "unavailable";
     }
     try {
-      // If cloud is not configured, check Ollama tags or llama.cpp's OpenAI-compatible /health endpoint.
+      // If cloud is not configured, check Ollama tags or llama.cpp's OpenAI-compatible server at /health.
       if (GROQ_API_KEY) {
         const modelsUrl = new URL(GROQ_URL);
         modelsUrl.pathname = modelsUrl.pathname.replace(/\/chat\/completions$/, "/models");
