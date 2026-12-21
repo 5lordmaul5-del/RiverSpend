@@ -105,3 +105,11 @@ test('SpaceSignals shares one guest sign-in attempt across overlapping entry eff
   assert.match(ui, /signalsGuestSignInPromise = \(async \(\) =>/);
   assert.match(ui, /const current = await getOrCreateSignalsGuestSession\(\)/);
 });
+
+test('full conversation refreshes ignore stale out-of-order responses', () => {
+  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(ui, /messageRefreshSequenceRef = useRef\(0\)/);
+  assert.match(ui, /const refreshSequence = before \? null : \+\+messageRefreshSequenceRef\.current/);
+  assert.match(ui, /refreshSequence !== messageRefreshSequenceRef\.current/);
+  assert.match(ui, /messageRefreshSequenceRef\.current \+= 1/);
+});
