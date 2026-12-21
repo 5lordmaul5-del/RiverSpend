@@ -56,6 +56,9 @@ export default function SpaceSignals() {
   const [pushSubscriptionReady, setPushSubscriptionReady] = useState(false);
   const [incomingToast, setIncomingToast] = useState('');
   const [messages, setMessages] = useState([]);
+  // Ignore out-of-order full conversation refreshes: an older network response
+  // must never replace a newer snapshot and make the chat visibly jump/flicker.
+  const messageRefreshSequenceRef = useRef(0);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [hasOlderMessages, setHasOlderMessages] = useState(true);
   const loadingOlderMessagesRef = useRef(false);
@@ -924,6 +927,7 @@ export default function SpaceSignals() {
   const loadMessages = useCallback(async (conversationId, options = {}) => {
     if (!conversationId) { setMessages([]); setHasOlderMessages(false); return; }
     const before = options.before || null;
+    const refreshSequence = before ? null : ++messageRefreshSequenceRef.current;
     let query = supabase.from('rs_chat_messages')
       .select('id,conversation_id,sender_id,body,created_at,read_at,message_type,attachment_path,attachment_name,attachment_mime,attachment_size,metadata')
       .eq('conversation_id', conversationId);
@@ -982,6 +986,9 @@ export default function SpaceSignals() {
     }
     mediaUrlsRef.current = { ...mediaUrlsRef.current, ...media };
     const chronological = decoded.reverse();
+    // Pagination appends older rows independently. Full loads, however, are
+    // latest-request-wins so a slow stale response cannot overwrite newer data.
+    if (!before && refreshSequence !== messageRefreshSequenceRef.current) return;
     if (before) {
       setMessages(current => {
         const existing = new Set(current.map(item => item.id));
@@ -1293,6 +1300,8 @@ export default function SpaceSignals() {
       if (typingSendTimerRef.current) clearTimeout(typingSendTimerRef.current);
       typingChannelRef.current = null;
       setPeerTyping(false);
+      // Invalidate any in-flight response from the conversation being closed.
+      messageRefreshSequenceRef.current += 1;
       supabase.removeChannel(typingChannel);
       supabase.removeChannel(channel);
       supabase.removeChannel(consentChannel);
