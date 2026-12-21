@@ -18,6 +18,8 @@ const health = await request("/health");
 assert.equal(health.database, "connected");
 const ready = await request("/ready");
 assert.equal(ready.modelStatus, "available");
+assert.equal(ready.provider, "groq");
+assert.equal(ready.model, "openai/gpt-oss-20b");
 assert.equal(ready.status, "ready");
 
 await request("/v1/memories", {
