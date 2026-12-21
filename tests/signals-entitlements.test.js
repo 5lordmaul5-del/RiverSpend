@@ -106,6 +106,12 @@ test('SpaceSignals shares one guest sign-in attempt across overlapping entry eff
   assert.match(ui, /const current = await getOrCreateSignalsGuestSession\(\)/);
 });
 
+test('read receipt realtime updates do not reload the full conversation', () => {
+  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(ui, /payload\.eventType === 'UPDATE' && payload\.new\?\.id && payload\.new\?\.read_at/);
+  assert.match(ui, /message\.id === payload\.new\.id \? \{ \.\.\.message, read_at: payload\.new\.read_at \} : message/);
+});
+
 test('full conversation refreshes ignore stale out-of-order responses', () => {
   const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
   assert.match(ui, /messageRefreshSequenceRef = useRef\(0\)/);
