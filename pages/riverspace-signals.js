@@ -1262,7 +1262,12 @@ export default function SpaceSignals() {
     loadMessages(active).catch(e => setError(e.message || 'Non riesco a caricare i messaggi.'));
     const channel = supabase.channel('signals-messages-' + active)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_chat_messages', filter: 'conversation_id=eq.' + active }, payload => {
-        if (payload.eventType === 'INSERT' && payload.new?.id) setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
+        if (payload.eventType === 'INSERT' && payload.new?.id) {
+          setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
+          // The sender refreshes the conversation after the INSERT resolves in sendMessage.
+          // Skipping this echo prevents two overlapping full history reloads and visible flicker.
+          if (payload.new.sender_id === user?.id) return;
+        }
         if (payload.eventType === 'DELETE' && payload.old?.id) {
           setMessages(current => current.filter(message => message.id !== payload.old.id));
           return;
