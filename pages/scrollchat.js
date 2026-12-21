@@ -261,6 +261,9 @@ export default function ScrollChat() {
   const [likeCounts, setLikeCounts] = useState({});
   const [comments, setComments] = useState({});
   const [commentDrafts, setCommentDrafts] = useState({});
+  const [activeCommentPostId, setActiveCommentPostId] = useState(null);
+  const [activeSharePostId, setActiveSharePostId] = useState(null);
+  const [deletingCommentId, setDeletingCommentId] = useState(null);
   const [savingProfile, setSavingProfile] = useState(false);
   const [deletingStoryId, setDeletingStoryId] = useState(null);
   const [deletingPostId, setDeletingPostId] = useState(null);
@@ -1122,6 +1125,22 @@ export default function ScrollChat() {
     if (error) { setMessage(error.message || 'Commento non pubblicato.'); return; }
     setComments((prev) => ({ ...prev, [postId]: [...(prev[postId] || []), data] }));
     setCommentDrafts((prev) => ({ ...prev, [postId]: '' }));
+    setActiveCommentPostId(postId);
+  }
+
+  async function deleteComment(comment) {
+    if (!currentUser || comment.user_id !== currentUser.id || deletingCommentId) return;
+    if (!window.confirm('Eliminare questo commento?')) return;
+    setDeletingCommentId(comment.id);
+    try {
+      const { data: deleted, error } = await supabase.from('rs_scrollchat_comments').delete()
+        .eq('id', comment.id).eq('user_id', currentUser.id).select('id').maybeSingle();
+      if (error) throw error;
+      if (!deleted?.id) throw new Error('Il database non ha eliminato il commento. Verifica i permessi del tuo account.');
+      setComments((prev) => Object.fromEntries(Object.entries(prev).map(([id, rows]) => [id, rows.filter((item) => item.id !== comment.id)])));
+    } catch (error) {
+      setMessage(error?.message || 'Eliminazione commento non riuscita.');
+    } finally { setDeletingCommentId(null); }
   }
 
   async function deleteStory(story) {
@@ -1375,14 +1394,15 @@ export default function ScrollChat() {
           <button onClick={() => toggleLike(post.id)} className="text-sm font-bold text-pink-200">{likedIds.includes(post.id) ? '♥ Ti piace' : '♡ Mi piace'} · {likeCounts[post.id] || 0}</button>
           <button type="button" onClick={() => sharePost(post)} className="text-sm font-semibold text-cyan-200">➤ Condividi</button>
         </div>
-        <div className="mt-3 space-y-2">{(comments[post.id] || []).map((comment) => <p key={comment.id} className="text-xs text-slate-300"><span className="font-bold">{profiles[comment.user_id]?.display_name || 'Membro'}:</span> {comment.body}</p>)}</div>
-        <div className="mt-3 flex gap-2"><input aria-label="Scrivi un commento" id={'scrollchat-comment-' + post.id} value={commentDrafts[post.id] || ''} onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value.slice(0,500) }))} maxLength={500} placeholder="Aggiungi un commento…" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/20 p-2 text-xs text-white" /><button onClick={() => addComment(post.id)} className="rounded-xl bg-violet-600 px-3 text-xs font-bold">Invia</button></div>
+        <div className="mt-3 flex flex-wrap items-center gap-3"><button type="button" onClick={() => setActiveCommentPostId(post.id)} className="text-sm font-bold text-cyan-200">💬 Apri commenti · {(comments[post.id] || []).length}</button><button type="button" onClick={() => setActiveSharePostId(post.id)} className="text-sm font-bold text-amber-200">↗ Condividi</button></div>
       </div>
     </article>;
   };
 
   return (
     <>
+      {activeCommentPostId && (() => { const post = posts.find(p => p.id === activeCommentPostId); const rows = comments[activeCommentPostId] || []; if (!post) return null; return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Commenti del post"><section className="flex max-h-[88vh] w-full max-w-[560px] flex-col rounded-t-3xl border border-cyan-300/30 bg-[#0b2940] p-4 sm:rounded-3xl"><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-black">Commenti · {rows.length}</h2><button onClick={() => setActiveCommentPostId(null)} className="rounded-full border border-white/20 px-3 py-2">Chiudi ✕</button></div><div className="mb-3 min-h-0 flex-1 space-y-3 overflow-y-auto">{rows.length ? rows.map(c => <div key={c.id} className="rounded-xl bg-white/10 p-3"><div className="flex justify-between gap-2"><b className="text-xs text-cyan-200">{profiles[c.user_id]?.display_name || 'Membro'}</b>{currentUser?.id === c.user_id && <button disabled={deletingCommentId === c.id} onClick={() => deleteComment(c)} className="text-xs text-rose-300">{deletingCommentId === c.id ? 'Elimino…' : 'Elimina'}</button>}</div><p className="mt-2 whitespace-pre-wrap break-words text-sm">{c.body}</p></div>) : <p className="text-sm text-slate-300">Nessun commento ancora.</p>}</div>{currentUser ? <div className="flex gap-2"><input value={commentDrafts[activeCommentPostId] || ''} onChange={e => setCommentDrafts(prev => ({...prev,[activeCommentPostId]:e.target.value.slice(0,500)}))} maxLength={500} placeholder="Scrivi un commento…" className="min-w-0 flex-1 rounded-xl bg-black/30 p-3 text-sm"/><button onClick={() => addComment(activeCommentPostId)} className="rounded-xl bg-cyan-700 px-4 font-bold">Invia</button></div> : <p>Accedi per commentare.</p>}</section></div>; })()}
+      {activeSharePostId && (() => { const post = posts.find(p => p.id === activeSharePostId); if (!post) return null; return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Condividi post"><section className="w-full max-w-[440px] rounded-t-3xl bg-[#0b2940] p-5 sm:rounded-3xl"><div className="mb-4 flex justify-between"><h2 className="text-lg font-black">Condividi post</h2><button onClick={() => setActiveSharePostId(null)}>Chiudi ✕</button></div><button onClick={() => sharePost(post)} className="mb-2 w-full rounded-xl bg-cyan-700 p-3 font-bold">Condividi con…</button><button onClick={() => copyPostLink(post)} className="w-full rounded-xl border border-white/20 p-3 font-bold">Copia link del post</button></section></div>; })()}
       <Head>
         <title>ScrollChat by RiverSpend</title>
         <meta name="description" content="Video brevi, storie e community RiverSpend." />
