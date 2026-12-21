@@ -1293,6 +1293,14 @@ export default function SpaceSignals() {
           setMessages(current => current.filter(message => message.id !== payload.old.id));
           return;
         }
+        if (payload.eventType === 'UPDATE' && payload.new?.id && payload.new?.read_at) {
+          // Read receipts are frequent UPDATE events. Apply them locally instead
+          // of reloading the full history and triggering another render cycle.
+          setMessages(current => current.map(message =>
+            message.id === payload.new.id ? { ...message, read_at: payload.new.read_at } : message
+          ));
+          return;
+        }
         loadMessages(active, { preserveExisting: true }).catch(e => setError(e.message));
       }).subscribe();
     return () => {
