@@ -4,6 +4,16 @@ import Head from 'next/head';
 import { supabase } from '../lib/supabase';
 import LinkPreviewCard from '../components/LinkPreviewCard';
 
+const POST_REACTIONS = [
+  { type: 'like', emoji: '👍', label: 'Mi piace' }, { type: 'love', emoji: '❤️', label: 'Love' },
+  { type: 'laugh', emoji: '😂', label: 'Risata' }, { type: 'angry', emoji: '😡', label: 'Arrabbiato' },
+  { type: 'annoyed', emoji: '😒', label: 'Infastidito' }, { type: 'clap', emoji: '👏', label: 'Applauso' },
+  { type: 'handshake', emoji: '🤝', label: 'Accordo' }, { type: 'heart_eyes', emoji: '😍', label: 'Amo' },
+  { type: 'wow', emoji: '😮', label: 'Wow' }, { type: 'sad', emoji: '😢', label: 'Triste' },
+  { type: 'fire', emoji: '🔥', label: 'Fuoco' }, { type: 'celebrate', emoji: '🎉', label: 'Festeggio' },
+];
+
+
 const TYPES = [
   { id: 'post', label: 'Post', icon: '✍️' },
   { id: 'news', label: 'Notizia', icon: '📰' },
@@ -65,6 +75,7 @@ export default function RiverSpendSocialNetwork() {
   const [activeSharePostId, setActiveSharePostId] = useState(null);
   const [deletingCommentId, setDeletingCommentId] = useState('');
   const [busyLike, setBusyLike] = useState('');
+  const [activeReactionPostId, setActiveReactionPostId] = useState(null);
   const [deletingPostId, setDeletingPostId] = useState('');
 
   const loadFeed = useCallback(async () => {
@@ -73,7 +84,7 @@ export default function RiverSpendSocialNetwork() {
     try {
       const [{ data: postRows, error: postError }, { data: likeRows, error: likeError }] = await Promise.all([
         supabase.from('rs_social_posts').select('*').order('created_at', { ascending: false }).limit(100),
-        supabase.from('rs_social_likes').select('post_id,user_id'),
+        supabase.from('rs_social_likes').select('post_id,user_id,reaction_type'),
       ]);
       if (postError) throw postError;
       if (likeError) throw likeError;
@@ -185,17 +196,20 @@ export default function RiverSpendSocialNetwork() {
     await loadFeed();
   }
 
-  async function toggleLike(postId) {
-    if (!user) return setError('Accedi con la tua email per mettere Mi piace.');
+  async function toggleLike(postId, reactionType = 'like') {
+    if (!user) return setError('Accedi con la tua email per reagire.');
     if (busyLike === postId) return;
     setBusyLike(postId);
-    const exists = likes.some(l => l.post_id === postId && l.user_id === user.id);
-    const result = exists
+    const existing = likes.find(l => l.post_id === postId && l.user_id === user.id);
+    const result = existing?.reaction_type === reactionType
       ? await supabase.from('rs_social_likes').delete().eq('post_id', postId).eq('user_id', user.id)
-      : await supabase.from('rs_social_likes').insert({ post_id: postId, user_id: user.id });
+      : existing
+        ? await supabase.from('rs_social_likes').update({ reaction_type: reactionType }).eq('post_id', postId).eq('user_id', user.id)
+        : await supabase.from('rs_social_likes').insert({ post_id: postId, user_id: user.id, reaction_type: reactionType });
     setBusyLike('');
     if (result.error) return setError(result.error.message);
-    setLikes(current => exists ? current.filter(l => !(l.post_id === postId && l.user_id === user.id)) : [...current, { post_id: postId, user_id: user.id }]);
+    setLikes(current => existing?.reaction_type === reactionType ? current.filter(l => !(l.post_id === postId && l.user_id === user.id)) : existing ? current.map(l => l.post_id === postId && l.user_id === user.id ? { ...l, reaction_type: reactionType } : l) : [...current, { post_id: postId, user_id: user.id, reaction_type: reactionType }]);
+    setActiveReactionPostId(null);
   }
 
   async function addComment(postId) {
@@ -323,7 +337,7 @@ export default function RiverSpendSocialNetwork() {
               <div className="px-4 pb-4">{post.title && <h3 className="mb-2 text-lg font-black">{post.title}</h3>}{post.body && <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{post.body}</p>}</div>
               {embed && <div className="aspect-video w-full bg-black"><iframe src={embed} title={post.title||'Video condiviso'} loading="lazy" className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>}
               {outbound && !embed && <LinkPreviewCard url={outbound} caption={post.body || post.title} />}
-              <div className="flex flex-nowrap items-stretch gap-2 border-t border-slate-100 px-3 py-3"><button onClick={()=>toggleLike(post.id)} disabled={busyLike===post.id} className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-bold sm:text-sm ${liked?'border-rose-200 bg-rose-50 text-rose-700':'border-slate-200 text-slate-700'}`}>{liked?'❤️':'♡'} <span>{postLikes.length}</span></button><button onClick={()=>{setActiveCommentPostId(post.id);loadPostComments(post.id,true);}} className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 px-2 py-2 text-xs font-bold text-slate-700 sm:text-sm">💬 <span>{postComments.length}</span></button><button onClick={()=>setActiveSharePostId(post.id)} className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 px-2 py-2 text-xs font-bold text-slate-700 sm:text-sm">↗ <span>Condividi</span></button></div>
+              <div className="border-t border-slate-100 px-3 py-3"><div className="flex flex-nowrap items-stretch gap-2"><button onClick={()=>setActiveReactionPostId(activeReactionPostId===post.id?null:post.id)} disabled={busyLike===post.id} aria-label="Scegli reazione" className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-bold sm:text-sm ${liked?'border-rose-200 bg-rose-50 text-rose-700':'border-slate-200 text-slate-700'}`}>{POST_REACTIONS.find(r=>r.type===postLikes.find(l=>l.user_id===user?.id)?.reaction_type)?.emoji||'♡'} <span>{postLikes.length}</span></button><button onClick={()=>{setActiveCommentPostId(post.id);loadPostComments(post.id,true);}} className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 px-2 py-2 text-xs font-bold text-slate-700 sm:text-sm">💬 <span>{postComments.length}</span></button><button onClick={()=>setActiveSharePostId(post.id)} className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 px-2 py-2 text-xs font-bold text-slate-700 sm:text-sm">↗ <span>Condividi</span></button></div>{activeReactionPostId===post.id && <div className="mt-2 flex flex-wrap gap-2 rounded-xl border border-sky-100 bg-slate-50 p-2" aria-label="Scegli una reazione">{POST_REACTIONS.map(reaction=><button key={reaction.type} type="button" onClick={()=>toggleLike(post.id,reaction.type)} title={reaction.label} aria-label={reaction.label} className="grid h-10 w-10 place-items-center rounded-lg border border-slate-200 bg-white text-2xl hover:bg-sky-50">{reaction.emoji}</button>)}</div>}</div>
             </article>;
           })}</div>}
           <button onClick={loadFeed} className="mt-5 w-full rounded-xl border border-sky-800/20 bg-white px-4 py-3 font-bold text-sky-900">↻ Aggiorna feed</button>
