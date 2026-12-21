@@ -1668,6 +1668,9 @@ export default function SpaceSignals() {
         if (file) {
           const encrypted = await encryptEnigmaFile(supabase, user.id, conversationId, otherId, peerDeviceId, file);
           uploadFile = new File([encrypted.blob], 'enigma.bin', { type: 'application/octet-stream' });
+          if (messageType === 'video' && uploadFile.size > SIGNALS_MAX_VIDEO_BYTES) {
+            throw new Error('Video cifrato troppo grande: la cifratura ENIGMA supera il limite Storage di 2 GB. Riduci leggermente il file originale e riprova.');
+          }
           messageMetadata.enigma_file = encrypted.envelope; storedName = 'enigma.bin'; storedMime = uploadFile.type; storedSize = uploadFile.size;
         }
       }
