@@ -11,9 +11,12 @@ test("RiverSSAI refuses to start without a strong server-only admin token", () =
   assert.match(runtime, /function authorized\(req\)/);
 });
 
-test("RiverSSAI defaults to local Ollama and does not route to paid cloud providers", () => {
+test("RiverSSAI uses local Ollama by default and enables Groq only with an explicit server key", () => {
   assert.match(runtime, /http:\/\/127\.0\.0\.1:11434/);
-  assert.doesNotMatch(runtime, /api\.groq\.com|generativelanguage\.googleapis\.com|api\.openai\.com/);
+  assert.match(runtime, /GROQ_API_KEY = process\.env\.GROQ_API_KEY \|\| ""/);
+  assert.match(runtime, /if \(GROQ_API_KEY\)/);
+  assert.match(runtime, /provider: "ollama", model: MODEL, fallback: true/);
+  assert.match(compose, /GROQ_API_KEY: \$\{GROQ_API_KEY:-\}/);
   assert.match(compose, /ollama:/);
   assert.match(compose, /127\.0\.0\.1:8787:8787/);
   assert.doesNotMatch(compose, /11434:\s*11434/);
