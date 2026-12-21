@@ -53,4 +53,21 @@ assert.equal(responseB.memory, "saved");
 observed = await inspect();
 assert.ok(!JSON.stringify(observed.messages).includes("ALPHA-PRIVATE-938"), "owner A memory leaked into owner B context");
 
-console.log("RiverSSAI HTTP integration passed: health, readiness, Groq-primary routing, PostgreSQL memory, and owner isolation (mock provider).");
+const beforeTeam = (await inspect()).completionCount;
+const teamResponse = await request("/v1/chat", {
+  method: "POST",
+  body: JSON.stringify({
+    agent: "team",
+    teamSize: 4,
+    ownerId: ownerA,
+    messages: [{ role: "user", content: "Verificate l'API, il database, il modello AI e la sicurezza di RiverSSAI." }]
+  })
+});
+assert.equal(teamResponse.provider, "groq");
+assert.equal(teamResponse.teamSize, 4);
+assert.equal(teamResponse.agentsUsed.length, 5);
+observed = await inspect();
+assert.equal(observed.completionCount, beforeTeam + 1, "Nova team must use exactly one model inference");
+assert.equal(teamResponse.memory, "saved");
+
+console.log("RiverSSAI HTTP integration passed: health, readiness, Groq-primary routing, single-pass team, PostgreSQL memory, and owner isolation (mock provider).");
