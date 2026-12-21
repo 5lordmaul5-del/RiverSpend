@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const runtime = await readFile(new URL("../../server/river-ai-standalone.mjs", import.meta.url), "utf8");
+const webApi = await readFile(new URL("../../pages/api/river-ai/chat.js", import.meta.url), "utf8");
 
 test("Nova is instructed to answer completely and distinguish evidence from assumptions", () => {
   assert.match(runtime, /fornire una risposta utile, completa e proporzionata/i);
@@ -32,4 +33,12 @@ test("Groq cloud is primary when configured and local Ollama remains the fallbac
   assert.match(runtime, /provider: "groq", model: GROQ_MODEL, fallback: false/);
   assert.match(runtime, /provider: "ollama", model: MODEL, fallback: true/);
   assert.match(runtime, /providerFallback/);
+});
+
+test("RiverSpend web API uses one Groq inference for Nova specialist teams", () => {
+  assert.match(webApi, /MODEL_DEFAULT = "openai\\/gpt-oss-20b"/);
+  assert.match(webApi, /const activeTeam = team\.slice\(0, 4\)/);
+  assert.match(webApi, /answer = await callModel\(groqKey, model/);
+  assert.doesNotMatch(webApi, /const reports = await runWithLimit\(team/);
+  assert.doesNotMatch(webApi, /const synthesis = await callModel/);
 });
