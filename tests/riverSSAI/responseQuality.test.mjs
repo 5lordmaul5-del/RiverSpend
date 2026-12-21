@@ -42,6 +42,8 @@ test("RiverSpend web API uses one Groq inference for Nova specialist teams", () 
   assert.match(webApi, /answer = await callModel\(groqKey, model/);
   assert.doesNotMatch(webApi, /const reports = await runWithLimit\(team/);
   assert.doesNotMatch(webApi, /const synthesis = await callModel/);
-  assert.match(webApi, /const activeTeam = team\\.slice\\(0, MAX_AGENTS\\)/);\n  assert.doesNotMatch(webApi, /const activeTeam = team\\.slice\\(0, 4\\)/);\n  assert.match(webApi, /maxParallel: 1/);
+  assert.match(webApi, /const activeTeam = team\.slice\(0, MAX_AGENTS\)/);
+  assert.doesNotMatch(webApi, /const activeTeam = team\.slice\(0, 4\)/);
+  assert.match(webApi, /maxParallel: 1/);
   assert.doesNotMatch(webApi, /maxParallel: MAX_PARALLEL/);
 });
