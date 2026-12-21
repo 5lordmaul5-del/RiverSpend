@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev --webpack",
     "build": "next build",
-    "test:scrollchat": "node --test tests/scrollchat-feed.test.js"
+    "test:scrollchat": "node --test tests/scrollchat-feed.test.js",
+    "test:signals-video": "node --test tests/signals-large-video-upload.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
