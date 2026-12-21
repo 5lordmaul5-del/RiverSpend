@@ -59,6 +59,7 @@ export default function RiverSpendSocialNetwork() {
   const [commentDrafts, setCommentDrafts] = useState({});
   const [openComments, setOpenComments] = useState({});
   const [busyLike, setBusyLike] = useState('');
+  const [deletingPostId, setDeletingPostId] = useState('');
 
   const loadFeed = useCallback(async () => {
     setLoading(true);
@@ -180,14 +181,30 @@ export default function RiverSpendSocialNetwork() {
   }
 
   async function removePost(post) {
-    if (!user || user.id !== post.user_id) return;
-    if (!window.confirm('Eliminare questo post?')) return;
-    const { error: deleteError } = await supabase.from('rs_social_posts').delete().eq('id', post.id).eq('user_id', user.id);
-    if (deleteError) return setError(deleteError.message);
-    setPosts(current => current.filter(p => p.id !== post.id));
-    setLikes(current => current.filter(l => l.post_id !== post.id));
-    setComments(current => current.filter(c => c.post_id !== post.id));
-    setNotice('Post eliminato.');
+    if (!user || user.id !== post.user_id || deletingPostId) return;
+    if (!window.confirm('Eliminare definitivamente questo post?')) return;
+    setDeletingPostId(post.id);
+    setError('');
+    setNotice('');
+    try {
+      const { data: deleted, error: deleteError } = await supabase
+        .from('rs_social_posts')
+        .delete()
+        .eq('id', post.id)
+        .eq('user_id', user.id)
+        .select('id')
+        .maybeSingle();
+      if (deleteError) throw deleteError;
+      if (!deleted?.id) throw new Error('Il database non ha eliminato il post. Verifica i permessi di eliminazione del tuo account (RLS).');
+      setPosts(current => current.filter(p => p.id !== post.id));
+      setLikes(current => current.filter(l => l.post_id !== post.id));
+      setComments(current => current.filter(c => c.post_id !== post.id));
+      setNotice('Post eliminato correttamente.');
+    } catch (e) {
+      setError(e?.message || 'Eliminazione non riuscita. Riprova.');
+    } finally {
+      setDeletingPostId('');
+    }
   }
 
   return (
@@ -257,7 +274,7 @@ export default function RiverSpendSocialNetwork() {
             const embed=videoEmbed(post.external_url);
             const outbound=safeUrl(post.external_url||'');
             return <article key={post.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex items-start justify-between gap-3 p-4 pb-2"><div className="flex min-w-0 items-center gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-sky-600 to-cyan-500 text-lg font-black text-white">{post.post_type==='news'?'📰':post.post_type==='video'?'▶️':post.post_type==='link'?'🔗':'≈'}</div><div className="min-w-0"><p className="truncate font-extrabold">{displayName(post)}</p><p className="text-xs text-slate-500">{TYPES.find(t=>t.id===post.post_type)?.icon} {TYPES.find(t=>t.id===post.post_type)?.label} · {new Date(post.created_at).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'})}</p></div></div>{user?.id===post.user_id && <button onClick={()=>removePost(post)} className="rounded-lg px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">Elimina</button>}</div>
+              <div className="flex items-start justify-between gap-3 p-4 pb-2"><div className="flex min-w-0 items-center gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-sky-600 to-cyan-500 text-lg font-black text-white">{post.post_type==='news'?'📰':post.post_type==='video'?'▶️':post.post_type==='link'?'🔗':'≈'}</div><div className="min-w-0"><p className="truncate font-extrabold">{displayName(post)}</p><p className="text-xs text-slate-500">{TYPES.find(t=>t.id===post.post_type)?.icon} {TYPES.find(t=>t.id===post.post_type)?.label} · {new Date(post.created_at).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'})}</p></div></div>{user?.id===post.user_id && <button type="button" onClick={()=>removePost(post)} disabled={deletingPostId===post.id} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50">{deletingPostId===post.id?'Elimino…':'Elimina post'}</button>}</div>
               <div className="px-4 pb-4">{post.title && <h3 className="mb-2 text-lg font-black">{post.title}</h3>}{post.body && <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{post.body}</p>}</div>
               {embed && <div className="aspect-video w-full bg-black"><iframe src={embed} title={post.title||'Video condiviso'} loading="lazy" className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>}
               {outbound && !embed && <LinkPreviewCard url={outbound} caption={post.body || post.title} />}
