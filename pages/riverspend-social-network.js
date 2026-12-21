@@ -58,6 +58,9 @@ export default function RiverSpendSocialNetwork() {
   const [filter, setFilter] = useState('all');
   const [commentDrafts, setCommentDrafts] = useState({});
   const [openComments, setOpenComments] = useState({});
+  const [activeCommentPostId, setActiveCommentPostId] = useState(null);
+  const [activeSharePostId, setActiveSharePostId] = useState(null);
+  const [deletingCommentId, setDeletingCommentId] = useState('');
   const [busyLike, setBusyLike] = useState('');
   const [deletingPostId, setDeletingPostId] = useState('');
 
@@ -175,9 +178,23 @@ export default function RiverSpendSocialNetwork() {
     if (commentError) return setError(commentError.message);
     setCommentDrafts(current => ({ ...current, [postId]: '' }));
     setOpenComments(current => ({ ...current, [postId]: true }));
+    setActiveCommentPostId(postId);
     const { data } = await supabase.from('rs_social_comments').select('id,post_id,user_id,body,created_at').eq('post_id', postId).order('created_at', { ascending: true });
     const { data: profile } = await supabase.from('profiles').select('id,display_name').eq('id', user.id).maybeSingle();
     setComments(current => [...current.filter(c => c.post_id !== postId), ...(data || []).map(c => ({ ...c, author_name: c.user_id === user.id ? (profile?.display_name || '') : (current.find(x => x.user_id === c.user_id)?.author_name || '') }))]);
+  }
+
+  async function deleteComment(comment) {
+    if (!user || comment.user_id !== user.id || deletingCommentId) return;
+    if (!window.confirm('Eliminare questo commento?')) return;
+    setDeletingCommentId(comment.id);
+    try {
+      const { data: deleted, error } = await supabase.from('rs_social_comments').delete().eq('id', comment.id).eq('user_id', user.id).select('id').maybeSingle();
+      if (error) throw error;
+      if (!deleted?.id) throw new Error('Il database non ha eliminato il commento. Verifica i permessi del tuo account.');
+      setComments(current => current.filter(c => c.id !== comment.id));
+    } catch (e) { setError(e?.message || 'Eliminazione commento non riuscita.'); }
+    finally { setDeletingCommentId(''); }
   }
 
   async function removePost(post) {
@@ -209,6 +226,8 @@ export default function RiverSpendSocialNetwork() {
 
   return (
     <>
+      {activeCommentPostId && (() => { const post = posts.find(p => p.id === activeCommentPostId); if (!post) return null; const rows = comments.filter(c => c.post_id === activeCommentPostId); return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/70 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Commenti del post"><section className="flex max-h-[88vh] w-full max-w-[600px] flex-col rounded-t-3xl bg-white p-4 sm:rounded-3xl"><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-black">Commenti · {rows.length}</h2><button onClick={()=>setActiveCommentPostId(null)} className="rounded-full border px-3 py-2">Chiudi ✕</button></div><div className="mb-3 min-h-0 flex-1 space-y-3 overflow-y-auto">{rows.length ? rows.map(c=><div key={c.id} className="rounded-xl bg-slate-50 p-3"><div className="flex justify-between gap-2"><b className="text-xs text-sky-800">{c.author_name||'Membro RiverSpend'}</b>{user?.id===c.user_id && <button disabled={deletingCommentId===c.id} onClick={()=>deleteComment(c)} className="text-xs font-bold text-rose-700">{deletingCommentId===c.id?'Elimino…':'Elimina'}</button>}</div><p className="mt-1 whitespace-pre-wrap break-words text-sm">{c.body}</p></div>) : <p className="text-sm text-slate-500">Nessun commento ancora.</p>}</div>{user ? <form onSubmit={e=>{e.preventDefault();addComment(activeCommentPostId)}} className="flex gap-2"><input value={commentDrafts[activeCommentPostId]||''} onChange={e=>setCommentDrafts(c=>({...c,[activeCommentPostId]:e.target.value}))} maxLength={2000} placeholder="Scrivi un commento…" className="min-w-0 flex-1 rounded-xl border px-3 py-3 text-sm"/><button className="rounded-xl bg-sky-700 px-4 font-bold text-white">Invia</button></form> : <p>Accedi per commentare.</p>}</section></div>; })()}
+      {activeSharePostId && (() => { const post = posts.find(p => p.id === activeSharePostId); if (!post) return null; const shareUrl=window.location.origin+'/riverspend-social-network'; return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/70 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Condividi post"><section className="w-full max-w-[440px] rounded-t-3xl bg-white p-5 sm:rounded-3xl"><div className="mb-4 flex justify-between"><h2 className="text-lg font-black">Condividi post</h2><button onClick={()=>setActiveSharePostId(null)}>Chiudi ✕</button></div><button onClick={()=>{if(navigator.share) navigator.share({title:post.title||'RiverSpend Social Network',text:post.body,url:shareUrl}).catch(()=>{});else {navigator.clipboard?.writeText(shareUrl);setNotice('Link copiato.')}}} className="mb-2 w-full rounded-xl bg-sky-700 p-3 font-bold text-white">Condividi con…</button><button onClick={()=>{navigator.clipboard?.writeText(shareUrl);setNotice('Link della community copiato.');setActiveSharePostId(null)}} className="w-full rounded-xl border p-3 font-bold">Copia link</button></section></div>; })()}
     <Head>
       <title>RiverSpend Social Network</title>
       <meta name="theme-color" content="#061b36" />
@@ -278,10 +297,7 @@ export default function RiverSpendSocialNetwork() {
               <div className="px-4 pb-4">{post.title && <h3 className="mb-2 text-lg font-black">{post.title}</h3>}{post.body && <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{post.body}</p>}</div>
               {embed && <div className="aspect-video w-full bg-black"><iframe src={embed} title={post.title||'Video condiviso'} loading="lazy" className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>}
               {outbound && !embed && <LinkPreviewCard url={outbound} caption={post.body || post.title} />}
-              <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-3"><button onClick={()=>toggleLike(post.id)} disabled={busyLike===post.id} className={`rounded-xl border px-4 py-2 text-sm font-bold ${liked?'border-rose-200 bg-rose-50 text-rose-700':'border-slate-200 text-slate-700'}`}>{liked?'♥ Ti piace':'♡ Mi piace'} · {postLikes.length}</button><button onClick={()=>setOpenComments(c=>({...c,[post.id]:!c[post.id]}))} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700">💬 Commenti · {postComments.length}</button><button onClick={()=>{if(navigator.share) navigator.share({title:post.title||'RiverSpend Social Network',text:post.body,url:window.location.origin+'/riverspend-social-network'}).catch(()=>{});else {navigator.clipboard?.writeText(window.location.origin+'/riverspend-social-network');setNotice('Link della community copiato.')}}} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700">↗ Condividi</button></div>
-              {openComments[post.id] && <div className="border-t border-slate-100 bg-slate-50 p-4">{postComments.length? <div className="mb-4 space-y-3">{postComments.map(c=><div key={c.id} className="rounded-xl bg-white p-3"><p className="text-xs font-bold text-sky-800">{c.author_name||'Membro RiverSpend'} · <span className="font-normal text-slate-500">{new Date(c.created_at).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'})}</span></p><p className="mt-1 whitespace-pre-wrap break-words text-sm">{c.body}</p></div>)}</div>:<p className="mb-3 text-sm text-slate-500">Nessun commento ancora.</p>}
-                {user?<form onSubmit={e=>{e.preventDefault();addComment(post.id)}} className="flex flex-col gap-2 sm:flex-row"><input value={commentDrafts[post.id]||''} onChange={e=>setCommentDrafts(c=>({...c,[post.id]:e.target.value}))} maxLength={2000} placeholder="Scrivi un commento…" className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm" /><button className="rounded-xl bg-sky-700 px-4 py-3 text-sm font-bold text-white">Invia commento</button></form>:<p className="text-sm text-slate-600">Accedi via email per commentare.</p>}
-              </div>}
+              <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-3"><button onClick={()=>toggleLike(post.id)} disabled={busyLike===post.id} className={`rounded-xl border px-4 py-2 text-sm font-bold ${liked?'border-rose-200 bg-rose-50 text-rose-700':'border-slate-200 text-slate-700'}`}>{liked?'♥ Ti piace':'♡ Mi piace'} · {postLikes.length}</button><button onClick={()=>setActiveCommentPostId(post.id)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700">💬 Commenti · {postComments.length}</button><button onClick={()=>setActiveSharePostId(post.id)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700">↗ Condividi</button>}
             </article>;
           })}</div>}
           <button onClick={loadFeed} className="mt-5 w-full rounded-xl border border-sky-800/20 bg-white px-4 py-3 font-bold text-sky-900">↻ Aggiorna feed</button>
