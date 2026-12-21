@@ -1311,9 +1311,10 @@ export default function ScrollChat() {
     setDeletingPostId(post.id);
     setMessage('');
     try {
-      const { error: rowError } = await supabase.from('rs_scrollchat_posts')
-        .delete().eq('id', post.id).eq('user_id', currentUser.id);
+      const { data: deleted, error: rowError } = await supabase.from('rs_scrollchat_posts')
+        .delete().eq('id', post.id).eq('user_id', currentUser.id).select('id').maybeSingle();
       if (rowError) throw rowError;
+      if (!deleted?.id) throw new Error('Il database non ha eliminato il post. Verifica i permessi di eliminazione del tuo account (RLS).');
       setPosts((previous) => previous.filter((item) => item.id !== post.id));
       setConfirmDeletePostId(null);
       if (post.media_paths?.length || (post.media_path && !post.media_path.startsWith(`users/${post.user_id}/videos/`))) {
