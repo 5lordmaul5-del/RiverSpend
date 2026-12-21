@@ -267,7 +267,7 @@ export default async function handler(req, res) {
     if (agent === "team") {
       // Una sola inferenza cloud coordina i ruoli selezionati: niente catena di chiamate
       // per specialista e niente seconda sintesi, che aumentavano latenza e rate-limit.
-      const activeTeam = team.slice(0, 4);
+      const activeTeam = team.slice(0, MAX_AGENTS);
       const specialistBrief = activeTeam
         .map((specialist) => "- " + specialist + ": " + AGENTS[specialist])
         .join("\n");
