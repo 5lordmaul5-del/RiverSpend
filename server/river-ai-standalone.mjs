@@ -12,6 +12,9 @@ const DATABASE_URL = process.env.DATABASE_URL || "";
 const ADMIN_TOKEN = process.env.RIVER_AI_ADMIN_TOKEN || "";
 const MODEL_URL = process.env.RIVER_AI_LOCAL_URL || "http://127.0.0.1:11434/v1/chat/completions";
 const MODEL = process.env.RIVER_AI_LOCAL_MODEL || "qwen2.5:7b";
+const GROQ_API_KEY = process.env.GROQ_API_KEY || "";
+const GROQ_URL = process.env.RIVER_AI_GROQ_URL || "https://api.groq.com/openai/v1/chat/completions";
+const GROQ_MODEL = process.env.RIVER_AI_GROQ_MODEL || "openai/gpt-oss-20b";
 const PROVIDER_TIMEOUT_MS = Math.max(10000, Math.min(120000, Number(process.env.RIVER_AI_PROVIDER_TIMEOUT_MS || 90000)));
 const MAX_BODY = 24 * 1024;
 const MAX_MESSAGE = 4000;
@@ -104,6 +107,59 @@ async function callLocalModel(messages, maxTokens = 900) {
   if (typeof answer !== "string" || !answer.trim()) throw new Error("EMPTY_MODEL_RESPONSE");
   return answer.trim();
 }
+async function callGroqModel(messages, maxTokens = 900) {
+  const response = await fetch(GROQ_URL, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: "Bearer " + GROQ_API_KEY
+    },
+    body: JSON.stringify({
+      model: GROQ_MODEL,
+      messages,
+      temperature: 0.25,
+      max_tokens: maxTokens
+    }),
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS)
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error("GROQ_MODEL_ERROR");
+    error.status = response.status;
+    throw error;
+  }
+  const answer = result?.choices?.[0]?.message?.content;
+  if (typeof answer !== "string" || !answer.trim()) throw new Error("EMPTY_GROQ_RESPONSE");
+  return answer.trim();
+}
+
+// Cloud inference is preferred when a server-side Groq key exists. The local
+// Ollama-compatible model remains a private fallback, not a mandatory dependency.
+async function callConfiguredModel(messages, maxTokens = 900) {
+  if (GROQ_API_KEY) {
+    const cloudMessages = messages.map((message, index) => index === 0 && message.role === "system"
+      ? { ...message, content: message.content + "\nIDENTITÀ RUNTIME: provider Groq, modello " + GROQ_MODEL + ". Se ti chiedono quale modello usi, indica questo nome esatto." }
+      : message);
+    try {
+      return { answer: await callGroqModel(cloudMessages, maxTokens), provider: "groq", model: GROQ_MODEL, fallback: false };
+    } catch (cloudError) {
+      const localMessages = messages.map((message, index) => index === 0 && message.role === "system"
+        ? { ...message, content: message.content + "\nIDENTITÀ RUNTIME: provider locale Ollama-compatible, modello " + MODEL + ". Se ti chiedono quale modello usi, indica questo nome esatto." }
+        : message);
+      try {
+        return { answer: await callLocalModel(localMessages, maxTokens), provider: "ollama", model: MODEL, fallback: true };
+      } catch (localError) {
+        localError.cloudProviderStatus = cloudError.status || null;
+        throw localError;
+      }
+    }
+  }
+  const localMessages = messages.map((message, index) => index === 0 && message.role === "system"
+    ? { ...message, content: message.content + "\nIDENTITÀ RUNTIME: provider locale Ollama-compatible, modello " + MODEL + ". Se ti chiedono quale modello usi, indica questo nome esatto." }
+    : message);
+  return { answer: await callLocalModel(localMessages, maxTokens), provider: "ollama", model: MODEL, fallback: false };
+}
+
 async function runWithLimit(items, limit, worker) {
   const results = new Array(items.length);
   let next = 0;
@@ -280,15 +336,22 @@ const server = http.createServer(async (req, res) => {
 
     let answer;
     let agentsUsed;
+    let providerUsed = "ollama";
+    let modelUsed = MODEL;
+    let providerFallback = false;
     if (isTeam) {
       const team = selectTeam(Number(body.teamSize || 4), latestPrompt)
         .filter((key) => key !== "general_assistant")
         .slice(0, MAX_TEAM_SPECIALISTS);
       if (!team.length) {
-        answer = await callLocalModel([
+        const result = await callConfiguredModel([
           { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext + "\nRUOLO: " + getAgentPrompt("nova") },
           ...safe
         ], MAX_RESPONSE_TOKENS);
+        answer = result.answer;
+        providerUsed = result.provider;
+        modelUsed = result.model;
+        providerFallback = result.fallback;
         agentsUsed = ["nova"];
       } else {
         // Il modello locale su Android è una singola istanza: non lanciare una richiesta
@@ -297,25 +360,31 @@ const server = http.createServer(async (req, res) => {
         const specialistBrief = activeTeam
           .map((key) => "- " + key + ": " + getAgentPrompt(key))
           .join("\n");
-        answer = await callLocalModel([
+        const result = await callConfiguredModel([
           {
             role: "system",
             content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext +
-              "\nIDENTITÀ RUNTIME: provider locale Ollama-compatible, modello configurato " + MODEL +
-              ". Se ti chiedono quale modello usi, rispondi esattamente con il modello configurato qui; non inventare Gemini o altri provider." +
               "\nSei NOVA, coordinatrice. Coordina in questa singola elaborazione i seguenti ruoli specialistici:" +
               "\n" + specialistBrief +
               "\nPer ogni ruolo applica il suo punto di vista alla stessa richiesta. Poi integra i risultati in una sola risposta, indicando evidenze, rischi, verifiche e prossimi passi. Non fingere che i ruoli siano modelli separati."
           },
           ...safe
         ], MAX_RESPONSE_TOKENS);
+        answer = result.answer;
+        providerUsed = result.provider;
+        modelUsed = result.model;
+        providerFallback = result.fallback;
         agentsUsed = ["nova", ...activeTeam];
       }
     } else {
-      answer = await callLocalModel([
+      const result = await callConfiguredModel([
         { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext + "\nRUOLO ATTIVO: " + getAgentPrompt(requestedAgent) },
         ...safe
       ], MAX_RESPONSE_TOKENS);
+      answer = result.answer;
+      providerUsed = result.provider;
+      modelUsed = result.model;
+      providerFallback = result.fallback;
       agentsUsed = [requestedAgent];
     }
 
@@ -326,12 +395,13 @@ const server = http.createServer(async (req, res) => {
     );
     await pool.query(
       "INSERT INTO river_ai_audit(action,status,details) VALUES($1,$2,$3)",
-      ["chat", "success", { model: MODEL, agentsUsed }]
+      ["chat", "success", { provider: providerUsed, model: modelUsed, fallback: providerFallback, agentsUsed }]
     );
     return send(res, 200, {
       answer,
-      provider: "local",
-      model: MODEL,
+      provider: providerUsed,
+      model: modelUsed,
+      providerFallback,
       agent: isTeam ? "team" : requestedAgent,
       agentsUsed,
       teamSize: isTeam ? Math.max(0, agentsUsed.length - 1) : 1,
