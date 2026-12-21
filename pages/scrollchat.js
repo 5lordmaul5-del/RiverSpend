@@ -1434,7 +1434,7 @@ export default function ScrollChat() {
           <button type="button" onClick={() => setActiveCommentPostId(post.id)} className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-cyan-300/20 px-2 py-2 text-xs font-bold text-cyan-200">💬 <span>{(comments[post.id] || []).length}</span></button>
           <button type="button" onClick={() => sharePost(post)} className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-amber-300/20 px-2 py-2 text-xs font-bold text-amber-200">↗ <span>Condividi</span></button>
         </div>
-        {activeReactionPostId === post.id && <div className="mt-2 flex flex-wrap gap-2 rounded-xl border border-cyan-300/20 bg-slate-950/95 p-2" aria-label="Scegli una reazione">{POST_REACTIONS.map((reaction) => <button key={reaction.type} type="button" onClick={() => toggleLike(post.id, reaction.type)} title={reaction.label} aria-label={reaction.label} className="grid h-10 w-10 place-items-center rounded-lg border border-white/10 text-2xl hover:bg-white/10">{reaction.emoji}</button>)}</div>}
+        {activeReactionPostId === post.id && <div className="mt-2 flex flex-wrap gap-2 rounded-xl border border-cyan-300/20 bg-slate-950/95 p-2" aria-label="Scegli una reazione">{POST_REACTIONS.map((reaction) => <button key={reaction.type} type="button" onClick={() => toggleLike(post.id, reaction.type)} title={reaction.label} aria-label={reaction.label} className="grid h-10 w-10 place-items-center rounded-lg border border-white/10 text-2xl hover:bg-white/10">{reaction.emoji}<span className="text-[9px] text-slate-300">{reactionRows.filter((row) => row.post_id === post.id && row.reaction_type === reaction.type).length}</span></button>)}</div>}
       </div>
     </article>;
   };
