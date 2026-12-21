@@ -5,7 +5,6 @@ const MODEL_DEFAULT = "openai/gpt-oss-20b";
 const MAX_AGENTS = 30;
 const MAX_MESSAGE_CHARS = 4000;
 const MAX_HISTORY = 16;
-const MAX_PARALLEL = 3; // squadra leggermente più reattiva, con limite prudente del provider
 
 const AGENTS = {
   nova: "Coordinatrice generale: scomponi il problema, assegna priorità, integra i risultati e dichiara le incertezze.",
@@ -139,19 +138,6 @@ async function callModel(apiKey, model, messages, maxTokens = 850) {
   }
 }
 
-async function runWithLimit(items, limit, worker) {
-  const results = new Array(items.length);
-  let next = 0;
-  async function runner() {
-    while (true) {
-      const index = next++;
-      if (index >= items.length) return;
-      results[index] = await worker(items[index], index);
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, runner));
-  return results;
-}
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -314,6 +300,7 @@ export default async function handler(req, res) {
 
     return json(res, 200, {
       answer,
+      provider: "groq",
       model,
       agent,
       agentsUsed,
