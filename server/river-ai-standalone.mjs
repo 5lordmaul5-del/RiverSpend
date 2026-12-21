@@ -230,7 +230,7 @@ const server = http.createServer(async (req, res) => {
     try {
       if (GROQ_API_KEY) {
         const modelsUrl = new URL(GROQ_URL);
-        modelsUrl.pathname = modelsUrl.pathname.replace(/\\/chat\\/completions$/, "/models");
+        modelsUrl.pathname = modelsUrl.pathname.replace(/\/chat\/completions$/, "/models");
         const response = await fetch(modelsUrl, {
           headers: { authorization: "Bearer " + GROQ_API_KEY },
           signal: AbortSignal.timeout(5000)
