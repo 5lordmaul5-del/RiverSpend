@@ -96,3 +96,35 @@ test('Morse and ENIGMA have visible, mobile-wrapping entry points', () => {
   assert.match(ui, /Apri una chat privata per attivare ENIGMA/);
   assert.match(ui, /requireLifetimeUnlock\('Morse e Walkie'\)/);
 });
+
+test('SpaceSignals shares one guest sign-in attempt across overlapping entry effects', () => {
+  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(ui, /let signalsGuestSignInPromise = null/);
+  assert.match(ui, /async function getOrCreateSignalsGuestSession\(\)/);
+  assert.match(ui, /if \(!signalsGuestSignInPromise\)/);
+  assert.match(ui, /signalsGuestSignInPromise = \(async \(\) =>/);
+  assert.match(ui, /const current = await getOrCreateSignalsGuestSession\(\)/);
+});
+
+test('read receipt realtime updates do not reload the full conversation', () => {
+  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(ui, /payload\.eventType === 'UPDATE' && payload\.new\?\.id && payload\.new\?\.read_at/);
+  assert.match(ui, /message\.id === payload\.new\.id \? \{ \.\.\.message, read_at: payload\.new\.read_at \} : message/);
+});
+
+test('full conversation refreshes ignore stale out-of-order responses', () => {
+  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(ui, /messageRefreshSequenceRef = useRef\(0\)/);
+  assert.match(ui, /const refreshSequence = before \? null : \+\+messageRefreshSequenceRef\.current/);
+  assert.match(ui, /refreshSequence !== messageRefreshSequenceRef\.current/);
+  assert.match(ui, /messageRefreshSequenceRef\.current \+= 1/);
+});
+
+test('Android chat shell does not rewrite fixed viewport geometry on visualViewport events', () => {
+  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(ui, /className="signals-whatsapp-theme fixed inset-x-0 top-0/);
+  assert.match(ui, /height: "100dvh"/);
+  assert.doesNotMatch(ui, /visualViewport\?\.addEventListener\('scroll'/);
+  assert.doesNotMatch(ui, /shell\.style\.height\s*=/);
+  assert.doesNotMatch(ui, /shell\.style\.top\s*=/);
+});
