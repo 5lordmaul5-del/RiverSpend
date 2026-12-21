@@ -17,8 +17,11 @@ test("Nova has a configurable bounded response budget", () => {
   assert.match(runtime, /\], MAX_RESPONSE_TOKENS\);\n      agentsUsed = \[requestedAgent\]/);
 });
 
-test("team fallback and final synthesis receive canonical knowledge and recent conversation", () => {
-  assert.match(runtime, /SYSTEM \+ MASTER_KNOWLEDGE_CONTEXT \+ memoryContext \+ "\\nRUOLO:/);
-  assert.match(runtime, /CRONOLOGIA RECENTE:/);
-  assert.match(runtime, /MASTER_KNOWLEDGE_CONTEXT \+ memoryContext \+ "\\nSei NOVA/);
+test("team orchestration uses one local-model inference for all selected specialist roles", () => {
+  assert.match(runtime, /const activeTeam = team\.slice\(0, 4\)/);
+  assert.match(runtime, /const specialistBrief = activeTeam/);
+  assert.match(runtime, /IDENTITÀ RUNTIME: provider locale Ollama-compatible, modello configurato /);
+  assert.match(runtime, /Non fingere che i ruoli siano modelli separati/);
+  assert.match(runtime, /answer = await callLocalModel\(\[/);
+  assert.doesNotMatch(runtime, /const reports = await runWithLimit\(team/);
 });
