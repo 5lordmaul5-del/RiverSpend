@@ -17,11 +17,19 @@ test("Nova has a configurable bounded response budget", () => {
   assert.match(runtime, /\], MAX_RESPONSE_TOKENS\);\n      agentsUsed = \[requestedAgent\]/);
 });
 
-test("team orchestration uses one local-model inference for all selected specialist roles", () => {
+test("team orchestration uses one configured-model inference for all selected specialist roles", () => {
   assert.match(runtime, /const activeTeam = team\.slice\(0, 4\)/);
   assert.match(runtime, /const specialistBrief = activeTeam/);
-  assert.match(runtime, /IDENTITÀ RUNTIME: provider locale Ollama-compatible, modello configurato /);
+  assert.match(runtime, /async function callConfiguredModel\(/);
   assert.match(runtime, /Non fingere che i ruoli siano modelli separati/);
-  assert.match(runtime, /answer = await callLocalModel\(\[/);
+  assert.match(runtime, /const result = await callConfiguredModel\(\[/);
   assert.doesNotMatch(runtime, /const reports = await runWithLimit\(team/);
+});
+
+test("Groq cloud is primary when configured and local Ollama remains the fallback", () => {
+  assert.match(runtime, /GROQ_API_KEY = process\.env\.GROQ_API_KEY/);
+  assert.match(runtime, /RIVER_AI_GROQ_MODEL \|\| "openai\/gpt-oss-20b"/);
+  assert.match(runtime, /provider: "groq", model: GROQ_MODEL, fallback: false/);
+  assert.match(runtime, /provider: "ollama", model: MODEL, fallback: true/);
+  assert.match(runtime, /providerFallback/);
 });
