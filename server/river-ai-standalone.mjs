@@ -33,7 +33,7 @@ const databaseConfig = DATABASE_URL
       password: process.env.PGPASSWORD || ""
     };
 if ((!DATABASE_URL && !databaseConfig.password) || ADMIN_TOKEN.length < 32) {
-  throw new Error("Database credentials and a RIVER_AI_ADMIN_TOKEN of at least 32 characters are required.");
+  throw new Error("DATABASE_URL or PG* database credentials and a RIVER_AI_ADMIN_TOKEN of at least 32 characters are required.");
 }
 const pool = new Pool({
   ...databaseConfig,
