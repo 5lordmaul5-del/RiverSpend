@@ -10,6 +10,89 @@ import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigma
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 import RiverSpendStickerPicker, { RiverSpendSticker, RiverSpendEmojiPicker } from '../components/SignalsRiverSpendStickers';
 
+const SIGNALS_MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
+const SIGNALS_TUS_CHUNK_BYTES = 8 * 1024 * 1024;
+
+function encodeSignalsTusMetadata(value) {
+  return btoa(unescape(encodeURIComponent(String(value))));
+}
+
+async function uploadSignalsLargeFile(file, objectPath, accessToken, onProgress) {
+  const storageOrigin = new URL(supabase.supabaseUrl);
+  if (storageOrigin.hostname.endsWith('.supabase.co')) {
+    storageOrigin.hostname = storageOrigin.hostname.replace(/\\.supabase\\.co$/, '.storage.supabase.co');
+  }
+  const endpoint = storageOrigin.origin + '/storage/v1/upload/resumable';
+  const fingerprint = 'signals-tus:' + objectPath + ':' + file.size + ':' + file.lastModified;
+  const authHeaders = { apikey: supabase.supabaseKey, Authorization: 'Bearer ' + accessToken, 'Tus-Resumable': '1.0.0' };
+  const safeUrl = value => {
+    try {
+      const candidate = new URL(value, endpoint), base = new URL(endpoint);
+      return candidate.origin === base.origin && !candidate.username && !candidate.password &&
+        (candidate.pathname === '/storage/v1/upload/resumable' || candidate.pathname.startsWith('/storage/v1/upload/resumable/'))
+        ? candidate.toString() : null;
+    } catch { return null; }
+  };
+  const metadata = [
+    'bucketName ' + encodeSignalsTusMetadata('signals-private-media'),
+    'objectName ' + encodeSignalsTusMetadata(objectPath),
+    'contentType ' + encodeSignalsTusMetadata(file.type || 'application/octet-stream'),
+    'cacheControl ' + encodeSignalsTusMetadata('3600')
+  ].join(',');
+  const createSession = async () => {
+    const response = await fetch(endpoint, { method: 'POST', headers: { ...authHeaders, 'Upload-Length': String(file.size), 'Upload-Metadata': metadata, 'x-upsert': 'false' } });
+    if (!response.ok) throw new Error('Avvio trasferimento video non riuscito (' + response.status + ').');
+    const url = safeUrl(response.headers.get('Location') || '');
+    if (!url) throw new Error('Storage non ha restituito una sessione di trasferimento valida.');
+    window.localStorage.setItem(fingerprint, url);
+    return url;
+  };
+  let uploadUrl = safeUrl(window.localStorage.getItem(fingerprint) || '');
+  if (!uploadUrl) uploadUrl = await createSession();
+  let retries = 0, refreshed = false;
+  while (true) {
+    const head = await fetch(uploadUrl, { method: 'HEAD', headers: authHeaders });
+    if (!head.ok) {
+      if ((head.status === 404 || head.status === 410) && !refreshed) {
+        window.localStorage.removeItem(fingerprint);
+        uploadUrl = await createSession();
+        refreshed = true;
+        continue;
+      }
+      throw new Error('Ripresa trasferimento non riuscita (' + head.status + '). Seleziona di nuovo il file.');
+    }
+    const offset = Number(head.headers.get('Upload-Offset') || 0);
+    const total = Number(head.headers.get('Upload-Length') || file.size);
+    if (!Number.isSafeInteger(offset) || total !== file.size || offset < 0 || offset > total) {
+      window.localStorage.removeItem(fingerprint);
+      throw new Error('La sessione non corrisponde al file selezionato.');
+    }
+    if (offset >= total) break;
+    const chunk = file.slice(offset, Math.min(offset + SIGNALS_TUS_CHUNK_BYTES, total));
+    try {
+      await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PATCH', uploadUrl);
+        Object.entries({ ...authHeaders, 'Upload-Offset': String(offset), 'Content-Type': 'application/offset+octet-stream' }).forEach(([key, value]) => xhr.setRequestHeader(key, value));
+        xhr.upload.onprogress = event => {
+          if (event.lengthComputable) onProgress(Math.min(99, Math.round(((offset + event.loaded) / total) * 100)));
+        };
+        xhr.onload = () => xhr.status === 204 ? resolve() : reject(new Error('Blocco video rifiutato (' + xhr.status + ').'));
+        xhr.onerror = () => reject(new Error('Connessione interrotta durante il trasferimento.'));
+        xhr.onabort = () => reject(new Error('Trasferimento interrotto.'));
+        xhr.send(chunk);
+      });
+      retries = 0;
+    } catch (error) {
+      retries += 1;
+      if (retries > 5) throw error;
+      await new Promise(resolve => setTimeout(resolve, Math.min(1000 * (2 ** retries), 15000)));
+    }
+  }
+  window.localStorage.removeItem(fingerprint);
+  onProgress(100);
+}
+
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
@@ -1562,8 +1645,8 @@ export default function SpaceSignals() {
     const body = draft.trim(), file = selectedFile || attachment, conversationId = active, conversation = activeConversation;
     if ((!body && !file) || !conversationId || !user || busy) return;
     const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'file';
-    if (file && ((messageType === 'image' && file.size > 10 * 1024 * 1024) || (messageType === 'video' && file.size > 50 * 1024 * 1024))) {
-      setError(messageType === 'image' ? 'Foto troppo grande: limite Signals 10 MB per immagine.' : 'Video troppo grande: limite Signals 50 MB per video.'); return;
+    if (file && ((messageType === 'image' && file.size > 10 * 1024 * 1024) || (messageType === 'video' && file.size > SIGNALS_MAX_VIDEO_BYTES))) {
+      setError(messageType === 'image' ? 'Foto troppo grande: limite Signals 10 MB per immagine.' : 'Video troppo grande: limite Signals 2 GB per video.'); return;
     }
     if (file && !['image','video'].includes(messageType) && !lifetimeUnlocked) { setError('Nel piano gratuito sono consentite solo foto e video.'); openLifetimeUpgrade('Allegati avanzati'); return; }
     if (!lifetimeUnlocked && !isFreeSignalsMessage({ conversationType: conversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) { setError('Questa funzione è riservata a Signals Premium.'); openLifetimeUpgrade('Questo tipo di messaggio'); return; }
@@ -1590,8 +1673,16 @@ export default function SpaceSignals() {
       }
       // Upload first: never create a visible message pointing to a missing object.
       if (file) {
-        const { error: uploadError } = await supabase.storage.from('signals-private-media').upload(attachmentPath, uploadFile, { contentType: uploadFile.type || 'application/octet-stream', upsert: false });
-        if (uploadError) throw uploadError;
+        if (uploadFile.size > 6 * 1024 * 1024) {
+          const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+          if (sessionError) throw sessionError;
+          const token = sessionData?.session?.access_token;
+          if (!token) throw new Error('Sessione scaduta: accedi nuovamente a SpaceSignals.');
+          await uploadSignalsLargeFile(uploadFile, attachmentPath, token, progress => setNotice('Caricamento video: ' + progress + '%'));
+        } else {
+          const { error: uploadError } = await supabase.storage.from('signals-private-media').upload(attachmentPath, uploadFile, { contentType: uploadFile.type || 'application/octet-stream', upsert: false });
+          if (uploadError) throw uploadError;
+        }
         uploadedPath = attachmentPath;
       }
       const messageId = createCallId();
@@ -1972,7 +2063,7 @@ export default function SpaceSignals() {
                   {m.message_type === 'sticker' && <div className="flex justify-center py-2">{m.metadata?.sticker_id || String(m.displayBody || m.body || '').startsWith('rs-sticker:') ? <RiverSpendSticker id={m.metadata?.sticker_id || String(m.displayBody || m.body || '').replace(/^rs-sticker:/, '')} size={112} /> : <span className="text-7xl">{m.displayBody || m.body}</span>}</div>}
                   {m.message_type === 'image' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer"><img src={mediaUrls[m.id]} alt={m.attachment_name || 'Immagine condivisa'} className="mb-2 max-h-64 max-w-full rounded-xl object-contain" /></a>}
                   {m.message_type === 'audio' && mediaUrls[m.id] && <audio controls preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-w-full" />}
-                  {m.message_type === 'video' && mediaUrls[m.id] && <video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" />}
+                  {m.message_type === 'video' && mediaUrls[m.id] && <><video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" /><a href={mediaUrls[m.id]} download={m.attachment_name || 'video'} target="_blank" rel="noreferrer" className="mb-2 inline-flex rounded-lg bg-black/10 px-3 py-2 text-xs font-semibold underline">⬇️ Scarica video · {m.attachment_name || 'MP4'}</a></>}
                   {m.message_type === 'file' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm underline">📎 {m.attachment_name || 'Apri documento'}</a>}
                   {m.message_type !== 'sticker' && <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || m.body}</p>}
                   <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
