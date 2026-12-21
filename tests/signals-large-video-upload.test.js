@@ -9,6 +9,8 @@ const migration = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/
 test('SpaceSignals accepts videos up to 2 GiB and rejects larger files', () => {
   assert.match(page, /SIGNALS_MAX_VIDEO_BYTES = 2 \* 1024 \* 1024 \* 1024/);
   assert.match(page, /file\.size > SIGNALS_MAX_VIDEO_BYTES/);
+  assert.match(page, /uploadFile\.size > SIGNALS_MAX_VIDEO_BYTES/);
+  assert.match(page, /cifratura ENIGMA supera il limite Storage di 2 GB/);
   assert.match(page, /limite Signals 2 GB per video/);
 });
 
