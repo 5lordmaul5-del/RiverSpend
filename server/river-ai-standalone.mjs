@@ -291,19 +291,25 @@ const server = http.createServer(async (req, res) => {
         ], MAX_RESPONSE_TOKENS);
         agentsUsed = ["nova"];
       } else {
-        const reports = await runWithLimit(team, MAX_PARALLEL, async (specialist) => {
-          const report = await callLocalModel([
-            { role: "system", content: SYSTEM + "\nRUOLO SPECIALISTA: " + getAgentPrompt(specialist) + "\nFornisci un contributo breve: analisi, un rischio e una verifica." },
-            ...(memoryContext ? [{ role: "system", content: memoryContext }] : []),
-            { role: "user", content: latestPrompt }
-          ], 280);
-          return { specialist, report };
-        });
+        // Il modello locale su Android è una singola istanza: non lanciare una richiesta
+        // per specialista (né una sintesi aggiuntiva). Un'unica inferenza coordina i ruoli.
+        const activeTeam = team.slice(0, 4);
+        const specialistBrief = activeTeam
+          .map((key) => "- " + key + ": " + getAgentPrompt(key))
+          .join("\n");
         answer = await callLocalModel([
-          { role: "system", content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext + "\nSei NOVA, coordinatrice. Integra i contributi senza perdere la richiesta originale, segnala divergenze e restituisci una risposta completa, una decisione motivata, i passi operativi, i rischi e le verifiche." },
-          { role: "user", content: "CRONOLOGIA RECENTE:\n" + safe.slice(-8).map((item) => item.role.toUpperCase() + ": " + item.content).join("\n\n") + "\n\nRICHIESTA CORRENTE:\n" + latestPrompt + "\n\nCONTRIBUTI SPECIALISTI:\n" + reports.map((item) => item.specialist + ":\n" + item.report).join("\n\n") }
+          {
+            role: "system",
+            content: SYSTEM + MASTER_KNOWLEDGE_CONTEXT + memoryContext +
+              "\nIDENTITÀ RUNTIME: provider locale Ollama-compatible, modello configurato " + MODEL +
+              ". Se ti chiedono quale modello usi, rispondi esattamente con il modello configurato qui; non inventare Gemini o altri provider." +
+              "\nSei NOVA, coordinatrice. Coordina in questa singola elaborazione i seguenti ruoli specialistici:" +
+              "\n" + specialistBrief +
+              "\nPer ogni ruolo applica il suo punto di vista alla stessa richiesta. Poi integra i risultati in una sola risposta, indicando evidenze, rischi, verifiche e prossimi passi. Non fingere che i ruoli siano modelli separati."
+          },
+          ...safe
         ], MAX_RESPONSE_TOKENS);
-        agentsUsed = ["nova", ...team];
+        agentsUsed = ["nova", ...activeTeam];
       }
     } else {
       answer = await callLocalModel([
