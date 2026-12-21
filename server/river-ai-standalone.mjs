@@ -228,24 +228,36 @@ const server = http.createServer(async (req, res) => {
       database = "unavailable";
     }
     try {
-      const providerOrigin = new URL(MODEL_URL).origin;
-      // Ollama exposes /api/tags; llama.cpp's OpenAI-compatible server exposes /health.
-      const tagsResponse = await fetch(providerOrigin + "/api/tags", {
-        signal: AbortSignal.timeout(3000)
-      }).catch(() => null);
-      if (tagsResponse?.ok) {
-        const payload = await tagsResponse.json().catch(() => ({}));
-        const models = Array.isArray(payload.models) ? payload.models : [];
-        const wanted = String(MODEL).toLowerCase();
-        modelStatus = models.some((item) => {
-          const name = String(item?.name || item?.model || "").toLowerCase();
-          return name === wanted || name.startsWith(wanted + ":") || wanted.startsWith(name + ":");
-        }) ? "available" : "not-installed";
+      if (GROQ_API_KEY) {
+        const modelsUrl = new URL(GROQ_URL);
+        modelsUrl.pathname = modelsUrl.pathname.replace(/\\/chat\\/completions$/, "/models");
+        const response = await fetch(modelsUrl, {
+          headers: { authorization: "Bearer " + GROQ_API_KEY },
+          signal: AbortSignal.timeout(5000)
+        });
+        const payload = await response.json().catch(() => ({}));
+        modelStatus = response.ok && Array.isArray(payload.data) && payload.data.some((item) => item.id === GROQ_MODEL)
+          ? "available"
+          : response.ok ? "not-installed" : "unreachable";
       } else {
-        const healthResponse = await fetch(providerOrigin + "/health", {
+        const providerOrigin = new URL(MODEL_URL).origin;
+        const tagsResponse = await fetch(providerOrigin + "/api/tags", {
           signal: AbortSignal.timeout(3000)
         }).catch(() => null);
-        modelStatus = healthResponse?.ok ? "available" : "unreachable";
+        if (tagsResponse?.ok) {
+          const payload = await tagsResponse.json().catch(() => ({}));
+          const models = Array.isArray(payload.models) ? payload.models : [];
+          const wanted = String(MODEL).toLowerCase();
+          modelStatus = models.some((item) => {
+            const name = String(item?.name || item?.model || "").toLowerCase();
+            return name === wanted || name.startsWith(wanted + ":") || wanted.startsWith(name + ":");
+          }) ? "available" : "not-installed";
+        } else {
+          const healthResponse = await fetch(providerOrigin + "/health", {
+            signal: AbortSignal.timeout(3000)
+          }).catch(() => null);
+          modelStatus = healthResponse?.ok ? "available" : "unreachable";
+        }
       }
     } catch {
       modelStatus = "unreachable";
@@ -255,8 +267,10 @@ const server = http.createServer(async (req, res) => {
       ok: ready,
       service: "RiverSSAI Independent Core",
       database,
-      provider: "ollama",
-      model: MODEL,
+      provider: GROQ_API_KEY ? "groq" : "ollama",
+      model: GROQ_API_KEY ? GROQ_MODEL : MODEL,
+      fallbackProvider: GROQ_API_KEY ? "ollama" : null,
+      fallbackModel: GROQ_API_KEY ? MODEL : null,
       modelStatus,
       status: ready ? "ready" : "not-ready"
     });
