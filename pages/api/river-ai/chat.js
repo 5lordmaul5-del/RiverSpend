@@ -306,7 +306,7 @@ export default async function handler(req, res) {
       agentsUsed,
       teamSize: agent === "team" ? Math.max(0, agentsUsed.length - 1) : 1,
       memorySaved: !memoryWriteError,
-      limits: { maxAgents: MAX_AGENTS, maxParallel: MAX_PARALLEL }
+      limits: { maxAgents: MAX_AGENTS, maxParallel: 1 }
     });
   } catch (error) {
     console.error("River AI request failed:", error?.message || "unknown");
