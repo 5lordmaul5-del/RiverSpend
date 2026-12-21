@@ -34,7 +34,7 @@ test('hologram beam is limited to direct chats and follows sender direction and 
   assert.match(ui, /const fromSelf = beamSignal\?\.senderId === user\?\.id/);
   assert.match(ui, /const beamColor = fromSelf \? selfColor : peerColor/);
   assert.match(ui, /fromSelf \? 'is-forward' : 'is-reverse'/);
-  assert.match(ui, /payload\.eventType === 'INSERT'.*setBeamSignal\(\{ id: payload\.new\.id, senderId: payload\.new\.sender_id \}\)/);
+  assert.match(ui, /payload\.eventType === 'INSERT'[\\s\\S]*?setBeamSignal\(\{ id: payload\.new\.id, senderId: payload\.new\.sender_id \}\)/);
 });
 
 test('both beam directions fade after the pulse and respect reduced motion', () => {
