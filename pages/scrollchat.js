@@ -6,6 +6,15 @@ import ScrollChatLiveStudio from '../components/ScrollChatLiveStudio';
 import { RiverSpendEmojiPicker } from '../components/SignalsRiverSpendStickers';
 import LinkPreviewCard from '../components/LinkPreviewCard';
 
+const POST_REACTIONS = [
+  { type: 'like', emoji: '👍', label: 'Mi piace' }, { type: 'love', emoji: '❤️', label: 'Love' },
+  { type: 'laugh', emoji: '😂', label: 'Risata' }, { type: 'angry', emoji: '😡', label: 'Arrabbiato' },
+  { type: 'annoyed', emoji: '😒', label: 'Infastidito' }, { type: 'clap', emoji: '👏', label: 'Applauso' },
+  { type: 'handshake', emoji: '🤝', label: 'Accordo' }, { type: 'heart_eyes', emoji: '😍', label: 'Amo' },
+  { type: 'wow', emoji: '😮', label: 'Wow' }, { type: 'sad', emoji: '😢', label: 'Triste' },
+  { type: 'fire', emoji: '🔥', label: 'Fuoco' }, { type: 'celebrate', emoji: '🎉', label: 'Festeggio' },
+];
+
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const MAX_POST_IMAGES = 20;
 // Supabase organization is currently on Free: global Storage upload limit is 50 MB.
@@ -259,6 +268,8 @@ export default function ScrollChat() {
   const [favoritePostIds, setFavoritePostIds] = useState([]);
 
   const [likeCounts, setLikeCounts] = useState({});
+  const [reactionRows, setReactionRows] = useState([]);
+  const [activeReactionPostId, setActiveReactionPostId] = useState(null);
   const [comments, setComments] = useState({});
   const [commentOffsets, setCommentOffsets] = useState({});
   const [commentHasMore, setCommentHasMore] = useState({});
@@ -447,14 +458,14 @@ export default function ScrollChat() {
         if (ownProfile) setProfile(ownProfile);
         const { data: follows } = await supabase.from('rs_scrollchat_follows').select('following_id').eq('follower_id', user.id);
         setFollowedIds((follows || []).map((row) => row.following_id));
-        const { data: likes } = await supabase.from('rs_scrollchat_likes').select('post_id').eq('user_id', user.id);
+        const { data: likes } = await supabase.from('rs_scrollchat_likes').select('post_id,user_id,reaction_type').eq('user_id', user.id);
         setLikedIds((likes || []).map((row) => row.post_id));
       }
       const postUserIds = rows.map((post) => post.user_id);
       const postIds = rows.map((post) => post.id);
       if (postIds.length) {
         const [{ data: likeRows }] = await Promise.all([
-          supabase.from('rs_scrollchat_likes').select('post_id').in('post_id', postIds),
+          supabase.from('rs_scrollchat_likes').select('post_id,user_id,reaction_type').in('post_id', postIds),
         ]);
         const profileUserIds = [...new Set(postUserIds)];
         const { data: profileRows } = profileUserIds.length
@@ -466,6 +477,7 @@ export default function ScrollChat() {
         const counts = {};
         (likeRows || []).forEach((item) => { counts[item.post_id] = (counts[item.post_id] || 0) + 1; });
         setLikeCounts(counts);
+        setReactionRows(likeRows || []);
         setComments({});
         setCommentOffsets({});
         setCommentHasMore({});
@@ -1096,15 +1108,19 @@ export default function ScrollChat() {
     setFollowedIds((prev) => isFollowing ? prev.filter((id) => id !== userId) : [...prev, userId]);
   }
 
-  async function toggleLike(postId) {
-    if (!currentUser) { setMessage('Accedi con SpaceSignals per mettere Mi piace.'); return; }
-    const liked = likedIds.includes(postId);
-    const result = liked
+  async function toggleLike(postId, reactionType = 'like') {
+    if (!currentUser) { setMessage('Accedi con SpaceSignals per reagire.'); return; }
+    const existing = reactionRows.find((row) => row.post_id === postId && row.user_id === currentUser.id);
+    const result = existing?.reaction_type === reactionType
       ? await supabase.from('rs_scrollchat_likes').delete().eq('post_id', postId).eq('user_id', currentUser.id)
-      : await supabase.from('rs_scrollchat_likes').insert({ post_id: postId, user_id: currentUser.id });
+      : existing
+        ? await supabase.from('rs_scrollchat_likes').update({ reaction_type: reactionType }).eq('post_id', postId).eq('user_id', currentUser.id)
+        : await supabase.from('rs_scrollchat_likes').insert({ post_id: postId, user_id: currentUser.id, reaction_type: reactionType });
     if (result.error) { setMessage(result.error.message || 'Non riesco a registrare la reazione.'); return; }
-    setLikedIds((prev) => liked ? prev.filter((id) => id !== postId) : [...prev, postId]);
-    setLikeCounts((prev) => ({ ...prev, [postId]: Math.max(0, (prev[postId] || 0) + (liked ? -1 : 1)) }));
+    setReactionRows((prev) => existing?.reaction_type === reactionType ? prev.filter((row) => !(row.post_id === postId && row.user_id === currentUser.id)) : existing ? prev.map((row) => row.post_id === postId && row.user_id === currentUser.id ? { ...row, reaction_type: reactionType } : row) : [...prev, { post_id: postId, user_id: currentUser.id, reaction_type: reactionType }]);
+    setLikeCounts((prev) => ({ ...prev, [postId]: Math.max(0, (prev[postId] || 0) + (existing ? (existing.reaction_type === reactionType ? -1 : 0) : 1)) }));
+    setLikedIds((prev) => existing?.reaction_type === reactionType ? prev.filter((id) => id !== postId) : prev.includes(postId) ? prev : [...prev, postId]);
+    setActiveReactionPostId(null);
   }
 
   function toggleLocalCollection(postId, collection) {
@@ -1403,7 +1419,7 @@ export default function ScrollChat() {
           <button type="button" onClick={() => toggleLocalCollection(post.id, 'favorites')} aria-label="Aggiungi ai preferiti" title="Preferiti" className="grid h-12 w-12 place-items-center rounded-2xl border border-amber-300/40 bg-[#17445b]/95 text-2xl text-amber-100 shadow-lg backdrop-blur">{favoritePostIds.includes(post.id) ? '★' : '☆'}</button>
         </div>
         <div className="pointer-events-auto flex items-center justify-end gap-1.5 rounded-2xl border border-cyan-300/25 bg-[#08283b]/90 p-1.5 shadow-lg backdrop-blur">
-          <button type="button" onClick={() => toggleLike(post.id)} aria-label="Mi piace" title="Mi piace" className="flex min-w-[54px] flex-col items-center justify-center rounded-xl px-2 py-1 text-cyan-100"><span className="text-xl">{likedIds.includes(post.id) ? '❤️' : '♡'}</span><span className="text-[10px] font-bold">{likeCounts[post.id] || 0}</span></button>
+          <button type="button" onClick={() => setActiveReactionPostId(activeReactionPostId === post.id ? null : post.id)} aria-label="Scegli reazione" title="Reazioni" className="flex min-w-[54px] flex-col items-center justify-center rounded-xl px-2 py-1 text-cyan-100"><span className="text-xl">{(POST_REACTIONS.find((item) => item.type === reactionRows.find((row) => row.post_id === post.id && row.user_id === currentUser?.id)?.reaction_type)?.emoji) || '♡'}</span><span className="text-[10px] font-bold">{likeCounts[post.id] || 0}</span></button>
           <button type="button" onClick={() => { setActiveCommentPostId(post.id); loadPostComments(post.id, true); }} aria-label="Apri commenti" title="Commenti" className="flex min-w-[54px] flex-col items-center justify-center rounded-xl px-2 py-1 text-cyan-100"><span className="text-xl">💬</span><span className="text-[10px] font-bold">{(comments[post.id] || []).length}</span></button>
           <button type="button" onClick={() => sharePost(post)} aria-label="Condividi" title="Condividi" className="flex min-w-[54px] flex-col items-center justify-center rounded-xl px-2 py-1 text-cyan-100"><span className="text-xl">↗</span><span className="text-[10px] font-bold">Condividi</span></button>
         </div>
@@ -1414,10 +1430,11 @@ export default function ScrollChat() {
         {currentUser && currentUser.id !== post.user_id && <div className="mb-2 flex flex-wrap gap-3 text-xs"><button type="button" onClick={() => reportPost(post)} className="text-amber-200">Segnala</button><button type="button" onClick={() => blockProfile(post.user_id)} className="text-rose-200">Blocca profilo</button></div>}
         {currentUser?.id === post.user_id && <div className="absolute right-2 top-2 z-30 flex max-w-[calc(100%-1rem)] flex-wrap items-center justify-end gap-1.5 rounded-2xl border border-amber-300/40 bg-slate-950/95 p-2 shadow-lg backdrop-blur">{confirmDeletePostId === post.id ? <><span className="px-1 text-[10px] font-bold text-rose-100">Eliminare?</span><button type="button" onClick={() => setConfirmDeletePostId(null)} className="rounded-full border border-white/20 px-2.5 py-1.5 text-[11px] font-bold text-slate-200">Annulla</button><button type="button" disabled={deletingPostId === post.id} onClick={() => deletePost(post)} className="rounded-full bg-rose-600 px-2.5 py-1.5 text-[11px] font-extrabold text-white disabled:opacity-50">{deletingPostId === post.id ? 'Elimino…' : 'Conferma'}</button></> : <><button type="button" onClick={() => { setEditingPostId(post.id); setEditingPostCaption(post.caption || ''); setConfirmDeletePostId(null); }} className="rounded-full border border-cyan-300/40 px-2.5 py-1.5 text-[11px] font-bold text-cyan-100">Modifica</button><button type="button" onClick={() => startSendPost(post)} className="rounded-full border border-amber-300/40 px-2.5 py-1.5 text-[11px] font-bold text-amber-100">Invia</button><button type="button" onClick={() => sharePost(post)} className="rounded-full border border-emerald-300/40 px-2.5 py-1.5 text-[11px] font-bold text-emerald-100">Condividi</button><button type="button" disabled={deletingPostId === post.id} onClick={() => setConfirmDeletePostId(post.id)} className="rounded-full bg-rose-600 px-2.5 py-1.5 text-[11px] font-extrabold text-white disabled:opacity-50">Elimina</button></>}</div>}
         <div className="flex w-full flex-nowrap items-center justify-between gap-1.5 overflow-x-auto">
-          <button type="button" onClick={() => toggleLike(post.id)} className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-pink-300/20 px-2 py-2 text-xs font-bold text-pink-200">{likedIds.includes(post.id) ? '❤️' : '♡'} <span>{likeCounts[post.id] || 0}</span></button>
+          <button type="button" onClick={() => setActiveReactionPostId(activeReactionPostId === post.id ? null : post.id)} className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-pink-300/20 px-2 py-2 text-xs font-bold text-pink-200">{(POST_REACTIONS.find((item) => item.type === reactionRows.find((row) => row.post_id === post.id && row.user_id === currentUser?.id)?.reaction_type)?.emoji) || '♡'} <span>{likeCounts[post.id] || 0}</span></button>
           <button type="button" onClick={() => setActiveCommentPostId(post.id)} className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-cyan-300/20 px-2 py-2 text-xs font-bold text-cyan-200">💬 <span>{(comments[post.id] || []).length}</span></button>
           <button type="button" onClick={() => sharePost(post)} className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-amber-300/20 px-2 py-2 text-xs font-bold text-amber-200">↗ <span>Condividi</span></button>
         </div>
+        {activeReactionPostId === post.id && <div className="mt-2 flex flex-wrap gap-2 rounded-xl border border-cyan-300/20 bg-slate-950/95 p-2" aria-label="Scegli una reazione">{POST_REACTIONS.map((reaction) => <button key={reaction.type} type="button" onClick={() => toggleLike(post.id, reaction.type)} title={reaction.label} aria-label={reaction.label} className="grid h-10 w-10 place-items-center rounded-lg border border-white/10 text-2xl hover:bg-white/10">{reaction.emoji}</button>)}</div>}
       </div>
     </article>;
   };
