@@ -10,6 +10,27 @@ import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigma
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 import RiverSpendStickerPicker, { RiverSpendSticker, RiverSpendEmojiPicker } from '../components/SignalsRiverSpendStickers';
 
+// Share the anonymous sign-in attempt across React remounts so two overlapping
+// entry effects cannot create two different guest identities.
+let signalsGuestSignInPromise = null;
+
+async function getOrCreateSignalsGuestSession() {
+  const { data: current, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  if (current?.session?.user) return current;
+  if (!signalsGuestSignInPromise) {
+    signalsGuestSignInPromise = (async () => {
+      const { data: latest, error: latestError } = await supabase.auth.getSession();
+      if (latestError) throw latestError;
+      if (latest?.session?.user) return latest;
+      const { data, error } = await supabase.auth.signInAnonymously();
+      if (error) throw error;
+      return { session: data?.session || null, user: data?.user || data?.session?.user || null };
+    })().finally(() => { signalsGuestSignInPromise = null; });
+  }
+  return signalsGuestSignInPromise;
+}
+
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
@@ -1091,18 +1112,9 @@ export default function SpaceSignals() {
     });
     (async () => {
       try {
-        const { data: current, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError) throw sessionError;
+        const current = await getOrCreateSignalsGuestSession();
         if (!alive || authEventReceived) return;
-        if (current?.session?.user) {
-          setUser(current.session.user);
-          setAuthReady(true);
-          return;
-        }
-        const { data, error: guestError } = await supabase.auth.signInAnonymously();
-        if (guestError) throw guestError;
-        if (!alive || authEventReceived) return;
-        setUser(data?.user || data?.session?.user || null);
+        setUser(current?.session?.user || current?.user || null);
         setAuthReady(true);
       } catch (guestError) {
         if (!alive || authEventReceived) return;
