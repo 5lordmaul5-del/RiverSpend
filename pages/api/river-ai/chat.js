@@ -304,7 +304,7 @@ export default async function handler(req, res) {
       model,
       agent,
       agentsUsed,
-      teamSize: agent === "team" ? team.length : 1,
+      teamSize: agent === "team" ? Math.max(0, agentsUsed.length - 1) : 1,
       memorySaved: !memoryWriteError,
       limits: { maxAgents: MAX_AGENTS, maxParallel: MAX_PARALLEL }
     });
