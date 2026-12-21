@@ -17,3 +17,10 @@ end $$;
 
 create index if not exists rs_scrollchat_likes_post_reaction_idx
   on public.rs_scrollchat_likes (post_id, reaction_type);
+
+-- Allow each authenticated user to change only their own reaction row.
+drop policy if exists "Users can update own ScrollChat reactions" on public.rs_scrollchat_likes;
+create policy "Users can update own ScrollChat reactions"
+  on public.rs_scrollchat_likes for update to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
