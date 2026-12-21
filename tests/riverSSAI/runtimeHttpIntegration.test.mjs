@@ -38,14 +38,17 @@ const inspect = async () => { const response = await fetch("http://127.0.0.1:114
 
 const responseA = await chat(ownerA, "Rispondi brevemente al test A.");
 assert.equal(responseA.memory, "saved");
-assert.equal(responseA.provider, "local");
+assert.equal(responseA.provider, "groq");
+assert.equal(responseA.model, "openai/gpt-oss-20b");
+assert.equal(responseA.providerFallback, false);
 assert.match(responseA.answer, /Risposta di collaudo provider simulato/);
 let observed = await inspect();
 assert.ok(JSON.stringify(observed.messages).includes("ALPHA-PRIVATE-938"), "owner A memory was not supplied to the model");
+assert.equal(observed.model, "openai/gpt-oss-20b", "cloud model was not selected");
 
 const responseB = await chat(ownerB, "Rispondi brevemente al test B.");
 assert.equal(responseB.memory, "saved");
 observed = await inspect();
 assert.ok(!JSON.stringify(observed.messages).includes("ALPHA-PRIVATE-938"), "owner A memory leaked into owner B context");
 
-console.log("RiverSSAI HTTP integration passed: health, readiness, memory write, chat, and owner isolation (mock provider).");
+console.log("RiverSSAI HTTP integration passed: health, readiness, Groq-primary routing, PostgreSQL memory, and owner isolation (mock provider).");
