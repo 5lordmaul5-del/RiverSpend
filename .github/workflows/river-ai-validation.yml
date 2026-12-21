@@ -99,6 +99,9 @@ jobs:
             -e RIVER_AI_ADMIN_TOKEN="$RIVER_AI_ADMIN_TOKEN" \
             -e RIVER_AI_LOCAL_URL=http://127.0.0.1:11434/v1/chat/completions \
             -e RIVER_AI_LOCAL_MODEL=qwen2.5:7b \
+            -e GROQ_API_KEY=ci-test-groq-key \
+            -e RIVER_AI_GROQ_URL=http://127.0.0.1:11434/v1/chat/completions \
+            -e RIVER_AI_GROQ_MODEL=openai/gpt-oss-20b \
             riverssai-independent-core:integration
           for i in $(seq 1 40); do
             if curl -fsS -H "Authorization: Bearer $RIVER_AI_ADMIN_TOKEN" http://127.0.0.1:8787/health >/dev/null; then exit 0; fi
