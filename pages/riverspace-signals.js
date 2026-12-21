@@ -59,6 +59,8 @@ export default function SpaceSignals() {
   // Ignore out-of-order full conversation refreshes: an older network response
   // must never replace a newer snapshot and make the chat visibly jump/flicker.
   const messageRefreshSequenceRef = useRef(0);
+  // Do not show the empty-chat placeholder until the first history request for this conversation has completed.
+  const messagesLoadedConversationRef = useRef('');
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [hasOlderMessages, setHasOlderMessages] = useState(true);
   const loadingOlderMessagesRef = useRef(false);
@@ -967,6 +969,9 @@ export default function SpaceSignals() {
     }
     mediaUrlsRef.current = { ...mediaUrlsRef.current, ...media };
     const chronological = decoded.reverse();
+    // Only mark the active conversation as loaded after its current response is accepted.
+    // This prevents a transient empty render while the first history request is pending.
+    if (!before && refreshSequence === messageRefreshSequenceRef.current) messagesLoadedConversationRef.current = conversationId;
     // Pagination appends older rows independently. Full loads, however, are
     // latest-request-wins so a slow stale response cannot overwrite newer data.
     if (!before && refreshSequence !== messageRefreshSequenceRef.current) return;
@@ -1260,6 +1265,7 @@ export default function SpaceSignals() {
       }).subscribe();
     shouldStickToBottomRef.current = true;
     scrollRestoreRef.current = null;
+    messagesLoadedConversationRef.current = '';
     setHasOlderMessages(true);
     loadMessages(active).catch(e => setError(e.message || 'Non riesco a caricare i messaggi.'));
     const channel = supabase.channel('signals-messages-' + active)
@@ -1980,8 +1986,8 @@ export default function SpaceSignals() {
               if (element.scrollTop < 80) void loadOlderMessages();
             }} className="h-0 min-h-0 flex-1 touch-pan-y space-y-3 overflow-y-auto overscroll-y-contain bg-[#f4fafa] p-3 md:p-4">
               {loadingOlderMessages && <div role="status" className="py-2 text-center text-xs text-slate-500">Caricamento messaggi precedenti…</div>}
-              {!hasOlderMessages && messages.length > 0 && <div className="py-2 text-center text-[10px] text-slate-400">Inizio della conversazione</div>}
-              {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
+              {messagesLoadedConversationRef.current === active && !hasOlderMessages && messages.length > 0 && <div className="py-2 text-center text-[10px] text-slate-400">Inizio della conversazione</div>}
+              {messagesLoadedConversationRef.current === active && messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
               {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
                   {m.metadata?.upload_status === 'uploading' && <div className="mb-2 text-xs opacity-80">⏳ Invio del file in corso…</div>}
