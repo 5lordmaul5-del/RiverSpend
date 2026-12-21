@@ -268,6 +268,7 @@ export default function ScrollChat() {
   const [editingPostId, setEditingPostId] = useState(null);
   const [editingPostCaption, setEditingPostCaption] = useState('');
   const [savingPostEdit, setSavingPostEdit] = useState(false);
+  const sharedPostHandledRef = useRef('');
   const [showSponsPanel, setShowSponsPanel] = useState(false);
   const [sponsPostId, setSponsPostId] = useState('');
   const [sponsBudget, setSponsBudget] = useState('5');
@@ -287,6 +288,19 @@ export default function ScrollChat() {
     setSavingUserSettings(false);
     setSettingsSaveState(error ? 'Salvataggio non riuscito: controlla che la migrazione delle impostazioni sia stata applicata.' : 'Preferenze salvate sul tuo account.');
   }
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sharedPostId = new URLSearchParams(window.location.search).get('post');
+    if (!sharedPostId || sharedPostHandledRef.current === sharedPostId) return;
+    const sharedPost = posts.find((item) => String(item.id) === sharedPostId);
+    if (!sharedPost) return;
+    sharedPostHandledRef.current = sharedPostId;
+    setActiveSection('feed');
+    setTab('per-te');
+    const target = document.getElementById('scrollchat-post-' + sharedPostId);
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [posts]);
 
   useEffect(() => {
     if (!currentUser?.id) { setUserSettings({}); return; }
@@ -1011,6 +1025,7 @@ export default function ScrollChat() {
     setMessageRecipient('');
     setMessageText((shareText + '\n' + shareUrl).slice(0, 2000));
     setActiveSection('messaggi');
+    loadDirectMessages();
     setMessage('Post pronto da inviare: inserisci il nome utente del destinatario e premi Invia.');
   }
 
@@ -1021,7 +1036,7 @@ export default function ScrollChat() {
       if (typeof navigator !== 'undefined' && navigator.share) {
         await navigator.share({ title: 'ScrollChat by RiverSpend', text: shareText, url: shareUrl });
       } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl + '\\n' + shareText);
+        await navigator.clipboard.writeText(shareUrl + '\n' + shareText);
         setMessage('Link di ScrollChat copiato: puoi condividerlo.');
       } else {
         setMessage('La condivisione non è supportata da questo browser.');
