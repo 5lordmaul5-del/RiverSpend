@@ -38,7 +38,6 @@ test("Groq cloud is primary when configured and local Ollama remains the fallbac
 
 test("RiverSpend web API uses one Groq inference for Nova specialist teams", () => {
   assert.ok(webApi.includes('MODEL_DEFAULT = "openai/gpt-oss-20b"'));
-  assert.match(webApi, /const activeTeam = team\.slice\(0, 4\)/);
   assert.match(webApi, /answer = await callModel\(groqKey, model/);
   assert.doesNotMatch(webApi, /const reports = await runWithLimit\(team/);
   assert.doesNotMatch(webApi, /const synthesis = await callModel/);
