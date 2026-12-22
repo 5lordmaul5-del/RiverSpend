@@ -109,7 +109,9 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
   function handleCompassOrientation(event) {
     let heading = null;
     if (Number.isFinite(event.webkitCompassHeading)) heading = event.webkitCompassHeading;
-    else if (Number.isFinite(event.alpha)) heading = (360 - event.alpha + 360) % 360;
+    // Alpha from a non-absolute DeviceOrientationEvent is relative to the device,
+    // not north; presenting it as a compass bearing would be misleading.
+    else if (event.absolute === true && Number.isFinite(event.alpha)) heading = (360 - event.alpha + 360) % 360;
     if (heading !== null) {
       setCompassHeading(Math.round(heading) % 360);
       setCompassStatus("Sensore attivo · mantieni il telefono lontano da magneti e metallo.");
