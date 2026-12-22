@@ -186,6 +186,8 @@ export default function SpaceSignals() {
   const messagesContainerRef = useRef(null);
   const shouldStickToBottomRef = useRef(true);
   const mediaUrlsRef = useRef({});
+  // Keep attachment URLs stable across realtime refreshes; regenerating them remounts media nodes.
+  const mediaSignedUrlCacheRef = useRef({});
   const [incomingCall, setIncomingCall] = useState(null);
   const [callInfo, setCallInfo] = useState(null);
   const [callStatus, setCallStatus] = useState('');
@@ -975,20 +977,36 @@ export default function SpaceSignals() {
         }
       }
       if (message.attachment_path) {
-        const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
-        if (!signedError && signed?.signedUrl) {
+        const cacheKey = message.id + ':' + message.attachment_path;
+        const cached = mediaSignedUrlCacheRef.current[cacheKey];
+        let mediaUrl = cached && cached.expiresAt > Date.now() + 60000 ? cached.url : null;
+        if (!mediaUrl) {
+          const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
+          if (!signedError && signed?.signedUrl) {
+            mediaUrl = signed.signedUrl;
+            mediaSignedUrlCacheRef.current[cacheKey] = { url: mediaUrl, expiresAt: Date.now() + 3500000 };
+          }
+        }
+        if (mediaUrl) {
           if (message.metadata?.enigma && message.metadata?.enigma_file && conversations.find(c => c.id === conversationId)?.conversation_type !== 'group') {
             try {
-              const response = await fetch(signed.signedUrl);
-              if (!response.ok) throw new Error('Download cifrato non riuscito');
-              const encryptedBlob = await response.blob();
-              const peerId = message.sender_id === user?.id ? otherId : message.sender_id;
-              const peerDeviceId = message.sender_id === user?.id ? message.metadata.enigma_recipient_device_id : message.metadata.enigma_sender_device_id;
-              const result = await decryptEnigmaFile(supabase, user.id, conversationId, peerId, peerDeviceId, encryptedBlob, message.metadata.enigma_file);
-              media[message.id] = URL.createObjectURL(result.blob);
-              row.attachment_name = result.meta.name; row.attachment_mime = result.meta.mime;
+              // Reuse an already decrypted blob URL so realtime receipts do not recreate the media element.
+              if (cached?.decryptedUrl) {
+                media[message.id] = cached.decryptedUrl;
+              } else {
+                const response = await fetch(mediaUrl);
+                if (!response.ok) throw new Error('Download cifrato non riuscito');
+                const encryptedBlob = await response.blob();
+                const peerId = message.sender_id === user?.id ? otherId : message.sender_id;
+                const peerDeviceId = message.sender_id === user?.id ? message.metadata?.enigma_recipient_device_id : message.metadata?.enigma_sender_device_id;
+                const result = await decryptEnigmaFile(supabase, user.id, conversationId, peerId, peerDeviceId, encryptedBlob, message.metadata.enigma_file);
+                const decryptedUrl = URL.createObjectURL(result.blob);
+                media[message.id] = decryptedUrl;
+                mediaSignedUrlCacheRef.current[cacheKey] = { ...mediaSignedUrlCacheRef.current[cacheKey], decryptedUrl };
+                row.attachment_name = result.meta.name; row.attachment_mime = result.meta.mime;
+              }
             } catch { row.displayBody = '🔒 Allegato ENIGMA: impossibile decifrare su questo dispositivo.'; }
-          } else media[message.id] = signed.signedUrl;
+          } else media[message.id] = mediaUrl;
         }
       }
       return row;
