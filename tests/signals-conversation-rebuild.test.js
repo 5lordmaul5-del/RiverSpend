@@ -57,3 +57,11 @@ test('SpaceSignals chat theme does not restore green bubbles or infinite orbit m
   assert.doesNotMatch(css, /background-color:#005c4b/);
   assert.match(css, /\.signals-energy-orbit::before[^}]*animation:none/);
 });
+
+
+test('SpaceSignals does not auto-scroll on read receipt or message edits', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(source, /lastAutoScrolledMessageRef = useRef\(null\)/);
+  assert.match(source, /lastAutoScrolledMessageRef\.current === lastMessageId/);
+  assert.match(source, /Only a genuinely new last message may move the viewport/);
+});
