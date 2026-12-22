@@ -119,6 +119,8 @@ export default function SpaceSignals() {
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [hasOlderMessages, setHasOlderMessages] = useState(true);
   const loadingOlderMessagesRef = useRef(false);
+  // Prevent scroll restoration at the top from recursively requesting every older page.
+  const topLoadArmedRef = useRef(true);
   const scrollRestoreRef = useRef(null);
   const [beamSignal, setBeamSignal] = useState(null);
   const [peerTyping, setPeerTyping] = useState(false);
@@ -1317,6 +1319,7 @@ export default function SpaceSignals() {
           .then(({ data, error: consentError }) => { if (consentError) setError(consentError.message); else setEnigmaConsents(data || []); });
       }).subscribe();
     shouldStickToBottomRef.current = true;
+    topLoadArmedRef.current = true;
     scrollRestoreRef.current = null;
     setHasOlderMessages(true);
     loadMessages(active).catch(e => setError(e.message || 'Non riesco a caricare i messaggi.'));
@@ -2054,7 +2057,11 @@ export default function SpaceSignals() {
             <div ref={messagesContainerRef} onScroll={event => {
               const element = event.currentTarget;
               shouldStickToBottomRef.current = element.scrollHeight - element.scrollTop - element.clientHeight < 100;
-              if (element.scrollTop < 80) void loadOlderMessages();
+              if (element.scrollTop > 160) topLoadArmedRef.current = true;
+              if (element.scrollTop < 80 && topLoadArmedRef.current) {
+                topLoadArmedRef.current = false;
+                void loadOlderMessages();
+              }
             }} className="h-0 min-h-0 flex-1 touch-pan-y space-y-3 overflow-y-auto overscroll-y-contain bg-[#f4fafa] p-3 md:p-4">
               {loadingOlderMessages && <div role="status" className="py-2 text-center text-xs text-slate-500">Caricamento messaggi precedenti…</div>}
               {!hasOlderMessages && messages.length > 0 && <div className="py-2 text-center text-[10px] text-slate-400">Inizio della conversazione</div>}
