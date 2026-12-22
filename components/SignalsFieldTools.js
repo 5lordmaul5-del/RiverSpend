@@ -56,6 +56,7 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
   const [compassHeading, setCompassHeading] = useState(null);
   const [compassStatus, setCompassStatus] = useState("Premi Avvia bussola e consenti l’accesso ai sensori.");
   const compassActiveRef = useRef(false);
+  const compassListenerRef = useRef(null);
   const recorderRef = useRef(null);
   const streamRef = useRef(null);
   const chunksRef = useRef([]);
@@ -90,8 +91,11 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
 
   function stopCompass() {
     compassActiveRef.current = false;
-    window.removeEventListener("deviceorientationabsolute", handleCompassOrientation, true);
-    window.removeEventListener("deviceorientation", handleCompassOrientation, true);
+    if (compassListenerRef.current) {
+      window.removeEventListener("deviceorientationabsolute", compassListenerRef.current, true);
+      window.removeEventListener("deviceorientation", compassListenerRef.current, true);
+      compassListenerRef.current = null;
+    }
     setCompassStatus("Bussola in pausa.");
   }
 
@@ -116,9 +120,11 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
         const permission = await Sensor.requestPermission();
         if (permission !== "granted") throw new Error("Permesso sensori non concesso.");
       }
+      stopCompass();
       compassActiveRef.current = true;
-      window.addEventListener("deviceorientationabsolute", handleCompassOrientation, true);
-      window.addEventListener("deviceorientation", handleCompassOrientation, true);
+      compassListenerRef.current = (event) => handleCompassOrientation(event);
+      window.addEventListener("deviceorientationabsolute", compassListenerRef.current, true);
+      window.addEventListener("deviceorientation", compassListenerRef.current, true);
       setCompassStatus("Attendo i dati del sensore…");
     } catch (error) {
       setCompassStatus(error?.message || "Impossibile attivare la bussola.");
