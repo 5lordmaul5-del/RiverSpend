@@ -1840,14 +1840,14 @@ export default function SpaceSignals() {
     </Head>
     {installPanelOpen && !isInstalled && <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-install-title">
       <section className="w-full max-w-sm rounded-3xl border border-amber-300/70 bg-white p-6 text-center shadow-2xl">
-        <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-teal-50"><img src="/icons/space-signals-official.svg?v=20261217" alt="SpaceSignals" className="h-full w-full object-contain" /></div>
+        <div className="mx-auto mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-cyan-50"><img src="/icons/space-signals-official.svg?v=20261217" alt="SpaceSignals" className="h-full w-full object-contain" /></div>
         <h2 id="signals-install-title" className="text-2xl font-black text-[#073b4c]">Installa SpaceSignals</h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">Aggiungi Signals al telefono e aprilo dalla sua icona, come una normale app.</p>
-        <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-left">
-          <div className="flex items-center gap-2 text-sm font-extrabold text-emerald-900"><span aria-hidden="true">🛡️</span> Installazione dal sito ufficiale RiverSpend</div>
-          <p className="mt-1 text-xs leading-relaxed text-emerald-900">SpaceSignals si installa direttamente tramite le funzioni del telefono: non devi scaricare APK o programmi da siti sconosciuti. Il dispositivo applica i propri controlli di sicurezza. Come per qualsiasi app o servizio online, non è corretto promettere rischio virus pari a zero.</p>
+        <div className="mt-4 rounded-2xl border border-cyan-200 bg-cyan-50 p-3 text-left">
+          <div className="flex items-center gap-2 text-sm font-extrabold text-cyan-900"><span aria-hidden="true">🛡️</span> Installazione dal sito ufficiale RiverSpend</div>
+          <p className="mt-1 text-xs leading-relaxed text-cyan-900">SpaceSignals si installa direttamente tramite le funzioni del telefono: non devi scaricare APK o programmi da siti sconosciuti. Il dispositivo applica i propri controlli di sicurezza. Come per qualsiasi app o servizio online, non è corretto promettere rischio virus pari a zero.</p>
         </div>
-        <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-extrabold text-white shadow-lg">'SCARICA L’APP DIRETTAMENTE DA QUESTO SITO'</button>
+        <button type="button" onClick={installApp} className="mt-5 w-full rounded-xl bg-[#0e7490] px-4 py-3 font-extrabold text-white shadow-lg">'SCARICA L’APP DIRETTAMENTE DA QUESTO SITO'</button>
         {installMessage && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{installMessage}</p>}
         {!installPrompt && <p className="mt-3 text-xs text-slate-500">Se il dispositivo non offre l’installazione automatica, potrai continuare a usare Signals dal sito. La disponibilità dipende dal browser e dal sistema operativo.</p>}
         <button type="button" onClick={() => setInstallPanelOpen(false)} className="mt-4 text-sm font-semibold text-slate-500 underline">Continua sul sito</button>
@@ -1866,12 +1866,12 @@ export default function SpaceSignals() {
           <button type="button" onClick={shareSignalsApp} aria-label="Condividi app SpaceSignals" title="Condividi app SpaceSignals" className="flex h-11 shrink-0 items-center gap-1 rounded-xl border border-amber-300/60 bg-amber-300 px-2.5 text-xs font-extrabold text-slate-950 shadow-sm hover:bg-amber-200">↗ <span>Condividi</span></button>
           <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
           {moreMenuOpen && <nav aria-label="Opzioni SpaceSignals" className="absolute right-12 top-12 z-[60] max-h-[75dvh] w-[min(88vw,320px)] overflow-y-auto rounded-2xl border border-slate-200 bg-white py-1 text-sm text-slate-800 shadow-2xl">
-            {activeConversation?.conversation_type === 'group' && <button type="button" onClick={() => { setMoreMenuOpen(false); openGroupManagement(); }} className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left font-semibold hover:bg-teal-50"><span className="text-lg">⚙️</span><span>Gestisci gruppo</span></button>}
+            {activeConversation?.conversation_type === 'group' && <button type="button" onClick={() => { setMoreMenuOpen(false); openGroupManagement(); }} className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left font-semibold hover:bg-cyan-50"><span className="text-lg">⚙️</span><span>Gestisci gruppo</span></button>}
             {[
               ['🎭','Aspetto e avatar','__APPEARANCE__'],['👥','Crea gruppo','__CREATE_GROUP__'],['📱','Collega un dispositivo','Apri Signals sul secondo dispositivo e completa il collegamento ENIGMA.'],['🛟','Centro assistenza','Centro assistenza SpaceSignals in preparazione.'],['✉️','Invia un feedback','Feedback SpaceSignals: funzione di invio da collegare.'],['🛡️','Info sulla privacy','ENIGMA è beta e richiede il consenso di entrambi.'],['🚩','Segnalazioni persone e canali','Le segnalazioni richiedono ancora un flusso dedicato.'],['ℹ️','Info App','SpaceSignals · RiverSpend']
-            ].map(([icon,label,detail]) => <button key={label} type="button" onClick={async () => { setMoreMenuOpen(false); if (label === 'Aspetto e avatar') setAvatarDialogOpen(true); else if (label === 'Crea gruppo') { if (!requireLifetimeUnlock('Chat di gruppo')) return; setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); } else if (label === 'Collega un dispositivo') { if (!requireLifetimeUnlock('Collegamento dispositivi ENIGMA')) return; setNotice(detail); } else setNotice(detail); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50"><span className="text-lg">{icon}</span><span>{label}{['Crea gruppo','Collega un dispositivo'].includes(label) && !lifetimeUnlocked ? ' 🔒' : ''}</span></button>)}
-            <button type="button" onClick={() => { setMoreMenuOpen(false); setMoneyAction('send'); if (!active) setNotice('Apri una conversazione per inviare o richiedere denaro.'); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50">💸 Invia / richiedi denaro</button>
-            <button type="button" onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50">🚨 AREA51 · TOP SECRET{lifetimeUnlocked ? '' : ' 🔒'}</button>
+            ].map(([icon,label,detail]) => <button key={label} type="button" onClick={async () => { setMoreMenuOpen(false); if (label === 'Aspetto e avatar') setAvatarDialogOpen(true); else if (label === 'Crea gruppo') { if (!requireLifetimeUnlock('Chat di gruppo')) return; setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); } else if (label === 'Collega un dispositivo') { if (!requireLifetimeUnlock('Collegamento dispositivi ENIGMA')) return; setNotice(detail); } else setNotice(detail); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">{icon}</span><span>{label}{['Crea gruppo','Collega un dispositivo'].includes(label) && !lifetimeUnlocked ? ' 🔒' : ''}</span></button>)}
+            <button type="button" onClick={() => { setMoreMenuOpen(false); setMoneyAction('send'); if (!active) setNotice('Apri una conversazione per inviare o richiedere denaro.'); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-cyan-900 hover:bg-cyan-50">💸 Invia / richiedi denaro</button>
+            <button type="button" onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-cyan-900 hover:bg-cyan-50">🚨 AREA51 · TOP SECRET{lifetimeUnlocked ? '' : ' 🔒'}</button>
           </nav>}
 
           <button type="button" onClick={() => setSignalsMenuOpen(v => !v)} aria-label="Apri il menu SpaceSignals" aria-expanded={signalsMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">☰</button>
@@ -1884,7 +1884,7 @@ export default function SpaceSignals() {
             <button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">📡 Alfabeto Morse</button>
             <Link href="/scrollchat" onClick={() => setSignalsMenuOpen(false)} className="col-span-2 rounded-xl border border-violet-300/50 bg-gradient-to-r from-violet-700 to-fuchsia-700 px-3 py-3 font-bold text-white">🎬 ScrollChat by RiverSpend · Video e storie</Link>
             <Link href="/karma-zen-relax.html" onClick={() => setSignalsMenuOpen(false)} className="col-span-2 rounded-xl border border-cyan-200/40 bg-gradient-to-r from-[#0c536d] to-[#263b52] px-3 py-3 font-semibold text-cyan-50">🪷 Karma · Zen Relax · Mandala</Link>
-            <Link href="/riverworld-live" onClick={() => setSignalsMenuOpen(false)} className="rounded-xl bg-emerald-300 px-3 py-3 font-bold text-slate-900">🌍 Mondo in diretta</Link>
+            <Link href="/riverworld-live" onClick={() => setSignalsMenuOpen(false)} className="rounded-xl bg-cyan-300 px-3 py-3 font-bold text-slate-900">🌍 Mondo in diretta</Link>
             <Link href="/riversignals-universe" onClick={() => setSignalsMenuOpen(false)} className="rounded-xl border border-amber-300/50 bg-white/10 px-3 py-3 font-semibold text-amber-100">✨ Universo Signals</Link>
             <button type="button" onClick={() => { installApp(); setSignalsMenuOpen(false); }} className="rounded-xl bg-amber-300 px-3 py-3 font-bold text-slate-900">📲 Installa app</button>
             <Link href="/" onClick={() => setSignalsMenuOpen(false)} className="rounded-xl border border-white/30 px-3 py-3 font-semibold">RiverSpendShop</Link>
@@ -1911,7 +1911,7 @@ export default function SpaceSignals() {
       {incomingToast && <div role="status" className="fixed left-3 right-3 top-3 z-50 mx-auto max-w-md rounded-2xl bg-[#073b4c] px-4 py-3 text-sm font-semibold text-white shadow-xl">💬 {incomingToast}</div>}
       {installMessage && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-amber-100 px-4 py-3 text-sm text-amber-900">{installMessage}</div>}
       {error && <div role="alert" className="mx-auto mt-3 max-w-6xl rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
-      {notice && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
+      {notice && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-cyan-100 px-4 py-3 text-sm text-cyan-800">{notice}</div>}
 
       {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center shadow-lg">
         <div className="mb-4 text-5xl">💬</div>
@@ -1926,10 +1926,10 @@ export default function SpaceSignals() {
               <div className="flex gap-4 overflow-x-auto pb-2">
                 <div className="w-24 shrink-0 text-center">
                   <div className="relative mx-auto h-24 w-24">
-                    <label className="grid h-24 w-24 cursor-pointer place-items-center rounded-full border-[3px] border-dashed border-teal-500 bg-teal-50 text-3xl text-teal-800" title="Scatta una foto o registra un video">📷
+                    <label className="grid h-24 w-24 cursor-pointer place-items-center rounded-full border-[3px] border-dashed border-cyan-500 bg-cyan-50 text-3xl text-cyan-800" title="Scatta una foto o registra un video">📷
                       <input type="file" accept="image/*,video/*" capture="environment" className="hidden" onChange={e => setStatusFile(e.target.files?.[0] || null)} />
                     </label>
-                    <label className="absolute -bottom-1 -right-1 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-2 border-white bg-[#087e8b] text-lg text-white shadow" title="Scegli dalla galleria">＋
+                    <label className="absolute -bottom-1 -right-1 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-2 border-white bg-[#0e7490] text-lg text-white shadow" title="Scegli dalla galleria">＋
                       <input type="file" accept="image/*,video/*" className="hidden" onChange={e => setStatusFile(e.target.files?.[0] || null)} />
                     </label>
                   </div>
@@ -1938,20 +1938,20 @@ export default function SpaceSignals() {
                 {statuses.map(s => {
                   const p = profiles.find(x => x.id === s.user_id);
                   return <button key={s.id} type="button" onClick={() => setViewStatus(s)} className="w-24 shrink-0 text-center">
-                    <span className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-gradient-to-tr from-amber-400 via-pink-500 to-violet-600 p-[3px]"><span className="grid h-full w-full place-items-center overflow-hidden rounded-full border-2 border-white bg-teal-50 text-2xl">{s.mediaUrl && s.media_type === 'image' ? <img src={s.mediaUrl} alt="" className="h-full w-full object-cover" /> : s.media_type === 'video' ? '🎥' : '🌊'}</span></span>
+                    <span className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-gradient-to-tr from-amber-400 via-pink-500 to-violet-600 p-[3px]"><span className="grid h-full w-full place-items-center overflow-hidden rounded-full border-2 border-white bg-cyan-50 text-2xl">{s.mediaUrl && s.media_type === 'image' ? <img src={s.mediaUrl} alt="" className="h-full w-full object-cover" /> : s.media_type === 'video' ? '🎥' : '🌊'}</span></span>
                     <span className="mt-2 block truncate text-xs font-semibold">{p?.display_name || 'Membro'}</span>
                   </button>;
                 })}
               </div>
-              {(statusFile || statusCaption) && <div className="mt-2 rounded-xl bg-teal-50 p-2">
+              {(statusFile || statusCaption) && <div className="mt-2 rounded-xl bg-cyan-50 p-2">
                 {statusFile && <div className="mb-1 truncate text-xs">{statusFile.name}</div>}
-                <input value={statusCaption} onChange={e => setStatusCaption(e.target.value)} placeholder="Aggiungi un testo allo stato…" className="w-full rounded-lg border border-teal-100 bg-white px-2 py-2 text-xs" />
-                <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => { setStatusFile(null); setStatusCaption(''); }} className="text-xs text-slate-500">Annulla</button><button type="button" disabled={statusBusy || (!statusFile && !statusCaption.trim())} onClick={publishStatus} className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{statusBusy ? 'Pubblico…' : 'Condividi'}</button></div>
+                <input value={statusCaption} onChange={e => setStatusCaption(e.target.value)} placeholder="Aggiungi un testo allo stato…" className="w-full rounded-lg border border-cyan-100 bg-white px-2 py-2 text-xs" />
+                <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => { setStatusFile(null); setStatusCaption(''); }} className="text-xs text-slate-500">Annulla</button><button type="button" disabled={statusBusy || (!statusFile && !statusCaption.trim())} onClick={publishStatus} className="rounded-lg bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{statusBusy ? 'Pubblico…' : 'Condividi'}</button></div>
               </div>}
             </div>
             ) : null}
-            <div className="flex items-center justify-between"><h1 className="text-xl font-bold text-[#073b4c]">Messaggi</h1><span className="text-[11px] text-emerald-700">● Sessione salvata</span></div>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cerca persone…" className="mt-3 w-full rounded-xl bg-slate-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal-500" />
+            <div className="flex items-center justify-between"><h1 className="text-xl font-bold text-[#073b4c]">Messaggi</h1><span className="text-[11px] text-cyan-700">● Sessione salvata</span></div>
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cerca persone…" className="mt-3 w-full rounded-xl bg-slate-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-cyan-500" />
           </div>
           <div className="p-3">
             <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Le tue conversazioni</div>
@@ -1959,8 +1959,8 @@ export default function SpaceSignals() {
               const id = c.conversation_type === 'group' ? '' : c.participant_one === user.id ? c.participant_two : c.participant_one;
               const person = profiles.find(p => p.id === id);
               const label = c.conversation_type === 'group' ? (c.group_name || 'Gruppo RiverSpace') : (person?.display_name || 'Membro RiverSpend');
-              return <button key={c.id} onClick={() => setActive(c.id)} className={`mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left ${active === c.id ? 'bg-teal-50 ring-1 ring-teal-200' : 'hover:bg-slate-50'}`}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? '👥' : '👤'}</span>
+              return <button key={c.id} onClick={() => setActive(c.id)} className={`mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left ${active === c.id ? 'bg-cyan-50 ring-1 ring-cyan-200' : 'hover:bg-slate-50'}`}>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-cyan-100 text-lg">{c.conversation_type === 'group' ? '👥' : '👤'}</span>
                 <span className="min-w-0"><span className="block truncate font-semibold">{label}</span><span className="text-xs text-slate-500">{c.conversation_type === 'group' ? 'Gruppo · apri conversazione' : 'Apri conversazione'}</span></span>{(unreadCounts[c.id] || 0) > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}
               </button>;
             })}
@@ -1968,7 +1968,7 @@ export default function SpaceSignals() {
             {filteredPeople.map(p => <button key={p.id} disabled={busy} onClick={() => startChat(p)} className="mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left hover:bg-slate-50 disabled:opacity-50">
               <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-amber-100 text-lg">{p.appearance?.avatar_kind === "photo" && p.appearance?.avatarUrl ? <img src={p.appearance.avatarUrl} alt="Avatar" className="h-full w-full object-cover" /> : (p.appearance?.avatar_preset || "👤")}</span>
               <span className="truncate font-medium">{p.display_name || 'Membro RiverSpend'}</span>
-              <span className="ml-auto text-xs text-teal-700">Scrivi</span>
+              <span className="ml-auto text-xs text-cyan-700">Scrivi</span>
             </button>)}
             {!filteredPeople.length && <p className="px-3 text-sm text-slate-400">Nessun altro profilo disponibile.</p>}
           </div>
@@ -1978,12 +1978,12 @@ export default function SpaceSignals() {
           {active ? <>
             <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 px-3 py-1.5">
               <button onClick={() => setActive('')} className="rounded-lg px-1 py-0.5 text-lg md:hidden" aria-label="Torna ai contatti">‹</button>
-              <span className="grid h-8 w-8 min-w-8 shrink-0 flex-none place-items-center overflow-hidden rounded-full border-2 border-cyan-300 bg-teal-100 text-lg">{otherProfile?.appearance?.avatar_kind === "photo" && otherProfile?.appearance?.avatarUrl ? <img src={otherProfile.appearance.avatarUrl} alt="Avatar contatto" className="block h-full w-full object-cover" /> : (otherProfile?.appearance?.avatar_preset || "👤")}</span>
-              <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="text-xs text-emerald-400">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : peerTyping ? 'sta scrivendo…' : 'Conversazione privata'}</div></div>
+              <span className="grid h-8 w-8 min-w-8 shrink-0 flex-none place-items-center overflow-hidden rounded-full border-2 border-cyan-300 bg-cyan-100 text-lg">{otherProfile?.appearance?.avatar_kind === "photo" && otherProfile?.appearance?.avatarUrl ? <img src={otherProfile.appearance.avatarUrl} alt="Avatar contatto" className="block h-full w-full object-cover" /> : (otherProfile?.appearance?.avatar_preset || "👤")}</span>
+              <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="text-xs text-cyan-400">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : peerTyping ? 'sta scrivendo…' : 'Conversazione privata'}</div></div>
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
                 {activeConversation?.conversation_type === 'group' ? <button type="button" onClick={() => { if (requireLifetimeUnlock('RiverMeet · videochiamate di gruppo')) setGroupMeetingOpen(true); }} disabled={Boolean(callInfo || incomingCall || groupMeetingOpen)} aria-label="Avvia meeting di gruppo" title="RiverMeet · Videochiamata di gruppo" className="grid h-8 w-8 place-items-center rounded-full bg-cyan-100 text-base text-cyan-900 disabled:opacity-40">👥</button> : <>
-                  <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-8 w-8 place-items-center rounded-full bg-emerald-50 text-base text-emerald-800 disabled:opacity-40">📞</button>
-                  <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-8 w-8 place-items-center rounded-full bg-teal-50 text-base text-teal-800 disabled:opacity-40">🎥</button>
+                  <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-8 w-8 place-items-center rounded-full bg-cyan-50 text-base text-cyan-800 disabled:opacity-40">📞</button>
+                  <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-8 w-8 place-items-center rounded-full bg-cyan-50 text-base text-cyan-800 disabled:opacity-40">🎥</button>
                 </>}
                 <Link href="/karma-zen-relax.html" className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-[#073b4c] px-1.5 py-1 text-[10px] font-semibold text-white"><img src="/images/karma-zen-animated.svg?v=1" alt="" className="h-5 w-5 rounded-full object-cover" />Karma</Link>
                               </div>
@@ -1992,11 +1992,11 @@ export default function SpaceSignals() {
             {moneyAction && active && <div className="shrink-0 border-b border-amber-200 bg-amber-50 p-3">
               <form onSubmit={sendMoneyIntent} className="mx-auto max-w-xl space-y-2">
                 <div className="flex items-center justify-between gap-2"><strong className="text-sm text-amber-950">Pagamenti e denaro</strong><button type="button" onClick={() => setMoneyAction("")} className="rounded-full px-2 text-lg text-slate-500" aria-label="Chiudi">×</button></div>
-                <div className="grid grid-cols-2 gap-2">{[['send','💸 Invia denaro'],['request','💰 Richiedi denaro'],['donate','🎁 Fai una donazione'],['receive_donation','🙏 Richiedi donazione']].map(([value,label]) => <button key={value} type="button" onClick={() => setMoneyAction(value)} aria-pressed={moneyAction===value} className={'rounded-xl border px-3 py-2 text-xs font-bold '+(moneyAction===value?'border-teal-700 bg-teal-100 text-teal-950':'border-amber-200 bg-white text-slate-700')}>{label}</button>)}</div>
+                <div className="grid grid-cols-2 gap-2">{[['send','💸 Invia denaro'],['request','💰 Richiedi denaro'],['donate','🎁 Fai una donazione'],['receive_donation','🙏 Richiedi donazione']].map(([value,label]) => <button key={value} type="button" onClick={() => setMoneyAction(value)} aria-pressed={moneyAction===value} className={'rounded-xl border px-3 py-2 text-xs font-bold '+(moneyAction===value?'border-cyan-700 bg-cyan-100 text-cyan-950':'border-amber-200 bg-white text-slate-700')}>{label}</button>)}</div>
                 <div className="grid grid-cols-[110px_1fr] gap-2"><label className="text-xs font-semibold text-slate-700" htmlFor="signals-money-amount">Importo (€)</label><input id="signals-money-amount" type="number" min="0.01" max="10000" step="0.01" required value={moneyAmount} onChange={e => setMoneyAmount(e.target.value)} placeholder="10.00" className="rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm" /></div>
                 <div className="grid grid-cols-[110px_1fr] gap-2"><label className="text-xs font-semibold text-slate-700" htmlFor="signals-money-reason">Causale</label><input id="signals-money-reason" maxLength={120} value={moneyReason} onChange={e => setMoneyReason(e.target.value)} placeholder="Motivo (facoltativo)" className="rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm" /></div>
                 <p className="text-[11px] leading-snug text-amber-900">Questa funzione invia una proposta nella chat. Non trasferisce denaro: il pagamento reale sarà attivato solo dopo il collegamento sicuro del gestore.</p>
-                <div className="flex justify-end"><button type="submit" disabled={busy || !moneyAmount || Number(String(moneyAmount).replace(",", ".")) <= 0} className="rounded-lg bg-[#087e8b] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busy ? "Invio…" : "Invia nella chat"}</button></div>
+                <div className="flex justify-end"><button type="submit" disabled={busy || !moneyAmount || Number(String(moneyAmount).replace(",", ".")) <= 0} className="rounded-lg bg-[#0e7490] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busy ? "Invio…" : "Invia nella chat"}</button></div>
               </form>
             </div>}
             {activeConversation?.conversation_type !== 'group' && <div className="signals-beam-stage signals-beam-compact shrink-0 border-b border-cyan-100 bg-[#061d31] px-2 py-1" aria-label="Collegamento energetico Signals">
@@ -2026,7 +2026,7 @@ export default function SpaceSignals() {
               {!hasOlderMessages && messages.length > 0 && <div className="py-2 text-center text-[10px] text-slate-400">Inizio della conversazione</div>}
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
               {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
+                <div className={`max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#0e7490] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
                   {m.metadata?.upload_status === 'uploading' && <div className="mb-2 text-xs opacity-80">⏳ Invio del file in corso…</div>}
                   {m.metadata?.upload_status === 'failed' && <div className="mb-2 text-xs text-red-600">⚠️ Invio del file non riuscito<div className="mt-1"><button type="button" onClick={() => removeFailedAttachmentMessage(m)} className="rounded-lg border border-red-300 px-2 py-1 text-xs font-semibold underline">Rimuovi messaggio non riuscito</button></div></div>}
                   {m.message_type === 'sticker' && <div className="flex justify-center py-2">{m.metadata?.sticker_id || String(m.displayBody || m.body || '').startsWith('rs-sticker:') ? <RiverSpendSticker id={m.metadata?.sticker_id || String(m.displayBody || m.body || '').replace(/^rs-sticker:/, '')} size={112} /> : <span className="text-7xl">{m.displayBody || m.body}</span>}</div>}
@@ -2035,32 +2035,32 @@ export default function SpaceSignals() {
                   {m.message_type === 'video' && mediaUrls[m.id] && <><video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" /><a href={mediaUrls[m.id]} download={m.attachment_name || 'video'} target="_blank" rel="noreferrer" className="mb-2 inline-flex rounded-lg bg-black/10 px-3 py-2 text-xs font-semibold underline">⬇️ Scarica video · {m.attachment_name || 'MP4'}</a></>}
                   {m.message_type === 'file' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm underline">📎 {m.attachment_name || 'Apri documento'}</a>}
                   {m.message_type !== 'sticker' && <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || m.body}</p>}
-                  <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
+                  <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-cyan-100' : 'text-slate-400'}`}>{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
                 </div>
               </div>)}
             </div>
             <form onSubmit={sendMessage} className="relative flex shrink-0 items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
               <button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
               {attachMenuOpen && <div className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
-                <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">🖼️ <span>Foto e video<input type="file" accept="image/*,video/*" className="hidden" onChange={handleChatMediaSelected} /></span></label>
-                <button type="button" onClick={() => { setAttachMenuOpen(false); setStickerOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎨 Sticker RiverSpend · gratuito in prova</button>
+                <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-cyan-50">🖼️ <span>Foto e video<input type="file" accept="image/*,video/*" className="hidden" onChange={handleChatMediaSelected} /></span></label>
+                <button type="button" onClick={() => { setAttachMenuOpen(false); setStickerOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-cyan-50">🎨 Sticker RiverSpend · gratuito in prova</button>
                 {lifetimeUnlocked ? <>
-                  <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">📄 <span>Documenti<input type="file" accept=".pdf,.txt,.doc,.docx,.xls,.xlsx" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
-                  <button type="button" onClick={() => { setAttachMenuOpen(false); sendLocation(); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">📍 Posizione GPS</button>
-                  <button type="button" onClick={() => startMediaRecording("audio")} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎙️ Registra vocale</button>
+                  <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-cyan-50">📄 <span>Documenti<input type="file" accept=".pdf,.txt,.doc,.docx,.xls,.xlsx" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
+                  <button type="button" onClick={() => { setAttachMenuOpen(false); sendLocation(); }} className="rounded-xl p-3 text-left text-sm hover:bg-cyan-50">📍 Posizione GPS</button>
+                  <button type="button" onClick={() => startMediaRecording("audio")} className="rounded-xl p-3 text-left text-sm hover:bg-cyan-50">🎙️ Registra vocale</button>
                 </> : <button type="button" onClick={() => { setAttachMenuOpen(false); openLifetimeUpgrade('Documenti, posizione e messaggi vocali'); }} className="rounded-xl bg-amber-50 p-3 text-left text-sm font-semibold text-amber-950">🔒 Altri allegati e strumenti · Premium</button>}
-                <button type="button" onClick={() => { setAttachMenuOpen(false); setEmojiOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">😊 Emoji</button>
-                <button type="button" onClick={() => startMediaRecording("video")} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎥 Registra video</button>
+                <button type="button" onClick={() => { setAttachMenuOpen(false); setEmojiOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-cyan-50">😊 Emoji</button>
+                <button type="button" onClick={() => startMediaRecording("video")} className="rounded-xl p-3 text-left text-sm hover:bg-cyan-50">🎥 Registra video</button>
               </div>}
               {stickerOpen && <div className="absolute bottom-16 left-2 z-30 flex max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><div><div className="text-sm font-black text-[#073b4c]">RiverSpend Exclusive</div><div className="text-[10px] text-slate-500">Sticker originali · SpaceSignals</div></div><button type="button" aria-label="Chiudi sticker" onClick={() => setStickerOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="min-h-0 overflow-y-auto overscroll-contain"><RiverSpendStickerPicker onSelect={sendSticker} /></div><div className="mt-2 shrink-0 border-t border-slate-100 pt-2 text-center text-[10px] text-slate-400">Collezione RiverSpend · {24} sticker</div></div>}
               {emojiOpen && <div className="absolute bottom-16 left-2 z-30 max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex items-center justify-between"><div><div className="text-sm font-black text-[#073b4c]">RiverSpendEmoji</div><div className="text-[10px] text-slate-500">100 emoji · Collezione RiverSpend</div></div><button type="button" aria-label="Chiudi emoji" onClick={() => setEmojiOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="max-h-[min(58dvh,440px)] overflow-y-auto overscroll-contain"><RiverSpendEmojiPicker onSelect={addEmoji} /></div></div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
-              {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
-              <textarea value={draft} onChange={e => handleDraftChange(e.target.value)} rows={1} placeholder="Scrivi un messaggio…" className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
-              <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{uploading ? 'Carico…' : busy ? '…' : 'Invia'}</button>
+              {attachment && <span className="max-w-28 truncate rounded-lg bg-cyan-50 px-2 py-2 text-xs text-cyan-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
+              <textarea value={draft} onChange={e => handleDraftChange(e.target.value)} rows={1} placeholder="Scrivi un messaggio…" className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-cyan-500" />
+              <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#0e7490] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{uploading ? 'Carico…' : busy ? '…' : 'Invia'}</button>
             </form>
           </> : <div className="grid flex-1 place-items-center p-8 text-center">
-            <div><div className="text-6xl">🌊</div><h2 className="mt-4 text-2xl font-bold text-[#073b4c]">Il tuo spazio, i tuoi segnali</h2><p className="mt-2 max-w-sm text-sm text-slate-500">Scegli una conversazione oppure trova un membro RiverSpend per iniziare a scrivere.</p><Link href="/karma-zen-relax.html" className="mt-5 inline-block rounded-full border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800">🪷 Apri Karma Zen Relax</Link></div>
+            <div><div className="text-6xl">🌊</div><h2 className="mt-4 text-2xl font-bold text-[#073b4c]">Il tuo spazio, i tuoi segnali</h2><p className="mt-2 max-w-sm text-sm text-slate-500">Scegli una conversazione oppure trova un membro RiverSpend per iniziare a scrivere.</p><Link href="/karma-zen-relax.html" className="mt-5 inline-block rounded-full border border-cyan-700 px-4 py-2 text-sm font-semibold text-cyan-800">🪷 Apri Karma Zen Relax</Link></div>
           </div>}
         </div>
       </section>}
@@ -2078,13 +2078,13 @@ export default function SpaceSignals() {
         </section>
       </div>}
       {incomingCall && <div className="fixed inset-0 z-[130] grid place-items-center bg-slate-950/80 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-incoming-call-title">
-        <section className="w-full max-w-sm rounded-3xl border border-teal-200 bg-white p-6 text-center shadow-2xl">
-          <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-teal-50 text-4xl">{incomingCall.kind === 'video' ? '🎥' : '📞'}</div>
+        <section className="w-full max-w-sm rounded-3xl border border-cyan-200 bg-white p-6 text-center shadow-2xl">
+          <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-cyan-50 text-4xl">{incomingCall.kind === 'video' ? '🎥' : '📞'}</div>
           <h2 id="signals-incoming-call-title" className="mt-4 text-xl font-black text-[#073b4c]">Chiamata in arrivo</h2>
           <p className="mt-1 text-sm text-slate-600">{incomingCall.callerName} · {incomingCall.kind === 'video' ? 'Videochiamata' : 'Chiamata audio'}</p>
           <div className="mt-6 grid grid-cols-2 gap-3">
             <button type="button" onClick={rejectIncomingCall} className="rounded-xl bg-red-600 px-4 py-3 font-bold text-white">Rifiuta</button>
-            <button type="button" onClick={acceptIncomingCall} className="rounded-xl bg-emerald-600 px-4 py-3 font-bold text-white">Rispondi</button>
+            <button type="button" onClick={acceptIncomingCall} className="rounded-xl bg-cyan-600 px-4 py-3 font-bold text-white">Rispondi</button>
           </div>
         </section>
       </div>}
@@ -2092,12 +2092,12 @@ export default function SpaceSignals() {
       {callInfo && <div className="fixed inset-0 z-[125] flex flex-col items-center justify-center bg-[#041d28] p-3 text-white" role="dialog" aria-modal="true" aria-label={callInfo.kind === 'video' ? 'Videochiamata SpaceSignals' : 'Chiamata audio SpaceSignals'}>
         <div className="mb-3 text-center">
           <div className="text-sm font-bold">{profiles.find(profile => profile.id === callInfo.peerId)?.display_name || 'Contatto RiverSpend'}</div>
-          <div className="mt-1 text-xs text-teal-200">{callStatus === 'outgoing' ? 'Chiamata in uscita…' : callStatus === 'connecting' ? 'Collegamento…' : callStatus === 'connected' ? 'Connesso' : callStatus === 'reconnecting' ? 'Riconnessione…' : callStatus === 'failed' ? 'Connessione non riuscita' : 'Chiamata in corso'}</div>
+          <div className="mt-1 text-xs text-cyan-200">{callStatus === 'outgoing' ? 'Chiamata in uscita…' : callStatus === 'connecting' ? 'Collegamento…' : callStatus === 'connected' ? 'Connesso' : callStatus === 'reconnecting' ? 'Riconnessione…' : callStatus === 'failed' ? 'Connessione non riuscita' : 'Chiamata in corso'}</div>
         </div>
         {callInfo.kind === 'video' ? <div className="relative flex max-h-[72dvh] w-full max-w-3xl items-center justify-center overflow-hidden rounded-2xl bg-black">
           <video ref={remoteVideoRef} autoPlay playsInline className="max-h-[72dvh] w-full object-contain" />
           <video ref={localVideoRef} autoPlay muted playsInline className="absolute bottom-3 right-3 max-h-36 w-28 rounded-xl border border-white/50 bg-slate-900 object-cover shadow-xl" />
-        </div> : <div className="grid h-48 w-48 place-items-center rounded-full bg-teal-900 text-7xl">🌊<audio ref={remoteAudioRef} autoPlay /> </div>}
+        </div> : <div className="grid h-48 w-48 place-items-center rounded-full bg-cyan-900 text-7xl">🌊<audio ref={remoteAudioRef} autoPlay /> </div>}
         {callError && <p role="alert" className="mt-3 max-w-lg rounded-xl bg-red-950 px-3 py-2 text-center text-xs text-red-100">{callError}</p>}
         <div className="mt-6 flex items-center justify-center gap-3">
           <button type="button" onClick={toggleCallMicrophone} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{micMuted ? '🎙️ Attiva microfono' : '🔇 Silenzia'}</button>
@@ -2117,26 +2117,26 @@ export default function SpaceSignals() {
       </div>}
       {user && <div className="fixed bottom-20 right-4 z-30 flex flex-col items-end gap-2">
         {assistantOpen && lifetimeUnlocked && <section className="flex max-h-[70dvh] w-[min(92vw,360px)] flex-col overflow-hidden rounded-2xl border border-amber-300/70 bg-white shadow-2xl">
-          <header className="flex items-center justify-between gap-2 bg-[#073b4c] px-3 py-3 text-white"><div><strong className="text-sm">Nova · RiverSSAI</strong><div className="text-[10px] text-teal-100">Assistente leggero integrato in Signals</div></div><button type="button" onClick={() => setAssistantOpen(false)} aria-label="Chiudi assistente" className="text-2xl">×</button></header>
+          <header className="flex items-center justify-between gap-2 bg-[#073b4c] px-3 py-3 text-white"><div><strong className="text-sm">Nova · RiverSSAI</strong><div className="text-[10px] text-cyan-100">Assistente leggero integrato in Signals</div></div><button type="button" onClick={() => setAssistantOpen(false)} aria-label="Chiudi assistente" className="text-2xl">×</button></header>
           <div className="min-h-24 flex-1 space-y-2 overflow-y-auto bg-[#f4fafa] p-3">
             {!assistantMessages.length && <p className="rounded-xl bg-white p-3 text-xs leading-relaxed text-slate-600">Ciao! Sono Nova · RiverSSAI. Posso aiutarti a scrivere, tradurre o riassumere testi e a orientarti in Signals. Non posso amministrare RiverSpend né accedere alle tue chat private.</p>}
-            {assistantMessages.map((message, index) => <div key={index} className={'max-w-[92%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-xs leading-relaxed ' + (message.role === 'user' ? 'ml-auto bg-[#087e8b] text-white' : 'bg-white text-slate-700 shadow-sm')}>{message.content}</div>)}
+            {assistantMessages.map((message, index) => <div key={index} className={'max-w-[92%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-xs leading-relaxed ' + (message.role === 'user' ? 'ml-auto bg-[#0e7490] text-white' : 'bg-white text-slate-700 shadow-sm')}>{message.content}</div>)}
             {assistantBusy && <div className="text-xs text-slate-500">Nova sta preparando la risposta…</div>}
             {assistantError && <div role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-800">{assistantError}</div>}
           </div>
           <form onSubmit={sendAssistantMessage} className="flex gap-2 border-t border-slate-200 p-2">
-            <input value={assistantDraft} onChange={e => setAssistantDraft(e.target.value)} maxLength={1600} placeholder="Scrivi a Nova · RiverSSAI…" className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 outline-none focus:border-teal-600" />
-            <button type="submit" disabled={assistantBusy || !assistantDraft.trim()} className="rounded-xl bg-[#087e8b] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Invia</button>
+            <input value={assistantDraft} onChange={e => setAssistantDraft(e.target.value)} maxLength={1600} placeholder="Scrivi a Nova · RiverSSAI…" className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 outline-none focus:border-cyan-600" />
+            <button type="submit" disabled={assistantBusy || !assistantDraft.trim()} className="rounded-xl bg-[#0e7490] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Invia</button>
           </form>
-          <div className="flex items-center justify-between px-3 pb-2 text-[10px] text-slate-500"><span>Versione Base · risposte AI reali se il provider è configurato</span><Link href="/river-ai" className="font-semibold text-teal-800 underline">RiverSSAI 10.0</Link></div>
+          <div className="flex items-center justify-between px-3 pb-2 text-[10px] text-slate-500"><span>Versione Base · risposte AI reali se il provider è configurato</span><Link href="/river-ai" className="font-semibold text-cyan-800 underline">RiverSSAI 10.0</Link></div>
         </section>}
         <button type="button" onClick={() => { if (requireLifetimeUnlock('RiverSSAI dentro Signals')) setAssistantOpen(v => !v); }} aria-label="Apri Nova · RiverSSAI" title={lifetimeUnlocked ? 'Nova · RiverSSAI' : 'Nova · RiverSSAI · Premium'} className="grid h-12 w-12 place-items-center rounded-full border-2 border-amber-300 bg-[#073b4c] text-2xl text-white shadow-xl">{lifetimeUnlocked ? '🤖' : '🔒'}</button>
       </div>}
       {groupManageOpen && lifetimeUnlocked && activeConversation?.conversation_type === 'group' && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-manage-title">
-        <section className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
+        <section className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-cyan-200 bg-white shadow-2xl">
           <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-manage-title" className="font-bold">Gestisci {activeConversation.group_name || 'gruppo'}</h2><button type="button" onClick={() => setGroupManageOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
           <div className="overflow-y-auto p-4 space-y-3">
-            <div className="text-xs font-semibold text-teal-800">Membri attivi: {groupManageMembers.length}</div>
+            <div className="text-xs font-semibold text-cyan-800">Membri attivi: {groupManageMembers.length}</div>
             {groupManageBusy && <div className="text-sm text-slate-500">Aggiornamento…</div>}
             <input value={groupRosterSearch} onChange={e => setGroupRosterSearch(e.target.value)} placeholder="Filtra membri del gruppo…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
             <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200">
@@ -2154,12 +2154,12 @@ export default function SpaceSignals() {
             {(groupManageMembers.find(m => m.user_id === user?.id)?.member_role === 'owner' || groupManageMembers.find(m => m.user_id === user?.id)?.member_role === 'admin') && <section className="space-y-2 border-t border-slate-100 pt-3">
               <h3 className="text-sm font-bold text-slate-800">Aggiungi membri</h3>
               <input value={groupMemberSearch} onChange={e => setGroupMemberSearch(e.target.value)} placeholder="Cerca persone da aggiungere…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-              <div className="text-xs text-teal-800">Selezionati: {groupSelectedIds.length}</div>
+              <div className="text-xs text-cyan-800">Selezionati: {groupSelectedIds.length}</div>
               <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-200">
                 {groupSearchResults.map(p => <label key={p.id} className="flex cursor-pointer items-center gap-3 border-b border-slate-100 px-3 py-2 text-sm last:border-0"><input type="checkbox" checked={groupSelectedIds.includes(p.id)} onChange={e => setGroupSelectedIds(ids => e.target.checked ? [...new Set([...ids,p.id])] : ids.filter(id => id!==p.id))} /><span className="truncate">{p.display_name || 'Membro RiverSpend'}</span></label>)}
                 {!groupSearchBusy && !groupSearchResults.length && <div className="p-3 text-xs text-slate-500">Nessuna persona trovata.</div>}
               </div>
-              <button type="button" disabled={groupManageBusy || !groupSelectedIds.length} onClick={addGroupMembers} className="w-full rounded-xl bg-teal-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-40">Aggiungi selezionati</button>
+              <button type="button" disabled={groupManageBusy || !groupSelectedIds.length} onClick={addGroupMembers} className="w-full rounded-xl bg-cyan-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-40">Aggiungi selezionati</button>
             </section>}
             {groupManageMembers.find(m => m.user_id === user?.id)?.member_role !== 'owner' && <button type="button" disabled={groupManageBusy} onClick={leaveGroup} className="w-full rounded-xl border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 disabled:opacity-40">Esci dal gruppo</button>}
             {groupManageMembers.find(m => m.user_id === user?.id)?.member_role === 'owner' && <p className="text-xs text-slate-500">Il proprietario deve trasferire la proprietà prima di poter uscire.</p>}
@@ -2168,12 +2168,12 @@ export default function SpaceSignals() {
         </section>
       </div>}
       {groupDialogOpen && lifetimeUnlocked && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-title">
-        <section className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
+        <section className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-cyan-200 bg-white shadow-2xl">
           <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-title" className="font-bold">Crea gruppo RiverSpace</h2><button type="button" onClick={() => setGroupDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
           <div className="space-y-3 overflow-y-auto p-4">
             <input value={groupNameDraft} onChange={e => setGroupNameDraft(e.target.value)} maxLength={80} placeholder="Nome gruppo (max 80 caratteri)" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
             <input value={groupMemberSearch} onChange={e => setGroupMemberSearch(e.target.value)} placeholder="Cerca membri per nome…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-            <div className="text-xs font-semibold text-teal-800">Selezionati: {groupSelectedIds.length} · totale gruppo: {groupSelectedIds.length+1}</div>
+            <div className="text-xs font-semibold text-cyan-800">Selezionati: {groupSelectedIds.length} · totale gruppo: {groupSelectedIds.length+1}</div>
             {groupSearchBusy && <div className="text-xs text-slate-500">Ricerca…</div>}
             <div className="max-h-60 overflow-y-auto rounded-xl border border-slate-200">
               {groupSearchResults.map(p => <label key={p.id} className="flex cursor-pointer items-center gap-3 border-b border-slate-100 px-3 py-2 text-sm last:border-0">
@@ -2184,7 +2184,7 @@ export default function SpaceSignals() {
             </div>
             <p className="text-xs text-slate-500">La ricerca mostra fino a 100 risultati per volta. Puoi cambiare ricerca e mantenere le selezioni; il provisioning non impone un limite numerico artificiale ai membri.</p>
           </div>
-          <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : 'Crea gruppo'}</button></footer>
+          <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-cyan-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : 'Crea gruppo'}</button></footer>
         </section>
       </div>}
       {false && upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
