@@ -110,6 +110,9 @@ export default function SpaceSignals() {
   const [statusFile, setStatusFile] = useState(null);
   const [statusBusy, setStatusBusy] = useState(false);
   const [conversations, setConversations] = useState([]);
+  // Keep the latest conversation list without changing realtime callback identities.
+  const conversationsRef = useRef(conversations);
+  conversationsRef.current = conversations;
   const [unreadCounts, setUnreadCounts] = useState({});
   const [unreadBadgeCount, setUnreadBadgeCount] = useState(0);
   const [notificationPermission, setNotificationPermission] = useState('default');
@@ -964,7 +967,7 @@ export default function SpaceSignals() {
     const { data, error: e } = await supabase.from('rs_chat_messages')
       .select('id,conversation_id').neq('sender_id', uid).is('read_at', null);
     if (e) { console.warn('Unread count refresh:', e.message); return; }
-    const groupIds = new Set(conversations.filter(c => c.conversation_type === 'group').map(c => c.id));
+    const groupIds = new Set(conversationsRef.current.filter(c => c.conversation_type === 'group').map(c => c.id));
     const groupUnreadIds = (data || []).filter(row => groupIds.has(row.conversation_id)).map(row => row.id);
     let readGroupIds = new Set();
     if (groupUnreadIds.length) {
@@ -979,7 +982,7 @@ export default function SpaceSignals() {
       counts[row.conversation_id] = (counts[row.conversation_id] || 0) + 1;
     }
     setUnreadCounts(counts);
-  }, [conversations]);
+  }, []);
 
   const loadMessages = useCallback(async (conversationId, options = {}) => {
     if (!conversationId) { setMessages([]); setHasOlderMessages(false); return; }
