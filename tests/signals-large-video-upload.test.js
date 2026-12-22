@@ -63,3 +63,11 @@ test('interrupted uploads retain their object path for retry after reselecting t
   assert.match(page, /savedUploadPath/);
   assert.match(page, /localStorage\.removeItem\(pendingUploadKey\)/);
 });
+
+
+test('conversation history indicator waits for the initial message load', () => {
+  assert.match(page, /const \[messageHistoryReady, setMessageHistoryReady\] = useState\(false\)/);
+  assert.match(page, /setMessageHistoryReady\(true\)/);
+  assert.match(page, /messageHistoryReady && !hasOlderMessages && messages\.length > 0/);
+  assert.match(page, /setMessageHistoryReady\(false\);\n    setHasOlderMessages\(false\);\n    loadMessages\(active\)/);
+});
