@@ -251,6 +251,8 @@ export default function SpaceSignals() {
   const otherId = activeConversation && activeConversation.conversation_type !== 'group'
     ? (activeConversation.participant_one === user?.id ? activeConversation.participant_two : activeConversation.participant_one)
     : '';
+  const otherIdRef = useRef(otherId);
+  otherIdRef.current = otherId;
   const otherProfile = profiles.find(p => p.id === otherId);
   const enigmaActive = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id, otherId);
   const myEnigmaConsent = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id);
@@ -1007,11 +1009,11 @@ export default function SpaceSignals() {
     const decoded = await Promise.all((data || []).map(async message => {
       const row = { ...message, displayBody: message.body };
       if (isEnigmaCiphertext(message.body)) {
-        if (conversations.find(c => c.id === conversationId)?.conversation_type === 'group') {
+        if (conversationsRef.current.find(c => c.id === conversationId)?.conversation_type === 'group') {
           row.displayBody = '🔒 Messaggio cifrato di gruppo non supportato da questa versione: contenuto non decifrato.';
         } else {
           try {
-            const peerId = message.sender_id === user?.id ? otherId : message.sender_id;
+            const peerId = message.sender_id === user?.id ? otherIdRef.current : message.sender_id;
             const peerDeviceId = message.sender_id === user?.id ? message.metadata?.enigma_recipient_device_id : message.metadata?.enigma_sender_device_id;
             row.displayBody = await decryptEnigmaText(supabase, user.id, conversationId, peerId, peerDeviceId, message.body);
           } catch { row.displayBody = '🔒 Messaggio ENIGMA: impossibile decifrare su questo dispositivo.'; }
@@ -1025,7 +1027,7 @@ export default function SpaceSignals() {
               const response = await fetch(signed.signedUrl);
               if (!response.ok) throw new Error('Download cifrato non riuscito');
               const encryptedBlob = await response.blob();
-              const peerId = message.sender_id === user?.id ? otherId : message.sender_id;
+              const peerId = message.sender_id === user?.id ? otherIdRef.current : message.sender_id;
               const peerDeviceId = message.sender_id === user?.id ? message.metadata.enigma_recipient_device_id : message.metadata.enigma_sender_device_id;
               const result = await decryptEnigmaFile(supabase, user.id, conversationId, peerId, peerDeviceId, encryptedBlob, message.metadata.enigma_file);
               media[message.id] = URL.createObjectURL(result.blob);
@@ -1064,7 +1066,7 @@ export default function SpaceSignals() {
       setMediaUrls(media);
       setHasOlderMessages((data || []).length === 100);
     }
-  }, [user, otherId, refreshUnreadCounts]);
+  }, [user?.id, refreshUnreadCounts]);
 
   const loadOlderMessages = useCallback(async () => {
     if (!active || loadingOlderMessagesRef.current || !hasOlderMessages || !messages.length) return;
