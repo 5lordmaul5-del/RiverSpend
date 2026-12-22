@@ -1,9 +1,10 @@
-'use strict';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 test('SpaceSignals field tools expose a permission-gated device compass', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'components', 'SignalsFieldTools.js'), 'utf8');
