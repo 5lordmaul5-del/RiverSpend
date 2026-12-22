@@ -44,6 +44,13 @@ test('chat unread refresh uses a stable callback and latest conversations ref', 
   assert.match(page, /setUnreadCounts\(counts\);\n  }, \[\]\);/);
 });
 
+test('message loader stays stable when the conversation list refreshes', () => {
+  assert.match(page, /const otherIdRef = useRef\(otherId\)/);
+  assert.match(page, /conversationsRef\.current\.find\(c => c\.id === conversationId\)/);
+  assert.match(page, /otherIdRef\.current/);
+  assert.match(page, /\}, \[user\?\.id, refreshUnreadCounts\]\);/);
+});
+
 test('chat viewport does not rewrite layout on every visual viewport scroll', () => {
   assert.match(page, /const syncAppViewport = \(\) =>/);
   assert.match(page, /visualViewport\?\.addEventListener\('resize', syncAppViewport\)/);
