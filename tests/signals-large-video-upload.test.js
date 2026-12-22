@@ -38,6 +38,12 @@ test('tester video policy permits up to 2 GiB without removing private membershi
   assert.doesNotMatch(policyMigration, /CREATE POLICY[^;]+TO\s+anon/i);
 });
 
+test('chat unread refresh uses a stable callback and latest conversations ref', () => {
+  assert.match(page, /const conversationsRef = useRef\(conversations\)/);
+  assert.match(page, /conversationsRef\.current\.filter\(c => c\.conversation_type === 'group'\)/);
+  assert.match(page, /setUnreadCounts\(counts\);\n  }, \[\]\);/);
+});
+
 test('interrupted uploads retain their object path for retry after reselecting the same file', () => {
   assert.match(page, /signals-pending-upload:/);
   assert.match(page, /savedUploadPath/);
