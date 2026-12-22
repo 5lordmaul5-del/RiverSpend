@@ -187,6 +187,7 @@ export default function SpaceSignals() {
   const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
   const shouldStickToBottomRef = useRef(true);
+  const lastAutoScrolledMessageRef = useRef(null);
   const mediaUrlsRef = useRef({});
   // Keep attachment URLs stable across realtime refreshes; regenerating them remounts media nodes.
   const mediaSignedUrlCacheRef = useRef({});
@@ -1320,6 +1321,7 @@ export default function SpaceSignals() {
       }).subscribe();
     shouldStickToBottomRef.current = true;
     topLoadArmedRef.current = true;
+    lastAutoScrolledMessageRef.current = null;
     scrollRestoreRef.current = null;
     setHasOlderMessages(true);
     loadMessages(active).catch(e => setError(e.message || 'Non riesco a caricare i messaggi.'));
@@ -1367,9 +1369,12 @@ export default function SpaceSignals() {
       scrollRestoreRef.current = null;
       return;
     }
-    if (!container || !shouldStickToBottomRef.current) return;
-    // Follow new messages only while the reader is already at the bottom.
-    // Scrolling up to read history must never be interrupted by a refresh.
+    const lastMessageId = messages[messages.length - 1]?.id || null;
+    if (lastAutoScrolledMessageRef.current === lastMessageId) return;
+    lastAutoScrolledMessageRef.current = lastMessageId;
+    if (!lastMessageId || !container || !shouldStickToBottomRef.current) return;
+    // Only a genuinely new last message may move the viewport.
+    // Read receipts, edits and media-state updates must not pull the reader around.
     const frame = requestAnimationFrame(() => {
       if (shouldStickToBottomRef.current) container.scrollTop = container.scrollHeight;
     });
