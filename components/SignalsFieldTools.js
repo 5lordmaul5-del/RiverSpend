@@ -285,7 +285,7 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
           <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full border border-white/40 text-2xl" aria-label="Chiudi strumenti">×</button>
         </header>
         <nav className="flex gap-2 overflow-x-auto border-b border-cyan-200/20 bg-[#0b3550] p-3">
-          {[["compass","🧭 Bussola"],["nato","🔠 NATO / ICAO"],["morse","〰 Morse"],["ptt","📻 Walkie PTT"],["brevity","📡 Brevity Codes"]].map(([id,label]) => <button key={id} type="button" onClick={() => setTab(id)} className={"shrink-0 rounded-full px-4 py-2 text-xs font-bold " + (tab === id ? "bg-[#263b2a] text-white" : "bg-white text-[#082b43]")}>{label}</button>)}
+          {[["compass","🧭 Bussola"],["nato","🔠 NATO / ICAO"],["morse","〰 Morse"],["ptt","📻 Walkie PTT"],["brevity","📡 Brevity Codes"]].map(([id,label]) => <button key={id} type="button" onClick={() => setTab(id)} className={"shrink-0 rounded-full px-4 py-2 text-xs font-bold " + (tab === id ? "bg-[#082b43] text-white" : "bg-white text-[#082b43]")}>{label}</button>)}
         </nav>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {tab === "compass" && <div className="rounded-2xl border border-cyan-200/30 bg-[#0b3550] p-5 text-white">
@@ -303,15 +303,15 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
           {tab === "nato" && <div>
             <p className="text-sm leading-relaxed text-slate-600">Scrivi lettere, nomi o codici. Signals li converte nell’alfabeto fonetico internazionale ICAO, parola per parola.</p>
             <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="Es. RIVERSPEND 10.0" className="mt-3 w-full rounded-2xl border border-sky-900/20 bg-white p-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-cyan-500" />
-            <div className="mt-3 rounded-2xl border border-emerald-900/20 bg-white p-3">
+            <div className="mt-3 rounded-2xl border border-cyan-900/20 bg-white p-3">
               <div className="text-[10px] font-black uppercase tracking-wider text-cyan-800">Conversione NATO · ICAO</div>
-              <p className="mt-2 min-h-12 whitespace-pre-wrap break-words text-sm font-semibold text-[#263b2a]">{natoOutput || "Qui apparirà la conversione."}</p>
+              <p className="mt-2 min-h-12 whitespace-pre-wrap break-words text-sm font-semibold text-[#082b43]">{natoOutput || "Qui apparirà la conversione."}</p>
               <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4 md:grid-cols-5">
-                {Object.entries(NATO).map(([letter, word]) => <div key={letter} className="flex items-center gap-2 rounded-lg bg-[#e8f6fb] px-2 py-1.5"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[#263b2a] text-[10px] font-black text-white">{letter}</span><span className="truncate text-[10px] font-bold text-[#263b2a]">{word}</span></div>)}
+                {Object.entries(NATO).map(([letter, word]) => <div key={letter} className="flex items-center gap-2 rounded-lg bg-[#e8f6fb] px-2 py-1.5"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[#082b43] text-[10px] font-black text-white">{letter}</span><span className="truncate text-[10px] font-bold text-[#082b43]">{word}</span></div>)}
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" disabled={!natoOutput} onClick={() => copyText(natoOutput, "Conversione copiata")} className="rounded-xl bg-[#263b2a] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Copia</button>
-                <button type="button" disabled={!natoOutput} onClick={speakNato} className="rounded-xl bg-cyan-300 px-3 py-2 text-xs font-bold text-[#263b2a] disabled:opacity-40">{speaking ? "Pronuncia in corso…" : "🔊 Ascolta"}</button>
+                <button type="button" disabled={!natoOutput} onClick={() => copyText(natoOutput, "Conversione copiata")} className="rounded-xl bg-[#082b43] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Copia</button>
+                <button type="button" disabled={!natoOutput} onClick={speakNato} className="rounded-xl bg-cyan-300 px-3 py-2 text-xs font-bold text-[#082b43] disabled:opacity-40">{speaking ? "Pronuncia in corso…" : "🔊 Ascolta"}</button>
               </div>
               <p className="mt-2 text-[11px] text-slate-500">La pronuncia usa la voce installata nel dispositivo; la voce disponibile dipende dal telefono.</p>
             </div>
@@ -319,27 +319,27 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
           {tab === "morse" && <div>
             <p className="text-sm leading-relaxed text-slate-600">Converti testo in punti e linee oppure decodifica una sequenza Morse. Usa uno spazio fra le lettere e “ / ” fra le parole.</p>
             <div className="mt-3 flex gap-2">
-              <button type="button" onClick={() => setMorseMode("encode")} className={"rounded-full px-4 py-2 text-xs font-bold " + (morseMode === "encode" ? "bg-[#263b2a] text-white" : "bg-white text-[#263b2a]")}>Testo → Morse</button>
-              <button type="button" onClick={() => setMorseMode("decode")} className={"rounded-full px-4 py-2 text-xs font-bold " + (morseMode === "decode" ? "bg-[#263b2a] text-white" : "bg-white text-[#263b2a]")}>Morse → Testo</button>
+              <button type="button" onClick={() => setMorseMode("encode")} className={"rounded-full px-4 py-2 text-xs font-bold " + (morseMode === "encode" ? "bg-[#082b43] text-white" : "bg-white text-[#082b43]")}>Testo → Morse</button>
+              <button type="button" onClick={() => setMorseMode("decode")} className={"rounded-full px-4 py-2 text-xs font-bold " + (morseMode === "decode" ? "bg-[#082b43] text-white" : "bg-white text-[#082b43]")}>Morse → Testo</button>
             </div>
-            <textarea value={morseText} onChange={(e) => setMorseText(e.target.value)} rows={3} placeholder={morseMode === "encode" ? "Scrivi un messaggio…" : "... --- ... / .- .. ..- - ---"} className="mt-3 w-full rounded-2xl border border-emerald-900/20 bg-white p-3 font-mono text-sm text-slate-900 outline-none focus:ring-2 focus:ring-emerald-700" />
-            <div className="mt-3 rounded-2xl border border-emerald-900/20 bg-white p-3">
-              <div className="text-[10px] font-black uppercase tracking-wider text-emerald-900">Risultato</div>
-              <p className="mt-2 min-h-12 whitespace-pre-wrap break-words font-mono text-sm font-semibold text-[#263b2a]">{morseOutput || "Qui apparirà la conversione."}</p>
+            <textarea value={morseText} onChange={(e) => setMorseText(e.target.value)} rows={3} placeholder={morseMode === "encode" ? "Scrivi un messaggio…" : "... --- ... / .- .. ..- - ---"} className="mt-3 w-full rounded-2xl border border-cyan-900/20 bg-white p-3 font-mono text-sm text-slate-900 outline-none focus:ring-2 focus:ring-cyan-700" />
+            <div className="mt-3 rounded-2xl border border-cyan-900/20 bg-white p-3">
+              <div className="text-[10px] font-black uppercase tracking-wider text-cyan-900">Risultato</div>
+              <p className="mt-2 min-h-12 whitespace-pre-wrap break-words font-mono text-sm font-semibold text-[#082b43]">{morseOutput || "Qui apparirà la conversione."}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" disabled={!morseOutput} onClick={() => copyText(morseOutput, "Codice copiato")} className="rounded-xl bg-[#263b2a] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Copia codice</button>
-                <button type="button" disabled={!morseText.trim()} onClick={playMorse} className="rounded-xl bg-amber-300 px-3 py-2 text-xs font-bold text-[#263b2a] disabled:opacity-40">🔊 Riproduci segnale</button>
+                <button type="button" disabled={!morseOutput} onClick={() => copyText(morseOutput, "Codice copiato")} className="rounded-xl bg-[#082b43] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Copia codice</button>
+                <button type="button" disabled={!morseText.trim()} onClick={playMorse} className="rounded-xl bg-amber-300 px-3 py-2 text-xs font-bold text-[#082b43] disabled:opacity-40">🔊 Riproduci segnale</button>
               </div>
             </div>
             <p className="mt-2 text-[11px] text-slate-500">Supporta lettere A–Z, numeri 0–9 e punteggiatura comune. Le lettere accentate vengono convertite nella lettera base.</p>
           </div>}
           {tab === "brevity" && <SignalsBrevityCodes />}
           {tab === "ptt" && <div>
-            <div className="rounded-2xl border border-emerald-900/20 bg-white p-4">
+            <div className="rounded-2xl border border-cyan-900/20 bg-white p-4">
               <div className="text-center text-5xl">📻</div>
-              <h3 className="mt-2 text-center text-lg font-black text-[#263b2a]">Push‑to‑Talk RiverSignals</h3>
+              <h3 className="mt-2 text-center text-lg font-black text-[#082b43]">Push‑to‑Talk RiverSignals</h3>
               <p className="mt-2 text-center text-sm leading-relaxed text-slate-600">Tieni premuto mentre parli, rilascia per preparare il messaggio vocale. Potrai ascoltarlo nella chat prima di inviarlo.</p>
-              <button type="button" disabled={!canTalk} onPointerDown={beginPushToTalk} onPointerUp={endPushToTalk} onPointerCancel={endPushToTalk} onPointerLeave={endPushToTalk} onContextMenu={(e) => e.preventDefault()} className={"mt-5 flex min-h-20 w-full select-none touch-none items-center justify-center rounded-2xl px-4 py-5 text-base font-black text-white shadow-lg " + (recording ? "bg-red-700" : "bg-[#263b2a]") + (!canTalk ? " opacity-40" : "")}>
+              <button type="button" disabled={!canTalk} onPointerDown={beginPushToTalk} onPointerUp={endPushToTalk} onPointerCancel={endPushToTalk} onPointerLeave={endPushToTalk} onContextMenu={(e) => e.preventDefault()} className={"mt-5 flex min-h-20 w-full select-none touch-none items-center justify-center rounded-2xl px-4 py-5 text-base font-black text-white shadow-lg " + (recording ? "bg-red-700" : "bg-[#082b43]") + (!canTalk ? " opacity-40" : "")}>
                 {recording ? "🔴 STO REGISTRANDO · RILASCIA PER TERMINARE" : "🎙️ TIENI PREMUTO PER PARLARE"}
               </button>
               {!canTalk && <p className="mt-3 text-center text-xs text-cyan-800">Apri prima una conversazione per preparare un vocale nella chat.</p>}
@@ -349,7 +349,7 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
           </div>}
           {copied && <p role="status" className="mt-3 text-center text-xs font-semibold text-cyan-800">{copied}</p>}
         </div>
-        <footer className="flex items-center justify-between border-t border-slate-200 bg-white px-4 py-3 text-[11px] text-slate-500"><span>Strumenti locali · nessun messaggio inviato automaticamente</span><button type="button" onClick={onClose} className="rounded-full bg-[#263b2a] px-4 py-2 font-bold text-white">Fine</button></footer>
+        <footer className="flex items-center justify-between border-t border-slate-200 bg-white px-4 py-3 text-[11px] text-slate-500"><span>Strumenti locali · nessun messaggio inviato automaticamente</span><button type="button" onClick={onClose} className="rounded-full bg-[#082b43] px-4 py-2 font-bold text-white">Fine</button></footer>
       </section>
     </div>
   );
