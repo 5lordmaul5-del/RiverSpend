@@ -53,13 +53,16 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
   const [recording, setRecording] = useState(false);
   const [recordingError, setRecordingError] = useState("");
   const [copied, setCopied] = useState("");
+  const [compassHeading, setCompassHeading] = useState(null);
+  const [compassStatus, setCompassStatus] = useState("Premi Avvia bussola e consenti l’accesso ai sensori.");
+  const compassActiveRef = useRef(false);
   const recorderRef = useRef(null);
   const streamRef = useRef(null);
   const chunksRef = useRef([]);
   const pressHeldRef = useRef(false);
   const audioContextRef = useRef(null);
 
-  useEffect(() => { if (open && ["nato", "morse", "ptt", "brevity"].includes(initialTab)) setTab(initialTab); }, [open, initialTab]);
+  useEffect(() => { if (open && ["nato", "morse", "ptt", "brevity", "compass"].includes(initialTab)) setTab(initialTab); }, [open, initialTab]);
 
   const natoOutput = encodeNato(text);
   const morseOutput = morseMode === "encode" ? encodeMorse(morseText) : decodeMorse(morseText);
@@ -84,6 +87,43 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
     try { audioContextRef.current?.close(); } catch {}
     if (typeof window !== "undefined" && window.speechSynthesis) window.speechSynthesis.cancel();
   }, []);
+
+  function stopCompass() {
+    compassActiveRef.current = false;
+    window.removeEventListener("deviceorientationabsolute", handleCompassOrientation, true);
+    window.removeEventListener("deviceorientation", handleCompassOrientation, true);
+    setCompassStatus("Bussola in pausa.");
+  }
+
+  function handleCompassOrientation(event) {
+    let heading = null;
+    if (Number.isFinite(event.webkitCompassHeading)) heading = event.webkitCompassHeading;
+    else if (Number.isFinite(event.alpha)) heading = (360 - event.alpha + 360) % 360;
+    if (heading !== null) {
+      setCompassHeading(Math.round(heading) % 360);
+      setCompassStatus("Sensore attivo · mantieni il telefono lontano da magneti e metallo.");
+    }
+  }
+
+  async function startCompass() {
+    if (typeof window === "undefined" || !("DeviceOrientationEvent" in window)) {
+      setCompassStatus("Questo dispositivo o browser non espone il sensore di orientamento.");
+      return;
+    }
+    try {
+      const Sensor = window.DeviceOrientationEvent;
+      if (typeof Sensor.requestPermission === "function") {
+        const permission = await Sensor.requestPermission();
+        if (permission !== "granted") throw new Error("Permesso sensori non concesso.");
+      }
+      compassActiveRef.current = true;
+      window.addEventListener("deviceorientationabsolute", handleCompassOrientation, true);
+      window.addEventListener("deviceorientation", handleCompassOrientation, true);
+      setCompassStatus("Attendo i dati del sensore…");
+    } catch (error) {
+      setCompassStatus(error?.message || "Impossibile attivare la bussola.");
+    }
+  }
 
   async function copyText(value, label) {
     if (!value) return;
@@ -227,31 +267,45 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
     stopResources();
   }
 
+  const compassDirection = compassHeading === null ? "—" : (["N","NE","E","SE","S","SW","W","NW"][Math.round(compassHeading / 45) % 8]);
+
   if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-[110] grid place-items-center bg-slate-950/75 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-tools-title">
-      <section className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-amber-300/70 bg-[#f7faf5] shadow-2xl">
-        <header className="flex items-center justify-between gap-3 bg-[#263b2a] px-4 py-4 text-white">
-          <div><div className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200">Signals Field Tools</div><h2 id="signals-tools-title" className="text-xl font-black">Alfabeto · Morse · Walkie</h2></div>
+      <section className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-cyan-300/50 bg-[#071f31] shadow-2xl">
+        <header className="flex items-center justify-between gap-3 bg-[#082b43] px-4 py-4 text-white">
+          <div><div className="text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-100">Signals Field Tools</div><h2 id="signals-tools-title" className="text-xl font-black">Alfabeto · Morse · Walkie</h2></div>
           <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full border border-white/40 text-2xl" aria-label="Chiudi strumenti">×</button>
         </header>
-        <nav className="flex gap-2 overflow-x-auto border-b border-emerald-900/15 bg-[#e8eee2] p-3">
-          {[["nato","🔠 NATO / ICAO"],["morse","〰 Morse"],["ptt","📻 Walkie PTT"],["brevity","📡 Brevity Codes"]].map(([id,label]) => <button key={id} type="button" onClick={() => setTab(id)} className={"shrink-0 rounded-full px-4 py-2 text-xs font-bold " + (tab === id ? "bg-[#263b2a] text-white" : "bg-white text-[#263b2a]")}>{label}</button>)}
+        <nav className="flex gap-2 overflow-x-auto border-b border-cyan-200/20 bg-[#0b3550] p-3">
+          {[["compass","🧭 Bussola"],["nato","🔠 NATO / ICAO"],["morse","〰 Morse"],["ptt","📻 Walkie PTT"],["brevity","📡 Brevity Codes"]].map(([id,label]) => <button key={id} type="button" onClick={() => setTab(id)} className={"shrink-0 rounded-full px-4 py-2 text-xs font-bold " + (tab === id ? "bg-[#263b2a] text-white" : "bg-white text-[#082b43]")}>{label}</button>)}
         </nav>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          {tab === "compass" && <div className="rounded-2xl border border-cyan-200/30 bg-[#0b3550] p-5 text-white">
+            <div className="text-center text-xs font-bold uppercase tracking-[0.2em] text-cyan-100">Orientamento dispositivo</div>
+            <div className="mx-auto my-6 grid h-56 w-56 place-items-center rounded-full border-2 border-cyan-300/60 bg-[#071f31] shadow-[0_0_35px_rgba(34,211,238,0.12)]">
+              <div className="relative grid h-44 w-44 place-items-center rounded-full border border-white/20">
+                <span className="absolute top-1 text-sm font-black text-cyan-200">N</span><span className="absolute right-2 text-xs">E</span><span className="absolute bottom-1 text-xs">S</span><span className="absolute left-2 text-xs">W</span>
+                <div className="text-center"><div className="text-5xl font-black tabular-nums">{compassHeading === null ? "—" : compassHeading + "°"}</div><div className="mt-1 text-sm font-bold text-cyan-200">{compassDirection}</div></div>
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2"><button type="button" onClick={startCompass} className="rounded-xl bg-cyan-300 px-4 py-3 text-sm font-black text-[#052638]">Avvia bussola</button><button type="button" onClick={stopCompass} className="rounded-xl border border-cyan-200/40 px-4 py-3 text-sm font-bold text-white">Pausa</button></div>
+            <p role="status" className="mt-4 rounded-xl bg-white/10 p-3 text-center text-xs leading-relaxed text-cyan-50">{compassStatus}</p>
+            <p className="mt-3 text-center text-[11px] leading-relaxed text-cyan-100/70">La lettura dipende dai sensori del telefono e può non essere disponibile in tutti i browser. Calibra il dispositivo muovendolo lentamente a forma di otto; lontano da magneti e custodie magnetiche.</p>
+          </div>}
           {tab === "nato" && <div>
             <p className="text-sm leading-relaxed text-slate-600">Scrivi lettere, nomi o codici. Signals li converte nell’alfabeto fonetico internazionale ICAO, parola per parola.</p>
-            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="Es. RIVERSPEND 10.0" className="mt-3 w-full rounded-2xl border border-emerald-900/20 bg-white p-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-emerald-700" />
+            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="Es. RIVERSPEND 10.0" className="mt-3 w-full rounded-2xl border border-sky-900/20 bg-white p-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-cyan-500" />
             <div className="mt-3 rounded-2xl border border-emerald-900/20 bg-white p-3">
-              <div className="text-[10px] font-black uppercase tracking-wider text-emerald-900">Conversione NATO · ICAO</div>
+              <div className="text-[10px] font-black uppercase tracking-wider text-cyan-800">Conversione NATO · ICAO</div>
               <p className="mt-2 min-h-12 whitespace-pre-wrap break-words text-sm font-semibold text-[#263b2a]">{natoOutput || "Qui apparirà la conversione."}</p>
               <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4 md:grid-cols-5">
-                {Object.entries(NATO).map(([letter, word]) => <div key={letter} className="flex items-center gap-2 rounded-lg bg-[#eef3e9] px-2 py-1.5"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[#263b2a] text-[10px] font-black text-white">{letter}</span><span className="truncate text-[10px] font-bold text-[#263b2a]">{word}</span></div>)}
+                {Object.entries(NATO).map(([letter, word]) => <div key={letter} className="flex items-center gap-2 rounded-lg bg-[#e8f6fb] px-2 py-1.5"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[#263b2a] text-[10px] font-black text-white">{letter}</span><span className="truncate text-[10px] font-bold text-[#263b2a]">{word}</span></div>)}
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" disabled={!natoOutput} onClick={() => copyText(natoOutput, "Conversione copiata")} className="rounded-xl bg-[#263b2a] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Copia</button>
-                <button type="button" disabled={!natoOutput} onClick={speakNato} className="rounded-xl bg-amber-300 px-3 py-2 text-xs font-bold text-[#263b2a] disabled:opacity-40">{speaking ? "Pronuncia in corso…" : "🔊 Ascolta"}</button>
+                <button type="button" disabled={!natoOutput} onClick={speakNato} className="rounded-xl bg-cyan-300 px-3 py-2 text-xs font-bold text-[#263b2a] disabled:opacity-40">{speaking ? "Pronuncia in corso…" : "🔊 Ascolta"}</button>
               </div>
               <p className="mt-2 text-[11px] text-slate-500">La pronuncia usa la voce installata nel dispositivo; la voce disponibile dipende dal telefono.</p>
             </div>
@@ -282,12 +336,12 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
               <button type="button" disabled={!canTalk} onPointerDown={beginPushToTalk} onPointerUp={endPushToTalk} onPointerCancel={endPushToTalk} onPointerLeave={endPushToTalk} onContextMenu={(e) => e.preventDefault()} className={"mt-5 flex min-h-20 w-full select-none touch-none items-center justify-center rounded-2xl px-4 py-5 text-base font-black text-white shadow-lg " + (recording ? "bg-red-700" : "bg-[#263b2a]") + (!canTalk ? " opacity-40" : "")}>
                 {recording ? "🔴 STO REGISTRANDO · RILASCIA PER TERMINARE" : "🎙️ TIENI PREMUTO PER PARLARE"}
               </button>
-              {!canTalk && <p className="mt-3 text-center text-xs text-amber-800">Apri prima una conversazione per preparare un vocale nella chat.</p>}
-              {recordingError && <p role="status" className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{recordingError}</p>}
+              {!canTalk && <p className="mt-3 text-center text-xs text-cyan-800">Apri prima una conversazione per preparare un vocale nella chat.</p>}
+              {recordingError && <p role="status" className="mt-3 rounded-xl bg-sky-50 p-3 text-xs leading-relaxed text-sky-950">{recordingError}</p>}
               <p className="mt-3 text-center text-[11px] leading-relaxed text-slate-500">Questa è la modalità PTT per messaggi vocali. La trasmissione walkie‑talkie in diretta tra due telefoni richiede ancora chiamata WebRTC, segnalazione e server TURN: non è attiva in questa versione.</p>
             </div>
           </div>}
-          {copied && <p role="status" className="mt-3 text-center text-xs font-semibold text-emerald-800">{copied}</p>}
+          {copied && <p role="status" className="mt-3 text-center text-xs font-semibold text-cyan-800">{copied}</p>}
         </div>
         <footer className="flex items-center justify-between border-t border-slate-200 bg-white px-4 py-3 text-[11px] text-slate-500"><span>Strumenti locali · nessun messaggio inviato automaticamente</span><button type="button" onClick={onClose} className="rounded-full bg-[#263b2a] px-4 py-2 font-bold text-white">Fine</button></footer>
       </section>
