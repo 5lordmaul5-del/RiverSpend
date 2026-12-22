@@ -49,3 +49,11 @@ test('SpaceSignals older history loads only once until the reader moves away fro
   assert.match(source, /element\.scrollTop < 80 && topLoadArmedRef\.current/);
   assert.match(source, /topLoadArmedRef\.current = false;\s*void loadOlderMessages\(\)/);
 });
+
+
+test('SpaceSignals chat theme does not restore green bubbles or infinite orbit motion', async () => {
+  const css = await readFile(new URL('../styles/globals.css', import.meta.url), 'utf8');
+  assert.match(css, /bg-\[\#0e7490\][\s\S]{0,180}background-color:#0e7490 !important/);
+  assert.doesNotMatch(css, /background-color:#005c4b/);
+  assert.match(css, /\.signals-energy-orbit::before[^}]*animation:none/);
+});
