@@ -1322,12 +1322,28 @@ export default function SpaceSignals() {
     loadMessages(active).catch(e => setError(e.message || 'Non riesco a caricare i messaggi.'));
     const channel = supabase.channel('signals-messages-' + active)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_chat_messages', filter: 'conversation_id=eq.' + active }, payload => {
-        if (payload.eventType === 'INSERT' && payload.new?.id) setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
+        if (payload.eventType === 'INSERT' && payload.new?.id) {
+          setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
+          // Inserts are the only realtime event that needs a fresh ordered page.
+          // Read receipts and edits must not repeatedly rebuild the whole message list.
+          loadMessages(active, { preserveExisting: true }).catch(e => setError(e.message));
+          return;
+        }
         if (payload.eventType === 'DELETE' && payload.old?.id) {
           setMessages(current => current.filter(message => message.id !== payload.old.id));
           return;
         }
-        loadMessages(active, { preserveExisting: true }).catch(e => setError(e.message));
+        if (payload.eventType === 'UPDATE' && payload.new?.id) {
+          const oldAttachment = payload.old?.attachment_path;
+          const newAttachment = payload.new?.attachment_path;
+          if (oldAttachment !== undefined && newAttachment !== oldAttachment) {
+            loadMessages(active, { preserveExisting: true }).catch(e => setError(e.message));
+            return;
+          }
+          setMessages(current => current.map(message =>
+            message.id === payload.new.id ? { ...message, ...payload.new } : message
+          ));
+        }
       }).subscribe();
     return () => {
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
