@@ -1656,7 +1656,12 @@ export default function SpaceSignals() {
     let storedName = file?.name || null, storedMime = file?.type || null, storedSize = file?.size || null;
     let uploadedPath = null;
     const safeName = file ? file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) : null;
-    const attachmentPath = file ? conversationId + '/' + user.id + '/' + crypto.randomUUID() + '-' + safeName : null;
+    const pendingUploadKey = file ? 'signals-pending-upload:' + user.id + ':' + conversationId + ':' + encodeURIComponent(file.name) + ':' + file.size + ':' + file.lastModified : null;
+    const savedUploadPath = file ? window.localStorage.getItem(pendingUploadKey) : null;
+    const attachmentPath = file
+      ? (savedUploadPath && savedUploadPath.startsWith(conversationId + '/' + user.id + '/') ? savedUploadPath : conversationId + '/' + user.id + '/' + crypto.randomUUID() + '-' + safeName)
+      : null;
+    if (file && !savedUploadPath) window.localStorage.setItem(pendingUploadKey, attachmentPath);
     try {
       if (enigmaActive) {
         const { data: peerKeys, error: peerKeyError } = await supabase.from('rs_chat_device_keys').select('device_id').eq('user_id', otherId).order('updated_at', { ascending: false });
@@ -1697,6 +1702,7 @@ export default function SpaceSignals() {
         attachment_size: storedSize, metadata: file ? { ...messageMetadata, upload_status: 'sent' } : messageMetadata
       });
       if (insertError) throw insertError;
+      if (pendingUploadKey) window.localStorage.removeItem(pendingUploadKey);
       shouldStickToBottomRef.current = true;
       void dispatchSignalsPush('message', messageId);
       setBeamSignal({ id: messageId, senderId: user.id });
@@ -1706,6 +1712,7 @@ export default function SpaceSignals() {
       if (uploadedPath) {
         const { error: cleanupError } = await supabase.storage.from('signals-private-media').remove([uploadedPath]);
         if (cleanupError) console.warn('Signals orphan media cleanup:', cleanupError.message);
+        if (pendingUploadKey) window.localStorage.removeItem(pendingUploadKey);
       }
       setError('Invio non riuscito. Testo e allegato restano nel composer: ' + (sendError?.message || 'errore'));
     } finally { setBusy(false); setUploading(false); }
