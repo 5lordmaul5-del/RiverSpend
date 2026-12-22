@@ -120,7 +120,8 @@ export default function SpaceSignals() {
   const [incomingToast, setIncomingToast] = useState('');
   const [messages, setMessages] = useState([]);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
-  const [hasOlderMessages, setHasOlderMessages] = useState(true);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [messageHistoryReady, setMessageHistoryReady] = useState(false);
   const loadingOlderMessagesRef = useRef(false);
   const scrollRestoreRef = useRef(null);
   const [beamSignal, setBeamSignal] = useState(null);
@@ -986,7 +987,7 @@ export default function SpaceSignals() {
   }, []);
 
   const loadMessages = useCallback(async (conversationId, options = {}) => {
-    if (!conversationId) { setMessages([]); setHasOlderMessages(false); return; }
+    if (!conversationId) { setMessages([]); setHasOlderMessages(false); setMessageHistoryReady(false); return; }
     const before = options.before || null;
     let query = supabase.from('rs_chat_messages')
       .select('id,conversation_id,sender_id,body,created_at,read_at,message_type,attachment_path,attachment_name,attachment_mime,attachment_size,metadata')
@@ -1022,7 +1023,7 @@ export default function SpaceSignals() {
       if (message.attachment_path) {
         const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
         if (!signedError && signed?.signedUrl) {
-          if (message.metadata?.enigma && message.metadata?.enigma_file && conversations.find(c => c.id === conversationId)?.conversation_type !== 'group') {
+          if (message.metadata?.enigma && message.metadata?.enigma_file && conversationsRef.current.find(c => c.id === conversationId)?.conversation_type !== 'group') {
             try {
               const response = await fetch(signed.signedUrl);
               if (!response.ok) throw new Error('Download cifrato non riuscito');
@@ -1065,6 +1066,7 @@ export default function SpaceSignals() {
       setMessages(chronological);
       setMediaUrls(media);
       setHasOlderMessages((data || []).length === 100);
+      setMessageHistoryReady(true);
     }
   }, [user?.id, refreshUnreadCounts]);
 
@@ -1345,7 +1347,8 @@ export default function SpaceSignals() {
       }).subscribe();
     shouldStickToBottomRef.current = true;
     scrollRestoreRef.current = null;
-    setHasOlderMessages(true);
+    setMessageHistoryReady(false);
+    setHasOlderMessages(false);
     loadMessages(active).catch(e => setError(e.message || 'Non riesco a caricare i messaggi.'));
     const channel = supabase.channel('signals-messages-' + active)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_chat_messages', filter: 'conversation_id=eq.' + active }, payload => {
@@ -2068,7 +2071,7 @@ export default function SpaceSignals() {
               if (element.scrollTop < 80) void loadOlderMessages();
             }} className="h-0 min-h-0 flex-1 touch-pan-y space-y-3 overflow-y-auto overscroll-y-contain bg-[#f4fafa] p-3 md:p-4">
               {loadingOlderMessages && <div role="status" className="py-2 text-center text-xs text-slate-500">Caricamento messaggi precedenti…</div>}
-              {!hasOlderMessages && messages.length > 0 && <div className="py-2 text-center text-[10px] text-slate-400">Inizio della conversazione</div>}
+              {messageHistoryReady && !hasOlderMessages && messages.length > 0 && <div className="py-2 text-center text-[10px] text-slate-400">Inizio della conversazione</div>}
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
               {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
