@@ -40,3 +40,12 @@ test('SpaceSignals compass never treats relative alpha as a north bearing', () =
   assert.match(source, /event\.absolute === true && Number\.isFinite\(event\.alpha\)/);
   assert.match(source, /Number\.isFinite\(event\.webkitCompassHeading\)/);
 });
+
+
+test('SpaceSignals older history loads only once until the reader moves away from the top', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(source, /topLoadArmedRef = useRef\(true\)/);
+  assert.match(source, /element\.scrollTop > 160\) topLoadArmedRef\.current = true/);
+  assert.match(source, /element\.scrollTop < 80 && topLoadArmedRef\.current/);
+  assert.match(source, /topLoadArmedRef\.current = false;\s*void loadOlderMessages\(\)/);
+});
