@@ -70,6 +70,7 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
 
   useEffect(() => {
     if (open) return;
+    stopCompass();
     pressHeldRef.current = false;
     if (recorderRef.current?.state === "recording") {
       try { recorderRef.current.stop(); } catch {}
@@ -82,6 +83,12 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
   }, [open]);
 
   useEffect(() => () => {
+    if (compassListenerRef.current && typeof window !== "undefined") {
+      window.removeEventListener("deviceorientationabsolute", compassListenerRef.current, true);
+      window.removeEventListener("deviceorientation", compassListenerRef.current, true);
+      compassListenerRef.current = null;
+    }
+    compassActiveRef.current = false;
     pressHeldRef.current = false;
     try { if (recorderRef.current?.state === "recording") recorderRef.current.stop(); } catch {}
     streamRef.current?.getTracks().forEach((track) => track.stop());
