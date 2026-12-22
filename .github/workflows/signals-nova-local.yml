@@ -22,6 +22,8 @@ on:
       - "package.json"
       - "package-lock.json"
       - "tests/signals-webrtc-contract.test.js"
+      - "tests/signals-conversation-rebuild.test.js"
+      - "components/SignalsFieldTools.js"
       - "lib/signals-entitlements.js"
       - "lib/signals-lifetime-paypal.js"
       - "lib/signals-enigma.js"
@@ -55,6 +57,8 @@ jobs:
         run: node --test tests/riverSSAI/signalsGateway.test.mjs tests/riverSSAI/signalsRuntime.test.mjs
       - name: Test Signals release contracts and migrations
         run: node --test tests/signals-direct-provisioning.test.js tests/signals-entitlements.test.js tests/signals-freemium-migration.test.js tests/signals-pwa-update.test.js tests/signals-webrtc-contract.test.js tests/signals-web-push.test.js
+      - name: Test SpaceSignals conversation rebuild regressions
+        run: npm run test:signals-conversation
       - name: Install application dependencies
         run: npm install --no-audit --no-fund
       - name: Build RiverSignals with placeholder-only configuration
