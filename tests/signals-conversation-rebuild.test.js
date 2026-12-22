@@ -27,3 +27,10 @@ test('SpaceSignals keeps attachment media URLs stable across realtime message re
   assert.match(source, /cached\.expiresAt > Date\.now\(\) \+ 60000/);
   assert.match(source, /cached\?\.decryptedUrl/);
 });
+
+test('SpaceSignals realtime read receipts patch messages without reloading the full chat', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(source, /payload\.eventType === 'INSERT'[\s\S]*?loadMessages\(active, \{ preserveExisting: true \}\)/);
+  assert.match(source, /payload\.eventType === 'UPDATE'[\s\S]*?setMessages\(current => current\.map/);
+  assert.match(source, /payload\.eventType === 'DELETE'[\s\S]*?setMessages\(current => current\.filter/);
+});
