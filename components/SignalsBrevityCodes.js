@@ -185,18 +185,18 @@ export default function SignalsBrevityCodes() {
   }
 
   return <section className="space-y-3">
-    <div className="rounded-2xl border border-emerald-900/15 bg-white p-3">
-      <div className="text-xs font-black uppercase tracking-wider text-emerald-900">Glossario radio internazionale</div>
+    <div className="rounded-2xl border border-cyan-900/15 bg-white p-3">
+      <div className="text-xs font-black uppercase tracking-wider text-cyan-900">Glossario radio internazionale</div>
       <p className="mt-1 text-xs leading-relaxed text-slate-600">Raccolta di termini e codici diffusi in ambito radio, aeronautico, marittimo e operativo. Il significato può variare tra Paesi, forze armate, epoche e procedure: verifica sempre la pubblicazione ufficiale applicabile.</p>
       <div className="mt-3 flex items-center justify-between text-xs font-bold text-slate-600"><span>{filtered.length} voci visualizzate</span><span>{CODES.length} voci in raccolta</span></div>
     </div>
-    <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cerca codice o significato…" className="w-full rounded-xl border border-emerald-900/20 bg-white px-3 py-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-emerald-700" />
-    <div className="flex gap-2 overflow-x-auto pb-1">{CATEGORIES.map((item) => <button key={item} type="button" onClick={() => setCategory(item)} className={'shrink-0 rounded-full px-3 py-2 text-xs font-bold ' + (category === item ? 'bg-[#263b2a] text-white' : 'bg-white text-[#263b2a]')}>{item}</button>)}</div>
-    <div className="space-y-2">{filtered.map(([code, meaning, group]) => <article key={code} className="rounded-xl border border-emerald-900/15 bg-white p-3">
-      <div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="text-sm font-black tracking-wide text-[#263b2a]">{code}</div><div className="mt-1 text-sm leading-relaxed text-slate-700">{meaning}</div><div className="mt-2 text-[10px] font-bold uppercase tracking-wider text-emerald-800">{group}</div></div><button type="button" onClick={() => copy(code + ' — ' + meaning)} className="shrink-0 rounded-lg bg-[#263b2a] px-3 py-2 text-[11px] font-bold text-white">Copia</button></div>
+    <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cerca codice o significato…" className="w-full rounded-xl border border-cyan-900/20 bg-white px-3 py-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-cyan-700" />
+    <div className="flex gap-2 overflow-x-auto pb-1">{CATEGORIES.map((item) => <button key={item} type="button" onClick={() => setCategory(item)} className={'shrink-0 rounded-full px-3 py-2 text-xs font-bold ' + (category === item ? 'bg-[#082b43] text-white' : 'bg-white text-[#082b43]')}>{item}</button>)}</div>
+    <div className="space-y-2">{filtered.map(([code, meaning, group]) => <article key={code} className="rounded-xl border border-cyan-900/15 bg-white p-3">
+      <div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="text-sm font-black tracking-wide text-[#082b43]">{code}</div><div className="mt-1 text-sm leading-relaxed text-slate-700">{meaning}</div><div className="mt-2 text-[10px] font-bold uppercase tracking-wider text-cyan-800">{group}</div></div><button type="button" onClick={() => copy(code + ' — ' + meaning)} className="shrink-0 rounded-lg bg-[#082b43] px-3 py-2 text-[11px] font-bold text-white">Copia</button></div>
     </article>)}</div>
     {!filtered.length && <p className="rounded-xl bg-white p-4 text-sm text-slate-600">Nessun codice trovato. Prova un’altra ricerca.</p>}
-    {copied && <p role="status" className="text-center text-xs font-semibold text-emerald-800">{copied === 'Copia non disponibile: seleziona il testo.' ? copied : 'Codice copiato negli appunti.'}</p>}
+    {copied && <p role="status" className="text-center text-xs font-semibold text-cyan-800">{copied === 'Copia non disponibile: seleziona il testo.' ? copied : 'Codice copiato negli appunti.'}</p>}
     <p className="text-[11px] leading-relaxed text-slate-500">Nota: questa è una guida di consultazione, non un manuale operativo né un sistema di cifratura. Non sostituisce le procedure radio ufficiali. Alcune voci sono espressioni standard di comunicazione e non brevity codes tattici in senso stretto.</p>
   </section>;
 }
