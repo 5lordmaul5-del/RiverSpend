@@ -83,7 +83,7 @@ const CODES = [
   ['TOT','Time on Target: orario previsto sul punto/obiettivo, secondo il contesto.','Stato operativo'],
   ['NTR','Nothing To Report: nulla da segnalare.','Stato operativo'],
   ['ALL CLEAR','Situazione dichiarata libera da pericolo immediato, dopo verifica.','Stato operativo'],
-  ['CONTACT','Segnalazione di un contatto o di un evento; richiede dettagli contestuali.','Stato operativo']
+  ['CONTACT','Segnalazione di un contatto o di un evento; richiede dettagli contestuali.','Stato operativo'],
   ["ABORT","Comunicazione che indica l’annullamento di una missione o attività.","Aeronautica"],
   ["ACTION","Chiamata direttiva per avviare l’azione prevista dal contesto e dal briefing.","Aeronautica"],
   ["ALPHA CHECK","Richiesta di conferma di direzione e distanza rispetto a un punto di riferimento.","Aeronautica"],
