@@ -31,8 +31,8 @@ test('WebRTC signaling migration restricts calls to active direct-conversation m
 
 test('TURN credentials are generated server-side from an authenticated identity', () => {
   const api = fs.readFileSync(path.join(__dirname, '..', 'pages', 'api', 'signals', 'turn-credentials.js'), 'utf8');
-  assert.match(api, /createClient\\(url, (?:publicKey|publishableKey)/);
-  assert.match(api, /auth\\.getUser\\(token\\)/);
+  assert.match(api, /createClient\(url, (?:publicKey|publishableKey)/);
+  assert.match(api, /auth\.getUser\(token\)/);
   assert.match(api, /Bearer /);
   assert.match(api, /Sessione RiverSpend non valida/);
   assert.doesNotMatch(api, /createSignalsAdminClient/);
