@@ -192,37 +192,36 @@ export default function SpaceSignals() {
   useEffect(() => {
     const shell = appShellRef.current;
     if (!shell || typeof window === 'undefined') return;
-    const keepAppAtVisibleTop = () => {
-      // Android Chrome may pan the layout viewport upward when the keyboard opens.
-      // Reset that page pan so the contact header and Signals Beam remain visible.
-      if (window.scrollY !== 0 || window.scrollX !== 0) window.scrollTo(0, 0);
+    const syncAppViewport = () => {
+      // Sync only on viewport resize. Listening to visualViewport scroll caused
+      // repeated layout writes while the chat itself was being scrolled.
       const viewport = window.visualViewport;
       const height = viewport?.height || window.innerHeight;
-      const offsetTop = viewport?.offsetTop || 0;
       shell.style.position = 'fixed';
       shell.style.height = `${height}px`;
-      shell.style.top = `${offsetTop}px`;
+      shell.style.top = '0';
       shell.style.left = '0';
       shell.style.right = '0';
     };
     const onFieldFocus = () => {
-      requestAnimationFrame(keepAppAtVisibleTop);
-      setTimeout(keepAppAtVisibleTop, 80);
-      setTimeout(keepAppAtVisibleTop, 220);
+      requestAnimationFrame(() => {
+        if (window.scrollY !== 0 || window.scrollX !== 0) window.scrollTo(0, 0);
+        syncAppViewport();
+      });
+      setTimeout(syncAppViewport, 80);
+      setTimeout(syncAppViewport, 220);
     };
     const previousHtmlOverflow = document.documentElement.style.overflow;
     const previousBodyOverflow = document.body.style.overflow;
     document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
-    keepAppAtVisibleTop();
-    window.addEventListener('resize', keepAppAtVisibleTop);
-    window.visualViewport?.addEventListener('resize', keepAppAtVisibleTop);
-    window.visualViewport?.addEventListener('scroll', keepAppAtVisibleTop);
+    syncAppViewport();
+    window.addEventListener('resize', syncAppViewport);
+    window.visualViewport?.addEventListener('resize', syncAppViewport);
     shell.addEventListener('focusin', onFieldFocus);
     return () => {
-      window.removeEventListener('resize', keepAppAtVisibleTop);
-      window.visualViewport?.removeEventListener('resize', keepAppAtVisibleTop);
-      window.visualViewport?.removeEventListener('scroll', keepAppAtVisibleTop);
+      window.removeEventListener('resize', syncAppViewport);
+      window.visualViewport?.removeEventListener('resize', syncAppViewport);
       shell.removeEventListener('focusin', onFieldFocus);
       document.documentElement.style.overflow = previousHtmlOverflow;
       document.body.style.overflow = previousBodyOverflow;
