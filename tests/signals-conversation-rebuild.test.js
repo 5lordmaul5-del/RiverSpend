@@ -34,3 +34,9 @@ test('SpaceSignals realtime read receipts patch messages without reloading the f
   assert.match(source, /payload\.eventType === 'UPDATE'[\s\S]*?setMessages\(current => current\.map/);
   assert.match(source, /payload\.eventType === 'DELETE'[\s\S]*?setMessages\(current => current\.filter/);
 });
+
+test('SpaceSignals compass never treats relative alpha as a north bearing', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'components', 'SignalsFieldTools.js'), 'utf8');
+  assert.match(source, /event\.absolute === true && Number\.isFinite\(event\.alpha\)/);
+  assert.match(source, /Number\.isFinite\(event\.webkitCompassHeading\)/);
+});
