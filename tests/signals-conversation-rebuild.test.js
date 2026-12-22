@@ -20,3 +20,10 @@ test('SpaceSignals shell does not rewrite its position on visualViewport scroll'
   assert.doesNotMatch(source, /appShellRef/);
   assert.match(source, /height:\s*"100dvh"/);
 });
+
+test('SpaceSignals keeps attachment media URLs stable across realtime message refreshes', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
+  assert.match(source, /mediaSignedUrlCacheRef = useRef\(\{\}\)/);
+  assert.match(source, /cached\.expiresAt > Date\.now\(\) \+ 60000/);
+  assert.match(source, /cached\?\.decryptedUrl/);
+});
