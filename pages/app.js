@@ -57,18 +57,9 @@ const apps = [
     action: 'Esplora RSSUniverse'
   },
   {
-    name: 'SpaceSignals',
-    subtitle: 'Comunicazione · Chat · Protezione',
-    description: 'L’app di comunicazione RiverSpend: messaggi, conversazioni e strumenti SpaceSignals. Aprila e installala sul telefono.',
-    logo: '/icons/space-signals-official.svg?v=20261217',
-    href: 'https://signals.riverspend.com/riverspace-signals',
-    color: '#0f766e',
-    action: 'Apri e installa SpaceSignals'
-  },
-  {
     name: 'ScrollChat by RiverSpend',
     subtitle: 'Video brevi · Storie · Community',
-    description: 'Scopri contenuti verticali, condividi momenti e interagisci con la community RiverSpend. Accessibile anche da SpaceSignals.',
+    description: 'Scopri contenuti verticali, condividi momenti e interagisci con la community RiverSpend.',
     logo: '/icons/scrollchat-official.svg?v=20261217',
     href: 'https://scrollchat.riverspend.com/scrollchat',
     color: '#7c3aed',
