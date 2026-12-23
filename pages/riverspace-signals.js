@@ -1351,9 +1351,26 @@ export default function SpaceSignals() {
         if (payload.eventType === 'INSERT' && payload.new?.id) setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
         if (payload.eventType === 'DELETE' && payload.old?.id) {
           setMessages(current => current.filter(message => message.id !== payload.old.id));
+          setMediaUrls(current => {
+            const next = { ...current };
+            const removedUrl = next[payload.old.id];
+            delete next[payload.old.id];
+            if (typeof removedUrl === 'string' && removedUrl.startsWith('blob:')) URL.revokeObjectURL(removedUrl);
+            mediaUrlsRef.current = next;
+            return next;
+          });
           return;
         }
-        loadMessages(active, { preserveExisting: true }).catch(e => setError(e.message));
+        if (payload.eventType === 'UPDATE' && payload.new?.id) {
+          // Read receipts must not reload the complete history or regenerate media URLs.
+          setMessages(current => current.map(message =>
+            message.id === payload.new.id ? { ...message, ...payload.new } : message
+          ));
+          return;
+        }
+        if (payload.eventType === 'INSERT') {
+          loadMessages(active, { preserveExisting: true }).catch(e => setError(e.message));
+        }
       }).subscribe();
     return () => {
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
