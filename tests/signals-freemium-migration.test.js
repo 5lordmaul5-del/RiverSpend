@@ -94,7 +94,7 @@ test('direct chat creation guards duplicate taps and opens server-confirmed chat
 
 test('selecting a photo or video stages it in the composer without uploading until Send is pressed', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
-  assert.match(ui, /function handleChatMediaSelected\(event\)/);
+  const start = ui.indexOf('function handleChatMediaSelected(event)');
   const end = ui.indexOf('async function sendMessage(e, selectedFile = null)', start);
   const handler = ui.slice(start, end);
   assert.ok(end > start);
