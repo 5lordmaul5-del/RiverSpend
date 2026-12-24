@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 const aree = [
   ['🛒','RiverSpendShop','Marketplace tra privati e aziende','/'],
+  ['📡','SpaceSignals','Chat e comunicazioni private dell’ecosistema RiverSpend','/riverspace-signals'],
   ['🖨️','RiverSpend sPrint','Stampa e personalizzazione: foto, abbigliamento, gadget e materiali aziendali','/riverspend-sprint'],
   ['💎','RS Fidelity','Programma fedeltà e vantaggi','/servizi/fidelity'],
   ['🛡️','RS Nova Shield','Protezione e controlli di sicurezza','/nova-shield'],
@@ -44,7 +45,11 @@ export default function Ecosistema() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {aree.map(([icon,title,note,href]) => (
               <Link href={href} key={title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-teal-500">
-                <div className="text-3xl">{icon}</div>
+                {title === 'SpaceSignals' ? (
+                  <img src="/icons/space-signals-official.svg" alt="Logo SpaceSignals" width="88" height="88" className="h-[88px] w-[88px] rounded-2xl object-cover" />
+                ) : (
+                  <div className="text-3xl">{icon}</div>
+                )}
                 <h3 className="mt-3 text-xl font-bold">{title}</h3>
                 <p className="mt-1 text-sm text-slate-600">{note}</p>
                 <p className="mt-5 font-semibold text-teal-600">Apri →</p>
