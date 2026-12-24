@@ -1576,9 +1576,6 @@ export default function SpaceSignals() {
   async function sendMessage(e, selectedFile = null) {
     e?.preventDefault();
     const body = draft.trim(), file = selectedFile || attachment, conversationId = active, conversation = activeConversation;
-    if ((!body && !file)   async function sendMessage(e, selectedFile = null) {
-    e?.preventDefault();
-    const body = draft.trim(), file = selectedFile || attachment, conversationId = active, conversation = activeConversation;
     if ((!body && !file) || !conversationId || !user || busy) return;
     const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'file';
     if (file && ((messageType === 'image' && file.size > 10 * 1024 * 1024) || (messageType === 'video' && file.size > 50 * 1024 * 1024))) {
@@ -1608,7 +1605,6 @@ export default function SpaceSignals() {
         }
       }
       messageId = createCallId();
-      // Publish the chat bubble first. The recipient sees a pending state, never a broken media URL.
       const { error: insertError } = await supabase.from('rs_chat_messages').insert({
         id: messageId, conversation_id: conversationId, sender_id: user.id, body: storedBody,
         message_type: messageType, attachment_path: null, attachment_name: storedName,
@@ -1625,8 +1621,7 @@ export default function SpaceSignals() {
         if (uploadError) throw uploadError;
         uploadedPath = attachmentPath;
         const { error: updateError } = await supabase.from('rs_chat_messages').update({
-          attachment_path: uploadedPath,
-          metadata: { ...messageMetadata, upload_status: 'sent' }
+          attachment_path: uploadedPath, metadata: { ...messageMetadata, upload_status: 'sent' }
         }).eq('id', messageId).eq('sender_id', user.id);
         if (updateError) throw updateError;
       }
@@ -1642,16 +1637,18 @@ export default function SpaceSignals() {
           metadata: { ...messageMetadata, upload_status: 'failed' }, attachment_path: null
         }).eq('id', messageId).eq('sender_id', user.id);
         if (statusError) console.warn('Signals upload status update:', statusError.message);
-        // Keep the original file in the composer so the sender can press Invia again.
         setAttachment(file);
         await loadMessages(conversationId, { preserveExisting: true }).catch(() => {});
       } else if (!placeholderCreated) {
-        setAttachment(file || null);
-        setDraft(body);
+        setAttachment(file || null); setDraft(body);
       }
       setError('Invio non riuscito. ' + (file ? 'Il file resta selezionato: puoi premere Invia per riprovare. ' : '') + (sendError?.message || 'errore'));
     } finally { setBusy(false); setUploading(false); }
-  }aricato?')) return;
+  }
+
+  async function removeFailedAttachmentMessage(message) {
+    if (!user || message?.sender_id !== user.id || message?.metadata?.upload_status !== 'failed') return;
+    if (!window.confirm('Rimuovere il messaggio con allegato non caricato?')) return;
     setError('');
     const { error: deleteError } = await supabase.from('rs_chat_messages').delete().eq('id', message.id).eq('sender_id', user.id);
     if (deleteError) { setError('Non è stato possibile rimuovere il messaggio: ' + deleteError.message); return; }
