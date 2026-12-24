@@ -1262,10 +1262,22 @@ export default function SpaceSignals() {
     loadMessages(active).catch(e => setError(e.message || 'Non riesco a caricare i messaggi.'));
     const channel = supabase.channel('signals-messages-' + active)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_chat_messages', filter: 'conversation_id=eq.' + active }, payload => {
-        if (payload.eventType === 'INSERT' && payload.new?.id) setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
+        if (payload.eventType === 'INSERT' && payload.new?.id) {
+          setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
+          // Messages sent from this session are loaded by the send handler immediately
+          // after the insert. Avoid a second full history decode for the same message.
+          if (payload.new.sender_id === user?.id) return;
+        }
         if (payload.eventType === 'DELETE' && payload.old?.id) {
           setMessages(current => current.filter(message => message.id !== payload.old.id));
           return;
+        }
+        if (payload.eventType === 'UPDATE' && payload.new && payload.old) {
+          // Read receipts change read_at only; they do not require rebuilding the chat.
+          const changedFields = Object.keys(payload.new).filter(key =>
+            JSON.stringify(payload.new[key]) !== JSON.stringify(payload.old[key])
+          );
+          if (changedFields.length > 0 && changedFields.every(key => key === 'read_at')) return;
         }
         loadMessages(active, { preserveExisting: true }).catch(e => setError(e.message));
       }).subscribe();
