@@ -3,6 +3,15 @@ import { useEffect, useState } from 'react';
 
 const apps = [
   {
+    name: 'SpaceSignals',
+    subtitle: 'Chat e comunicazioni',
+    description: 'Messaggi, videomessaggi e comunicazioni private RiverSpend.',
+    logo: '/icons/space-signals-official.svg',
+    href: '/riverspace-signals',
+    color: '#d4af37',
+    action: 'Apri SpaceSignals'
+  },
+  {
     name: 'RiverSpendShop',
     subtitle: 'Il marketplace',
     description: 'Scopri prodotti, crea la tua rete e metti in vendita i tuoi articoli.',
