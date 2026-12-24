@@ -50,7 +50,9 @@ test('client free-tier send path checks media size, type and upload failure stat
   assert.match(ui, /isFreeSignalsMessage\([\s\S]*conversationType:[\s\S]*messageType/);
   assert.match(ui, /upload_status: 'uploading'/);
   assert.match(ui, /upload_status: 'sent'/);
-  assert.match(ui, /Testo e allegato restano nel composer/);
+  assert.match(ui, /upload_status: 'failed'/);
+  assert.match(ui, /setAttachment\(file\)/);
+  assert.match(ui, /puoi premere Invia per riprovare/);
 });
 
 test('lifetime purchase capture is account-scoped, amount-verified and idempotent', () => {
@@ -62,15 +64,20 @@ test('lifetime purchase capture is account-scoped, amount-verified and idempoten
   assert.match(api, /signals-lifetime-capture-/);
 });
 
-test('send path uploads before message persistence, cleans failed uploads and preserves composer on error', () => {
+test('send path persists a visible uploading placeholder before storage upload and marks success or failure', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
   const start = ui.indexOf('async function sendMessage(e, selectedFile = null)');
   const end = ui.indexOf('async function removeFailedAttachmentMessage(message)', start);
   const send = ui.slice(start, end);
-  assert.ok(send.indexOf(".storage.from('signals-private-media').upload") < send.indexOf(".from('rs_chat_messages').insert"));
+  const insertAt = send.indexOf(".from('rs_chat_messages').insert");
+  const uploadAt = send.indexOf(".storage.from('signals-private-media').upload");
+  assert.ok(insertAt >= 0 && uploadAt > insertAt, 'placeholder must be persisted before upload starts');
+  assert.match(send, /upload_status: 'uploading'/);
+  assert.match(send, /upload_status: 'sent'/);
+  assert.match(send, /upload_status: 'failed'/);
   assert.match(send, /\.storage\.from\('signals-private-media'\)\.remove\(\[uploadedPath\]\)/);
   assert.match(send, /setDraft\(''\); setAttachment\(null\)/);
-  assert.match(send, /Testo e allegato restano nel composer/);
+  assert.match(send, /setAttachment\(file\)/);
 });
 
 test('direct chat creation guards duplicate taps and opens server-confirmed chat before sidebar refresh', () => {
@@ -85,10 +92,14 @@ test('direct chat creation guards duplicate taps and opens server-confirmed chat
 });
 
 
-test('selecting a photo or video in an open direct chat starts sending immediately without pressing Send', () => {
+test('selecting a photo or video stages it in the composer without uploading until Send is pressed', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
   assert.match(ui, /function handleChatMediaSelected\(event\)/);
-  assert.match(ui, /void sendMessage\(null, file\)/);
+  const end = ui.indexOf('async function sendMessage(e, selectedFile = null)', start);
+  const handler = ui.slice(start, end);
+  assert.ok(end > start);
+  assert.match(handler, /setAttachment\(file\)/);
+  assert.doesNotMatch(handler, /sendMessage\(/);
   assert.match(ui, /async function sendMessage\(e, selectedFile = null\)/);
   assert.match(ui, /onChange=\{handleChatMediaSelected\}/);
   assert.match(ui, /event\.target\.value = ''/);
