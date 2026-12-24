@@ -106,38 +106,37 @@ export default function SpaceSignals() {
   useEffect(() => {
     const shell = appShellRef.current;
     if (!shell || typeof window === 'undefined') return;
-    const keepAppAtVisibleTop = () => {
-      // Android Chrome may pan the layout viewport upward when the keyboard opens.
-      // Reset that page pan so the contact header and Signals Beam remain visible.
-      if (window.scrollY !== 0 || window.scrollX !== 0) window.scrollTo(0, 0);
-      const viewport = window.visualViewport;
-      const height = viewport?.height || window.innerHeight;
-      const offsetTop = viewport?.offsetTop || 0;
-      shell.style.position = 'fixed';
-      shell.style.height = `${height}px`;
-      shell.style.top = `${offsetTop}px`;
-      shell.style.left = '0';
-      shell.style.right = '0';
-    };
-    const onFieldFocus = () => {
-      requestAnimationFrame(keepAppAtVisibleTop);
-      setTimeout(keepAppAtVisibleTop, 80);
-      setTimeout(keepAppAtVisibleTop, 220);
+    let frame = 0;
+    const syncVisibleViewport = () => {
+      // Only react to actual viewport-size changes. A visualViewport scroll event
+      // can be emitted repeatedly while Android Chrome animates the keyboard;
+      // writing fixed-position geometry during that scroll causes repaint loops.
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const viewport = window.visualViewport;
+        const height = viewport?.height || window.innerHeight;
+        const offsetTop = viewport?.offsetTop || 0;
+        const nextHeight = `${height}px`;
+        const nextTop = `${offsetTop}px`;
+        if (shell.style.position !== 'fixed') shell.style.position = 'fixed';
+        if (shell.style.height !== nextHeight) shell.style.height = nextHeight;
+        if (shell.style.top !== nextTop) shell.style.top = nextTop;
+        if (shell.style.left !== '0px') shell.style.left = '0px';
+        if (shell.style.right !== '0px') shell.style.right = '0px';
+      });
     };
     const previousHtmlOverflow = document.documentElement.style.overflow;
     const previousBodyOverflow = document.body.style.overflow;
     document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
-    keepAppAtVisibleTop();
-    window.addEventListener('resize', keepAppAtVisibleTop);
-    window.visualViewport?.addEventListener('resize', keepAppAtVisibleTop);
-    window.visualViewport?.addEventListener('scroll', keepAppAtVisibleTop);
-    shell.addEventListener('focusin', onFieldFocus);
+    syncVisibleViewport();
+    window.addEventListener('resize', syncVisibleViewport);
+    window.visualViewport?.addEventListener('resize', syncVisibleViewport);
     return () => {
-      window.removeEventListener('resize', keepAppAtVisibleTop);
-      window.visualViewport?.removeEventListener('resize', keepAppAtVisibleTop);
-      window.visualViewport?.removeEventListener('scroll', keepAppAtVisibleTop);
-      shell.removeEventListener('focusin', onFieldFocus);
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener('resize', syncVisibleViewport);
+      window.visualViewport?.removeEventListener('resize', syncVisibleViewport);
       document.documentElement.style.overflow = previousHtmlOverflow;
       document.body.style.overflow = previousBodyOverflow;
     };
