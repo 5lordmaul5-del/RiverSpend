@@ -876,15 +876,12 @@ export default function SpaceSignals() {
     }
   }, [unreadCounts]);
 
-  const conversationsRef = useRef(conversations);
-  conversationsRef.current = conversations;
-
   const refreshUnreadCounts = useCallback(async (uid) => {
     if (!uid) { setUnreadCounts({}); return; }
     const { data, error: e } = await supabase.from('rs_chat_messages')
       .select('id,conversation_id').neq('sender_id', uid).is('read_at', null);
     if (e) { console.warn('Unread count refresh:', e.message); return; }
-    const groupIds = new Set(conversationsRef.current.filter(c => c.conversation_type === 'group').map(c => c.id));
+    const groupIds = new Set(conversations.filter(c => c.conversation_type === 'group').map(c => c.id));
     const groupUnreadIds = (data || []).filter(row => groupIds.has(row.conversation_id)).map(row => row.id);
     let readGroupIds = new Set();
     if (groupUnreadIds.length) {
@@ -899,7 +896,7 @@ export default function SpaceSignals() {
       counts[row.conversation_id] = (counts[row.conversation_id] || 0) + 1;
     }
     setUnreadCounts(counts);
-  }, []);
+  }, [conversations]);
 
   const loadMessages = useCallback(async (conversationId, options = {}) => {
     if (!conversationId) { setMessages([]); setHasOlderMessages(false); return; }
@@ -1268,26 +1265,9 @@ export default function SpaceSignals() {
         if (payload.eventType === 'INSERT' && payload.new?.id) setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
         if (payload.eventType === 'DELETE' && payload.old?.id) {
           setMessages(current => current.filter(message => message.id !== payload.old.id));
-          setMediaUrls(current => {
-            const next = { ...current };
-            const removedUrl = next[payload.old.id];
-            delete next[payload.old.id];
-            if (typeof removedUrl === 'string' && removedUrl.startsWith('blob:')) URL.revokeObjectURL(removedUrl);
-            mediaUrlsRef.current = next;
-            return next;
-          });
           return;
         }
-        if (payload.eventType === 'UPDATE' && payload.new?.id) {
-          // Read receipts must not reload the complete history or regenerate media URLs.
-          setMessages(current => current.map(message =>
-            message.id === payload.new.id ? { ...message, ...payload.new } : message
-          ));
-          return;
-        }
-        if (payload.eventType === 'INSERT') {
-          loadMessages(active, { preserveExisting: true }).catch(e => setError(e.message));
-        }
+        loadMessages(active, { preserveExisting: true }).catch(e => setError(e.message));
       }).subscribe();
     return () => {
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
@@ -1570,7 +1550,11 @@ export default function SpaceSignals() {
     if (!file) return;
     setAttachment(file);
     setAttachMenuOpen(false);
-    setError('');
+    const isChatMedia = file.type.startsWith('image/') || file.type.startsWith('video/');
+    if (isChatMedia) {
+      // WhatsApp-style: selecting a photo/video in the open chat starts sending immediately.
+      void sendMessage(null, file);
+    }
   }
 
   async function sendMessage(e, selectedFile = null) {
@@ -1584,10 +1568,10 @@ export default function SpaceSignals() {
     if (file && !['image','video'].includes(messageType) && !lifetimeUnlocked) { setError('Nel piano gratuito sono consentite solo foto e video.'); openLifetimeUpgrade('Allegati avanzati'); return; }
     if (!lifetimeUnlocked && !isFreeSignalsMessage({ conversationType: conversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) { setError('Questa funzione è riservata a Signals Premium.'); openLifetimeUpgrade('Questo tipo di messaggio'); return; }
     setBusy(true); setUploading(Boolean(file)); setError('');
-    let storedBody = body || (messageType === 'image' ? 'Immagine' : messageType === 'video' ? 'Video messaggio' : 'Allegato'), uploadFile = file;
+    let storedBody = body || (messageType === 'image' ? 'Immagine' : 'Video messaggio'), uploadFile = file;
     let messageMetadata = file ? { upload_status: 'uploading' } : {};
     let storedName = file?.name || null, storedMime = file?.type || null, storedSize = file?.size || null;
-    let uploadedPath = null, messageId = null, placeholderCreated = false;
+    let uploadedPath = null;
     const safeName = file ? file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) : null;
     const attachmentPath = file ? conversationId + '/' + user.id + '/' + crypto.randomUUID() + '-' + safeName : null;
     try {
@@ -1597,52 +1581,39 @@ export default function SpaceSignals() {
         const peerDeviceId = peerKeys?.[0]?.device_id;
         if (!peerDeviceId) throw new Error('Il destinatario deve aprire Signals su un dispositivo per configurare ENIGMA.');
         storedBody = await encryptEnigmaText(supabase, user.id, conversationId, otherId, peerDeviceId, storedBody);
-        messageMetadata = { enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId, ...(file ? { upload_status: 'uploading' } : {}) };
+        messageMetadata = { enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId };
         if (file) {
           const encrypted = await encryptEnigmaFile(supabase, user.id, conversationId, otherId, peerDeviceId, file);
           uploadFile = new File([encrypted.blob], 'enigma.bin', { type: 'application/octet-stream' });
           messageMetadata.enigma_file = encrypted.envelope; storedName = 'enigma.bin'; storedMime = uploadFile.type; storedSize = uploadFile.size;
         }
       }
-      messageId = createCallId();
-      const { error: insertError } = await supabase.from('rs_chat_messages').insert({
-        id: messageId, conversation_id: conversationId, sender_id: user.id, body: storedBody,
-        message_type: messageType, attachment_path: null, attachment_name: storedName,
-        attachment_mime: storedMime, attachment_size: storedSize, metadata: messageMetadata
-      });
-      if (insertError) throw insertError;
-      placeholderCreated = true;
-      shouldStickToBottomRef.current = true;
-      setBeamSignal({ id: messageId, senderId: user.id });
-      setDraft(''); setAttachment(null);
-      await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
+      // Upload first: never create a visible message pointing to a missing object.
       if (file) {
         const { error: uploadError } = await supabase.storage.from('signals-private-media').upload(attachmentPath, uploadFile, { contentType: uploadFile.type || 'application/octet-stream', upsert: false });
         if (uploadError) throw uploadError;
         uploadedPath = attachmentPath;
-        const { error: updateError } = await supabase.from('rs_chat_messages').update({
-          attachment_path: uploadedPath, metadata: { ...messageMetadata, upload_status: 'sent' }
-        }).eq('id', messageId).eq('sender_id', user.id);
-        if (updateError) throw updateError;
       }
+      const messageId = createCallId();
+      const { error: insertError } = await supabase.from('rs_chat_messages').insert({
+        id: messageId,
+        conversation_id: conversationId, sender_id: user.id, body: storedBody,
+        message_type: messageType, attachment_path: uploadedPath,
+        attachment_name: storedName, attachment_mime: storedMime,
+        attachment_size: storedSize, metadata: file ? { ...messageMetadata, upload_status: 'sent' } : messageMetadata
+      });
+      if (insertError) throw insertError;
+      shouldStickToBottomRef.current = true;
       void dispatchSignalsPush('message', messageId);
-      await Promise.all([loadMessages(conversationId, { preserveExisting: true }), loadConversations(user.id)]);
+      setBeamSignal({ id: messageId, senderId: user.id });
+      setDraft(''); setAttachment(null);
+      await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
     } catch (sendError) {
       if (uploadedPath) {
         const { error: cleanupError } = await supabase.storage.from('signals-private-media').remove([uploadedPath]);
         if (cleanupError) console.warn('Signals orphan media cleanup:', cleanupError.message);
       }
-      if (placeholderCreated && messageId && file) {
-        const { error: statusError } = await supabase.from('rs_chat_messages').update({
-          metadata: { ...messageMetadata, upload_status: 'failed' }, attachment_path: null
-        }).eq('id', messageId).eq('sender_id', user.id);
-        if (statusError) console.warn('Signals upload status update:', statusError.message);
-        setAttachment(file);
-        await loadMessages(conversationId, { preserveExisting: true }).catch(() => {});
-      } else if (!placeholderCreated) {
-        setAttachment(file || null); setDraft(body);
-      }
-      setError('Invio non riuscito. ' + (file ? 'Il file resta selezionato: puoi premere Invia per riprovare. ' : '') + (sendError?.message || 'errore'));
+      setError('Invio non riuscito. Testo e allegato restano nel composer: ' + (sendError?.message || 'errore'));
     } finally { setBusy(false); setUploading(false); }
   }
 
@@ -1833,7 +1804,7 @@ export default function SpaceSignals() {
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="min-w-0 flex-1"><div className="truncate text-2xl font-bold tracking-tight text-[#f1f3f4]">SpaceSignals</div></div>
           <button type="button" onClick={shareSignalsApp} aria-label="Condividi app SpaceSignals" title="Condividi app SpaceSignals" className="flex h-11 shrink-0 items-center gap-1 rounded-xl border border-amber-300/60 bg-amber-300 px-2.5 text-xs font-extrabold text-slate-950 shadow-sm hover:bg-amber-200">↗ <span>Condividi</span></button>
-          <button type="button" onClick={() => { setSignalsMenuOpen(false); setMoreMenuOpen(v => !v); }} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
+          <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
           {moreMenuOpen && <nav aria-label="Opzioni SpaceSignals" className="absolute right-12 top-12 z-[60] max-h-[75dvh] w-[min(88vw,320px)] overflow-y-auto rounded-2xl border border-slate-200 bg-white py-1 text-sm text-slate-800 shadow-2xl">
             {activeConversation?.conversation_type === 'group' && <button type="button" onClick={() => { setMoreMenuOpen(false); openGroupManagement(); }} className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left font-semibold hover:bg-teal-50"><span className="text-lg">⚙️</span><span>Gestisci gruppo</span></button>}
             {[
@@ -1843,7 +1814,7 @@ export default function SpaceSignals() {
             <button type="button" onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50">🚨 AREA51 · TOP SECRET{lifetimeUnlocked ? '' : ' 🔒'}</button>
           </nav>}
 
-          <button type="button" onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(v => !v); }} aria-label="Apri il menu SpaceSignals" aria-expanded={signalsMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">☰</button>
+          <button type="button" onClick={() => setSignalsMenuOpen(v => !v)} aria-label="Apri il menu SpaceSignals" aria-expanded={signalsMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">☰</button>
           {signalsMenuOpen && <nav aria-label="Menu SpaceSignals" className="absolute right-0 top-12 z-50 grid w-[min(88vw,340px)] grid-cols-2 gap-2 rounded-2xl border border-cyan-200/30 bg-[#06283b] p-3 text-sm text-white shadow-2xl">
             {user && !pushSubscriptionReady && <button type="button" onClick={() => { enableSignalsNotifications(); setSignalsMenuOpen(false); }} className="col-span-2 rounded-xl border border-red-200/40 bg-red-950/40 px-3 py-3 text-left font-semibold">🔔 {notificationPermission === 'granted' ? 'Completa gli avvisi' : 'Attiva avvisi'}</button>}
             <button type="button" onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setArea51Open(true); }} className="rounded-xl border border-amber-300/50 bg-[#263b2a] px-3 py-3 text-left font-bold text-amber-100">🚨 AREA51 · TOP SECRET {lifetimeUnlocked ? '' : '🔒'}</button>
