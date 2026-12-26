@@ -1,0 +1,65 @@
+name: RiverCloud local lab checks
+
+on:
+  pull_request:
+    paths:
+      - "infra/rivercloud/**"
+      - "server/rivercloud-*.mjs"
+      - "tests/rivercloud-*.test.mjs"
+      - ".github/workflows/rivercloud-lab.yml"
+      - "pages/azienda/**"
+      - "pages/vendi/**"
+      - "pages/profilo.*"
+      - "apps/riverspendshop/**"
+      - "lib/supabase.*"
+  push:
+    branches:
+      - main
+    paths:
+      - "infra/rivercloud/**"
+      - "server/rivercloud-*.mjs"
+      - "tests/rivercloud-*.test.mjs"
+      - ".github/workflows/rivercloud-lab.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Check Node.js syntax
+        run: |
+          node --check server/rivercloud-core.mjs
+          node --check server/rivercloud-api-keys.mjs
+          node --check server/rivercloud-authorization.mjs
+          node --check server/rivercloud-tenant-store.mjs
+          node --check server/rivercloud-projects.mjs
+          node --check server/rivercloud-members.mjs
+          node --check server/rivercloud-invitations.mjs
+      - name: Run RiverCloud tests
+        run: node --test tests/rivercloud-*.test.mjs
+      - name: Validate Compose configuration
+        run: docker compose --env-file infra/rivercloud/.env.example -f infra/rivercloud/compose.yml config --quiet
+      - name: Build RiverCloud Core image
+        run: docker build -f infra/rivercloud/Dockerfile -t rivercloud-core:ci .
+
+  shop-onboarding-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build RiverSpendShop with placeholder public Supabase configuration
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: placeholder-public-key-for-build-only
+        run: npm run build

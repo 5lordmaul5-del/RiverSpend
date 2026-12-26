@@ -1961,8 +1961,8 @@ export default function SpaceSignals() {
               const element = event.currentTarget;
               shouldStickToBottomRef.current = element.scrollHeight - element.scrollTop - element.clientHeight < 100;
               if (element.scrollTop < 80) void loadOlderMessages();
-            }} className="h-0 min-h-0 flex-1 touch-pan-y space-y-3 overflow-y-auto overscroll-y-contain bg-[#f4fafa] p-3 md:p-4">
-              {loadingOlderMessages && <div role="status" className="py-2 text-center text-xs text-slate-500">Caricamento messaggi precedenti…</div>}
+            }} className="relative h-0 min-h-0 flex-1 touch-pan-y space-y-3 overflow-y-auto overscroll-y-contain bg-[#f4fafa] p-3 md:p-4">
+              {loadingOlderMessages && <div role="status" aria-live="polite" className="pointer-events-none absolute left-1/2 top-2 z-10 -translate-x-1/2 rounded-full border border-slate-200/70 bg-white/95 px-3 py-1.5 text-center text-xs text-slate-600 shadow-sm">Caricamento messaggi precedenti…</div>}
               {!hasOlderMessages && messages.length > 0 && <div className="py-2 text-center text-[10px] text-slate-400">Inizio della conversazione</div>}
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
               {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
