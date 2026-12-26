@@ -21,6 +21,8 @@ export default function RiverAI() {
   const [installMessage, setInstallMessage] = useState("");
   const [runtimeStatus, setRuntimeStatus] = useState("checking");
   const [runtimeInfo, setRuntimeInfo] = useState(null);
+  const [taskHistory, setTaskHistory] = useState([]);
+  const [historyReady, setHistoryReady] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState("nova");
   const [teamSize, setTeamSize] = useState(4);
   const endRef = useRef(null);
@@ -119,6 +121,28 @@ export default function RiverAI() {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, busy, storageKey]);
 
+  async function loadTaskHistory() {
+    if (!token) { setHistoryReady(false); return; }
+    try {
+      const response = await fetch("/api/river-ai/tasks", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) { setHistoryReady(false); return; }
+      setTaskHistory(Array.isArray(data.tasks) ? data.tasks : []);
+      setHistoryReady(true);
+    } catch {
+      setHistoryReady(false);
+    }
+  }
+
+  useEffect(() => {
+    if (token) loadTaskHistory();
+    else { setTaskHistory([]); setHistoryReady(false); }
+  }, [token]);
+
   async function signOutAndRetry() {
     try { await supabase.auth.signOut(); } catch {}
     setDeniedEmail("");
@@ -170,7 +194,8 @@ export default function RiverAI() {
       setNovaSpeaking(true);
       if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current);
       speakingTimerRef.current = setTimeout(() => setNovaSpeaking(false), 1900);
-      setMessages((current) => [...current, { role: "assistant", content: data.answer }].slice(-40));
+      setMessages((current) => [...current, { role: "assistant", content: data.answer, toolCalls: Array.isArray(data.toolCalls) ? data.toolCalls : [] }].slice(-40));
+      if (data.taskTracking) await loadTaskHistory();
     } catch (err) {
       setError(err.message || "Errore di connessione.");
     } finally {
@@ -194,7 +219,7 @@ export default function RiverAI() {
           <img src="/icons/river-ssai-192.png" alt="Nova RiverSSAI" width="52" height="52" style={{width:52,height:52,borderRadius:16,background:"#071a2d",border:"1px solid #20c9ef",objectFit:"cover"}}/>
           <div className="river-ai-brand" style={{ flex:1, minWidth:0 }}>
             <div style={{ fontSize:21,fontWeight:800 }}>RiverSSAI 10.0</div>
-            <div style={{ fontSize:12,opacity:.85 }}>CEO Edition · Area privata RiverSpend</div>
+            <div style={{ fontSize:12,opacity:.85 }}>Assistente coordinatrice · Ecosistema RiverSpend</div>
           </div>
           <button onClick={installApp} style={{ border:"1px solid #f5d77a",borderRadius:11,padding:"9px 11px",background:"#f5d77a",color:"#12343b",fontWeight:800 }}>Installa app</button>
           <a href="/area-51" style={{ border:"1px solid #d9b65c",borderRadius:11,padding:"9px 11px",background:"rgba(217,182,92,.12)",color:"#f5d77a",fontWeight:800,textDecoration:"none",fontSize:13 }}>◈ Area 51</a>
@@ -218,7 +243,7 @@ export default function RiverAI() {
         </section>
 
         {installMessage && <div role="status" style={{padding:"10px 18px",background:"#fff8df",color:"#72510a",fontSize:13}}>{installMessage}</div>}
-        {access === "checking" ? <div style={{padding:24}}>Verifica accesso amministratore…</div> :
+        {access === "checking" ? <div style={{padding:24}}>Ripristino sessione…</div> :
          access === "login" ? <div style={{padding:24}}>
           <h2 style={{marginTop:0,color:"#075766"}}>Accesso amministratore</h2>
           <p>Inserisci l'indirizzo email del tuo account RiverSpend. Ti invieremo un link sicuro per entrare. Solo il proprietario autorizzato potrà usare RiverSSAI NUPM.</p>
@@ -247,6 +272,17 @@ export default function RiverAI() {
             <div style={{fontSize:10,color:"#9db6c9",marginTop:8}}>Configurazione dichiarata dal runtime; non equivale a un test di inferenza riuscito per ogni motore.</div>
           </section>}
           <div className="nova-chat-hint">Nova coordina la rete RiverSSAI. Le azioni esterne richiedono la tua approvazione.</div>
+          {historyReady && token && <details style={{padding:"9px 14px",borderBottom:"1px solid #e3eeee",background:"#f7fbfc",color:"#244a54"}}>
+            <summary style={{cursor:"pointer",fontWeight:800,fontSize:13}}>Compiti e attività recenti ({taskHistory.length})</summary>
+            <div style={{display:"grid",gap:8,marginTop:10}}>
+              <button type="button" onClick={loadTaskHistory} style={{justifySelf:"start",border:"1px solid #c5dfe2",borderRadius:9,padding:"6px 10px",background:"#fff",color:"#075766",fontWeight:700,fontSize:11}}>Aggiorna attività</button>
+              {taskHistory.length === 0 ? <div style={{fontSize:12,color:"#66818a"}}>Non ci sono ancora compiti registrati.</div> : taskHistory.slice(0,8).map(task=><div key={task.id} style={{padding:"8px 10px",border:"1px solid #dce9eb",borderRadius:10,background:"#fff"}}>
+                <div style={{fontSize:12,fontWeight:800}}>{task.title}</div>
+                <div style={{fontSize:10,color:"#66818a",marginTop:3}}>{task.agent_key} · {task.status} · {new Date(task.created_at).toLocaleString("it-IT")}</div>
+                {task.error_message && <div style={{fontSize:11,color:"#a33a24",marginTop:4}}>{task.error_message}</div>}
+              </div>)}
+            </div>
+          </details>}
           <div style={{padding:"9px 14px",borderBottom:"1px solid #e3eeee",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
             <label htmlFor="river-agent" style={{fontWeight:800,color:"#075766"}}>Agente operativo</label>
             <select id="river-agent" value={selectedAgent} onChange={e=>setSelectedAgent(e.target.value)} style={{flex:1,minWidth:190,border:"1px solid #c7dfe1",borderRadius:11,padding:10,background:"#fff",color:"#173b42",fontSize:14}}>
@@ -284,12 +320,8 @@ export default function RiverAI() {
               <option value="documentation">📚 River Docs · Documentazione</option>
             </select>
             {selectedAgent === "team" && <select aria-label="Numero di agenti" value={teamSize} onChange={e=>setTeamSize(Number(e.target.value))} style={{border:"1px solid #c7dfe1",borderRadius:11,padding:10,background:"#fff",color:"#173b42",fontSize:14}}>
-              <option value={2}>2 agenti + Nova</option>
-              <option value={4}>4 agenti + Nova</option>
-              <option value={8}>8 agenti + Nova</option>
-              <option value={10}>10 specialisti + Nova</option>
-              <option value={20}>20 specialisti + Nova</option>
-              <option value={30}>30 specialisti + Nova</option>
+              <option value={2}>2 specialisti + Nova</option>
+              <option value={4}>4 specialisti + Nova</option>
             </select>}
           </div>
 <section aria-label="Nucleo Nova RiverSSAI" className={busy ? "nova-core nova-chat-panel nova-core-working" : "nova-core nova-chat-panel"}>
@@ -314,6 +346,7 @@ export default function RiverAI() {
             {messages.map((message,index)=><div key={index} className={message.role === "assistant" ? "nova-message nova-message-assistant" : "nova-message nova-message-user"} style={{display:"flex",justifyContent:message.role==="user"?"flex-end":"flex-start",alignItems:"flex-end",gap:8,margin:"12px 0"}}>
               {message.role === "assistant" && <div className="nova-message-avatar"><img src="/images/river-ssai-nova.jpg" alt="Nova" /></div>}
               <div style={{maxWidth:"88%",padding:"12px 14px",borderRadius:16,background:message.role==="user"?"#087f89":"#f0f5f6",color:message.role==="user"?"#fff":"#193c43",whiteSpace:"pre-wrap",lineHeight:1.55,overflowWrap:"anywhere"}}>{message.content.split(/(\*\*[^*]+\*\*)/g).map((part, partIndex) => part.startsWith("**") && part.endsWith("**") ? <strong key={partIndex}>{part.slice(2, -2)}</strong> : <span key={partIndex}>{part}</span>)}</div>
+              {message.role === "assistant" && {message.toolCalls?.length > 0 && <div style={{maxWidth:"88%",margin:"-6px 0 12px 44px",fontSize:11,color:"#54757b"}}>Strumenti utilizzati: {message.toolCalls.map((tool,toolIndex)=>({web_search:"Ricerca web",calculate:"Calcolo",current_datetime:"Data e ora",get_riverspend_status:"Stato servizi",save_memory:"Memoria"}[tool.name] || tool.name)).join(" · ")}</div>}}
             </div>)}
             {busy && <div style={{color:"#54757b",fontSize:13,padding:8}}>River AI sta pensando…</div>}
             <div ref={endRef}/>
