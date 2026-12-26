@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { createSignalsAdminClient, getSignalsUser } from '../../../lib/signals-lifetime-paypal';
+import { createClient } from '@supabase/supabase-js';
 
 function parseTurnUrls(value) {
   return String(value || '').split(',').map(url => url.trim()).filter(Boolean);
@@ -8,9 +8,17 @@ function parseTurnUrls(value) {
 export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Metodo non consentito.' });
   try {
-    const admin = createSignalsAdminClient();
-    const { user, error } = await getSignalsUser(admin, req);
-    if (error || !user) return res.status(401).json({ error: error || 'Sessione non valida.' });
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const publicKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const token = String(req.headers.authorization || '').startsWith('Bearer ')
+      ? String(req.headers.authorization).slice(7).trim()
+      : '';
+    if (!url || !publicKey) return res.status(503).json({ error: 'Configurazione Supabase pubblica non disponibile.' });
+    if (!token) return res.status(401).json({ error: 'Sessione RiverSpend mancante.' });
+    const authClient = createClient(url, publicKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await authClient.auth.getUser(token);
+    const user = data?.user;
+    if (error || !user) return res.status(401).json({ error: 'Sessione RiverSpend non valida.' });
 
     const iceServers = [
       { urls: 'stun:stun.l.google.com:19302' },
