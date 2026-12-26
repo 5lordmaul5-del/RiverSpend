@@ -13,6 +13,7 @@ import RiverSpendStickerPicker, { RiverSpendSticker, RiverSpendEmojiPicker } fro
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
+  const [creatingGuest, setCreatingGuest] = useState(false);
   const [email, setEmail] = useState('');
   const [emailOtp, setEmailOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
@@ -1076,6 +1077,22 @@ export default function SpaceSignals() {
     }
   }, [authReady, user]);
 
+  async function createNewGuestProfile() {
+    if (creatingGuest || user) return;
+    setCreatingGuest(true);
+    setError('');
+    const { data, error: guestError } = await supabase.auth.signInAnonymously();
+    if (guestError) {
+      setError('Creazione nuovo profilo non riuscita: ' + (guestError.message || 'errore'));
+      setCreatingGuest(false);
+      return;
+    }
+    setUser(data?.user || data?.session?.user || null);
+    setAuthReady(true);
+    setNotice('Nuovo profilo creato su questo dispositivo. Per ritrovare lo stesso account su un altro dispositivo servirà una procedura di recupero.');
+    setCreatingGuest(false);
+  }
+
   useEffect(() => {
     let alive = true;
     let authEventReceived = false;
@@ -1099,14 +1116,13 @@ export default function SpaceSignals() {
           setAuthReady(true);
           return;
         }
-        const { data, error: guestError } = await supabase.auth.signInAnonymously();
-        if (guestError) throw guestError;
-        if (!alive || authEventReceived) return;
-        setUser(data?.user || data?.session?.user || null);
+        // Do not silently create a new anonymous identity when the saved
+        // session is missing: that behavior accumulates duplicate members.
+        setNotice('Sessione non trovata su questo dispositivo. Se avevi già un account, non creare un nuovo profilo: stiamo preparando il recupero.');
         setAuthReady(true);
       } catch (guestError) {
         if (!alive || authEventReceived) return;
-        setError('Accesso ospite non disponibile: abilita Anonymous Sign-Ins in Supabase Auth. ' + (guestError?.message || ''));
+        setError('Impossibile verificare la sessione SpaceSignals: ' + (guestError?.message || 'errore'));
         setAuthReady(true);
       }
     })();
@@ -1856,7 +1872,9 @@ export default function SpaceSignals() {
       {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center shadow-lg">
         <div className="mb-4 text-5xl">💬</div>
         <h1 className="text-xl font-bold text-[#073b4c]">SpaceSignals</h1>
-        <p className="mt-2 text-sm text-slate-600">Accesso ospite temporaneamente non disponibile. Riprova tra poco.</p>
+        <p className="mt-2 text-sm text-slate-600">Non troviamo una sessione salvata su questo dispositivo. Per evitare di creare membri duplicati, non apriamo automaticamente un nuovo account.</p>
+        <p className="mt-3 text-sm font-semibold text-amber-800">Se hai già usato SpaceSignals, attendi il recupero del tuo profilo. Crea un nuovo profilo solo se è il tuo primo accesso.</p>
+        <button type="button" onClick={createNewGuestProfile} disabled={creatingGuest} className="mt-5 w-full rounded-xl bg-cyan-700 px-4 py-3 font-bold text-white disabled:opacity-60">{creatingGuest ? 'Creazione in corso…' : 'È il mio primo accesso · Crea profilo'}</button>
       </section> : <section className="mx-auto grid min-h-0 w-full max-w-[520px] flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white shadow-xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
