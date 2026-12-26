@@ -1,11 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
 import { createOwnerAuthClient, RIVERSPEND_OWNER_USER_ID } from "../../../lib/river-ai-owner";
+import { AGENT_TOOL_DEFINITIONS, executeAgentTool } from "../../../lib/riverSSAI/agentTools.mjs";
 
 const MODEL_DEFAULT = "openai/gpt-oss-20b";
-const MAX_AGENTS = 30;
+const MAX_AGENTS = 4; // squadra iniziale contenuta per proteggere la quota Groq
 const MAX_MESSAGE_CHARS = 4000;
 const MAX_HISTORY = 16;
-const MAX_PARALLEL = 3; // squadra leggermente più reattiva, con limite prudente del provider
+const MAX_PARALLEL = 1; // esecuzione seriale iniziale: niente picchi sulla quota Groq
 
 const AGENTS = {
   nova: "Coordinatrice generale: scomponi il problema, assegna priorità, integra i risultati e dichiara le incertezze.",
@@ -153,6 +154,135 @@ async function callModel(apiKey, model, messages, maxTokens = 850) {
   }
 }
 
+
+async function callModelWithTools(apiKey, model, messages, maxTokens = 1100, context = {}) {
+  const history = [...messages];
+  const usedTools = [];
+  for (let round = 0; round < 3; round += 1) {
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        messages: history,
+        temperature: 0.2,
+        max_tokens: maxTokens,
+        tools: AGENT_TOOL_DEFINITIONS,
+        tool_choice: "auto"
+      }),
+      signal: AbortSignal.timeout(45000)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(payload?.error?.message || "Provider AI non disponibile.");
+      error.status = response.status;
+      throw error;
+    }
+    const message = payload?.choices?.[0]?.message;
+    if (!message) throw new Error("Risposta Groq non valida.");
+    const calls = Array.isArray(message.tool_calls) ? message.tool_calls.slice(0, 3) : [];
+    if (!calls.length) {
+      const answer = typeof message.content === "string" ? message.content.trim() : "";
+      if (!answer) throw new Error("Il modello ha restituito una risposta vuota.");
+      return { answer, toolCalls: usedTools };
+    }
+    history.push({
+      role: "assistant",
+      content: typeof message.content === "string" ? message.content : null,
+      tool_calls: calls
+    });
+    for (const call of calls) {
+      const name = call?.function?.name;
+      let args = {};
+      try {
+        const raw = call?.function?.arguments || "{}";
+        if (typeof raw !== "string" || raw.length > 4000) throw new Error("Argomenti non validi.");
+        args = JSON.parse(raw);
+      } catch {
+        const invalid = { ok: false, error: "Argomenti dello strumento non validi." };
+        history.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(invalid) });
+        usedTools.push({ name: String(name || "unknown"), ok: false });
+        continue;
+      }
+      let result;
+      try {
+        result = await executeAgentTool(name, args, context);
+      } catch {
+        result = { ok: false, error: "Lo strumento non è riuscito a completare la richiesta." };
+      }
+      usedTools.push({ name: String(name || "unknown"), ok: result?.ok !== false });
+      history.push({
+        role: "tool",
+        tool_call_id: call.id,
+        content: JSON.stringify(result).slice(0, 6000)
+      });
+    }
+  }
+  // Dopo il limite dei cicli, Nova deve rispondere usando solo i risultati già raccolti.
+  const answer = await callModel(apiKey, model, history, maxTokens);
+  return { answer, toolCalls: usedTools };
+}
+
+async function startTrackedTask(adminClient, user, agentKey, model, prompt, taskType = "agent_task") {
+  if (!adminClient || !user?.id) return null;
+  const now = new Date().toISOString();
+  const { data: task, error: taskError } = await adminClient
+    .from("river_ai_tasks")
+    .insert({
+      user_id: user.id,
+      task_type: taskType,
+      agent_key: agentKey,
+      title: String(prompt || "Attività RiverSSAI").slice(0, 120),
+      input: { prompt: String(prompt || "").slice(0, 4000) },
+      status: "running",
+      started_at: now
+    })
+    .select("id")
+    .single();
+  if (taskError || !task?.id) {
+    console.warn("RiverSSAI task tracking is not available yet.");
+    return null;
+  }
+  const { data: run, error: runError } = await adminClient
+    .from("river_ai_runs")
+    .insert({
+      task_id: task.id,
+      user_id: user.id,
+      agent_key: agentKey,
+      model,
+      status: "running",
+      input_summary: String(prompt || "").slice(0, 1200),
+      started_at: now
+    })
+    .select("id")
+    .single();
+  if (runError) console.warn("RiverSSAI run tracking is not available yet.");
+  return { taskId: task.id, runId: run?.id || null };
+}
+
+async function finishTrackedTask(adminClient, tracking, status, output = "", errorMessage = null, toolCalls = []) {
+  if (!adminClient || !tracking) return;
+  const now = new Date().toISOString();
+  const safeOutput = String(output || "").slice(0, 5000);
+  const safeError = errorMessage ? String(errorMessage).slice(0, 500) : null;
+  await adminClient.from("river_ai_tasks").update({
+    status,
+    result: status === "succeeded" ? { summary: safeOutput, toolCalls } : null,
+    error_message: safeError,
+    updated_at: now,
+    completed_at: now
+  }).eq("id", tracking.taskId);
+  if (tracking.runId) {
+    await adminClient.from("river_ai_runs").update({
+      status,
+      output_summary: status === "succeeded" ? safeOutput : null,
+      tool_calls: toolCalls,
+      error_message: safeError,
+      finished_at: now
+    }).eq("id", tracking.runId);
+  }
+}
+
 async function runWithLimit(items, limit, worker) {
   const results = new Array(items.length);
   let next = 0;
@@ -296,31 +426,76 @@ export default async function handler(req, res) {
     const latestPrompt = safeMessages[safeMessages.length - 1].content;
     let answer;
     let agentsUsed = team;
+    let toolCalls = [];
+    let taskTracking = false;
+    const toolContext = {
+      adminClient,
+      user,
+      groqKey,
+      supabaseUrl,
+      serviceKey,
+      environment: process.env.VERCEL_ENV || "unknown"
+    };
 
     if (agent === "team") {
-      // La Squadra usa un contesto compatto per rispettare il limite TPM del provider.
+      // Nova coordina una squadra piccola e tracciata; la concorrenza resta limitata a 1.
       const teamHistory = safeMessages.slice(-4);
       const teamMemory = memoryContext.slice(0, 900);
       const reports = await runWithLimit(team, MAX_PARALLEL, async (specialist) => {
-        const report = await callModel(groqKey, model, [
-          { role: "system", content: BASE_PROMPT + "\nRUOLO SPECIALISTA: " + AGENTS[specialist] + "\nFornisci un rapporto sintetico: priorità, un rischio e verifica essenziale." },
-          ...(teamMemory ? [{ role: "system", content: "CONTESTO PRIVATO RIVERSPEND (sintesi):\n" + teamMemory }] : []),
-          ...teamHistory
-        ], 300);
-        return { specialist, report };
+        const tracking = await startTrackedTask(adminClient, user, specialist, model, latestPrompt, "specialist");
+        try {
+          const report = await callModel(groqKey, model, [
+            { role: "system", content: BASE_PROMPT + "\nRUOLO SPECIALISTA: " + AGENTS[specialist] + "\nFornisci un rapporto sintetico: priorità, un rischio e verifica essenziale." },
+            ...(teamMemory ? [{ role: "system", content: "CONTESTO PRIVATO RIVERSPEND (sintesi):\n" + teamMemory }] : []),
+            ...teamHistory
+          ], 300);
+          await finishTrackedTask(adminClient, tracking, "succeeded", report);
+          if (tracking) taskTracking = true;
+          return { specialist, report };
+        } catch (error) {
+          await finishTrackedTask(adminClient, tracking, "failed", "", error?.message || "Specialista non disponibile.");
+          throw error;
+        }
       });
-      const synthesis = await callModel(groqKey, model, [
-        { role: "system", content: BASE_PROMPT + "\nSei NOVA, coordinatrice. Confronta i rapporti, risolvi le contraddizioni senza nasconderle e restituisci decisione, piano, rischi e verifiche." },
-        { role: "user", content: "RICHIESTA:\n" + latestPrompt + "\n\nRAPPORTI SPECIALISTI:\n" + reports.map((item) => "AGENTE " + item.specialist.toUpperCase() + ":\n" + item.report).join("\n\n") }
-      ], 900);
-      answer = synthesis;
+      const novaTracking = await startTrackedTask(adminClient, user, "nova", model, latestPrompt, "coordination");
+      try {
+        const synthesis = await callModelWithTools(groqKey, model, [
+          { role: "system", content: BASE_PROMPT + "\nSei NOVA, coordinatrice. Confronta i rapporti, risolvi le contraddizioni senza nasconderle e restituisci decisione, piano, rischi e verifiche. Usa gli strumenti quando servono e non dichiarare controlli non eseguiti." },
+          { role: "user", content: "RICHIESTA:\n" + latestPrompt + "\n\nRAPPORTI SPECIALISTI:\n" + reports.map((item) => "AGENTE " + item.specialist.toUpperCase() + ":\n" + item.report).join("\n\n") }
+        ], 1000, toolContext);
+        answer = synthesis.answer;
+        toolCalls = synthesis.toolCalls;
+        await finishTrackedTask(adminClient, novaTracking, "succeeded", answer, null, toolCalls);
+        if (novaTracking) taskTracking = true;
+      } catch (error) {
+        await finishTrackedTask(adminClient, novaTracking, "failed", "", error?.message || "Sintesi Nova non riuscita.");
+        throw error;
+      }
       agentsUsed = ["nova", ...team];
     } else {
-      answer = await callModel(groqKey, model, [
-        { role: "system", content: BASE_PROMPT + "\nRUOLO ATTIVO: " + AGENTS[agent] },
-        ...(memoryContext ? [{ role: "system", content: "MEMORIA PRIVATA RIVER AI:\n" + memoryContext }] : []),
-        ...safeMessages
-      ], 1500);
+      const tracking = await startTrackedTask(adminClient, user, agent, model, latestPrompt, "chat");
+      try {
+        if (agent === "nova") {
+          const result = await callModelWithTools(groqKey, model, [
+            { role: "system", content: BASE_PROMPT + "\nRUOLO ATTIVO: " + AGENTS[agent] + "\nUsa gli strumenti autorizzati quando migliorano la precisione. Dichiara sempre quali verifiche hai effettivamente eseguito." },
+            ...(memoryContext ? [{ role: "system", content: "MEMORIA PRIVATA RIVER AI:\n" + memoryContext }] : []),
+            ...safeMessages
+          ], 1500, toolContext);
+          answer = result.answer;
+          toolCalls = result.toolCalls;
+        } else {
+          answer = await callModel(groqKey, model, [
+            { role: "system", content: BASE_PROMPT + "\nRUOLO ATTIVO: " + AGENTS[agent] },
+            ...(memoryContext ? [{ role: "system", content: "MEMORIA PRIVATA RIVER AI:\n" + memoryContext }] : []),
+            ...safeMessages
+          ], 1500);
+        }
+        await finishTrackedTask(adminClient, tracking, "succeeded", answer, null, toolCalls);
+        if (tracking) taskTracking = true;
+      } catch (error) {
+        await finishTrackedTask(adminClient, tracking, "failed", "", error?.message || "Richiesta non riuscita.", toolCalls);
+        throw error;
+      }
     }
 
     let memoryWriteError = null;
@@ -341,7 +516,9 @@ export default async function handler(req, res) {
       agentsUsed,
       teamSize: agent === "team" ? team.length : 1,
       memorySaved: Boolean(user) && !memoryWriteError,
-      limits: { maxAgents: MAX_AGENTS, maxParallel: MAX_PARALLEL }
+      toolCalls,
+      taskTracking,
+      limits: { maxAgents: MAX_AGENTS, maxParallel: MAX_PARALLEL, maxToolRounds: 3 }
     });
   } catch (error) {
     console.error("River AI request failed:", error?.message || "unknown");
