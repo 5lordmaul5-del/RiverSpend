@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { safeCalculate, executeAgentTool, AGENT_TOOL_DEFINITIONS, isExplicitMemoryRequest } from "../../lib/riverSSAI/agentTools.mjs";
+import { safeCalculate, executeAgentTool, AGENT_TOOL_DEFINITIONS, isExplicitMemoryRequest, limitDelegatedTasks } from "../../lib/riverSSAI/agentTools.mjs";
 import { resolveGroqModel } from "../../lib/riverSSAI/modelConfig.mjs";
 
 test("safe calculator respects arithmetic precedence and parentheses", () => {
@@ -51,4 +51,11 @@ test("deprecated Groq model IDs resolve to supported replacements", () => {
   assert.equal(resolveGroqModel("llama-3.3-70b-versatile"), "openai/gpt-oss-120b");
   assert.equal(resolveGroqModel("openai/gpt-oss-20b"), "openai/gpt-oss-20b");
   assert.equal(resolveGroqModel(""), "openai/gpt-oss-20b");
+});
+
+test("delegated specialist tasks are clamped to four even when the model proposes more", () => {
+  const proposed = Array.from({ length: 7 }, (_, index) => ({ specialist: "tech", task: "task " + index }));
+  assert.equal(limitDelegatedTasks(proposed, 4).length, 4);
+  assert.equal(limitDelegatedTasks(proposed, 2).length, 2);
+  assert.deepEqual(limitDelegatedTasks(null), []);
 });
