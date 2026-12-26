@@ -17,23 +17,30 @@ test('Signals Web Push keeps VAPID private key server-side and exposes only the 
   assert.ok(docs.includes('Do not commit the generated values'));
 });
 
-test('Signals stores authenticated browser push subscriptions server-side only', () => {
+test('Signals stores authenticated browser push subscriptions in the admin Edge gateway', () => {
   const subscribe = read('pages/api/signals/push/subscribe.js');
+  const gateway = read('supabase/functions/signals-gateway/index.ts');
   const migration = read('supabase/migrations/20261203120000_signals_web_push_subscriptions.sql');
-  assert.ok(subscribe.includes('getSignalsUser'));
-  assert.ok(subscribe.includes('rs_signals_push_subscriptions'));
-  assert.ok(subscribe.includes('fcm.googleapis.com'));
+  assert.ok(subscribe.includes("callSignalsGateway(req, 'push-subscribe'"));
+  assert.ok(gateway.includes('authClient.auth.getUser(token)'));
+  assert.ok(gateway.includes('action === "push-subscribe"'));
+  assert.ok(gateway.includes('rs_signals_push_subscriptions'));
+  assert.ok(gateway.includes('fcm.googleapis.com'));
   assert.ok(migration.includes('enable row level security'));
   assert.ok(migration.includes('revoke all on public.rs_signals_push_subscriptions from anon, authenticated'));
 });
 
-test('Signals dispatches push only after verifying the authenticated sender and event', () => {
+test('Signals dispatches push only after verifying sender and event in the Edge gateway', () => {
   const dispatch = read('pages/api/signals/push/dispatch.js');
-  assert.ok(dispatch.includes('message.sender_id !== user.id'));
-  assert.ok(dispatch.includes('signal.sender_id !== user.id'));
-  assert.ok(dispatch.includes("signal.event_type !== 'invite'"));
-  assert.ok(dispatch.includes('rs_signals_push_dispatches'));
-  assert.ok(dispatch.includes('statusCode === 410'));
+  const gateway = read('supabase/functions/signals-gateway/index.ts');
+  assert.ok(dispatch.includes("callSignalsGateway(req, 'push-dispatch'"));
+  assert.ok(dispatch.includes("callSignalsGateway(req, 'push-cleanup'"));
+  assert.ok(gateway.includes('message.sender_id !== user.id'));
+  assert.ok(gateway.includes('signal.sender_id !== user.id'));
+  assert.ok(gateway.includes('signal.event_type !== "invite"'));
+  assert.ok(gateway.includes('rs_signals_push_dispatches'));
+  assert.ok(gateway.includes('mode === "expired"'));
+  assert.ok(dispatch.includes('statusCode === 404 || statusCode === 410'));
 });
 
 test('Signals UI creates a PushManager subscription and calls server dispatch for messages and calls', () => {
