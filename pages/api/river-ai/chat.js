@@ -6,7 +6,7 @@ const MODEL_DEFAULT = "openai/gpt-oss-20b";
 const MAX_AGENTS = 4; // squadra iniziale contenuta per proteggere la quota Groq
 const MAX_MESSAGE_CHARS = 4000;
 const MAX_HISTORY = 16;
-const MAX_PARALLEL = 1; // esecuzione seriale iniziale: niente picchi sulla quota Groq
+const MAX_PARALLEL = 2; // due specialisti alla volta: parallelismo controllato per la quota Groq
 
 const AGENTS = {
   nova: "Coordinatrice generale: scomponi il problema, assegna priorità, integra i risultati e dichiara le incertezze.",
@@ -441,7 +441,7 @@ export default async function handler(req, res) {
     };
 
     if (agent === "team") {
-      // Nova coordina una squadra piccola e tracciata; la concorrenza resta limitata a 1.
+      // Nova coordina una squadra piccola e tracciata; al massimo due specialisti lavorano in parallelo.
       const teamHistory = safeMessages.slice(-4);
       const teamMemory = memoryContext.slice(0, 900);
       const reports = await runWithLimit(team, MAX_PARALLEL, async (specialist) => {
