@@ -26,7 +26,7 @@ jobs:
       - name: Test safe tools and memory consent
         run: node --test tests/riverSSAI/agentTools.test.mjs
       - name: Check JavaScript syntax
-        run: node --check lib/riverSSAI/agentTools.mjs && node --check pages/api/river-ai/chat.js && node --check pages/api/river-ai/tasks.js && node --check pages/api/river-ai/ready.js
+        run: node --check lib/riverSSAI/agentTools.mjs && node --check lib/riverSSAI/modelConfig.mjs && node --check pages/api/river-ai/chat.js && node --check pages/api/river-ai/tasks.js && node --check pages/api/river-ai/ready.js
       - name: Verify Groq function calling on Vercel Preview
         env:
           PREVIEW_URL: https://river-spend-m7iy2uu2d-mauryle75-8055s-projects.vercel.app
