@@ -201,6 +201,9 @@ const NOVA_TOOLS = [
   { type: "function", function: { name: "check_riverspend_status", description: "Controlla dal vivo lo stato dei servizi RiverSpend: motore RiverSSAI, pagina principale, SpaceSignals.", parameters: { type: "object", properties: {} } } },
   { type: "function", function: { name: "fetch_public_page", description: "Legge il testo di una pagina web pubblica (solo https, niente indirizzi privati).", parameters: { type: "object", properties: { url: { type: "string", description: "URL https pubblico da leggere" } }, required: ["url"] } } },
   { type: "function", function: { name: "delegate_specialists", description: "Delega sotto-compiti a specialisti RiverSSAI in parallelo e ricevi i loro rapporti. Usa per analisi multi-aspetto.", parameters: { type: "object", properties: { tasks: { type: "array", maxItems: 4, items: { type: "object", properties: { specialist: { type: "string", description: "Nome specialista: tech, design, business, finance, control, research, marketing, product, data, ai, cloud, legal, operations" }, task: { type: "string", description: "Compito preciso per lo specialista" } }, required: ["specialist", "task"] } } }, required: ["tasks"] } } },
+  { type: "function", function: { name: "ecosystem_overview", description: "Panoramica ecosistema RiverSpend: conteggi prodotti pubblicati, post ScrollChat, stanze live. Dati aggregati non sensibili.", parameters: { type: "object", properties: {} } } },
+  { type: "function", function: { name: "search_products", description: "Cerca prodotti pubblicati nel catalogo RiverSpendShop per parola chiave.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } } },
+  { type: "function", function: { name: "owner_ecosystem_report", description: "Report proprietario su tutto l'ecosistema: ordini, pagamenti, tesoreria, SpaceSignals (solo conteggi, mai contenuti messaggi), utenti. Solo sessione proprietario verificata.", parameters: { type: "object", properties: {} } } },
   { type: "function", function: { name: "save_note", description: "Salva una nota nella memoria personale RiverSSAI (solo se l'utente è collegato).", parameters: { type: "object", properties: { title: { type: "string" }, content: { type: "string" } }, required: ["title", "content"] } } }
 ];
 
@@ -255,6 +258,61 @@ async function runNovaTool(name, args, ctx) {
     });
     ctx.delegated.push(...reports.map((r) => r.specialist));
     return reports.map((r) => "SPECIALISTA " + r.specialist.toUpperCase() + ":\n" + r.report).join("\n\n");
+  }
+  if (name === "ecosystem_overview" || name === "search_products" || name === "owner_ecosystem_report") {
+    const db = ctx.adminClient;
+    if (!db) return "Database non configurato sul server.";
+    const count = async (table, filter) => {
+      try {
+        let q = db.from(table).select("*", { count: "exact", head: true });
+        if (filter) q = filter(q);
+        const { count: c, error } = await q;
+        return error ? null : c;
+      } catch { return null; }
+    };
+    if (name === "search_products") {
+      const term = String(args.query || "").slice(0, 80).replace(/[%_,()]/g, " ").trim();
+      if (!term) return "Parola chiave mancante.";
+      const { data, error } = await db.from("products")
+        .select("name, price, category, status, stock")
+        .in("status", ["published", "sold"]).ilike("name", "%" + term + "%").limit(10);
+      if (error) return "Ricerca catalogo fallita: " + error.message;
+      if (!data?.length) return "Nessun prodotto pubblicato trovato per: " + term;
+      return data.map((x) => "- " + x.name + " | " + (x.price ?? "?") + " EUR | " + (x.category || "-") + " | " + x.status + " | stock " + (x.stock ?? "-")).join("\n");
+    }
+    if (name === "ecosystem_overview") {
+      const [products, posts, rooms] = await Promise.all([
+        count("products", (q) => q.in("status", ["published", "sold"])),
+        count("rs_scrollchat_posts"),
+        count("rs_scrollchat_live_rooms")
+      ]);
+      return [
+        "Prodotti pubblicati/venduti RiverSpendShop: " + (products ?? "n/d"),
+        "Post ScrollChat: " + (posts ?? "n/d"),
+        "Stanze live ScrollChat: " + (rooms ?? "n/d")
+      ].join("\n");
+    }
+    if (!ctx.isOwner) {
+      return "Report riservato: serve l'accesso con l'account proprietario RiverSpend. Da ospite posso dare solo panoramica pubblica e catalogo.";
+    }
+    const [orders, payments, treasury, conversations, messages, profiles, unlocks] = await Promise.all([
+      count("orders"), count("payment_transactions"), count("rs_treasury_movements"),
+      count("rs_chat_conversations"), count("rs_chat_messages"), count("profiles"),
+      count("signals_lifetime_unlocks")
+    ]);
+    let recentOrders = "";
+    try {
+      const { data } = await db.from("orders").select("id, status, total, created_at").order("created_at", { ascending: false }).limit(5);
+      if (data?.length) recentOrders = "\nUltimi ordini:\n" + data.map((o) => "- " + String(o.id).slice(0, 8) + " | " + (o.status || "-") + " | " + (o.total ?? "?") + " | " + (o.created_at || "")).join("\n");
+    } catch {}
+    return [
+      "REPORT ECOSISTEMA RIVERSPEND (solo conteggi aggregati, nessun contenuto messaggi)",
+      "Utenti/profili: " + (profiles ?? "n/d"),
+      "Ordini totali: " + (orders ?? "n/d"),
+      "Transazioni pagamento: " + (payments ?? "n/d"),
+      "Movimenti tesoreria: " + (treasury ?? "n/d"),
+      "SpaceSignals conversazioni: " + (conversations ?? "n/d") + " | messaggi (conteggio): " + (messages ?? "n/d") + " | sblocchi lifetime: " + (unlocks ?? "n/d")
+    ].join("\n") + recentOrders;
   }
   if (name === "save_note") {
     if (!ctx.user) return "Nota non salvata: serve l'accesso con l'account RiverSpend per la memoria personale.";
@@ -443,7 +501,7 @@ export default async function handler(req, res) {
       answer = synthesis;
       agentsUsed = ["nova", ...team];
     } else if (agent === "nova") {
-      const ctx = { groqKey, model, user, adminClient, delegated: [], toolsUsed: [] };
+      const ctx = { groqKey, model, user, isOwner, adminClient, delegated: [], toolsUsed: [] };
       answer = await runNovaCoordinator(ctx,
         BASE_PROMPT + "\nRUOLO ATTIVO: " + AGENTS.nova +
         "\nSei la coordinatrice: hai strumenti veri. Usali quando servono fatti attuali, stato dei servizi, lettura di pagine o analisi multi-aspetto (delegate_specialists). Dichiara cosa hai verificato con gli strumenti e cosa resta ipotesi." +
