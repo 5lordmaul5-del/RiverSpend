@@ -6,6 +6,8 @@ const STORAGE_KEY = "riverspend-river-ai-chat-v1";
 
 export default function RiverAI() {
   const [access, setAccess] = useState("checking");
+  const [deniedEmail, setDeniedEmail] = useState("");
+  const [deniedReason, setDeniedReason] = useState("");
   const [token, setToken] = useState("");
   const [messages, setMessages] = useState([]);
   const [storageKey, setStorageKey] = useState("");
@@ -54,10 +56,22 @@ export default function RiverAI() {
       if (sessionError) console.warn("RiverSSAI session restore:", sessionError.message);
       if (!alive) return;
       if (!session?.access_token) {
+        // Open access: no login required to use RiverSSAI.
         setToken("");
-        setStorageKey("");
-        setMessages([]);
-        setAccess("login");
+        const guestKey = STORAGE_KEY + ":guest";
+        try {
+          const parsed = JSON.parse(localStorage.getItem(guestKey) || "[]");
+          if (Array.isArray(parsed)) setMessages(parsed.slice(-40));
+        } catch {}
+        setStorageKey(guestKey);
+        setAccess("ready");
+        try {
+          const readinessResponse = await fetch("/api/river-ai/ready", { method: "GET", cache: "no-store" });
+          const readiness = await readinessResponse.json().catch(() => ({}));
+          if (alive) { setRuntimeStatus(readiness.ok === true ? "ready" : "unavailable"); setRuntimeInfo(readiness); }
+        } catch {
+          if (alive) { setRuntimeStatus("unavailable"); setRuntimeInfo(null); }
+        }
         return;
       }
       try {
@@ -66,14 +80,8 @@ export default function RiverAI() {
           headers: { Authorization: `Bearer ${session.access_token}` }
         });
         if (!alive) return;
-        if (response.status === 403 || response.status === 401) {
-          setToken("");
-          setStorageKey("");
-          setMessages([]);
-          setAccess("denied");
-          return;
-        }
-        if (!response.ok) throw new Error("Verifica dei permessi non disponibile.");
+        // Open access: owner check no longer gates the assistant.
+        if (!response.ok && response.status >= 500) throw new Error("Verifica dei permessi non disponibile.");
         const key = `${STORAGE_KEY}:${session.user.id}`;
         let saved = [];
         try {
@@ -110,6 +118,15 @@ export default function RiverAI() {
     }
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, busy, storageKey]);
+
+  async function signOutAndRetry() {
+    try { await supabase.auth.signOut(); } catch {}
+    setDeniedEmail("");
+    setDeniedReason("");
+    setLoginSent(false);
+    setError("");
+    setAccess("login");
+  }
 
   async function requestLogin(event) {
     event?.preventDefault();
@@ -212,7 +229,7 @@ export default function RiverAI() {
           {loginSent && <p role="status" style={{marginTop:14,padding:12,borderRadius:12,background:"#effaf5",color:"#166534"}}>Link inviato. Apri l'email sullo stesso dispositivo e completa l'accesso; poi River AI si aprirà automaticamente.</p>}
           <p style={{fontSize:12,color:"#63818a",marginTop:16}}>L'accesso è gestito da Supabase. Non inserire qui password o chiavi API.</p>
          </div> :
-         access === "denied" ? <div style={{padding:24}}><h2>Accesso non autorizzato</h2><p>Questa assistente è riservata esclusivamente al proprietario RiverSpend.</p></div> :
+         access === "denied" ? <div style={{padding:24}}><h2>Accesso non autorizzato</h2><p>Questa assistente è riservata esclusivamente al proprietario RiverSpend.</p>{deniedEmail && <p style={{fontSize:14,color:"#47656e"}}>Account collegato in questo browser: <strong>{deniedEmail}</strong>{deniedReason === "wrong-account" ? ". Non è l'account proprietario." : ". La sessione non è più valida."}</p>}<button type="button" onClick={signOutAndRetry} style={{border:0,borderRadius:12,padding:"13px 18px",background:"#087f89",color:"#fff",fontWeight:800,cursor:"pointer"}}>Esci e accedi con l'account CEO</button></div> :
          access === "error" ? <div role="alert" style={{padding:24}}><h2>Verifica temporaneamente non disponibile</h2><p>Non posso confermare i permessi in questo momento. Riprova tra poco.</p></div> :
          <>
           <div role="status" aria-live="polite" style={{padding:"10px 18px",background:runtimeStatus==="ready"?"#effaf5":"#fff8e6",color:runtimeStatus==="ready"?"#166534":"#805b13",fontSize:13,borderBottom:"1px solid #e3eeee"}}>
