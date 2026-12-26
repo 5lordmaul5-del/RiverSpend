@@ -1,15 +1,26 @@
 import { createHmac } from 'node:crypto';
-import { createSignalsAdminClient, getSignalsUser } from '../../../lib/signals-lifetime-paypal';
+import { createClient } from '@supabase/supabase-js';
+import { getSignalsUser } from '../../../lib/signals-lifetime-paypal';
 
 function parseTurnUrls(value) {
   return String(value || '').split(',').map(url => url.trim()).filter(Boolean);
 }
 
+// Validating the caller's session only needs the public (anon/publishable)
+// key plus the user's own access token. The service role key must not be
+// required here: it does not belong in the SpaceSignals deployment.
+function createSignalsPublicClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const publicKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !publicKey) throw new Error('Configurazione pubblica Supabase mancante.');
+  return createClient(url, publicKey, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Metodo non consentito.' });
   try {
-    const admin = createSignalsAdminClient();
-    const { user, error } = await getSignalsUser(admin, req);
+    const supabase = createSignalsPublicClient();
+    const { user, error } = await getSignalsUser(supabase, req);
     if (error || !user) return res.status(401).json({ error: error || 'Sessione non valida.' });
 
     const iceServers = [
