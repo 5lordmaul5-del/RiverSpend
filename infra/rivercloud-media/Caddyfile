@@ -1,0 +1,12 @@
+{$RIVERCLOUD_DOMAIN} {
+  encode zstd gzip
+
+  @signals path /v1/* /health
+  handle @signals {
+    reverse_proxy api:8788
+  }
+
+  handle {
+    reverse_proxy minio:9000
+  }
+}
