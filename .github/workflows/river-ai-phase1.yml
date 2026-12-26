@@ -24,6 +24,46 @@ jobs:
         run: node --test tests/riverSSAI/agentTools.test.mjs
       - name: Check JavaScript syntax
         run: node --check lib/riverSSAI/agentTools.mjs && node --check pages/api/river-ai/chat.js && node --check pages/api/river-ai/tasks.js
+      - name: Verify Groq function calling on matching Vercel preview
+        env:
+          PREVIEW_URL: https://river-spend-git-feat-riverssai-52b628-mauryle75-8055s-projects.vercel.app
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --input-type=module <<'NODE'
+          const base = process.env.PREVIEW_URL;
+          const expected = process.env.EXPECTED_SHA;
+          let ready = null;
+          for (let attempt = 0; attempt < 36; attempt += 1) {
+            try {
+              const response = await fetch(base + "/api/river-ai/ready", { cache: "no-store" });
+              const payload = await response.json();
+              if (response.ok && payload.ok === true && payload.commitSha === expected) {
+                ready = payload;
+                break;
+              }
+            } catch {}
+            await new Promise(resolve => setTimeout(resolve, 10000));
+          }
+          if (!ready) throw new Error("Matching RiverSpend Vercel preview did not become ready.");
+          const response = await fetch(base + "/api/river-ai/chat", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              agent: "nova",
+              messages: [{ role: "user", content: "Usa obbligatoriamente lo strumento calculate per calcolare 3 * 7. Poi rispondi con il risultato." }]
+            }),
+            signal: AbortSignal.timeout(60000)
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error("RiverSSAI preview returned HTTP " + response.status + ": " + (payload.error || "unknown"));
+          if (!Array.isArray(payload.toolCalls) || !payload.toolCalls.some(item => item.name === "calculate" && item.ok === true)) {
+            throw new Error("Groq did not complete the calculate function call.");
+          }
+          if (!/\\b21\\b/.test(String(payload.answer || ""))) {
+            throw new Error("Nova did not return the expected calculation result.");
+          }
+          console.log("Groq function calling verified on preview:", payload.toolCalls);
+          NODE
 
   validate-database-migration:
     runs-on: ubuntu-latest
