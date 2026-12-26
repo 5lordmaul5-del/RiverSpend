@@ -27,6 +27,31 @@ export default async function handler(req, res) {
       { urls: 'stun:stun.l.google.com:19302' },
       { urls: 'stun:stun1.l.google.com:19302' }
     ];
+    // Preferred: Cloudflare Realtime TURN. The key id/token stay server-side;
+    // Cloudflare mints short-lived ICE credentials for this user session.
+    const turnKeyId = process.env.SIGNALS_TURN_KEY_ID;
+    const turnApiToken = process.env.SIGNALS_TURN_API_TOKEN;
+    if (turnKeyId && turnApiToken) {
+      const ttl = Math.max(60, Math.min(172800, Number(process.env.SIGNALS_TURN_TTL_SECONDS) || 3600));
+      const response = await fetch(
+        'https://rtc.live.cloudflare.com/v1/turn/keys/' + encodeURIComponent(turnKeyId) + '/credentials/generate-ice-servers',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer ' + turnApiToken,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ ttl })
+        }
+      );
+      if (!response.ok) throw new Error('Generazione credenziali TURN non riuscita (' + response.status + ').');
+      const payload = await response.json();
+      const servers = Array.isArray(payload?.iceServers) ? payload.iceServers : [];
+      if (!servers.length) throw new Error('Risposta TURN senza server ICE.');
+      return res.status(200).json({ iceServers: servers, turnAvailable: true });
+    }
+
+    // Fallback: self-hosted coturn with a shared secret (TURN REST API).
     const urls = parseTurnUrls(process.env.SIGNALS_TURN_URLS);
     const secret = process.env.SIGNALS_TURN_SHARED_SECRET;
     if (urls.length && secret) {
