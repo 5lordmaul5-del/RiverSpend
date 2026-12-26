@@ -16,6 +16,10 @@ export default function SpaceSignals() {
   const [email, setEmail] = useState('');
   const [emailOtp, setEmailOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [firstAccessName, setFirstAccessName] = useState('');
+  const [firstAccessReady, setFirstAccessReady] = useState(false);
+  const [firstAccessComplete, setFirstAccessComplete] = useState(false);
+  const [firstAccessSaving, setFirstAccessSaving] = useState(false);
   const [profiles, setProfiles] = useState([]);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [myAppearance, setMyAppearance] = useState({ avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
@@ -27,6 +31,8 @@ export default function SpaceSignals() {
   const [statusFile, setStatusFile] = useState(null);
   const [statusBusy, setStatusBusy] = useState(false);
   const [conversations, setConversations] = useState([]);
+  const conversationsRef = useRef(conversations);
+  conversationsRef.current = conversations;
   const [unreadCounts, setUnreadCounts] = useState({});
   const [unreadBadgeCount, setUnreadBadgeCount] = useState(0);
   const [notificationPermission, setNotificationPermission] = useState('default');
@@ -104,40 +110,16 @@ export default function SpaceSignals() {
   const shouldStickToBottomRef = useRef(true);
   const appShellRef = useRef(null);
   useEffect(() => {
-    const shell = appShellRef.current;
-    if (!shell || typeof window === 'undefined') return;
-    const keepAppAtVisibleTop = () => {
-      // Android Chrome may pan the layout viewport upward when the keyboard opens.
-      // Reset that page pan so the contact header and Signals Beam remain visible.
-      if (window.scrollY !== 0 || window.scrollX !== 0) window.scrollTo(0, 0);
-      const viewport = window.visualViewport;
-      const height = viewport?.height || window.innerHeight;
-      const offsetTop = viewport?.offsetTop || 0;
-      shell.style.position = 'fixed';
-      shell.style.height = `${height}px`;
-      shell.style.top = `${offsetTop}px`;
-      shell.style.left = '0';
-      shell.style.right = '0';
-    };
-    const onFieldFocus = () => {
-      requestAnimationFrame(keepAppAtVisibleTop);
-      setTimeout(keepAppAtVisibleTop, 80);
-      setTimeout(keepAppAtVisibleTop, 220);
-    };
+    // Keep the document from scrolling behind the app shell. The shell itself
+    // uses a stable CSS small-viewport height; do not write geometry from
+    // visualViewport resize events, which can fire repeatedly during Android
+    // browser chrome and keyboard animations on some devices.
+    if (typeof document === 'undefined') return;
     const previousHtmlOverflow = document.documentElement.style.overflow;
     const previousBodyOverflow = document.body.style.overflow;
     document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
-    keepAppAtVisibleTop();
-    window.addEventListener('resize', keepAppAtVisibleTop);
-    window.visualViewport?.addEventListener('resize', keepAppAtVisibleTop);
-    window.visualViewport?.addEventListener('scroll', keepAppAtVisibleTop);
-    shell.addEventListener('focusin', onFieldFocus);
     return () => {
-      window.removeEventListener('resize', keepAppAtVisibleTop);
-      window.visualViewport?.removeEventListener('resize', keepAppAtVisibleTop);
-      window.visualViewport?.removeEventListener('scroll', keepAppAtVisibleTop);
-      shell.removeEventListener('focusin', onFieldFocus);
       document.documentElement.style.overflow = previousHtmlOverflow;
       document.body.style.overflow = previousBodyOverflow;
     };
@@ -881,7 +863,7 @@ export default function SpaceSignals() {
     const { data, error: e } = await supabase.from('rs_chat_messages')
       .select('id,conversation_id').neq('sender_id', uid).is('read_at', null);
     if (e) { console.warn('Unread count refresh:', e.message); return; }
-    const groupIds = new Set(conversations.filter(c => c.conversation_type === 'group').map(c => c.id));
+    const groupIds = new Set(conversationsRef.current.filter(c => c.conversation_type === 'group').map(c => c.id));
     const groupUnreadIds = (data || []).filter(row => groupIds.has(row.conversation_id)).map(row => row.id);
     let readGroupIds = new Set();
     if (groupUnreadIds.length) {
@@ -896,7 +878,7 @@ export default function SpaceSignals() {
       counts[row.conversation_id] = (counts[row.conversation_id] || 0) + 1;
     }
     setUnreadCounts(counts);
-  }, [conversations]);
+  }, []);
 
   const loadMessages = useCallback(async (conversationId, options = {}) => {
     if (!conversationId) { setMessages([]); setHasOlderMessages(false); return; }
@@ -922,7 +904,7 @@ export default function SpaceSignals() {
     const decoded = await Promise.all((data || []).map(async message => {
       const row = { ...message, displayBody: message.body };
       if (isEnigmaCiphertext(message.body)) {
-        if (conversations.find(c => c.id === conversationId)?.conversation_type === 'group') {
+        if (conversationsRef.current.find(c => c.id === conversationId)?.conversation_type === 'group') {
           row.displayBody = '🔒 Messaggio cifrato di gruppo non supportato da questa versione: contenuto non decifrato.';
         } else {
           try {
@@ -935,7 +917,7 @@ export default function SpaceSignals() {
       if (message.attachment_path) {
         const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
         if (!signedError && signed?.signedUrl) {
-          if (message.metadata?.enigma && message.metadata?.enigma_file && conversations.find(c => c.id === conversationId)?.conversation_type !== 'group') {
+          if (message.metadata?.enigma && message.metadata?.enigma_file && conversationsRef.current.find(c => c.id === conversationId)?.conversation_type !== 'group') {
             try {
               const response = await fetch(signed.signedUrl);
               if (!response.ok) throw new Error('Download cifrato non riuscito');
@@ -1115,6 +1097,42 @@ export default function SpaceSignals() {
 
   useEffect(() => {
     if (!user) {
+      setFirstAccessReady(false); setFirstAccessComplete(false); setFirstAccessName('');
+      return;
+    }
+    let alive = true;
+    (async () => {
+      try {
+        const { data, error: profileError } = await supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle();
+        if (profileError) throw profileError;
+        if (!alive) return;
+        const existingName = String(data?.display_name || '').trim();
+        setFirstAccessName(existingName);
+        setFirstAccessComplete(Boolean(existingName));
+      } catch (profileError) {
+        if (alive) { setFirstAccessComplete(false); setError('Non riesco a verificare il nome del profilo: ' + (profileError?.message || 'errore')); }
+      } finally { if (alive) setFirstAccessReady(true); }
+    })();
+    return () => { alive = false; };
+  }, [user]);
+
+  async function saveFirstAccessName(event) {
+    event?.preventDefault?.();
+    const cleanName = firstAccessName.trim().replace(/\s+/g, ' ');
+    if (!user || cleanName.length < 2 || firstAccessSaving) return;
+    setFirstAccessSaving(true); setError('');
+    try {
+      const { data, error: saveError } = await supabase.from('profiles').update({ display_name: cleanName }).eq('id', user.id).select('id,display_name').maybeSingle();
+      if (saveError) throw saveError;
+      if (!data?.id || !data?.display_name) throw new Error('Profilo non trovato o aggiornamento non autorizzato. Nessun dato è stato modificato.');
+      setFirstAccessName(data.display_name); setFirstAccessComplete(true);
+      setNotice('Benvenuto su SpaceSignals, ' + data.display_name + '!');
+      await Promise.all([loadPeople(user.id), loadConversations(user.id)]);
+    } catch (saveError) { setError('Registrazione del nome non riuscita: ' + (saveError?.message || 'errore')); }
+    finally { setFirstAccessSaving(false); }
+  }
+  useEffect(() => {
+    if (!user) {
       stopActiveCall(false);
       incomingCallRef.current = null;
       if (incomingTimeoutRef.current) clearTimeout(incomingTimeoutRef.current);
@@ -1262,10 +1280,22 @@ export default function SpaceSignals() {
     loadMessages(active).catch(e => setError(e.message || 'Non riesco a caricare i messaggi.'));
     const channel = supabase.channel('signals-messages-' + active)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_chat_messages', filter: 'conversation_id=eq.' + active }, payload => {
-        if (payload.eventType === 'INSERT' && payload.new?.id) setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
+        if (payload.eventType === 'INSERT' && payload.new?.id) {
+          setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
+          // Messages sent from this session are loaded by the send handler immediately
+          // after the insert. Avoid a second full history decode for the same message.
+          if (payload.new.sender_id === user?.id) return;
+        }
         if (payload.eventType === 'DELETE' && payload.old?.id) {
           setMessages(current => current.filter(message => message.id !== payload.old.id));
           return;
+        }
+        if (payload.eventType === 'UPDATE' && payload.new && payload.old) {
+          // Read receipts change read_at only; they do not require rebuilding the chat.
+          const changedFields = Object.keys(payload.new).filter(key =>
+            JSON.stringify(payload.new[key]) !== JSON.stringify(payload.old[key])
+          );
+          if (changedFields.length > 0 && changedFields.every(key => key === 'read_at')) return;
         }
         loadMessages(active, { preserveExisting: true }).catch(e => setError(e.message));
       }).subscribe();
@@ -1799,7 +1829,7 @@ export default function SpaceSignals() {
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
-    <main ref={appShellRef} translate="no" className="signals-whatsapp-theme fixed inset-x-0 top-0 z-0 flex w-screen max-w-none flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ height: "100dvh", width: "100vw", maxWidth: "100vw", left: 0, right: 0 }}>
+    <main ref={appShellRef} translate="no" className="signals-whatsapp-theme fixed inset-x-0 top-0 z-0 flex w-screen max-w-none flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ height: "100svh", minHeight: "100svh", width: "100vw", maxWidth: "100vw", left: 0, right: 0 }}>
       <header className="shrink-0 bg-[#0b141a] px-3 py-3 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="min-w-0 flex-1"><div className="truncate text-2xl font-bold tracking-tight text-[#f1f3f4]">SpaceSignals</div></div>
@@ -1857,7 +1887,7 @@ export default function SpaceSignals() {
         <div className="mb-4 text-5xl">💬</div>
         <h1 className="text-xl font-bold text-[#073b4c]">SpaceSignals</h1>
         <p className="mt-2 text-sm text-slate-600">Accesso ospite temporaneamente non disponibile. Riprova tra poco.</p>
-      </section> : <section className="mx-auto grid min-h-0 w-full max-w-[520px] flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white shadow-xl">
+      </section> : !firstAccessReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Preparazione del primo accesso…</section> : !firstAccessComplete ? <section className="mx-auto mt-12 w-[calc(100%-24px)] max-w-md rounded-3xl bg-white p-6 text-slate-800 shadow-xl"> <div className="mb-3 text-center text-5xl">🌊</div> <h1 className="text-center text-xl font-black text-[#073b4c]">Benvenuto su SpaceSignals</h1> <p className="mt-2 text-center text-sm leading-relaxed text-slate-600">È il tuo primo accesso. Scegli il nome con cui gli altri utenti potranno riconoscerti nei contatti e nelle chat.</p> <form onSubmit={saveFirstAccessName} className="mt-5 space-y-3"> <label htmlFor="signals-first-access-name" className="block text-sm font-semibold text-slate-700">Il tuo nome</label> <input id="signals-first-access-name" value={firstAccessName} onChange={e => setFirstAccessName(e.target.value)} maxLength={40} minLength={2} autoComplete="nickname" placeholder="Es. Maury" required className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900 outline-none focus:border-teal-600"/> <p className="text-xs text-slate-500">Il nome sarà visibile agli altri utenti. Non serve email, password o numero di telefono.</p> <button type="submit" disabled={firstAccessSaving || firstAccessName.trim().length < 2} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-bold text-white disabled:opacity-50">{firstAccessSaving ? 'Registrazione…' : 'Entra in SpaceSignals'}</button> </form></section> : <section className="mx-auto grid min-h-0 w-full max-w-[520px] flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white shadow-xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
             {lifetimeUnlocked ? (
