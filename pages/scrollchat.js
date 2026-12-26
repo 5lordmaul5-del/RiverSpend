@@ -267,7 +267,7 @@ export default function ScrollChat() {
   const [confirmDeletePostId, setConfirmDeletePostId] = useState(null);
   const [showSponsPanel, setShowSponsPanel] = useState(false);
   const [sponsPostId, setSponsPostId] = useState('');
-  const [sponsBudget, setSponsBudget] = useState('5');
+  const [spons2. Scegli il budget, setSponsBudget] = useState('5');
   const [sponsDays, setSponsDays] = useState('3');
   const [sponsAudience, setSponsAudience] = useState('automatico');
   const [sponsDraftReady, setSponsDraftReady] = useState(false);
