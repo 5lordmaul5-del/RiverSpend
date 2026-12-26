@@ -16,6 +16,7 @@ export default function SpaceSignals() {
   const [email, setEmail] = useState('');
   const [emailOtp, setEmailOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
   const [firstAccessName, setFirstAccessName] = useState('');
   const [firstAccessReady, setFirstAccessReady] = useState(false);
   const [firstAccessComplete, setFirstAccessComplete] = useState(false);
@@ -1060,40 +1061,61 @@ export default function SpaceSignals() {
 
   useEffect(() => {
     let alive = true;
-    let authEventReceived = false;
-    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!alive) return;
-      // Supabase emits INITIAL_SESSION with a null session before the
-      // anonymous sign-in attempt completes. Do not let that initial event
-      // suppress signInAnonymously() below.
-      if (event === 'INITIAL_SESSION' && !session?.user) return;
-      authEventReceived = true;
       setUser(session?.user || null);
       setAuthReady(true);
     });
-    (async () => {
-      try {
-        const { data: current, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError) throw sessionError;
-        if (!alive || authEventReceived) return;
-        if (current?.session?.user) {
-          setUser(current.session.user);
-          setAuthReady(true);
-          return;
-        }
-        const { data, error: guestError } = await supabase.auth.signInAnonymously();
-        if (guestError) throw guestError;
-        if (!alive || authEventReceived) return;
-        setUser(data?.user || data?.session?.user || null);
-        setAuthReady(true);
-      } catch (guestError) {
-        if (!alive || authEventReceived) return;
-        setError('Accesso ospite non disponibile: abilita Anonymous Sign-Ins in Supabase Auth. ' + (guestError?.message || ''));
-        setAuthReady(true);
-      }
-    })();
+    supabase.auth.getSession().then(({ data, error: sessionError }) => {
+      if (!alive) return;
+      if (sessionError) setError('Verifica della sessione non riuscita: ' + sessionError.message);
+      setUser(data?.session?.user || null);
+      setAuthReady(true);
+    }).catch((sessionError) => {
+      if (!alive) return;
+      setError('Impossibile verificare la sessione: ' + (sessionError?.message || 'errore'));
+      setAuthReady(true);
+    });
     return () => { alive = false; listener?.subscription?.unsubscribe(); };
   }, []);
+
+  async function sendEmailCode(event) {
+    event?.preventDefault?.();
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || authBusy) return;
+    setAuthBusy(true); setError(''); setNotice('');
+    try {
+      const { error: otpError } = await supabase.auth.signInWithOtp({
+        email: cleanEmail,
+        options: { shouldCreateUser: true }
+      });
+      if (otpError) throw otpError;
+      setEmail(cleanEmail);
+      setOtpSent(true);
+      setNotice('Codice inviato. Controlla la posta e inserisci qui il codice ricevuto.');
+    } catch (otpError) {
+      setError('Invio del codice non riuscito: ' + (otpError?.message || 'errore'));
+    } finally { setAuthBusy(false); }
+  }
+
+  async function verifyEmailCode(event) {
+    event?.preventDefault?.();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanCode = emailOtp.replace(/\\s+/g, '');
+    if (!cleanEmail || !/^\\d{6}$/.test(cleanCode) || authBusy) return;
+    setAuthBusy(true); setError(''); setNotice('');
+    try {
+      const { data, error: verifyError } = await supabase.auth.verifyOtp({
+        email: cleanEmail, token: cleanCode, type: 'email'
+      });
+      if (verifyError) throw verifyError;
+      if (!data?.session?.user) throw new Error('Verifica completata ma sessione non ricevuta. Riprova.');
+      setUser(data.session.user);
+      setNotice('Email verificata. Profilo riconosciuto.');
+    } catch (verifyError) {
+      setError('Codice non valido o scaduto: ' + (verifyError?.message || 'errore'));
+    } finally { setAuthBusy(false); }
+  }
 
   useEffect(() => {
     if (!user) {
@@ -1883,10 +1905,17 @@ export default function SpaceSignals() {
       {error && <div role="alert" className="mx-auto mt-3 max-w-6xl rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
       {notice && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
 
-      {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center shadow-lg">
-        <div className="mb-4 text-5xl">💬</div>
-        <h1 className="text-xl font-bold text-[#073b4c]">SpaceSignals</h1>
-        <p className="mt-2 text-sm text-slate-600">Accesso ospite temporaneamente non disponibile. Riprova tra poco.</p>
+      {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : !user ? <section className="mx-auto mt-12 w-[calc(100%-24px)] max-w-md rounded-3xl bg-white p-7 text-slate-800 shadow-xl">
+        <div className="mb-4 text-center text-5xl">💬</div>
+        <h1 className="text-center text-xl font-black text-[#073b4c]">Accedi a SpaceSignals</h1>
+        <p className="mt-2 text-center text-sm leading-relaxed text-slate-600">Inserisci la tua email. Ti invieremo un codice di verifica per registrare il tuo profilo o riconoscere quello già esistente.</p>
+        <form onSubmit={otpSent ? verifyEmailCode : sendEmailCode} className="mt-5 space-y-3">
+          <label htmlFor="signals-email" className="block text-sm font-semibold">Indirizzo email</label>
+          <input id="signals-email" type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} readOnly={otpSent} placeholder="nome@esempio.it" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900"/>
+          {otpSent && <><label htmlFor="signals-email-code" className="block text-sm font-semibold">Codice ricevuto via email</label><input id="signals-email-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\\D/g,'').slice(0,6))} placeholder="Inserisci il codice a 6 cifre" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-center text-xl tracking-[0.35em] text-slate-900"/></>}
+          <button type="submit" disabled={authBusy || !email.trim() || (otpSent && emailOtp.length !== 6)} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-bold text-white disabled:opacity-50">{authBusy ? 'Attendi…' : otpSent ? 'Verifica e accedi' : 'Invia codice di verifica'}</button>
+          {otpSent && <button type="button" disabled={authBusy} onClick={() => {setOtpSent(false);setEmailOtp('');setNotice('');}} className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600">Cambia email</button>}
+        </form>
       </section> : !firstAccessReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Preparazione del primo accesso…</section> : !firstAccessComplete ? <section className="mx-auto mt-12 w-[calc(100%-24px)] max-w-md rounded-3xl bg-white p-6 text-slate-800 shadow-xl"> <div className="mb-3 text-center text-5xl">🌊</div> <h1 className="text-center text-xl font-black text-[#073b4c]">Benvenuto su SpaceSignals</h1> <p className="mt-2 text-center text-sm leading-relaxed text-slate-600">È il tuo primo accesso. Scegli il nome con cui gli altri utenti potranno riconoscerti nei contatti e nelle chat.</p> <form onSubmit={saveFirstAccessName} className="mt-5 space-y-3"> <label htmlFor="signals-first-access-name" className="block text-sm font-semibold text-slate-700">Il tuo nome</label> <input id="signals-first-access-name" value={firstAccessName} onChange={e => setFirstAccessName(e.target.value)} maxLength={40} minLength={2} autoComplete="nickname" placeholder="Es. Maury" required className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900 outline-none focus:border-teal-600"/> <p className="text-xs text-slate-500">Il nome sarà visibile agli altri utenti. Non serve email, password o numero di telefono.</p> <button type="submit" disabled={firstAccessSaving || firstAccessName.trim().length < 2} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-bold text-white disabled:opacity-50">{firstAccessSaving ? 'Registrazione…' : 'Entra in SpaceSignals'}</button> </form></section> : <section className="mx-auto grid min-h-0 w-full max-w-[520px] flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white shadow-xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
