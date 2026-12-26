@@ -87,6 +87,7 @@ Deno.serve(async (req: Request) => {
         webPushPublic: Boolean(Deno.env.get("WEB_PUSH_VAPID_PUBLIC_KEY")),
         webPushPrivate: Boolean(Deno.env.get("WEB_PUSH_VAPID_PRIVATE_KEY")),
       },
+      webPushPublicKey: Deno.env.get("WEB_PUSH_VAPID_PUBLIC_KEY") || null,
     });
   }
   if (req.method !== "POST") return json({ error: "Metodo non consentito." }, 405);
