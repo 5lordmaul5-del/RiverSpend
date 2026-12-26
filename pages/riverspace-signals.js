@@ -23,6 +23,7 @@ export default function SpaceSignals() {
   const [appearanceBusy, setAppearanceBusy] = useState(false);
   const [statuses, setStatuses] = useState([]);
   const [viewStatus, setViewStatus] = useState(null);
+  const [viewStatusIndex, setViewStatusIndex] = useState(0);
   const [statusCaption, setStatusCaption] = useState('');
   const [statusFile, setStatusFile] = useState(null);
   const [statusBusy, setStatusBusy] = useState(false);
@@ -789,6 +790,32 @@ export default function SpaceSignals() {
     }
     setStatusBusy(false);
   }
+
+  const statusGroups = useMemo(() => {
+    const grouped = new Map();
+    for (const status of statuses) {
+      if (!grouped.has(status.user_id)) grouped.set(status.user_id, []);
+      grouped.get(status.user_id).push(status);
+    }
+    return [...grouped.entries()].map(([userId, items]) => ({ userId, items: [...items].sort((a, b) => new Date(a.created_at) - new Date(b.created_at)) }));
+  }, [statuses]);
+
+  const activeStatus = viewStatus?.items?.[viewStatusIndex] || null;
+
+  useEffect(() => {
+    if (!viewStatus?.items?.length) return;
+    const current = viewStatus.items[viewStatusIndex];
+    // Le foto avanzano dopo 5 secondi; i video avanzano alla fine della riproduzione.
+    // Il timeout video è solo una protezione se il browser non emette onEnded.
+    const duration = current?.media_type === 'video' ? 60000 : 5000;
+    const timer = setTimeout(() => {
+      if (viewStatusIndex + 1 >= viewStatus.items.length) setViewStatus(null);
+      else setViewStatusIndex(index => index + 1);
+    }, duration);
+    return () => clearTimeout(timer);
+  }, [viewStatus, viewStatusIndex]);
+
+  const openStatusStory = (group) => { setViewStatus(group); setViewStatusIndex(0); };
 
   const loadPeople = useCallback(async (uid) => {
     const rows=[]; let offset=0;
@@ -1864,22 +1891,30 @@ export default function SpaceSignals() {
             <div className="mb-3">
               <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold text-[#073b4c]">Stati · 24 ore</h2><span className="text-[10px] text-slate-400">RiverSpace</span></div>
               <div className="flex gap-4 overflow-x-auto pb-2">
-                <div className="w-24 shrink-0 text-center">
-                  <div className="relative mx-auto h-24 w-24">
-                    <label className="grid h-24 w-24 cursor-pointer place-items-center rounded-full border-[3px] border-dashed border-teal-500 bg-teal-50 text-3xl text-teal-800" title="Scatta una foto o registra un video">📷
-                      <input type="file" accept="image/*,video/*" capture="environment" className="hidden" onChange={e => setStatusFile(e.target.files?.[0] || null)} />
-                    </label>
-                    <label className="absolute -bottom-1 -right-1 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-2 border-white bg-[#087e8b] text-lg text-white shadow" title="Scegli dalla galleria">＋
-                      <input type="file" accept="image/*,video/*" className="hidden" onChange={e => setStatusFile(e.target.files?.[0] || null)} />
-                    </label>
-                  </div>
-                  <span className="mt-2 block text-xs font-semibold">Il mio stato</span>
-                </div>
-                {statuses.map(s => {
-                  const p = profiles.find(x => x.id === s.user_id);
-                  return <button key={s.id} type="button" onClick={() => setViewStatus(s)} className="w-24 shrink-0 text-center">
-                    <span className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-gradient-to-tr from-amber-400 via-pink-500 to-violet-600 p-[3px]"><span className="grid h-full w-full place-items-center overflow-hidden rounded-full border-2 border-white bg-teal-50 text-2xl">{s.mediaUrl && s.media_type === 'image' ? <img src={s.mediaUrl} alt="" className="h-full w-full object-cover" /> : s.media_type === 'video' ? '🎥' : '🌊'}</span></span>
-                    <span className="mt-2 block truncate text-xs font-semibold">{p?.display_name || 'Membro'}</span>
+                {(() => {
+                  const mine = statusGroups.find(group => group.userId === user.id);
+                  const latest = mine?.items?.[mine.items.length - 1];
+                  return <div className="w-24 shrink-0 text-center">
+                    <div className="relative mx-auto h-24 w-24">
+                      <button type="button" onClick={() => mine ? openStatusStory(mine) : document.getElementById('signals-own-status-file')?.click()} className="grid h-24 w-24 place-items-center overflow-hidden rounded-full border-[3px] border-dashed border-teal-500 bg-teal-50 text-3xl text-teal-800" aria-label="Apri il mio stato">
+                        {latest?.mediaUrl && latest.media_type === 'image' ? <img src={latest.mediaUrl} alt="Anteprima del mio stato" className="h-full w-full object-cover object-center" /> : latest?.media_type === 'video' ? '🎥' : latest?.caption ? '💬' : '📷'}
+                      </button>
+                      <label className="absolute -bottom-1 -right-1 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-2 border-white bg-[#087e8b] text-lg text-white shadow" title="Scegli foto o video dalla galleria">＋
+                        <input id="signals-own-status-file" type="file" accept="image/*,video/*" className="hidden" onChange={e => setStatusFile(e.target.files?.[0] || null)} />
+                      </label>
+                      <label className="absolute -bottom-1 -left-1 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-2 border-white bg-slate-800 text-sm text-white shadow" title="Scatta foto o registra video">📷
+                        <input type="file" accept="image/*,video/*" capture="environment" className="hidden" onChange={e => setStatusFile(e.target.files?.[0] || null)} />
+                      </label>
+                    </div>
+                    <span className="mt-2 block text-xs font-semibold">Il mio stato{mine?.items?.length > 1 ? ` · ${mine.items.length}` : ''}</span>
+                  </div>;
+                })()}
+                {statusGroups.filter(group => group.userId !== user.id).map(group => {
+                  const p = profiles.find(x => x.id === group.userId);
+                  const latest = group.items[group.items.length - 1];
+                  return <button key={group.userId} type="button" onClick={() => openStatusStory(group)} className="w-24 shrink-0 text-center">
+                    <span className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-gradient-to-tr from-amber-400 via-pink-500 to-violet-600 p-[3px]"><span className="grid h-full w-full place-items-center overflow-hidden rounded-full border-2 border-white bg-teal-50 text-2xl">{latest?.mediaUrl && latest.media_type === 'image' ? <img src={latest.mediaUrl} alt="" className="h-full w-full object-cover object-center" /> : latest?.media_type === 'video' ? '🎥' : '🌊'}</span></span>
+                    <span className="mt-2 block truncate text-xs font-semibold">{p?.display_name || 'Membro'}{group.items.length > 1 ? ` · ${group.items.length}` : ''}</span>
                   </button>;
                 })}
               </div>
@@ -2045,14 +2080,15 @@ export default function SpaceSignals() {
           <button type="button" onClick={() => stopActiveCall(true)} className="rounded-full bg-red-600 px-5 py-3 text-sm font-black">☎ Termina</button>
         </div>
       </div>}
-      {viewStatus && <div className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4" onClick={() => setViewStatus(null)}>
-        <div className="relative flex max-h-[90dvh] w-full max-w-md flex-col items-center justify-center overflow-hidden rounded-2xl bg-slate-900 text-white" onClick={e => e.stopPropagation()}>
-          <button type="button" onClick={() => setViewStatus(null)} className="absolute right-3 top-3 z-10 rounded-full bg-black/50 px-3 py-1 text-xl">×</button>
-          <div className="absolute left-3 right-12 top-3 h-1 overflow-hidden rounded bg-white/30"><div className="h-full w-full bg-white" /></div>
-          {viewStatus.media_type === 'image' && viewStatus.mediaUrl && <img src={viewStatus.mediaUrl} alt="Stato" className="max-h-[75dvh] w-full object-contain" />}
-          {viewStatus.media_type === 'video' && viewStatus.mediaUrl && <video src={viewStatus.mediaUrl} controls autoPlay playsInline className="max-h-[75dvh] w-full" />}
-          {viewStatus.caption && <p className="w-full p-4 text-center text-base">{viewStatus.caption}</p>}
-          <p className="pb-3 text-xs text-white/60">{new Date(viewStatus.created_at).toLocaleString('it-IT')}</p>
+      {viewStatus && activeStatus && <div className="fixed inset-0 z-50 grid place-items-center bg-black/95 p-3" onClick={() => setViewStatus(null)}>
+        <div className="relative flex h-[min(88dvh,760px)] w-full max-w-md flex-col items-center justify-center overflow-hidden rounded-2xl bg-black text-white" onClick={e => e.stopPropagation()}>
+          <div className="absolute left-3 right-3 top-3 z-20 flex gap-1">{viewStatus.items.map((item, index) => <span key={item.id} className="h-1 flex-1 overflow-hidden rounded bg-white/35"><span className={'block h-full ' + (index < viewStatusIndex ? 'w-full bg-white' : index === viewStatusIndex ? 'w-full bg-white animate-pulse' : 'w-0')} /></span>)}</div>
+          <div className="absolute left-3 right-3 top-7 z-20 flex items-center justify-between"><span className="text-xs font-semibold">{profiles.find(p => p.id === viewStatus.userId)?.display_name || (viewStatus.userId === user.id ? 'Il mio stato' : 'Membro')}</span><button type="button" onClick={() => setViewStatus(null)} aria-label="Chiudi stato" className="rounded-full bg-black/60 px-3 py-1 text-xl">×</button></div>
+          {activeStatus.media_type === 'image' && activeStatus.mediaUrl && <img src={activeStatus.mediaUrl} alt="Stato" className="h-full w-full object-contain object-center" />}
+          {activeStatus.media_type === 'video' && activeStatus.mediaUrl && <video key={activeStatus.id} src={activeStatus.mediaUrl} autoPlay muted playsInline onEnded={() => { if (viewStatusIndex + 1 >= viewStatus.items.length) setViewStatus(null); else setViewStatusIndex(index => index + 1); }} className="h-full w-full object-contain object-center" />}
+          {activeStatus.caption && <p className="absolute bottom-8 w-full bg-black/45 p-4 text-center text-base">{activeStatus.caption}</p>}
+          <div className="absolute inset-y-14 left-0 w-1/3" onClick={() => setViewStatusIndex(index => Math.max(0, index - 1))} />
+          <div className="absolute inset-y-14 right-0 w-2/3" onClick={() => { if (viewStatusIndex + 1 >= viewStatus.items.length) setViewStatus(null); else setViewStatusIndex(index => index + 1); }} />
         </div>
       </div>}
       {user && <div className="fixed bottom-20 right-4 z-30 flex flex-col items-end gap-2">
