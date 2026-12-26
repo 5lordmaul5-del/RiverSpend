@@ -59,7 +59,7 @@ jobs:
           if (!Array.isArray(payload.toolCalls) || !payload.toolCalls.some(item => item.name === "calculate" && item.ok === true)) {
             throw new Error("Groq did not complete the calculate function call.");
           }
-          if (!/\\b21\\b/.test(String(payload.answer || ""))) {
+          if (!String(payload.answer || "").includes("21")) {
             throw new Error("Nova did not return the expected calculation result.");
           }
           console.log("Groq function calling verified on preview:", payload.toolCalls);
