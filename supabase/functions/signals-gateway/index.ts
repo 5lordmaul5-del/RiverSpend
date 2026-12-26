@@ -84,6 +84,14 @@ Deno.serve(async (req: Request) => {
   let body: any;
   try { body = await req.json(); } catch { return json({ error: "JSON non valido." }, 400); }
   const action = typeof body?.action === "string" ? body.action : "";
+  const vapidPublic = Deno.env.get("WEB_PUSH_VAPID_PUBLIC_KEY") || "";
+  const vapidPrivate = Deno.env.get("WEB_PUSH_VAPID_PRIVATE_KEY") || "";
+  const vapidContact = Deno.env.get("WEB_PUSH_CONTACT") || "mailto:assistenza@riverspend.com";
+
+  if (action === "push-key") {
+    if (!vapidPublic) return json({ error: "Chiave pubblica VAPID non configurata." }, 503);
+    return json({ publicKey: vapidPublic });
+  }
 
 
   const url = Deno.env.get("SUPABASE_URL");
