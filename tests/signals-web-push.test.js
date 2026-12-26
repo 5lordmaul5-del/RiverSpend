@@ -10,10 +10,13 @@ test('Signals Web Push keeps VAPID private key server-side and exposes only the 
   const keyRoute = read('pages/api/signals/push/key.js');
   const dispatch = read('pages/api/signals/push/dispatch.js');
   const docs = read('infra/river-ai/SIGNALS-WEB-PUSH.md');
-  assert.ok(keyRoute.includes('SIGNALS_VAPID_PUBLIC_KEY'));
-  assert.ok(!keyRoute.includes('SIGNALS_VAPID_PRIVATE_KEY'));
-  assert.ok(dispatch.includes('SIGNALS_VAPID_PRIVATE_KEY'));
-  assert.ok(dispatch.includes('webpush.setVapidDetails'));
+  const gateway = read('supabase/functions/signals-gateway/index.ts');
+  assert.ok(keyRoute.includes("callSignalsGateway(req, 'push-key')"));
+  assert.ok(!keyRoute.includes('VAPID_PRIVATE_KEY'));
+  assert.ok(dispatch.includes("callSignalsGateway(req, 'push-dispatch'"));
+  assert.ok(gateway.includes('WEB_PUSH_VAPID_PUBLIC_KEY'));
+  assert.ok(gateway.includes('WEB_PUSH_VAPID_PRIVATE_KEY'));
+  assert.ok(gateway.includes('webpush.setVapidDetails'));
   assert.ok(docs.includes('Do not commit the generated values'));
 });
 
@@ -46,6 +49,9 @@ test('Signals dispatches push only after verifying sender and event in the Edge 
 test('Signals UI creates a PushManager subscription and calls server dispatch for messages and calls', () => {
   const page = read('pages/riverspace-signals.js');
   assert.ok(page.includes('registration.pushManager.subscribe'));
+  assert.ok(page.includes('sameVapidApplicationKey'));
+  assert.ok(page.includes('ensureSignalsPushSubscription'));
+  assert.ok(page.includes('subscription.unsubscribe()'));
   assert.ok(page.includes('/api/signals/push/subscribe'));
   assert.ok(page.includes('/api/signals/push/dispatch'));
   assert.ok(page.includes("dispatchSignalsPush('message'"));
