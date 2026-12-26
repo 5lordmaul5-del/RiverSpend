@@ -26,7 +26,8 @@ jobs:
           test -f pages/auth/callback.js
           ! grep -Fq "destination: '/spacesignals-in-aggiornamento'" next.config.js
           grep -Fq "router.replace('/riverspace-signals')" pages/auth/callback.js
-          grep -Fq 'supabase.auth.signInAnonymously()' pages/riverspace-signals.js
+          grep -Fq "ensureSignalsUser(supabase.auth)" pages/riverspace-signals.js
+          grep -Fq "from '../lib/signals-auth-session'" pages/riverspace-signals.js
           ! grep -Fq 'supabase.auth.signInWithOtp' pages/riverspace-signals.js
           ! grep -Fq 'La tua email' pages/riverspace-signals.js
           grep -Fq "href: '/manifest-signals.json?v=20261217'" pages/_app.js

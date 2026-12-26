@@ -63,8 +63,8 @@ test('la chat base e le chiamate audio/video restano gratuite', () => {
 
 test('SpaceSignals opens with automatic guest session and no email or OTP gate', () => {
   const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
-  assert.ok(ui.includes('supabase.auth.signInAnonymously()'));
-  assert.ok(ui.includes('supabase.auth.getSession()'));
+  assert.ok(ui.includes("ensureSignalsUser(supabase.auth)"));
+  assert.ok(ui.includes("from '../lib/signals-auth-session'"));
   assert.ok(!ui.includes('supabase.auth.signInWithOtp'));
   assert.ok(!ui.includes('La tua email'));
   assert.ok(!ui.includes('Invia link di accesso'));
