@@ -1,5 +1,4 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { createHmac } from "node:crypto";
 
@@ -87,7 +86,6 @@ Deno.serve(async (req: Request) => {
         webPushPublic: Boolean(Deno.env.get("WEB_PUSH_VAPID_PUBLIC_KEY")),
         webPushPrivate: Boolean(Deno.env.get("WEB_PUSH_VAPID_PRIVATE_KEY")),
       },
-      webPushPublicKey: Deno.env.get("WEB_PUSH_VAPID_PUBLIC_KEY") || null,
     });
   }
   if (req.method !== "POST") return json({ error: "Metodo non consentito." }, 405);
@@ -96,14 +94,6 @@ Deno.serve(async (req: Request) => {
   try { body = await req.json(); } catch { return json({ error: "JSON non valido." }, 400); }
   const action = typeof body?.action === "string" ? body.action : "";
 
-  const publicKey = Deno.env.get("WEB_PUSH_VAPID_PUBLIC_KEY") || "";
-  const privateKey = Deno.env.get("WEB_PUSH_VAPID_PRIVATE_KEY") || "";
-  const contact = Deno.env.get("WEB_PUSH_CONTACT") || "mailto:assistenza@riverspend.com";
-
-  if (action === "push-key") {
-    if (!publicKey) return json({ error: "Chiave pubblica VAPID non configurata." }, 503);
-    return json({ publicKey });
-  }
 
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = getClientKeys();
@@ -169,9 +159,12 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "push-dispatch") {
-      if (!publicKey || !privateKey) return json({ error: "Configurazione VAPID incompleta." }, 503);
-      webpush.setVapidDetails(contact, publicKey, privateKey);
       const { kind, id } = body;
+      let recipients: string[] = [];
+      let payload: any;
+      let eventKind: string;
+      let eventId: string;
+
       if (kind === "message" && typeof id === "string") {
         const { data: message, error: messageError } = await admin.from("rs_chat_messages")
           .select("id,conversation_id,sender_id,message_type").eq("id", id).maybeSingle();
@@ -181,37 +174,81 @@ Deno.serve(async (req: Request) => {
           .select("participant_one,participant_two,conversation_type,group_name").eq("id", message.conversation_id).maybeSingle();
         if (conversationError) throw conversationError;
         if (!conversation) return json({ error: "Conversazione non trovata." }, 404);
-        let recipients: string[] = [];
         if (conversation.conversation_type === "group") {
           const { data: members, error } = await admin.from("rs_chat_conversation_members")
             .select("user_id").eq("conversation_id", message.conversation_id).is("left_at", null).neq("user_id", user.id);
           if (error) throw error;
           recipients = (members || []).map((row: any) => row.user_id);
         } else {
-          recipients = [conversation.participant_one, conversation.participant_two].filter((id: string) => id && id !== user.id);
+          recipients = [conversation.participant_one, conversation.participant_two].filter((value: string) => value && value !== user.id);
         }
-        const result = await notifyUsers(admin, recipients, {
+        payload = {
           kind: "signals-message", title: "RiverSignals",
           body: message.message_type === "image" ? "Hai ricevuto una foto." : message.message_type === "video" ? "Hai ricevuto un video." : "Hai ricevuto un nuovo messaggio.",
           url: "/riverspace-signals", tag: "signals-message-" + message.conversation_id,
-        }, "message", message.id);
-        return json({ ok: true, ...result });
-      }
-      if (kind === "call" && typeof id === "string") {
+        };
+        eventKind = "message";
+        eventId = message.id;
+      } else if (kind === "call" && typeof id === "string") {
         const { data: signal, error } = await admin.from("rs_chat_call_signals")
           .select("id,conversation_id,call_id,sender_id,recipient_id,event_type,payload").eq("id", id).maybeSingle();
         if (error) throw error;
         if (!signal || signal.sender_id !== user.id || signal.event_type !== "invite") return json({ error: "Invito chiamata non trovato." }, 404);
         const video = signal.payload?.kind === "video";
-        const result = await notifyUsers(admin, [signal.recipient_id], {
+        recipients = [signal.recipient_id].filter(Boolean);
+        payload = {
           kind: "signals-call", title: video ? "Videochiamata RiverSignals" : "Chiamata RiverSignals",
           body: video ? "Hai una videochiamata in arrivo." : "Hai una chiamata audio in arrivo.",
           url: "/riverspace-signals", tag: "signals-call-" + signal.call_id,
           callId: signal.call_id, actions: [{ action: "open", title: "Apri Signals" }],
-        }, "call", signal.id);
-        return json({ ok: true, ...result });
+        };
+        eventKind = "call";
+        eventId = signal.id;
+      } else {
+        return json({ error: "Tipo di notifica non valido." }, 400);
       }
-      return json({ error: "Tipo di notifica non valido." }, 400);
+
+      const uniqueIds = [...new Set(recipients.filter(Boolean))];
+      if (!uniqueIds.length) return json({ ok: true, payload, deliveries: [] });
+      const { data: rows, error: rowsError } = await admin.from("rs_signals_push_subscriptions")
+        .select("id,user_id,endpoint,p256dh,auth").in("user_id", uniqueIds);
+      if (rowsError) throw rowsError;
+      const deliveries: any[] = [];
+      for (const row of rows || []) {
+        const { error: claimError } = await admin.from("rs_signals_push_dispatches").insert({
+          event_kind: eventKind, event_id: eventId, subscription_id: row.id,
+        });
+        if (claimError?.code === "23505") continue;
+        if (claimError) {
+          console.warn("Signals push dedupe claim failed:", claimError.message);
+          continue;
+        }
+        deliveries.push({
+          subscriptionId: row.id, endpoint: row.endpoint,
+          keys: { p256dh: row.p256dh, auth: row.auth },
+          eventKind, eventId,
+        });
+      }
+      return json({ ok: true, payload, deliveries });
+    }
+
+    if (action === "push-cleanup") {
+      const { mode, subscriptionId, eventKind, eventId } = body;
+      if (typeof subscriptionId !== "string" || typeof eventKind !== "string" || typeof eventId !== "string") {
+        return json({ error: "Dati di pulizia non validi." }, 400);
+      }
+      if (mode === "expired") {
+        const { error } = await admin.from("rs_signals_push_subscriptions").delete().eq("id", subscriptionId);
+        if (error) throw error;
+        return json({ ok: true });
+      }
+      if (mode === "retry") {
+        const { error } = await admin.from("rs_signals_push_dispatches").delete()
+          .eq("event_kind", eventKind).eq("event_id", eventId).eq("subscription_id", subscriptionId);
+        if (error) throw error;
+        return json({ ok: true });
+      }
+      return json({ error: "Modalità di pulizia non valida." }, 400);
     }
 
     return json({ error: "Azione non riconosciuta." }, 400);
