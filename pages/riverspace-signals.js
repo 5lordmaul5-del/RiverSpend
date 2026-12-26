@@ -16,6 +16,10 @@ export default function SpaceSignals() {
   const [email, setEmail] = useState('');
   const [emailOtp, setEmailOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [firstAccessName, setFirstAccessName] = useState('');
+  const [firstAccessReady, setFirstAccessReady] = useState(false);
+  const [firstAccessComplete, setFirstAccessComplete] = useState(false);
+  const [firstAccessSaving, setFirstAccessSaving] = useState(false);
   const [profiles, setProfiles] = useState([]);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [myAppearance, setMyAppearance] = useState({ avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
@@ -1093,6 +1097,42 @@ export default function SpaceSignals() {
 
   useEffect(() => {
     if (!user) {
+      setFirstAccessReady(false); setFirstAccessComplete(false); setFirstAccessName('');
+      return;
+    }
+    let alive = true;
+    (async () => {
+      try {
+        const { data, error: profileError } = await supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle();
+        if (profileError) throw profileError;
+        if (!alive) return;
+        const existingName = String(data?.display_name || '').trim();
+        setFirstAccessName(existingName);
+        setFirstAccessComplete(Boolean(existingName));
+      } catch (profileError) {
+        if (alive) { setFirstAccessComplete(false); setError('Non riesco a verificare il nome del profilo: ' + (profileError?.message || 'errore')); }
+      } finally { if (alive) setFirstAccessReady(true); }
+    })();
+    return () => { alive = false; };
+  }, [user]);
+
+  async function saveFirstAccessName(event) {
+    event?.preventDefault?.();
+    const cleanName = firstAccessName.trim().replace(/\s+/g, ' ');
+    if (!user || cleanName.length < 2 || firstAccessSaving) return;
+    setFirstAccessSaving(true); setError('');
+    try {
+      const { data, error: saveError } = await supabase.from('profiles').update({ display_name: cleanName }).eq('id', user.id).select('id,display_name').maybeSingle();
+      if (saveError) throw saveError;
+      if (!data?.id || !data?.display_name) throw new Error('Profilo non trovato o aggiornamento non autorizzato. Nessun dato è stato modificato.');
+      setFirstAccessName(data.display_name); setFirstAccessComplete(true);
+      setNotice('Benvenuto su SpaceSignals, ' + data.display_name + '!');
+      await Promise.all([loadPeople(user.id), loadConversations(user.id)]);
+    } catch (saveError) { setError('Registrazione del nome non riuscita: ' + (saveError?.message || 'errore')); }
+    finally { setFirstAccessSaving(false); }
+  }
+  useEffect(() => {
+    if (!user) {
       stopActiveCall(false);
       incomingCallRef.current = null;
       if (incomingTimeoutRef.current) clearTimeout(incomingTimeoutRef.current);
@@ -1847,7 +1887,7 @@ export default function SpaceSignals() {
         <div className="mb-4 text-5xl">💬</div>
         <h1 className="text-xl font-bold text-[#073b4c]">SpaceSignals</h1>
         <p className="mt-2 text-sm text-slate-600">Accesso ospite temporaneamente non disponibile. Riprova tra poco.</p>
-      </section> : <section className="mx-auto grid min-h-0 w-full max-w-[520px] flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white shadow-xl">
+      </section> : !firstAccessReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Preparazione del primo accesso…</section> : !firstAccessComplete ? <section className="mx-auto mt-12 w-[calc(100%-24px)] max-w-md rounded-3xl bg-white p-6 text-slate-800 shadow-xl"> <div className="mb-3 text-center text-5xl">🌊</div> <h1 className="text-center text-xl font-black text-[#073b4c]">Benvenuto su SpaceSignals</h1> <p className="mt-2 text-center text-sm leading-relaxed text-slate-600">È il tuo primo accesso. Scegli il nome con cui gli altri utenti potranno riconoscerti nei contatti e nelle chat.</p> <form onSubmit={saveFirstAccessName} className="mt-5 space-y-3"> <label htmlFor="signals-first-access-name" className="block text-sm font-semibold text-slate-700">Il tuo nome</label> <input id="signals-first-access-name" value={firstAccessName} onChange={e => setFirstAccessName(e.target.value)} maxLength={40} minLength={2} autoComplete="nickname" placeholder="Es. Maury" required className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900 outline-none focus:border-teal-600"/> <p className="text-xs text-slate-500">Il nome sarà visibile agli altri utenti. Non serve email, password o numero di telefono.</p> <button type="submit" disabled={firstAccessSaving || firstAccessName.trim().length < 2} className="w-full rounded-xl bg-[#087e8b] px-4 py-3 font-bold text-white disabled:opacity-50">{firstAccessSaving ? 'Registrazione…' : 'Entra in SpaceSignals'}</button> </form></section> : <section className="mx-auto grid min-h-0 w-full max-w-[520px] flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white shadow-xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
             {lifetimeUnlocked ? (
