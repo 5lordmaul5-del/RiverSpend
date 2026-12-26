@@ -436,8 +436,8 @@ export default async function handler(req, res) {
       serviceKey,
       environment: process.env.VERCEL_ENV || "unknown",
       allowMemoryWrite:
-        /(?:\\b(?:ricorda|ricordati|salva|memorizza|annota)\\b|\\btieni(?:lo)? a mente\\b|\\bnon dimenticare\\b)/i.test(latestPrompt) &&
-        !/\\bnon\\s+(?:salvare|salva|memorizzare|memorizza|ricordare|ricorda|annotare|annota)\\b/i.test(latestPrompt)
+        /(?:\b(?:ricorda|ricordati|salva|memorizza|annota)\b|\btieni(?:lo)? a mente\b|\bnon dimenticare\b)/i.test(latestPrompt) &&
+        !/\bnon\s+(?:salvare|salva|memorizzare|memorizza|ricordare|ricorda|annotare|annota)\b/i.test(latestPrompt)
     };
 
     if (agent === "team") {
