@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { createHmac } from "node:crypto";
 
@@ -37,6 +38,42 @@ function getClientKeys() {
     const keys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}");
     return keys.default || Object.values(keys)[0] || "";
   } catch { return ""; }
+}
+
+async function notifyUsers(admin: any, userIds: string[], payload: any, eventKind: string, eventId: string) {
+  const uniqueIds = [...new Set(userIds.filter(Boolean))];
+  if (!uniqueIds.length) return { sent: 0, removed: 0 };
+  const { data: rows, error } = await admin.from("rs_signals_push_subscriptions")
+    .select("id,user_id,endpoint,p256dh,auth").in("user_id", uniqueIds);
+  if (error) throw error;
+  let sent = 0, removed = 0;
+  await Promise.all((rows || []).map(async (row: any) => {
+    const { error: claimError } = await admin.from("rs_signals_push_dispatches").insert({
+      event_kind: eventKind, event_id: eventId, subscription_id: row.id,
+    });
+    if (claimError?.code === "23505") return;
+    if (claimError) {
+      console.warn("Signals push dedupe claim failed:", claimError.message);
+      return;
+    }
+    try {
+      await webpush.sendNotification({
+        endpoint: row.endpoint,
+        keys: { p256dh: row.p256dh, auth: row.auth },
+      }, JSON.stringify(payload), { TTL: 90, urgency: payload.kind?.startsWith("signals-") ? "high" : "normal" });
+      sent++;
+    } catch (error: any) {
+      if (error?.statusCode === 404 || error?.statusCode === 410) {
+        const { error: deleteError } = await admin.from("rs_signals_push_subscriptions").delete().eq("id", row.id);
+        if (!deleteError) removed++;
+      } else {
+        await admin.from("rs_signals_push_dispatches").delete()
+          .eq("event_kind", eventKind).eq("event_id", eventId).eq("subscription_id", row.id);
+        console.warn("Signals Web Push delivery failed:", error?.statusCode || error?.message || error);
+      }
+    }
+  }));
+  return { sent, removed };
 }
 
 Deno.serve(async (req: Request) => {
@@ -123,6 +160,8 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "push-dispatch") {
+      if (!vapidPublic || !vapidPrivate) return json({ error: "Configurazione VAPID incompleta." }, 503);
+      webpush.setVapidDetails(vapidContact, vapidPublic, vapidPrivate);
       const { kind, id } = body;
       let recipients: string[] = [];
       let payload: any;
@@ -171,48 +210,8 @@ Deno.serve(async (req: Request) => {
       } else {
         return json({ error: "Tipo di notifica non valido." }, 400);
       }
-
-      const uniqueIds = [...new Set(recipients.filter(Boolean))];
-      if (!uniqueIds.length) return json({ ok: true, payload, deliveries: [] });
-      const { data: rows, error: rowsError } = await admin.from("rs_signals_push_subscriptions")
-        .select("id,user_id,endpoint,p256dh,auth").in("user_id", uniqueIds);
-      if (rowsError) throw rowsError;
-      const deliveries: any[] = [];
-      for (const row of rows || []) {
-        const { error: claimError } = await admin.from("rs_signals_push_dispatches").insert({
-          event_kind: eventKind, event_id: eventId, subscription_id: row.id,
-        });
-        if (claimError?.code === "23505") continue;
-        if (claimError) {
-          console.warn("Signals push dedupe claim failed:", claimError.message);
-          continue;
-        }
-        deliveries.push({
-          subscriptionId: row.id, endpoint: row.endpoint,
-          keys: { p256dh: row.p256dh, auth: row.auth },
-          eventKind, eventId,
-        });
-      }
-      return json({ ok: true, payload, deliveries });
-    }
-
-    if (action === "push-cleanup") {
-      const { mode, subscriptionId, eventKind, eventId } = body;
-      if (typeof subscriptionId !== "string" || typeof eventKind !== "string" || typeof eventId !== "string") {
-        return json({ error: "Dati di pulizia non validi." }, 400);
-      }
-      if (mode === "expired") {
-        const { error } = await admin.from("rs_signals_push_subscriptions").delete().eq("id", subscriptionId);
-        if (error) throw error;
-        return json({ ok: true });
-      }
-      if (mode === "retry") {
-        const { error } = await admin.from("rs_signals_push_dispatches").delete()
-          .eq("event_kind", eventKind).eq("event_id", eventId).eq("subscription_id", subscriptionId);
-        if (error) throw error;
-        return json({ ok: true });
-      }
-      return json({ error: "Modalità di pulizia non valida." }, 400);
+      const result = await notifyUsers(admin, recipients, payload, eventKind, eventId);
+      return json({ ok: true, ...result });
     }
 
     return json({ error: "Azione non riconosciuta." }, 400);
