@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { createOwnerAuthClient, RIVERSPEND_OWNER_USER_ID } from "../../../lib/river-ai-owner";
-import { executeAgentTool, safeCalculate, isExplicitMemoryRequest } from "../../../lib/riverSSAI/agentTools.mjs";
+import { executeAgentTool, safeCalculate, isExplicitMemoryRequest, limitDelegatedTasks } from "../../../lib/riverSSAI/agentTools.mjs";
 import { resolveGroqModel } from "../../../lib/riverSSAI/modelConfig.mjs";
 
 const MODEL_DEFAULT = "openai/gpt-oss-20b";
@@ -162,10 +162,10 @@ async function callModel(apiKey, model, messages, maxTokens = 850, tools = null)
   }
 }
 
-const FALLBACK_MODEL = process.env.RIVER_AI_FALLBACK_MODEL || "llama-3.1-8b-instant";
+const FALLBACK_MODEL = resolveGroqModel(process.env.RIVER_AI_FALLBACK_MODEL || MODEL_DEFAULT);
 
-// On provider rate limit (429): wait briefly and retry once, then fall back
-// to a smaller model with its own quota instead of failing the chat.
+// On provider rate limit (429): retry once, then use an explicitly configured
+// supported fallback model. Never fall back to a deprecated provider model.
 async function callModelResilient(apiKey, model, messages, maxTokens, tools = null) {
   try {
     return await callModel(apiKey, model, messages, maxTokens, tools);
@@ -204,7 +204,7 @@ const NOVA_TOOLS = [
   { type: "function", function: { name: "calculate", description: "Calcola espressioni aritmetiche in modo sicuro: +, -, *, /, %, ^ e parentesi. Non esegue codice.", parameters: { type: "object", properties: { expression: { type: "string", minLength: 1, maxLength: 180 } }, required: ["expression"], additionalProperties: false } } },
   { type: "function", function: { name: "check_riverspend_status", description: "Controlla dal vivo lo stato dei servizi RiverSpend: motore RiverSSAI, pagina principale, SpaceSignals.", parameters: { type: "object", properties: {} } } },
   { type: "function", function: { name: "fetch_public_page", description: "Legge il testo di una pagina web pubblica (solo https, niente indirizzi privati).", parameters: { type: "object", properties: { url: { type: "string", description: "URL https pubblico da leggere" } }, required: ["url"] } } },
-  { type: "function", function: { name: "delegate_specialists", description: "Delega sotto-compiti a specialisti RiverSSAI in parallelo e ricevi i loro rapporti. Usa per analisi multi-aspetto.", parameters: { type: "object", properties: { tasks: { type: "array", maxItems: 4, items: { type: "object", properties: { specialist: { type: "string", description: "Nome specialista: tech, design, business, finance, control, research, marketing, product, data, ai, cloud, legal, operations" }, task: { type: "string", description: "Compito preciso per lo specialista" } }, required: ["specialist", "task"] } } }, required: ["tasks"] } } },
+  { type: "function", function: { name: "delegate_specialists", description: "Proponi fino a 8 sotto-compiti; RiverSSAI eseguirà al massimo i primi 4 specialisti in parallelo e restituirà i loro rapporti.", parameters: { type: "object", properties: { tasks: { type: "array", maxItems: 8, items: { type: "object", properties: { specialist: { type: "string", description: "Nome specialista: tech, design, business, finance, control, research, marketing, product, data, ai, cloud, legal, operations" }, task: { type: "string", description: "Compito preciso per lo specialista" } }, required: ["specialist", "task"] } } }, required: ["tasks"] } } },
   { type: "function", function: { name: "save_note", description: "Salva una nota solo quando l'utente chiede esplicitamente di ricordarla o memorizzarla.", parameters: { type: "object", properties: { title: { type: "string" }, content: { type: "string" } }, required: ["title", "content"] } } }
 ];
 
@@ -253,7 +253,7 @@ async function runNovaTool(name, args, ctx) {
     return "HTTP " + r.status + " — " + (text || "(nessun testo leggibile)");
   }
   if (name === "delegate_specialists") {
-    const tasks = (Array.isArray(args.tasks) ? args.tasks : []).slice(0, 4);
+    const tasks = limitDelegatedTasks(args.tasks, MAX_AGENTS);
     if (!tasks.length) return "Nessun compito delegato.";
     const reports = await runWithLimit(tasks, MAX_PARALLEL, async (item) => {
       const specialist = normalizeAgent(item.specialist);
