@@ -223,6 +223,43 @@ export default function SpaceSignals() {
     return Uint8Array.from(raw, char => char.charCodeAt(0));
   }
 
+  function sameVapidApplicationKey(subscription, publicKey) {
+    const currentKey = subscription?.options?.applicationServerKey;
+    if (!currentKey) return false;
+    const currentBytes = new Uint8Array(currentKey);
+    const expectedBytes = decodeVapidPublicKey(publicKey);
+    return currentBytes.length === expectedBytes.length &&
+      currentBytes.every((value, index) => value === expectedBytes[index]);
+  }
+
+  async function ensureSignalsPushSubscription(registration, publicKey, token) {
+    let subscription = await registration.pushManager.getSubscription();
+    if (subscription && !sameVapidApplicationKey(subscription, publicKey)) {
+      const oldEndpoint = subscription.endpoint;
+      await subscription.unsubscribe();
+      await fetch('/api/signals/push/subscribe', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ endpoint: oldEndpoint })
+      }).catch(() => null);
+      subscription = null;
+    }
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: decodeVapidPublicKey(publicKey)
+      });
+    }
+    const saveResponse = await fetch('/api/signals/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ subscription: subscription.toJSON() })
+    });
+    const saveResult = await saveResponse.json().catch(() => ({}));
+    if (!saveResponse.ok) throw new Error(saveResult.error || 'Registrazione push non riuscita.');
+    return subscription;
+  }
+
   async function enableSignalsNotifications() {
     if (typeof Notification === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
       setNotice('Questo browser non supporta le notifiche push Signals.');
@@ -243,20 +280,7 @@ export default function SpaceSignals() {
       const keyResult = await keyResponse.json().catch(() => ({}));
       if (!keyResponse.ok || !keyResult.publicKey) throw new Error(keyResult.error || 'Chiave pubblica VAPID non configurata sul server.');
       const registration = await navigator.serviceWorker.ready;
-      let subscription = await registration.pushManager.getSubscription();
-      if (!subscription) {
-        subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: decodeVapidPublicKey(keyResult.publicKey)
-        });
-      }
-      const saveResponse = await fetch('/api/signals/push/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ subscription: subscription.toJSON() })
-      });
-      const saveResult = await saveResponse.json().catch(() => ({}));
-      if (!saveResponse.ok) throw new Error(saveResult.error || 'Registrazione push non riuscita.');
+      const subscription = await ensureSignalsPushSubscription(registration, keyResult.publicKey, token);
       setPushSubscriptionReady(true);
       setNotice('Notifiche push Signals attivate su questo dispositivo.');
       await registration.showNotification('SpaceSignals', {
@@ -286,17 +310,8 @@ export default function SpaceSignals() {
         const keyResult = await keyResponse.json().catch(() => ({}));
         if (!keyResponse.ok || !keyResult.publicKey) return;
         const registration = await navigator.serviceWorker.ready;
-        let subscription = await registration.pushManager.getSubscription();
-        if (!subscription) subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: decodeVapidPublicKey(keyResult.publicKey)
-        });
-        const response = await fetch('/api/signals/push/subscribe', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-          body: JSON.stringify({ subscription: subscription.toJSON() })
-        });
-        if (response.ok && alive) setPushSubscriptionReady(true);
+        await ensureSignalsPushSubscription(registration, keyResult.publicKey, token);
+        if (alive) setPushSubscriptionReady(true);
       } catch (error) {
         console.warn('Signals push subscription restore:', error?.message || error);
       }
