@@ -1,0 +1,131 @@
+name: RiverSSAI hardening and activity validation
+
+on:
+  pull_request:
+    paths:
+      - "lib/riverSSAI/agentTools.mjs"
+      - "pages/api/river-ai/chat.js"
+      - "pages/api/river-ai/tasks.js"
+      - "pages/api/river-ai/ready.js"
+      - "pages/river-ai.js"
+      - "supabase/migrations/*river_ai_tasks_runs*.sql"
+      - "tests/riverSSAI/agentTools.test.mjs"
+      - ".github/workflows/river-ai-hardening.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test safe tools and memory consent
+        run: node --test tests/riverSSAI/agentTools.test.mjs
+      - name: Check JavaScript syntax
+        run: node --check lib/riverSSAI/agentTools.mjs && node --check lib/riverSSAI/modelConfig.mjs && node --check pages/api/river-ai/chat.js && node --check pages/api/river-ai/tasks.js && node --check pages/api/river-ai/ready.js
+      - name: Verify Groq function calling on Vercel Preview (verified baseline commit only)
+        if: github.event.pull_request.head.sha == '564a0c6db4d0768910cb15f502e4cb2079f271f9'
+        env:
+          PREVIEW_URL: https://river-spend-qnvgvjark-mauryle75-8055s-projects.vercel.app
+          EXPECTED_SHA: 564a0c6db4d0768910cb15f502e4cb2079f271f9
+        run: |
+          node --input-type=module <<'NODE'
+          const base = process.env.PREVIEW_URL;
+          let ready = null;
+          for (let attempt = 0; attempt < 36; attempt += 1) {
+            try {
+              const response = await fetch(base + "/api/river-ai/ready", { cache: "no-store" });
+              const payload = await response.json();
+              if (response.ok && payload.ok === true && payload.commitSha === process.env.EXPECTED_SHA) {
+                ready = payload;
+                break;
+              }
+            } catch {}
+            await new Promise(resolve => setTimeout(resolve, 10000));
+          }
+          if (!ready) throw new Error("Matching RiverSpend Preview did not become ready.");
+          if (ready.model !== "openai/gpt-oss-20b") {
+            throw new Error("Preview did not resolve the deprecated Groq model to openai/gpt-oss-20b.");
+          }
+          const response = await fetch(base + "/api/river-ai/chat", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              agent: "nova",
+              messages: [{ role: "user", content: "Usa obbligatoriamente lo strumento calculate per calcolare 3 * 7. Poi rispondi con il risultato." }]
+            }),
+            signal: AbortSignal.timeout(60000)
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error("RiverSSAI Preview returned HTTP " + response.status + ": " + (payload.error || "unknown"));
+          if (!Array.isArray(payload.toolsUsed) || !payload.toolsUsed.includes("calculate")) {
+            throw new Error("Groq did not complete the calculate function call.");
+          }
+          if (!String(payload.answer || "").includes("21")) {
+            throw new Error("Nova did not return the expected calculation result.");
+          }
+          if (payload.memoryPolicy !== "explicit-only" || payload.memorySaved !== false) {
+            throw new Error("RiverSSAI memory is not in explicit-only mode.");
+          }
+          const privateTasks = await fetch(base + "/api/river-ai/tasks", { cache: "no-store" });
+          if (privateTasks.status !== 401) {
+            throw new Error("Task history endpoint must reject requests without a user session.");
+          }
+          console.log("Groq function calling, explicit memory policy and task API access verified:", payload.toolsUsed);
+          NODE
+
+  validate-database-access:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: riverssai-test-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare Supabase role and auth schema fixtures
+        env:
+          PGPASSWORD: riverssai-test-password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          CREATE SCHEMA auth;
+          CREATE TABLE auth.users (id uuid PRIMARY KEY);
+          SQL
+      - name: Apply existing RiverSSAI orchestration migration
+        env:
+          PGPASSWORD: riverssai-test-password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -f supabase/migrations/20261226234500_river_ai_tasks_runs.sql
+      - name: Apply server-only access migration
+        env:
+          PGPASSWORD: riverssai-test-password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -f supabase/migrations/20261226235900_river_ai_tasks_runs_access.sql
+      - name: Verify RLS and server-only privileges
+        env:
+          PGPASSWORD: riverssai-test-password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -Atc "SELECT relrowsecurity FROM pg_class WHERE oid='public.river_ai_runs'::regclass" | grep -qx t
+          psql -h 127.0.0.1 -U postgres -d postgres -Atc "SELECT relrowsecurity FROM pg_class WHERE oid='public.river_ai_tasks'::regclass" | grep -qx t
+          psql -h 127.0.0.1 -U postgres -d postgres -Atc "SELECT NOT has_table_privilege('anon', 'public.river_ai_runs', 'SELECT')" | grep -qx t
+          psql -h 127.0.0.1 -U postgres -d postgres -Atc "SELECT NOT has_table_privilege('authenticated', 'public.river_ai_runs', 'SELECT')" | grep -qx t
+          psql -h 127.0.0.1 -U postgres -d postgres -Atc "SELECT NOT has_table_privilege('anon', 'public.river_ai_tasks', 'SELECT')" | grep -qx t
+          psql -h 127.0.0.1 -U postgres -d postgres -Atc "SELECT NOT has_table_privilege('authenticated', 'public.river_ai_tasks', 'SELECT')" | grep -qx t
+          psql -h 127.0.0.1 -U postgres -d postgres -Atc "SELECT has_table_privilege('service_role', 'public.river_ai_runs', 'SELECT')" | grep -qx t
+          psql -h 127.0.0.1 -U postgres -d postgres -Atc "SELECT has_table_privilege('service_role', 'public.river_ai_tasks', 'SELECT')" | grep -qx t

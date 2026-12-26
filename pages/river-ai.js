@@ -21,6 +21,9 @@ export default function RiverAI() {
   const [installMessage, setInstallMessage] = useState("");
   const [runtimeStatus, setRuntimeStatus] = useState("checking");
   const [runtimeInfo, setRuntimeInfo] = useState(null);
+  const [activityRuns, setActivityRuns] = useState([]);
+  const [activityTasks, setActivityTasks] = useState([]);
+  const [activityReady, setActivityReady] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState("nova");
   const [teamSize, setTeamSize] = useState(4);
   const endRef = useRef(null);
@@ -119,6 +122,29 @@ export default function RiverAI() {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, busy, storageKey]);
 
+  async function loadTaskHistory() {
+    if (!token) { setActivityReady(false); return; }
+    try {
+      const response = await fetch("/api/river-ai/tasks", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) { setActivityReady(false); return; }
+      setActivityRuns(Array.isArray(data.runs) ? data.runs : []);
+      setActivityTasks(Array.isArray(data.tasks) ? data.tasks : []);
+      setActivityReady(true);
+    } catch {
+      setActivityReady(false);
+    }
+  }
+
+  useEffect(() => {
+    if (token) loadTaskHistory();
+    else { setActivityRuns([]); setActivityTasks([]); setActivityReady(false); }
+  }, [token]);
+
   async function signOutAndRetry() {
     try { await supabase.auth.signOut(); } catch {}
     setDeniedEmail("");
@@ -170,7 +196,8 @@ export default function RiverAI() {
       setNovaSpeaking(true);
       if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current);
       speakingTimerRef.current = setTimeout(() => setNovaSpeaking(false), 1900);
-      setMessages((current) => [...current, { role: "assistant", content: data.answer }].slice(-40));
+      setMessages((current) => [...current, { role: "assistant", content: data.answer, toolsUsed: Array.isArray(data.toolsUsed) ? data.toolsUsed : [], agentsUsed: Array.isArray(data.agentsUsed) ? data.agentsUsed : [] }].slice(-40));
+      if (data.taskTracking && token) await loadTaskHistory();
     } catch (err) {
       setError(err.message || "Errore di connessione.");
     } finally {
@@ -194,7 +221,7 @@ export default function RiverAI() {
           <img src="/icons/river-ssai-192.png" alt="Nova RiverSSAI" width="52" height="52" style={{width:52,height:52,borderRadius:16,background:"#071a2d",border:"1px solid #20c9ef",objectFit:"cover"}}/>
           <div className="river-ai-brand" style={{ flex:1, minWidth:0 }}>
             <div style={{ fontSize:21,fontWeight:800 }}>RiverSSAI 10.0</div>
-            <div style={{ fontSize:12,opacity:.85 }}>CEO Edition · Area privata RiverSpend</div>
+            <div style={{ fontSize:12,opacity:.85 }}>Assistente coordinatrice · Ecosistema RiverSpend</div>
           </div>
           <button onClick={installApp} style={{ border:"1px solid #f5d77a",borderRadius:11,padding:"9px 11px",background:"#f5d77a",color:"#12343b",fontWeight:800 }}>Installa app</button>
           <a href="/area-51" style={{ border:"1px solid #d9b65c",borderRadius:11,padding:"9px 11px",background:"rgba(217,182,92,.12)",color:"#f5d77a",fontWeight:800,textDecoration:"none",fontSize:13 }}>◈ Area 51</a>
@@ -218,7 +245,7 @@ export default function RiverAI() {
         </section>
 
         {installMessage && <div role="status" style={{padding:"10px 18px",background:"#fff8df",color:"#72510a",fontSize:13}}>{installMessage}</div>}
-        {access === "checking" ? <div style={{padding:24}}>Verifica accesso amministratore…</div> :
+        {access === "checking" ? <div style={{padding:24}}>Ripristino sessione…</div> :
          access === "login" ? <div style={{padding:24}}>
           <h2 style={{marginTop:0,color:"#075766"}}>Accesso amministratore</h2>
           <p>Inserisci l'indirizzo email del tuo account RiverSpend. Ti invieremo un link sicuro per entrare. Solo il proprietario autorizzato potrà usare RiverSSAI NUPM.</p>
@@ -247,6 +274,23 @@ export default function RiverAI() {
             <div style={{fontSize:10,color:"#9db6c9",marginTop:8}}>Configurazione dichiarata dal runtime; non equivale a un test di inferenza riuscito per ogni motore.</div>
           </section>}
           <div className="nova-chat-hint">Nova coordina la rete RiverSSAI. Le azioni esterne richiedono la tua approvazione.</div>
+          {activityReady && token && <details style={{padding:"9px 14px",borderBottom:"1px solid #e3eeee",background:"#f7fbfc",color:"#244a54"}}>
+            <summary style={{cursor:"pointer",fontWeight:800,fontSize:13}}>Attività e specialisti ({activityRuns.length})</summary>
+            <div style={{display:"grid",gap:8,marginTop:10}}>
+              <button type="button" onClick={loadTaskHistory} style={{justifySelf:"start",border:"1px solid #c5dfe2",borderRadius:9,padding:"6px 10px",background:"#fff",color:"#075766",fontWeight:700,fontSize:11}}>Aggiorna attività</button>
+              {activityRuns.length === 0 ? <div style={{fontSize:12,color:"#66818a"}}>Non ci sono ancora esecuzioni registrate.</div> : activityRuns.slice(0,8).map(run=><div key={run.id} style={{padding:"8px 10px",border:"1px solid #dce9eb",borderRadius:10,background:"#fff"}}>
+                <div style={{fontSize:12,fontWeight:800}}>{run.agent} · {run.status}</div>
+                <div style={{fontSize:10,color:"#66818a",marginTop:3}}>{new Date(run.created_at).toLocaleString("it-IT")} · {Array.isArray(run.tools_used) ? run.tools_used.join(", ") : ""}</div>
+                <div style={{fontSize:11,color:"#355b64",marginTop:5}}>{run.prompt}</div>
+              </div>)}
+              {activityTasks.length > 0 && <div style={{fontSize:11,fontWeight:900,color:"#075766",marginTop:4}}>SOTTO-AGENTI</div>}
+              {activityTasks.slice(0,12).map(task=><div key={task.id} style={{padding:"7px 10px",border:"1px solid #dce9eb",borderRadius:9,background:"#fff"}}>
+                <div style={{fontSize:11,fontWeight:800}}>{task.specialist} · {task.status}</div>
+                <div style={{fontSize:10,color:"#66818a",marginTop:3}}>{task.task}</div>
+                {task.error && <div style={{fontSize:10,color:"#a33a24",marginTop:3}}>{task.error}</div>}
+              </div>)}
+            </div>
+          </details>}
           <div style={{padding:"9px 14px",borderBottom:"1px solid #e3eeee",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
             <label htmlFor="river-agent" style={{fontWeight:800,color:"#075766"}}>Agente operativo</label>
             <select id="river-agent" value={selectedAgent} onChange={e=>setSelectedAgent(e.target.value)} style={{flex:1,minWidth:190,border:"1px solid #c7dfe1",borderRadius:11,padding:10,background:"#fff",color:"#173b42",fontSize:14}}>
@@ -284,12 +328,8 @@ export default function RiverAI() {
               <option value="documentation">📚 River Docs · Documentazione</option>
             </select>
             {selectedAgent === "team" && <select aria-label="Numero di agenti" value={teamSize} onChange={e=>setTeamSize(Number(e.target.value))} style={{border:"1px solid #c7dfe1",borderRadius:11,padding:10,background:"#fff",color:"#173b42",fontSize:14}}>
-              <option value={2}>2 agenti + Nova</option>
-              <option value={4}>4 agenti + Nova</option>
-              <option value={8}>8 agenti + Nova</option>
-              <option value={10}>10 specialisti + Nova</option>
-              <option value={20}>20 specialisti + Nova</option>
-              <option value={30}>30 specialisti + Nova</option>
+              <option value={2}>2 specialisti + Nova</option>
+              <option value={4}>4 specialisti + Nova</option>
             </select>}
           </div>
 <section aria-label="Nucleo Nova RiverSSAI" className={busy ? "nova-core nova-chat-panel nova-core-working" : "nova-core nova-chat-panel"}>
@@ -314,6 +354,7 @@ export default function RiverAI() {
             {messages.map((message,index)=><div key={index} className={message.role === "assistant" ? "nova-message nova-message-assistant" : "nova-message nova-message-user"} style={{display:"flex",justifyContent:message.role==="user"?"flex-end":"flex-start",alignItems:"flex-end",gap:8,margin:"12px 0"}}>
               {message.role === "assistant" && <div className="nova-message-avatar"><img src="/images/river-ssai-nova.jpg" alt="Nova" /></div>}
               <div style={{maxWidth:"88%",padding:"12px 14px",borderRadius:16,background:message.role==="user"?"#087f89":"#f0f5f6",color:message.role==="user"?"#fff":"#193c43",whiteSpace:"pre-wrap",lineHeight:1.55,overflowWrap:"anywhere"}}>{message.content.split(/(\*\*[^*]+\*\*)/g).map((part, partIndex) => part.startsWith("**") && part.endsWith("**") ? <strong key={partIndex}>{part.slice(2, -2)}</strong> : <span key={partIndex}>{part}</span>)}</div>
+              {message.role === "assistant" && ((message.toolsUsed?.length > 0) || (message.agentsUsed?.length > 1)) && <div style={{maxWidth:"88%",margin:"-6px 0 12px 44px",fontSize:11,color:"#54757b"}}>{message.toolsUsed?.length > 0 && <>Strumenti: {message.toolsUsed.map((tool)=>({get_datetime:"Data e ora",check_riverspend_status:"Stato servizi",fetch_public_page:"Lettura pagina",delegate_specialists:"Delega specialisti",save_note:"Memoria",web_search:"Ricerca web",calculate:"Calcolo"}[tool] || tool)).join(" · ")}</>}{message.agentsUsed?.length > 1 && <> · Agenti: {message.agentsUsed.join(", ")}</>}</div>}
             </div>)}
             {busy && <div style={{color:"#54757b",fontSize:13,padding:8}}>River AI sta pensando…</div>}
             <div ref={endRef}/>

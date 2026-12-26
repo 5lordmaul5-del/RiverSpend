@@ -1,3 +1,5 @@
+import { resolveGroqModel } from "../../../lib/riverSSAI/modelConfig.mjs";
+
 
 function json(res, status, body) {
   res.setHeader("Cache-Control", "no-store");
@@ -26,9 +28,10 @@ export default async function handler(req, res) {
       ok: classicReady,
       service: "RiverSSAI",
       database: "connected",
+      commitSha: process.env.VERCEL_GIT_COMMIT_SHA || "unknown",
       provider: "groq",
-      model: process.env.RIVER_AI_MODEL || "default",
-      providers: [{ id: "groq", configured: classicReady, model: process.env.RIVER_AI_MODEL || "default" }],
+      model: resolveGroqModel(process.env.RIVER_AI_MODEL),
+      providers: [{ id: "groq", configured: classicReady, model: resolveGroqModel(process.env.RIVER_AI_MODEL) }],
       status: classicReady ? "ready" : "not-ready",
       ...(classicReady ? {} : { error: "Backend RiverSSAI classico non configurato." })
     });
