@@ -121,7 +121,7 @@ function chooseTeam(agent, requestedSize, prompt = "") {
   return selected;
 }
 
-async function callModel(apiKey, model, messages, maxTokens = 850) {
+async function callModel(apiKey, model, messages, maxTokens = 850, tools = null) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 45000);
   try {
@@ -135,7 +135,8 @@ async function callModel(apiKey, model, messages, maxTokens = 850) {
         model,
         messages,
         temperature: 0.25,
-        max_tokens: maxTokens
+        max_tokens: maxTokens,
+        ...(tools ? { tools, tool_choice: "auto" } : {})
       }),
       signal: controller.signal
     });
@@ -143,13 +144,39 @@ async function callModel(apiKey, model, messages, maxTokens = 850) {
     if (!response.ok) {
       const error = new Error(payload?.error?.message || "Provider AI non disponibile.");
       error.status = response.status;
+      error.retryAfter = Number(response.headers.get("retry-after")) || 0;
       throw error;
     }
-    const answer = payload?.choices?.[0]?.message?.content;
+    const message = payload?.choices?.[0]?.message;
+    if (tools) {
+      if (!message) throw new Error("Il modello ha restituito una risposta vuota.");
+      return message;
+    }
+    const answer = message?.content;
     if (typeof answer !== "string" || !answer.trim()) throw new Error("Il modello ha restituito una risposta vuota.");
     return answer.trim();
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+const FALLBACK_MODEL = process.env.RIVER_AI_FALLBACK_MODEL || "llama-3.1-8b-instant";
+
+// On provider rate limit (429): wait briefly and retry once, then fall back
+// to a smaller model with its own quota instead of failing the chat.
+async function callModelResilient(apiKey, model, messages, maxTokens, tools = null) {
+  try {
+    return await callModel(apiKey, model, messages, maxTokens, tools);
+  } catch (error) {
+    if (error?.status !== 429) throw error;
+    const waitMs = Math.min(Math.max((error.retryAfter || 5) * 1000, 2000), 12000);
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    try {
+      return await callModel(apiKey, model, messages, maxTokens, tools);
+    } catch (retryError) {
+      if (retryError?.status !== 429 || model === FALLBACK_MODEL) throw retryError;
+      return callModel(apiKey, FALLBACK_MODEL, messages, Math.min(maxTokens, 700), tools);
+    }
   }
 }
 
@@ -165,6 +192,105 @@ async function runWithLimit(items, limit, worker) {
   }
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, runner));
   return results;
+}
+
+
+// ---- Nova coordinatrice: strumenti veri (Fase 1 piano agenti) ----
+const NOVA_TOOLS = [
+  { type: "function", function: { name: "get_datetime", description: "Data e ora attuali in Italia (Europe/Rome).", parameters: { type: "object", properties: {} } } },
+  { type: "function", function: { name: "check_riverspend_status", description: "Controlla dal vivo lo stato dei servizi RiverSpend: motore RiverSSAI, pagina principale, SpaceSignals.", parameters: { type: "object", properties: {} } } },
+  { type: "function", function: { name: "fetch_public_page", description: "Legge il testo di una pagina web pubblica (solo https, niente indirizzi privati).", parameters: { type: "object", properties: { url: { type: "string", description: "URL https pubblico da leggere" } }, required: ["url"] } } },
+  { type: "function", function: { name: "delegate_specialists", description: "Delega sotto-compiti a specialisti RiverSSAI in parallelo e ricevi i loro rapporti. Usa per analisi multi-aspetto.", parameters: { type: "object", properties: { tasks: { type: "array", maxItems: 4, items: { type: "object", properties: { specialist: { type: "string", description: "Nome specialista: tech, design, business, finance, control, research, marketing, product, data, ai, cloud, legal, operations" }, task: { type: "string", description: "Compito preciso per lo specialista" } }, required: ["specialist", "task"] } } }, required: ["tasks"] } } },
+  { type: "function", function: { name: "save_note", description: "Salva una nota nella memoria personale RiverSSAI (solo se l'utente è collegato).", parameters: { type: "object", properties: { title: { type: "string" }, content: { type: "string" } }, required: ["title", "content"] } } }
+];
+
+function isPrivateHost(hostname) {
+  const h = String(hostname || "").toLowerCase();
+  return h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") ||
+    /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.)/.test(h) || h === "::1";
+}
+
+async function runNovaTool(name, args, ctx) {
+  if (name === "get_datetime") {
+    return new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", dateStyle: "full", timeStyle: "medium" }).format(new Date());
+  }
+  if (name === "check_riverspend_status") {
+    const targets = [
+      ["RiverSSAI ready", "https://www.riverspend.com/api/river-ai/ready"],
+      ["RiverSpend home", "https://www.riverspend.com/"],
+      ["SpaceSignals", "https://signals.riverspend.com/riverspace-signals"],
+      ["ScrollChat", "https://scrollchat.riverspend.com/"]
+    ];
+    const lines = [];
+    for (const [label, url] of targets) {
+      try {
+        const r = await fetch(url, { signal: AbortSignal.timeout(8000), redirect: "follow" });
+        lines.push(label + ": HTTP " + r.status);
+      } catch (e) { lines.push(label + ": non raggiungibile (" + e.message + ")"); }
+    }
+    return lines.join("\n");
+  }
+  if (name === "fetch_public_page") {
+    let url;
+    try { url = new URL(String(args.url || "")); } catch { return "URL non valido."; }
+    if (url.protocol !== "https:" || isPrivateHost(url.hostname)) return "Solo pagine https pubbliche.";
+    const r = await fetch(url, { signal: AbortSignal.timeout(10000), headers: { "User-Agent": "RiverSSAI/10.0" } });
+    const html = (await r.text()).slice(0, 200000);
+    const text = html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 4000);
+    return "HTTP " + r.status + " — " + (text || "(nessun testo leggibile)");
+  }
+  if (name === "delegate_specialists") {
+    const tasks = (Array.isArray(args.tasks) ? args.tasks : []).slice(0, 4);
+    if (!tasks.length) return "Nessun compito delegato.";
+    const reports = await runWithLimit(tasks, MAX_PARALLEL, async (item) => {
+      const specialist = normalizeAgent(item.specialist);
+      try {
+        const report = await callModelResilient(ctx.groqKey, ctx.model, [
+          { role: "system", content: BASE_PROMPT + "\nRUOLO SPECIALISTA: " + AGENTS[specialist] + "\nRapporto sintetico: conclusione, priorità, un rischio, verifica essenziale." },
+          { role: "user", content: String(item.task || "").slice(0, 2000) }
+        ], 350);
+        return { specialist, report };
+      } catch (e) { return { specialist, report: "(specialista non disponibile: " + e.message + ")" }; }
+    });
+    ctx.delegated.push(...reports.map((r) => r.specialist));
+    return reports.map((r) => "SPECIALISTA " + r.specialist.toUpperCase() + ":\n" + r.report).join("\n\n");
+  }
+  if (name === "save_note") {
+    if (!ctx.user) return "Nota non salvata: serve l'accesso con l'account RiverSpend per la memoria personale.";
+    const { error } = await ctx.adminClient.from("river_ai_memories").insert({
+      user_id: ctx.user.id, title: String(args.title || "Nota").slice(0, 120),
+      content: String(args.content || "").slice(0, 4000), category: "note", source: "river-ai-tool", importance: 4
+    });
+    return error ? "Salvataggio fallito: " + error.message : "Nota salvata in memoria.";
+  }
+  return "Strumento sconosciuto: " + name;
+}
+
+// Nova loop: model may call tools up to 4 rounds, then must answer.
+async function runNovaCoordinator(ctx, systemContent, history) {
+  const messages = [{ role: "system", content: systemContent }, ...history];
+  for (let round = 0; round < 4; round++) {
+    const message = await callModelResilient(ctx.groqKey, ctx.model, messages, 1000, NOVA_TOOLS);
+    const toolCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+    if (!toolCalls.length) {
+      const answer = String(message.content || "").trim();
+      if (answer) return answer;
+      break;
+    }
+    messages.push({ role: "assistant", content: message.content || "", tool_calls: toolCalls });
+    for (const call of toolCalls.slice(0, 4)) {
+      let args = {};
+      try { args = JSON.parse(call.function?.arguments || "{}"); } catch {}
+      let result;
+      try { result = await runNovaTool(call.function?.name, args, ctx); }
+      catch (e) { result = "Strumento fallito: " + e.message; }
+      ctx.toolsUsed.push(call.function?.name);
+      messages.push({ role: "tool", tool_call_id: call.id, content: String(result).slice(0, 6000) });
+    }
+  }
+  const final = await callModelResilient(ctx.groqKey, ctx.model, messages, 1000);
+  return typeof final === "string" ? final : String(final.content || "");
 }
 
 export default async function handler(req, res) {
@@ -296,31 +422,41 @@ export default async function handler(req, res) {
     const latestPrompt = safeMessages[safeMessages.length - 1].content;
     let answer;
     let agentsUsed = team;
+    let toolsUsed = [];
 
     if (agent === "team") {
       // La Squadra usa un contesto compatto per rispettare il limite TPM del provider.
       const teamHistory = safeMessages.slice(-4);
       const teamMemory = memoryContext.slice(0, 900);
       const reports = await runWithLimit(team, MAX_PARALLEL, async (specialist) => {
-        const report = await callModel(groqKey, model, [
+        const report = await callModelResilient(groqKey, model, [
           { role: "system", content: BASE_PROMPT + "\nRUOLO SPECIALISTA: " + AGENTS[specialist] + "\nFornisci un rapporto sintetico: priorità, un rischio e verifica essenziale." },
           ...(teamMemory ? [{ role: "system", content: "CONTESTO PRIVATO RIVERSPEND (sintesi):\n" + teamMemory }] : []),
           ...teamHistory
         ], 300);
         return { specialist, report };
       });
-      const synthesis = await callModel(groqKey, model, [
+      const synthesis = await callModelResilient(groqKey, model, [
         { role: "system", content: BASE_PROMPT + "\nSei NOVA, coordinatrice. Confronta i rapporti, risolvi le contraddizioni senza nasconderle e restituisci decisione, piano, rischi e verifiche." },
         { role: "user", content: "RICHIESTA:\n" + latestPrompt + "\n\nRAPPORTI SPECIALISTI:\n" + reports.map((item) => "AGENTE " + item.specialist.toUpperCase() + ":\n" + item.report).join("\n\n") }
       ], 900);
       answer = synthesis;
       agentsUsed = ["nova", ...team];
+    } else if (agent === "nova") {
+      const ctx = { groqKey, model, user, adminClient, delegated: [], toolsUsed: [] };
+      answer = await runNovaCoordinator(ctx,
+        BASE_PROMPT + "\nRUOLO ATTIVO: " + AGENTS.nova +
+        "\nSei la coordinatrice: hai strumenti veri. Usali quando servono fatti attuali, stato dei servizi, lettura di pagine o analisi multi-aspetto (delegate_specialists). Dichiara cosa hai verificato con gli strumenti e cosa resta ipotesi." +
+        (memoryContext ? "\nMEMORIA PRIVATA RIVER AI:\n" + memoryContext : ""),
+        safeMessages);
+      agentsUsed = ["nova", ...ctx.delegated];
+      toolsUsed = ctx.toolsUsed;
     } else {
-      answer = await callModel(groqKey, model, [
+      answer = await callModelResilient(groqKey, model, [
         { role: "system", content: BASE_PROMPT + "\nRUOLO ATTIVO: " + AGENTS[agent] },
         ...(memoryContext ? [{ role: "system", content: "MEMORIA PRIVATA RIVER AI:\n" + memoryContext }] : []),
         ...safeMessages
-      ], 1500);
+      ], 1000);
     }
 
     let memoryWriteError = null;
@@ -339,6 +475,7 @@ export default async function handler(req, res) {
       model,
       agent,
       agentsUsed,
+      toolsUsed,
       teamSize: agent === "team" ? team.length : 1,
       memorySaved: Boolean(user) && !memoryWriteError,
       limits: { maxAgents: MAX_AGENTS, maxParallel: MAX_PARALLEL }
@@ -349,7 +486,7 @@ export default async function handler(req, res) {
       const waitMatch = String(error?.message || "").match(/try again in ([0-9.]+)s/i);
       const waitSeconds = waitMatch ? Math.ceil(Number(waitMatch[1])) : 20;
       res.setHeader("Retry-After", String(waitSeconds));
-      return json(res, 429, { error: "Il servizio AI sta raggiungendo il limite di richieste. Attendi circa " + waitSeconds + " secondi e riprova. La Squadra non ha completato l'analisi." });
+      return json(res, 429, { error: "Il motore AI ha raggiunto il limite temporaneo di richieste. Attendi circa " + waitSeconds + " secondi e riprova: la conversazione non è persa." });
     }
     if (error?.name === "AbortError") return json(res, 504, { error: "La richiesta ha superato il tempo massimo. Riprova con una richiesta più breve." });
     return json(res, 502, { error: "Servizio AI temporaneamente non disponibile. La richiesta può essere ripetuta." });
