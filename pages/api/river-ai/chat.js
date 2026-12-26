@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createOwnerAuthClient, RIVERSPEND_OWNER_USER_ID } from "../../../lib/river-ai-owner";
 import { executeAgentTool, safeCalculate, isExplicitMemoryRequest } from "../../../lib/riverSSAI/agentTools.mjs";
+import { resolveGroqModel } from "../../../lib/riverSSAI/modelConfig.mjs";
 
 const MODEL_DEFAULT = "openai/gpt-oss-20b";
 const MAX_AGENTS = 4;
@@ -370,7 +371,7 @@ export default async function handler(req, res) {
 
   const agent = body.agent === "team" ? "team" : normalizeAgent(body.agent);
   const team = chooseTeam(agent, body.teamSize, safeMessages[safeMessages.length - 1].content);
-  const model = process.env.RIVER_AI_MODEL || MODEL_DEFAULT;
+  const model = resolveGroqModel(process.env.RIVER_AI_MODEL || MODEL_DEFAULT);
 
   try {
     // Optional production gateway to the independent RiverSSAI core.
