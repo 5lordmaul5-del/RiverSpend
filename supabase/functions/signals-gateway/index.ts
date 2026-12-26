@@ -39,42 +39,6 @@ function getClientKeys() {
   } catch { return ""; }
 }
 
-async function notifyUsers(admin: any, userIds: string[], payload: any, eventKind: string, eventId: string) {
-  const uniqueIds = [...new Set(userIds.filter(Boolean))];
-  if (!uniqueIds.length) return { sent: 0, removed: 0 };
-  const { data: rows, error } = await admin.from("rs_signals_push_subscriptions")
-    .select("id,user_id,endpoint,p256dh,auth").in("user_id", uniqueIds);
-  if (error) throw error;
-  let sent = 0, removed = 0;
-  await Promise.all((rows || []).map(async (row: any) => {
-    const { error: claimError } = await admin.from("rs_signals_push_dispatches").insert({
-      event_kind: eventKind, event_id: eventId, subscription_id: row.id,
-    });
-    if (claimError?.code === "23505") return;
-    if (claimError) {
-      console.warn("Signals push dedupe claim failed:", claimError.message);
-      return;
-    }
-    try {
-      await webpush.sendNotification({
-        endpoint: row.endpoint,
-        keys: { p256dh: row.p256dh, auth: row.auth },
-      }, JSON.stringify(payload), { TTL: 90, urgency: payload.kind?.startsWith("signals-") ? "high" : "normal" });
-      sent++;
-    } catch (error: any) {
-      if (error?.statusCode === 404 || error?.statusCode === 410) {
-        const { error: deleteError } = await admin.from("rs_signals_push_subscriptions").delete().eq("id", row.id);
-        if (!deleteError) removed++;
-      } else {
-        await admin.from("rs_signals_push_dispatches").delete()
-          .eq("event_kind", eventKind).eq("event_id", eventId).eq("subscription_id", row.id);
-        console.warn("Signals Web Push delivery failed:", error?.statusCode || error?.message || error);
-      }
-    }
-  }));
-  return { sent, removed };
-}
-
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method === "GET") {
