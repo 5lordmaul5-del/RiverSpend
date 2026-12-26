@@ -125,7 +125,10 @@ async function callModel(apiKey, model, messages, maxTokens = 850, tools = null)
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 45000);
   try {
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    const providerBaseUrl = process.env.RIVER_AI_PROVIDER === "openai" && process.env.OPENAI_API_KEY
+      ? "https://api.openai.com/v1"
+      : "https://api.groq.com/openai/v1";
+    const response = await fetch(providerBaseUrl + "/chat/completions", {
       method: "POST",
       headers: {
         Authorization: "Bearer " + apiKey,
@@ -174,7 +177,7 @@ async function callModelResilient(apiKey, model, messages, maxTokens, tools = nu
     try {
       return await callModel(apiKey, model, messages, maxTokens, tools);
     } catch (retryError) {
-      if (retryError?.status !== 429 || model === FALLBACK_MODEL) throw retryError;
+      if (retryError?.status !== 429 || (process.env.RIVER_AI_PROVIDER === "openai" && process.env.OPENAI_API_KEY) || model === FALLBACK_MODEL) throw retryError;
       return callModel(apiKey, FALLBACK_MODEL, messages, Math.min(maxTokens, 700), tools);
     }
   }
@@ -360,7 +363,9 @@ export default async function handler(req, res) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const groqKey = process.env.GROQ_API_KEY;
+  const useOpenAI = process.env.RIVER_AI_PROVIDER === "openai" && Boolean(process.env.OPENAI_API_KEY);
+  const groqKey = useOpenAI ? process.env.OPENAI_API_KEY : process.env.GROQ_API_KEY;
+  const activeProvider = useOpenAI ? "openai" : "groq";
   if (!supabaseUrl || !publishableKey) {
     return json(res, 503, { error: "Configurazione Supabase client incompleta." });
   }
@@ -399,7 +404,9 @@ export default async function handler(req, res) {
 
   const agent = body.agent === "team" ? "team" : normalizeAgent(body.agent);
   const team = chooseTeam(agent, body.teamSize, safeMessages[safeMessages.length - 1].content);
-  const model = process.env.RIVER_AI_MODEL || MODEL_DEFAULT;
+  const model = activeProvider === "openai"
+    ? (process.env.OPENAI_MODEL || "gpt-4.1-mini")
+    : (process.env.RIVER_AI_MODEL || MODEL_DEFAULT);
 
   try {
     // Optional production gateway to the independent RiverSSAI core.
@@ -531,6 +538,7 @@ export default async function handler(req, res) {
     return json(res, 200, {
       answer,
       model,
+      provider: activeProvider,
       agent,
       agentsUsed,
       toolsUsed,
