@@ -160,7 +160,7 @@ async function callModel(apiKey, model, messages, maxTokens = 850, tools = null)
   }
 }
 
-const FALLBACK_MODEL = process.env.RIVER_AI_FALLBACK_MODEL || "llama-3.1-8b-instant";
+const FALLBACK_MODEL = process.env.RIVER_AI_FALLBACK_MODEL || "llama-3.3-70b-versatile";
 
 // On provider rate limit (429): wait briefly and retry once, then fall back
 // to a smaller model with its own quota instead of failing the chat.
@@ -329,7 +329,7 @@ async function runNovaTool(name, args, ctx) {
 async function runNovaCoordinator(ctx, systemContent, history) {
   const messages = [{ role: "system", content: systemContent }, ...history];
   for (let round = 0; round < 4; round++) {
-    const message = await callModelResilient(ctx.groqKey, ctx.model, messages, 1000, NOVA_TOOLS);
+    const message = await callModelResilient(ctx.groqKey, ctx.model, messages, 800, NOVA_TOOLS);
     const toolCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
     if (!toolCalls.length) {
       const answer = String(message.content || "").trim();
@@ -347,7 +347,7 @@ async function runNovaCoordinator(ctx, systemContent, history) {
       messages.push({ role: "tool", tool_call_id: call.id, content: String(result).slice(0, 6000) });
     }
   }
-  const final = await callModelResilient(ctx.groqKey, ctx.model, messages, 1000);
+  const final = await callModelResilient(ctx.groqKey, ctx.model, messages, 800);
   return typeof final === "string" ? final : String(final.content || "");
 }
 
@@ -506,7 +506,7 @@ export default async function handler(req, res) {
         BASE_PROMPT + "\nRUOLO ATTIVO: " + AGENTS.nova +
         "\nSei la coordinatrice: hai strumenti veri. Usali quando servono fatti attuali, stato dei servizi, lettura di pagine o analisi multi-aspetto (delegate_specialists). Dichiara cosa hai verificato con gli strumenti e cosa resta ipotesi." +
         (memoryContext ? "\nMEMORIA PRIVATA RIVER AI:\n" + memoryContext : ""),
-        safeMessages);
+        safeMessages.slice(-8));
       agentsUsed = ["nova", ...ctx.delegated];
       toolsUsed = ctx.toolsUsed;
     } else {
