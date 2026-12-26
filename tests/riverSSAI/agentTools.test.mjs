@@ -26,3 +26,14 @@ test("memory tool refuses to save for a guest session", async () => {
   assert.equal(result.ok, false);
   assert.match(result.error, /accedere/i);
 });
+
+test("memory tool refuses writes without explicit user intent", async () => {
+  const adminClient = { from: () => { throw new Error("must not reach database"); } };
+  const result = await executeAgentTool("save_memory", { title: "Test", content: "Test" }, {
+    user: { id: "00000000-0000-4000-8000-000000000001" },
+    adminClient,
+    allowMemoryWrite: false
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /esplicitamente/i);
+});
