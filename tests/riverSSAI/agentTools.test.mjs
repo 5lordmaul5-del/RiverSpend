@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { safeCalculate, executeAgentTool, AGENT_TOOL_DEFINITIONS, isExplicitMemoryRequest } from "../../lib/riverSSAI/agentTools.mjs";
+import { resolveGroqModel } from "../../lib/riverSSAI/modelConfig.mjs";
 
 test("safe calculator respects arithmetic precedence and parentheses", () => {
   assert.equal(safeCalculate("2 + 3 * 4"), 14);
@@ -43,4 +44,11 @@ test("persistent memory is allowed only after an explicit positive request", () 
   assert.equal(isExplicitMemoryRequest("Salva questa nota nella memoria."), true);
   assert.equal(isExplicitMemoryRequest("Non salvare questa conversazione."), false);
   assert.equal(isExplicitMemoryRequest("Parliamo di un nuovo progetto."), false);
+});
+
+test("deprecated Groq model IDs resolve to supported replacements", () => {
+  assert.equal(resolveGroqModel("llama-3.1-8b-instant"), "openai/gpt-oss-20b");
+  assert.equal(resolveGroqModel("llama-3.3-70b-versatile"), "openai/gpt-oss-120b");
+  assert.equal(resolveGroqModel("openai/gpt-oss-20b"), "openai/gpt-oss-20b");
+  assert.equal(resolveGroqModel(""), "openai/gpt-oss-20b");
 });
