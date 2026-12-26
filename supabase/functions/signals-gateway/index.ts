@@ -78,6 +78,17 @@ async function notifyUsers(admin: any, userIds: string[], payload: any, eventKin
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "GET") {
+    return json({
+      ok: true,
+      configured: {
+        supabaseUrl: Boolean(Deno.env.get("SUPABASE_URL")),
+        serviceRole: Boolean(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")),
+        webPushPublic: Boolean(Deno.env.get("WEB_PUSH_VAPID_PUBLIC_KEY")),
+        webPushPrivate: Boolean(Deno.env.get("WEB_PUSH_VAPID_PRIVATE_KEY")),
+      },
+    });
+  }
   if (req.method !== "POST") return json({ error: "Metodo non consentito." }, 405);
 
   let body: any;
