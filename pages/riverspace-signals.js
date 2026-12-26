@@ -1857,7 +1857,7 @@ export default function SpaceSignals() {
         <div className="mb-4 text-5xl">💬</div>
         <h1 className="text-xl font-bold text-[#073b4c]">SpaceSignals</h1>
         <p className="mt-2 text-sm text-slate-600">Accesso ospite temporaneamente non disponibile. Riprova tra poco.</p>
-      </section> : <section className="mx-auto grid min-h-0 w-full max-w-[520px] flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white shadow-xl">
+      </section> : <section className="mx-auto grid min-h-0 w-full max-w-[520px] lg:max-w-none flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white shadow-xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
             {lifetimeUnlocked ? (
