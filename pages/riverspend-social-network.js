@@ -4,6 +4,16 @@ import Head from 'next/head';
 import { supabase } from '../lib/supabase';
 import LinkPreviewCard from '../components/LinkPreviewCard';
 
+const POST_REACTIONS = [
+  { type: 'like', emoji: '👍', label: 'Mi piace' }, { type: 'love', emoji: '❤️', label: 'Love' },
+  { type: 'laugh', emoji: '😂', label: 'Risata' }, { type: 'angry', emoji: '😡', label: 'Arrabbiato' },
+  { type: 'annoyed', emoji: '😒', label: 'Infastidito' }, { type: 'clap', emoji: '👏', label: 'Applauso' },
+  { type: 'handshake', emoji: '🤝', label: 'Accordo' }, { type: 'heart_eyes', emoji: '😍', label: 'Amo' },
+  { type: 'wow', emoji: '😮', label: 'Wow' }, { type: 'sad', emoji: '😢', label: 'Triste' },
+  { type: 'fire', emoji: '🔥', label: 'Fuoco' }, { type: 'celebrate', emoji: '🎉', label: 'Festeggio' },
+];
+
+
 const TYPES = [
   { id: 'post', label: 'Post', icon: '✍️' },
   { id: 'news', label: 'Notizia', icon: '📰' },
@@ -43,6 +53,9 @@ export default function RiverSpendSocialNetwork() {
   const [posts, setPosts] = useState([]);
   const [likes, setLikes] = useState([]);
   const [comments, setComments] = useState([]);
+  const [commentOffset, setCommentOffset] = useState(0);
+  const [commentHasMore, setCommentHasMore] = useState(false);
+  const [loadingComments, setLoadingComments] = useState(false);
   const [user, setUser] = useState(null);
   const [display, setDisplay] = useState('');
   const [loading, setLoading] = useState(true);
@@ -58,20 +71,23 @@ export default function RiverSpendSocialNetwork() {
   const [filter, setFilter] = useState('all');
   const [commentDrafts, setCommentDrafts] = useState({});
   const [openComments, setOpenComments] = useState({});
+  const [activeCommentPostId, setActiveCommentPostId] = useState(null);
+  const [activeSharePostId, setActiveSharePostId] = useState(null);
+  const [deletingCommentId, setDeletingCommentId] = useState('');
   const [busyLike, setBusyLike] = useState('');
+  const [activeReactionPostId, setActiveReactionPostId] = useState(null);
+  const [deletingPostId, setDeletingPostId] = useState('');
 
   const loadFeed = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const [{ data: postRows, error: postError }, { data: likeRows, error: likeError }, { data: commentRows, error: commentError }] = await Promise.all([
+      const [{ data: postRows, error: postError }, { data: likeRows, error: likeError }] = await Promise.all([
         supabase.from('rs_social_posts').select('*').order('created_at', { ascending: false }).limit(100),
-        supabase.from('rs_social_likes').select('post_id,user_id'),
-        supabase.from('rs_social_comments').select('id,post_id,user_id,body,created_at').order('created_at', { ascending: true }).limit(500),
+        supabase.from('rs_social_likes').select('post_id,user_id,reaction_type'),
       ]);
       if (postError) throw postError;
       if (likeError) throw likeError;
-      if (commentError) throw commentError;
       const ids = [...new Set((postRows || []).map(p => p.user_id).filter(Boolean))];
       let profiles = [];
       if (ids.length) {
@@ -81,7 +97,9 @@ export default function RiverSpendSocialNetwork() {
       const names = Object.fromEntries(profiles.map(p => [p.id, p.display_name]));
       setPosts((postRows || []).map(p => ({ ...p, author_name: names[p.user_id] || '' })));
       setLikes(likeRows || []);
-      setComments((commentRows || []).map(c => ({ ...c, author_name: names[c.user_id] || '' })));
+      setComments([]);
+      setCommentOffset(0);
+      setCommentHasMore(false);
     } catch (e) {
       setError(e?.message || 'Non riesco a caricare il feed. Verifica la connessione e riprova.');
     } finally {
@@ -105,6 +123,31 @@ export default function RiverSpendSocialNetwork() {
   }, [loadFeed]);
 
   const visiblePosts = useMemo(() => filter === 'all' ? posts : posts.filter(p => p.post_type === filter), [posts, filter]);
+
+  async function loadPostComments(postId, reset = true) {
+    if (loadingComments) return;
+    setLoadingComments(true);
+    try {
+      const offset = reset ? 0 : commentOffset;
+      const { data, error: commentsError } = await supabase.from('rs_social_comments')
+        .select('id,post_id,user_id,body,created_at').eq('post_id', postId)
+        .order('created_at', { ascending: true }).range(offset, offset + 29);
+      if (commentsError) throw commentsError;
+      const rows = data || [];
+      const ids = [...new Set(rows.map(row => row.user_id).filter(Boolean))];
+      let profiles = [];
+      if (ids.length) {
+        const result = await supabase.from('profiles').select('id,display_name').in('id', ids);
+        if (!result.error) profiles = result.data || [];
+      }
+      const names = Object.fromEntries(profiles.map(profile => [profile.id, profile.display_name]));
+      const mapped = rows.map(row => ({ ...row, author_name: names[row.user_id] || '' }));
+      setComments(current => reset ? [...current.filter(row => row.post_id !== postId), ...mapped] : [...current, ...mapped]);
+      setCommentOffset(offset + rows.length);
+      setCommentHasMore(rows.length === 30);
+    } catch (e) { setError(e?.message || 'Impossibile caricare altri commenti.'); }
+    finally { setLoadingComments(false); }
+  }
 
   async function sendMagicLink(e) {
     e.preventDefault();
@@ -153,17 +196,20 @@ export default function RiverSpendSocialNetwork() {
     await loadFeed();
   }
 
-  async function toggleLike(postId) {
-    if (!user) return setError('Accedi con la tua email per mettere Mi piace.');
+  async function toggleLike(postId, reactionType = 'like') {
+    if (!user) return setError('Accedi con la tua email per reagire.');
     if (busyLike === postId) return;
     setBusyLike(postId);
-    const exists = likes.some(l => l.post_id === postId && l.user_id === user.id);
-    const result = exists
+    const existing = likes.find(l => l.post_id === postId && l.user_id === user.id);
+    const result = existing?.reaction_type === reactionType
       ? await supabase.from('rs_social_likes').delete().eq('post_id', postId).eq('user_id', user.id)
-      : await supabase.from('rs_social_likes').insert({ post_id: postId, user_id: user.id });
+      : existing
+        ? await supabase.from('rs_social_likes').update({ reaction_type: reactionType }).eq('post_id', postId).eq('user_id', user.id)
+        : await supabase.from('rs_social_likes').insert({ post_id: postId, user_id: user.id, reaction_type: reactionType });
     setBusyLike('');
     if (result.error) return setError(result.error.message);
-    setLikes(current => exists ? current.filter(l => !(l.post_id === postId && l.user_id === user.id)) : [...current, { post_id: postId, user_id: user.id }]);
+    setLikes(current => existing?.reaction_type === reactionType ? current.filter(l => !(l.post_id === postId && l.user_id === user.id)) : existing ? current.map(l => l.post_id === postId && l.user_id === user.id ? { ...l, reaction_type: reactionType } : l) : [...current, { post_id: postId, user_id: user.id, reaction_type: reactionType }]);
+    setActiveReactionPostId(null);
   }
 
   async function addComment(postId) {
@@ -174,24 +220,54 @@ export default function RiverSpendSocialNetwork() {
     if (commentError) return setError(commentError.message);
     setCommentDrafts(current => ({ ...current, [postId]: '' }));
     setOpenComments(current => ({ ...current, [postId]: true }));
-    const { data } = await supabase.from('rs_social_comments').select('id,post_id,user_id,body,created_at').eq('post_id', postId).order('created_at', { ascending: true });
-    const { data: profile } = await supabase.from('profiles').select('id,display_name').eq('id', user.id).maybeSingle();
-    setComments(current => [...current.filter(c => c.post_id !== postId), ...(data || []).map(c => ({ ...c, author_name: c.user_id === user.id ? (profile?.display_name || '') : (current.find(x => x.user_id === c.user_id)?.author_name || '') }))]);
+    setActiveCommentPostId(postId);
+    await loadPostComments(postId, true);
+  }
+
+  async function deleteComment(comment) {
+    if (!user || comment.user_id !== user.id || deletingCommentId) return;
+    if (!window.confirm('Eliminare questo commento?')) return;
+    setDeletingCommentId(comment.id);
+    try {
+      const { data: deleted, error } = await supabase.from('rs_social_comments').delete().eq('id', comment.id).eq('user_id', user.id).select('id').maybeSingle();
+      if (error) throw error;
+      if (!deleted?.id) throw new Error('Il database non ha eliminato il commento. Verifica i permessi del tuo account.');
+      setComments(current => current.filter(c => c.id !== comment.id));
+    } catch (e) { setError(e?.message || 'Eliminazione commento non riuscita.'); }
+    finally { setDeletingCommentId(''); }
   }
 
   async function removePost(post) {
-    if (!user || user.id !== post.user_id) return;
-    if (!window.confirm('Eliminare questo post?')) return;
-    const { error: deleteError } = await supabase.from('rs_social_posts').delete().eq('id', post.id).eq('user_id', user.id);
-    if (deleteError) return setError(deleteError.message);
-    setPosts(current => current.filter(p => p.id !== post.id));
-    setLikes(current => current.filter(l => l.post_id !== post.id));
-    setComments(current => current.filter(c => c.post_id !== post.id));
-    setNotice('Post eliminato.');
+    if (!user || user.id !== post.user_id || deletingPostId) return;
+    if (!window.confirm('Eliminare definitivamente questo post?')) return;
+    setDeletingPostId(post.id);
+    setError('');
+    setNotice('');
+    try {
+      const { data: deleted, error: deleteError } = await supabase
+        .from('rs_social_posts')
+        .delete()
+        .eq('id', post.id)
+        .eq('user_id', user.id)
+        .select('id')
+        .maybeSingle();
+      if (deleteError) throw deleteError;
+      if (!deleted?.id) throw new Error('Il database non ha eliminato il post. Verifica i permessi di eliminazione del tuo account (RLS).');
+      setPosts(current => current.filter(p => p.id !== post.id));
+      setLikes(current => current.filter(l => l.post_id !== post.id));
+      setComments(current => current.filter(c => c.post_id !== post.id));
+      setNotice('Post eliminato correttamente.');
+    } catch (e) {
+      setError(e?.message || 'Eliminazione non riuscita. Riprova.');
+    } finally {
+      setDeletingPostId('');
+    }
   }
 
   return (
     <>
+      {activeCommentPostId && (() => { const post = posts.find(p => p.id === activeCommentPostId); if (!post) return null; const rows = comments.filter(c => c.post_id === activeCommentPostId); return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/70 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Commenti del post"><section className="flex max-h-[88vh] w-full max-w-[600px] flex-col rounded-t-3xl bg-white p-4 sm:rounded-3xl"><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-black">Commenti · {rows.length}</h2><button onClick={()=>setActiveCommentPostId(null)} className="rounded-full border px-3 py-2">Chiudi ✕</button></div><div className="mb-3 min-h-0 flex-1 space-y-3 overflow-y-auto">{rows.length ? rows.map(c=><div key={c.id} className="rounded-xl bg-slate-50 p-3"><div className="flex justify-between gap-2"><b className="text-xs text-sky-800">{c.author_name||'Membro RiverSpend'}</b>{user?.id===c.user_id && <button disabled={deletingCommentId===c.id} onClick={()=>deleteComment(c)} className="text-xs font-bold text-rose-700">{deletingCommentId===c.id?'Elimino…':'Elimina'}</button>}</div><p className="mt-1 whitespace-pre-wrap break-words text-sm">{c.body}</p></div>) : <p className="text-sm text-slate-500">Nessun commento ancora.</p>}</div>{commentHasMore && <button type="button" disabled={loadingComments} onClick={()=>loadPostComments(activeCommentPostId,false)} className="mb-3 rounded-xl border px-3 py-2 text-sm font-bold">{loadingComments?'Caricamento…':'Carica altri commenti'}</button>}{user ? <form onSubmit={e=>{e.preventDefault();addComment(activeCommentPostId)}} className="flex gap-2"><input value={commentDrafts[activeCommentPostId]||''} onChange={e=>setCommentDrafts(c=>({...c,[activeCommentPostId]:e.target.value}))} maxLength={2000} placeholder="Scrivi un commento…" className="min-w-0 flex-1 rounded-xl border px-3 py-3 text-sm"/><button className="rounded-xl bg-sky-700 px-4 font-bold text-white">Invia</button></form> : <p>Accedi per commentare.</p>}</section></div>; })()}
+      {activeSharePostId && (() => { const post = posts.find(p => p.id === activeSharePostId); if (!post) return null; const shareUrl=window.location.origin+'/riverspend-social-network'; return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/70 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Condividi post"><section className="w-full max-w-[440px] rounded-t-3xl bg-white p-5 sm:rounded-3xl"><div className="mb-4 flex justify-between"><h2 className="text-lg font-black">Condividi post</h2><button onClick={()=>setActiveSharePostId(null)}>Chiudi ✕</button></div><button onClick={()=>{if(navigator.share) navigator.share({title:post.title||'RiverSpend Social Network',text:post.body,url:shareUrl}).catch(()=>{});else {navigator.clipboard?.writeText(shareUrl);setNotice('Link copiato.')}}} className="mb-2 w-full rounded-xl bg-sky-700 p-3 font-bold text-white">Condividi con…</button><button onClick={()=>{navigator.clipboard?.writeText(shareUrl);setNotice('Link della community copiato.');setActiveSharePostId(null)}} className="w-full rounded-xl border p-3 font-bold">Copia link</button></section></div>; })()}
     <Head>
       <title>RiverSpend Social Network</title>
       <meta name="theme-color" content="#061b36" />
@@ -257,14 +333,11 @@ export default function RiverSpendSocialNetwork() {
             const embed=videoEmbed(post.external_url);
             const outbound=safeUrl(post.external_url||'');
             return <article key={post.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex items-start justify-between gap-3 p-4 pb-2"><div className="flex min-w-0 items-center gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-sky-600 to-cyan-500 text-lg font-black text-white">{post.post_type==='news'?'📰':post.post_type==='video'?'▶️':post.post_type==='link'?'🔗':'≈'}</div><div className="min-w-0"><p className="truncate font-extrabold">{displayName(post)}</p><p className="text-xs text-slate-500">{TYPES.find(t=>t.id===post.post_type)?.icon} {TYPES.find(t=>t.id===post.post_type)?.label} · {new Date(post.created_at).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'})}</p></div></div>{user?.id===post.user_id && <button onClick={()=>removePost(post)} className="rounded-lg px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">Elimina</button>}</div>
+              <div className="flex items-start justify-between gap-3 p-4 pb-2"><div className="flex min-w-0 items-center gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-sky-600 to-cyan-500 text-lg font-black text-white">{post.post_type==='news'?'📰':post.post_type==='video'?'▶️':post.post_type==='link'?'🔗':'≈'}</div><div className="min-w-0"><p className="truncate font-extrabold">{displayName(post)}</p><p className="text-xs text-slate-500">{TYPES.find(t=>t.id===post.post_type)?.icon} {TYPES.find(t=>t.id===post.post_type)?.label} · {new Date(post.created_at).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'})}</p></div></div>{user?.id===post.user_id && <button type="button" onClick={()=>removePost(post)} disabled={deletingPostId===post.id} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50">{deletingPostId===post.id?'Elimino…':'Elimina post'}</button>}</div>
               <div className="px-4 pb-4">{post.title && <h3 className="mb-2 text-lg font-black">{post.title}</h3>}{post.body && <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{post.body}</p>}</div>
               {embed && <div className="aspect-video w-full bg-black"><iframe src={embed} title={post.title||'Video condiviso'} loading="lazy" className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>}
               {outbound && !embed && <LinkPreviewCard url={outbound} caption={post.body || post.title} />}
-              <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-3"><button onClick={()=>toggleLike(post.id)} disabled={busyLike===post.id} className={`rounded-xl border px-4 py-2 text-sm font-bold ${liked?'border-rose-200 bg-rose-50 text-rose-700':'border-slate-200 text-slate-700'}`}>{liked?'♥ Ti piace':'♡ Mi piace'} · {postLikes.length}</button><button onClick={()=>setOpenComments(c=>({...c,[post.id]:!c[post.id]}))} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700">💬 Commenti · {postComments.length}</button><button onClick={()=>{if(navigator.share) navigator.share({title:post.title||'RiverSpend Social Network',text:post.body,url:window.location.origin+'/riverspend-social-network'}).catch(()=>{});else {navigator.clipboard?.writeText(window.location.origin+'/riverspend-social-network');setNotice('Link della community copiato.')}}} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700">↗ Condividi</button></div>
-              {openComments[post.id] && <div className="border-t border-slate-100 bg-slate-50 p-4">{postComments.length? <div className="mb-4 space-y-3">{postComments.map(c=><div key={c.id} className="rounded-xl bg-white p-3"><p className="text-xs font-bold text-sky-800">{c.author_name||'Membro RiverSpend'} · <span className="font-normal text-slate-500">{new Date(c.created_at).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'})}</span></p><p className="mt-1 whitespace-pre-wrap break-words text-sm">{c.body}</p></div>)}</div>:<p className="mb-3 text-sm text-slate-500">Nessun commento ancora.</p>}
-                {user?<form onSubmit={e=>{e.preventDefault();addComment(post.id)}} className="flex flex-col gap-2 sm:flex-row"><input value={commentDrafts[post.id]||''} onChange={e=>setCommentDrafts(c=>({...c,[post.id]:e.target.value}))} maxLength={2000} placeholder="Scrivi un commento…" className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm" /><button className="rounded-xl bg-sky-700 px-4 py-3 text-sm font-bold text-white">Invia commento</button></form>:<p className="text-sm text-slate-600">Accedi via email per commentare.</p>}
-              </div>}
+              <div className="border-t border-slate-100 px-3 py-3"><div className="flex flex-nowrap items-stretch gap-2"><button onClick={()=>setActiveReactionPostId(activeReactionPostId===post.id?null:post.id)} disabled={busyLike===post.id} aria-label="Scegli reazione" className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-bold sm:text-sm ${liked?'border-rose-200 bg-rose-50 text-rose-700':'border-slate-200 text-slate-700'}`}>{POST_REACTIONS.find(r=>r.type===postLikes.find(l=>l.user_id===user?.id)?.reaction_type)?.emoji||'♡'} <span>{postLikes.length}</span></button><button onClick={()=>{setActiveCommentPostId(post.id);loadPostComments(post.id,true);}} className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 px-2 py-2 text-xs font-bold text-slate-700 sm:text-sm">💬 <span>{postComments.length}</span></button><button onClick={()=>setActiveSharePostId(post.id)} className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 px-2 py-2 text-xs font-bold text-slate-700 sm:text-sm">↗ <span>Condividi</span></button></div>{activeReactionPostId===post.id && <div className="mt-2 flex flex-wrap gap-2 rounded-xl border border-sky-100 bg-slate-50 p-2" aria-label="Scegli una reazione">{POST_REACTIONS.map(reaction=><button key={reaction.type} type="button" onClick={()=>toggleLike(post.id,reaction.type)} title={reaction.label} aria-label={reaction.label} className="grid h-10 w-10 place-items-center rounded-lg border border-slate-200 bg-white text-2xl hover:bg-sky-50">{reaction.emoji}<span className="text-[9px] text-slate-500">{postLikes.filter(l=>l.reaction_type===reaction.type).length}</span></button>)}</div>}</div>
             </article>;
           })}</div>}
           <button onClick={loadFeed} className="mt-5 w-full rounded-xl border border-sky-800/20 bg-white px-4 py-3 font-bold text-sky-900">↻ Aggiorna feed</button>
