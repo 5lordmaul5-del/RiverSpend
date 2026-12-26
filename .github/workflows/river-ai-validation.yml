@@ -1,0 +1,116 @@
+name: RiverSSAI independent runtime validation
+
+on:
+  pull_request:
+    paths:
+      - "infra/river-ai/**"
+      - "server/river-ai-standalone.mjs"
+      - "lib/riverSSAI/**"
+      - "scripts/river-ai/**"
+      - "tests/riverSSAI/**"
+      - ".github/workflows/river-ai-validation.yml"
+  push:
+    branches:
+      - feat/riverssai-10-independent-core-90
+    paths:
+      - "infra/river-ai/**"
+      - "server/river-ai-standalone.mjs"
+      - "lib/riverSSAI/**"
+      - "scripts/river-ai/**"
+      - "tests/riverSSAI/**"
+      - ".github/workflows/river-ai-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate registry and specialist routing
+        run: node scripts/river-ai/validate-runtime.mjs
+      - name: Test account-isolated Nova memory
+        run: node --test tests/riverSSAI/standaloneMemoryIsolation.test.mjs
+      - name: Test zero-cost and server-token guardrails
+        run: node --test tests/riverSSAI/zeroCostSecurity.test.mjs
+      - name: Test Nova response quality safeguards
+        run: node --test tests/riverSSAI/responseQuality.test.mjs
+      - name: Validate JavaScript syntax
+        run: |
+          node --check server/river-ai-standalone.mjs
+          node --check lib/riverSSAI/agentsRegistry.mjs
+          node --check lib/riverSSAI/router.mjs
+      - name: Validate Docker Compose configuration
+        run: |
+          cat > infra/river-ai/.env <<'EOF'
+          RIVERDB_PASSWORD=ci-test-password-1234567890
+          RIVER_AI_ADMIN_TOKEN=ci-test-admin-token-at-least-32-characters
+          RIVER_AI_LOCAL_MODEL=qwen2.5:7b
+          EOF
+          docker compose -f infra/river-ai/docker-compose.yml config --quiet
+      - name: Build standalone runtime image
+        run: docker build -f infra/river-ai/Dockerfile -t riverssai-independent-core:ci .
+
+  http-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: rivercore
+          POSTGRES_USER: rivercore
+          POSTGRES_PASSWORD: ci-test-password-1234567890
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rivercore -d rivercore"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Start deterministic OpenAI-compatible provider
+        run: |
+          RIVER_AI_LOCAL_MODEL=qwen2.5:7b node tests/riverSSAI/mockOpenAIProvider.mjs > /tmp/riverssai-mock-provider.log 2>&1 &
+          echo $! > /tmp/riverssai-mock-provider.pid
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/riverssai-mock-provider.log
+          exit 1
+      - name: Build standalone runtime image
+        run: docker build -f infra/river-ai/Dockerfile -t riverssai-independent-core:integration .
+      - name: Start standalone runtime against PostgreSQL and mock provider
+        env:
+          RIVER_AI_ADMIN_TOKEN: ci-test-admin-token-at-least-32-characters
+        run: |
+          docker run -d --name riverssai-ci --network host \
+            -e PORT=8787 \
+            -e DATABASE_URL=postgres://rivercore:ci-test-password-1234567890@127.0.0.1:5432/rivercore \
+            -e RIVER_AI_ADMIN_TOKEN="$RIVER_AI_ADMIN_TOKEN" \
+            -e RIVER_AI_LOCAL_URL=http://127.0.0.1:11434/v1/chat/completions \
+            -e RIVER_AI_LOCAL_MODEL=qwen2.5:7b \
+            riverssai-independent-core:integration
+          for i in $(seq 1 40); do
+            if curl -fsS -H "Authorization: Bearer $RIVER_AI_ADMIN_TOKEN" http://127.0.0.1:8787/health >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          docker logs riverssai-ci
+          exit 1
+      - name: Test HTTP runtime, PostgreSQL memory, and account isolation
+        env:
+          RIVER_AI_ADMIN_TOKEN: ci-test-admin-token-at-least-32-characters
+        run: node tests/riverSSAI/runtimeHttpIntegration.test.mjs
+      - name: Stop integration containers
+        if: always()
+        run: |
+          docker rm -f riverssai-ci || true
+          if [ -f /tmp/riverssai-mock-provider.pid ]; then kill "$(cat /tmp/riverssai-mock-provider.pid)" || true; fi

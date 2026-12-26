@@ -228,6 +228,8 @@ export default async function handler(req, res) {
           messages: safeMessages,
           agent,
           teamSize: body.teamSize,
+          // The authenticated Supabase user id is derived server-side; never trust a browser-supplied ownerId.
+          ownerId: user.id,
           trustedContext: {
             role: "ceo_owner",
             identityVerified: true,
