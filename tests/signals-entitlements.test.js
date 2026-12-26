@@ -61,14 +61,15 @@ test('la chat base e le chiamate audio/video restano gratuite', () => {
 });
 
 
-test('SpaceSignals opens with automatic guest session and no email or OTP gate', () => {
+test('SpaceSignals requires verified email OTP and never creates anonymous guest accounts', () => {
   const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
-  assert.ok(ui.includes('supabase.auth.signInAnonymously()'));
   assert.ok(ui.includes('supabase.auth.getSession()'));
-  assert.ok(!ui.includes('supabase.auth.signInWithOtp'));
-  assert.ok(!ui.includes('La tua email'));
-  assert.ok(!ui.includes('Invia link di accesso'));
-  assert.ok(!ui.includes('emailRedirectTo: callbackUrl.toString()'));
+  assert.ok(ui.includes('supabase.auth.signInWithOtp('));
+  assert.ok(ui.includes('supabase.auth.verifyOtp('));
+  assert.ok(ui.includes("type: 'email'"));
+  assert.ok(ui.includes('Invia codice di verifica'));
+  assert.ok(ui.includes('Verifica e accedi'));
+  assert.doesNotMatch(ui, /supabase\\.auth\\.signInAnonymously\\s*\\(/);
 });
 
 test('Signals audio/video call controls are free and invoke WebRTC', () => {
