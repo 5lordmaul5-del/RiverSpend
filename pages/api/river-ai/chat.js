@@ -5,7 +5,6 @@ const MODEL_DEFAULT = "openai/gpt-oss-20b";
 const MAX_AGENTS = 30;
 const MAX_MESSAGE_CHARS = 4000;
 const MAX_HISTORY = 16;
-const MAX_PARALLEL = 3; // squadra leggermente più reattiva, con limite prudente del provider
 
 const AGENTS = {
   nova: "Coordinatrice generale: scomponi il problema, assegna priorità, integra i risultati e dichiara le incertezze.",
@@ -139,19 +138,6 @@ async function callModel(apiKey, model, messages, maxTokens = 850) {
   }
 }
 
-async function runWithLimit(items, limit, worker) {
-  const results = new Array(items.length);
-  let next = 0;
-  async function runner() {
-    while (true) {
-      const index = next++;
-      if (index >= items.length) return;
-      results[index] = await worker(items[index], index);
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, runner));
-  return results;
-}
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -228,6 +214,8 @@ export default async function handler(req, res) {
           messages: safeMessages,
           agent,
           teamSize: body.teamSize,
+          // The authenticated Supabase user id is derived server-side; never trust a browser-supplied ownerId.
+          ownerId: user.id,
           trustedContext: {
             role: "ceo_owner",
             identityVerified: true,
@@ -277,23 +265,24 @@ export default async function handler(req, res) {
     let agentsUsed = team;
 
     if (agent === "team") {
-      // La Squadra usa un contesto compatto per rispettare il limite TPM del provider.
-      const teamHistory = safeMessages.slice(-4);
-      const teamMemory = memoryContext.slice(0, 900);
-      const reports = await runWithLimit(team, MAX_PARALLEL, async (specialist) => {
-        const report = await callModel(groqKey, model, [
-          { role: "system", content: BASE_PROMPT + "\nRUOLO SPECIALISTA: " + AGENTS[specialist] + "\nFornisci un rapporto sintetico: priorità, un rischio e verifica essenziale." },
-          ...(teamMemory ? [{ role: "system", content: "CONTESTO PRIVATO RIVERSPEND (sintesi):\n" + teamMemory }] : []),
-          ...teamHistory
-        ], 300);
-        return { specialist, report };
-      });
-      const synthesis = await callModel(groqKey, model, [
-        { role: "system", content: BASE_PROMPT + "\nSei NOVA, coordinatrice. Confronta i rapporti, risolvi le contraddizioni senza nasconderle e restituisci decisione, piano, rischi e verifiche." },
-        { role: "user", content: "RICHIESTA:\n" + latestPrompt + "\n\nRAPPORTI SPECIALISTI:\n" + reports.map((item) => "AGENTE " + item.specialist.toUpperCase() + ":\n" + item.report).join("\n\n") }
-      ], 900);
-      answer = synthesis;
-      agentsUsed = ["nova", ...team];
+      // Una sola inferenza cloud coordina i ruoli selezionati: niente catena di chiamate
+      // per specialista e niente seconda sintesi, che aumentavano latenza e rate-limit.
+      const activeTeam = team.slice(0, MAX_AGENTS);
+      const specialistBrief = activeTeam
+        .map((specialist) => "- " + specialist + ": " + AGENTS[specialist])
+        .join("\n");
+      answer = await callModel(groqKey, model, [
+        {
+          role: "system",
+          content: BASE_PROMPT +
+            (memoryContext ? "\nCONTESTO PRIVATO RIVERSPEND:\n" + memoryContext : "") +
+            "\nSei NOVA, coordinatrice. Coordina in una sola elaborazione i seguenti ruoli specialistici:" +
+            "\n" + specialistBrief +
+            "\nApplica ogni punto di vista alla stessa richiesta, poi integra in una risposta unica con decisione, priorità, rischi, verifiche e prossimi passi. Non fingere che i ruoli siano modelli separati."
+        },
+        ...safeMessages
+      ], 1500);
+      agentsUsed = ["nova", ...activeTeam];
     } else {
       answer = await callModel(groqKey, model, [
         { role: "system", content: BASE_PROMPT + "\nRUOLO ATTIVO: " + AGENTS[agent] },
@@ -311,12 +300,13 @@ export default async function handler(req, res) {
 
     return json(res, 200, {
       answer,
+      provider: "groq",
       model,
       agent,
       agentsUsed,
-      teamSize: agent === "team" ? team.length : 1,
+      teamSize: agent === "team" ? Math.max(0, agentsUsed.length - 1) : 1,
       memorySaved: !memoryWriteError,
-      limits: { maxAgents: MAX_AGENTS, maxParallel: MAX_PARALLEL }
+      limits: { maxAgents: MAX_AGENTS, maxParallel: 1 }
     });
   } catch (error) {
     console.error("River AI request failed:", error?.message || "unknown");
