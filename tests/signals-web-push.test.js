@@ -37,13 +37,13 @@ test('Signals dispatches push only after verifying sender and event in the Edge 
   const dispatch = read('pages/api/signals/push/dispatch.js');
   const gateway = read('supabase/functions/signals-gateway/index.ts');
   assert.ok(dispatch.includes("callSignalsGateway(req, 'push-dispatch'"));
-  assert.ok(dispatch.includes("callSignalsGateway(req, 'push-cleanup'"));
   assert.ok(gateway.includes('message.sender_id !== user.id'));
   assert.ok(gateway.includes('signal.sender_id !== user.id'));
   assert.ok(gateway.includes('signal.event_type !== "invite"'));
   assert.ok(gateway.includes('rs_signals_push_dispatches'));
-  assert.ok(gateway.includes('mode === "expired"'));
-  assert.ok(dispatch.includes('statusCode === 404 || statusCode === 410'));
+  assert.ok(gateway.includes('error?.statusCode === 404 || error?.statusCode === 410'));
+  assert.ok(gateway.includes('notifyUsers(admin, recipients, payload, eventKind, eventId)'));
+  assert.ok(!gateway.includes('deliveries:'));
 });
 
 test('Signals UI creates a PushManager subscription and calls server dispatch for messages and calls', () => {
