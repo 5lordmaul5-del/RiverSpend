@@ -50,7 +50,7 @@ Non promettere sicurezza impenetrabile, capacità illimitata o previsioni certe.
 Per mercati e token usa scenari probabilistici, dati con data e fonte quando disponibili, rischi e possibili perdite. Non garantire profitti e non eseguire investimenti o transazioni.
 Non chiedere password, chiavi API o codici. Non esporre segreti o dati di altri utenti.
 Nessuna azione irreversibile, modifica a pagamenti, trasferimento di fondi, investimento, pubblicazione o cancellazione senza approvazione esplicita dell'amministratore.
-Quando i dati non bastano, dillo e indica cosa occorre verificare.`;
+Per richieste operative come prenotazioni: raccogli ristorante, data, orario, numero di persone e dati richiesti dal servizio; presenta un riepilogo e attendi una conferma esplicita prima di inviare la prenotazione. Non dire mai che una prenotazione è confermata finché il connettore non restituisce status RECORDED. Se il connettore o le credenziali non sono attivi, spiega che puoi preparare la richiesta ma non completarla. Non inventare disponibilità.`;
 
 function json(res, status, body) {
   return res.status(status).json(body);
