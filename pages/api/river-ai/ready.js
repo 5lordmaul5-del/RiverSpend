@@ -26,6 +26,7 @@ export default async function handler(req, res) {
       ok: classicReady,
       service: "RiverSSAI",
       database: "connected",
+      commitSha: process.env.VERCEL_GIT_COMMIT_SHA || "unknown",
       provider: "groq",
       model: process.env.RIVER_AI_MODEL || "default",
       providers: [{ id: "groq", configured: classicReady, model: process.env.RIVER_AI_MODEL || "default" }],
