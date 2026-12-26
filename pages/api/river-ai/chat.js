@@ -143,6 +143,7 @@ async function callModel(apiKey, model, messages, maxTokens = 850) {
     if (!response.ok) {
       const error = new Error(payload?.error?.message || "Provider AI non disponibile.");
       error.status = response.status;
+      error.retryAfter = Number(response.headers.get("retry-after")) || 0;
       throw error;
     }
     const answer = payload?.choices?.[0]?.message?.content;
@@ -150,6 +151,26 @@ async function callModel(apiKey, model, messages, maxTokens = 850) {
     return answer.trim();
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+const FALLBACK_MODEL = process.env.RIVER_AI_FALLBACK_MODEL || "llama-3.1-8b-instant";
+
+// On provider rate limit (429): wait briefly and retry once, then fall back
+// to a smaller model with its own quota instead of failing the chat.
+async function callModelResilient(apiKey, model, messages, maxTokens) {
+  try {
+    return await callModel(apiKey, model, messages, maxTokens);
+  } catch (error) {
+    if (error?.status !== 429) throw error;
+    const waitMs = Math.min(Math.max((error.retryAfter || 5) * 1000, 2000), 12000);
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    try {
+      return await callModel(apiKey, model, messages, maxTokens);
+    } catch (retryError) {
+      if (retryError?.status !== 429 || model === FALLBACK_MODEL) throw retryError;
+      return callModel(apiKey, FALLBACK_MODEL, messages, Math.min(maxTokens, 700));
+    }
   }
 }
 
@@ -302,25 +323,25 @@ export default async function handler(req, res) {
       const teamHistory = safeMessages.slice(-4);
       const teamMemory = memoryContext.slice(0, 900);
       const reports = await runWithLimit(team, MAX_PARALLEL, async (specialist) => {
-        const report = await callModel(groqKey, model, [
+        const report = await callModelResilient(groqKey, model, [
           { role: "system", content: BASE_PROMPT + "\nRUOLO SPECIALISTA: " + AGENTS[specialist] + "\nFornisci un rapporto sintetico: priorità, un rischio e verifica essenziale." },
           ...(teamMemory ? [{ role: "system", content: "CONTESTO PRIVATO RIVERSPEND (sintesi):\n" + teamMemory }] : []),
           ...teamHistory
         ], 300);
         return { specialist, report };
       });
-      const synthesis = await callModel(groqKey, model, [
+      const synthesis = await callModelResilient(groqKey, model, [
         { role: "system", content: BASE_PROMPT + "\nSei NOVA, coordinatrice. Confronta i rapporti, risolvi le contraddizioni senza nasconderle e restituisci decisione, piano, rischi e verifiche." },
         { role: "user", content: "RICHIESTA:\n" + latestPrompt + "\n\nRAPPORTI SPECIALISTI:\n" + reports.map((item) => "AGENTE " + item.specialist.toUpperCase() + ":\n" + item.report).join("\n\n") }
       ], 900);
       answer = synthesis;
       agentsUsed = ["nova", ...team];
     } else {
-      answer = await callModel(groqKey, model, [
+      answer = await callModelResilient(groqKey, model, [
         { role: "system", content: BASE_PROMPT + "\nRUOLO ATTIVO: " + AGENTS[agent] },
         ...(memoryContext ? [{ role: "system", content: "MEMORIA PRIVATA RIVER AI:\n" + memoryContext }] : []),
         ...safeMessages
-      ], 1500);
+      ], 1000);
     }
 
     let memoryWriteError = null;
@@ -349,7 +370,7 @@ export default async function handler(req, res) {
       const waitMatch = String(error?.message || "").match(/try again in ([0-9.]+)s/i);
       const waitSeconds = waitMatch ? Math.ceil(Number(waitMatch[1])) : 20;
       res.setHeader("Retry-After", String(waitSeconds));
-      return json(res, 429, { error: "Il servizio AI sta raggiungendo il limite di richieste. Attendi circa " + waitSeconds + " secondi e riprova. La Squadra non ha completato l'analisi." });
+      return json(res, 429, { error: "Il motore AI ha raggiunto il limite temporaneo di richieste. Attendi circa " + waitSeconds + " secondi e riprova: la conversazione non è persa." });
     }
     if (error?.name === "AbortError") return json(res, 504, { error: "La richiesta ha superato il tempo massimo. Riprova con una richiesta più breve." });
     return json(res, 502, { error: "Servizio AI temporaneamente non disponibile. La richiesta può essere ripetuta." });
