@@ -75,6 +75,15 @@ const apps = [
     action: 'Apri e installa RiverSSAI 10.0'
   },
   {
+    name: 'SpaceSignals',
+    subtitle: 'Messaggi · Chiamate · Comunicazione',
+    description: 'L’app di comunicazione RiverSpend. Apri SpaceSignals per accedere alle chat e alle funzioni disponibili; puoi aggiungerla alla schermata Home dal browser.',
+    logo: '/icons/space-signals-official.svg',
+    href: '/riverspace-signals',
+    color: '#0891b2',
+    action: 'Apri e installa SpaceSignals'
+  },
+  {
     name: 'RiverSpendSocialNetwork',
     subtitle: 'Il social network RiverSpend',
     description: 'Condividi post, notizie, video e link; partecipa alla community e alle conversazioni. Le funzioni social di Signals confluiscono qui.',
