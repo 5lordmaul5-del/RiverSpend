@@ -1,6 +1,6 @@
 import Head from 'next/head';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 const sports = [
   { id: 'football', name: 'Calcio', icon: '⚽', regions: 'Italia · Europa · Americhe · Asia · Africa · Mondo', priority: 'Priorità principale', leagues: 'Serie A, Serie B, coppe europee, campionati nazionali e tornei internazionali' },
@@ -19,7 +19,7 @@ const sports = [
 
 const channels = [
   { id:'meteo', name:'Meteo', icon:'🌦️', description:'Previsioni, temperature, mappe, allerte meteo e condizioni in tempo reale.', coverage:'Italia e mondo', status:'Dati da collegare a servizi meteorologici affidabili' },
-  { id:'news', name:'Notizie', icon:'📰', description:'Attualità, politica, economia, cronaca, esteri e aggiornamenti verificati.', coverage:'Italia · Europa · Asia · Americhe · Africa · Mondo', status:'Feed editoriali e fonti giornalistiche da configurare' },
+  { id:'news', name:'Notizie', icon:'📰', description:'Notizie aggiornate dall’Italia e dal mondo, con collegamenti diretti alle fonti originali tramite Google News.', coverage:'Italia · Europa · Asia · Americhe · Africa · Mondo', status:'Collegamento automatico a Google News (servizio ponte in attesa di River News)' },
   { id:'sport', name:'Sport Live', icon:'🏆', description:'Risultati, calendari, classifiche e statistiche. Calcio come prima priorità, poi gli altri sport.', coverage:'Competizioni nazionali e internazionali', status:'Catalogo sportivo predisposto; collegamento dati live da attivare' },
   { id:'traffico', name:'Traffico e viaggi', icon:'🚦', description:'Traffico, trasporti pubblici, treni, voli, viabilità e condizioni stradali.', coverage:'Italia e destinazioni internazionali', status:'Servizi di mobilità e mappe da collegare' },
   { id:'allerte', name:'Allerte e sicurezza', icon:'🚨', description:'Avvisi ufficiali su meteo estremo, terremoti, incendi, emergenze e protezione civile.', coverage:'Avvisi locali, nazionali e internazionali', status:'Priorità alle fonti ufficiali e agli avvisi verificati' },
@@ -30,7 +30,7 @@ const channels = [
   { id:'moda', name:'Moda e tendenze', icon:'👗', description:'Sfilate, collezioni, stilisti, streetwear, beauty, accessori e tendenze.', coverage:'Milano · Parigi · Londra · New York · Asia · Mondo', status:'Notizie, calendari e contenuti moda da collegare' },
   { id:'musica', name:'Musica', icon:'🎵', description:'Novità musicali, classifiche, artisti, concerti, festival e sessioni dal vivo.', coverage:'Scene musicali di tutto il mondo', status:'Audio e video tramite servizi e diritti autorizzati' },
   { id:'tecnologia', name:'Tecnologia e scienza', icon:'🔬', description:'Innovazione, intelligenza artificiale, spazio, ricerca, ambiente e nuove tecnologie.', coverage:'Ricerca e innovazione internazionali', status:'Fonti scientifiche e tecnologiche da selezionare' },
-  { id:'cultura', name:'Cultura e libri', icon:'📚', description:'Libri, arte, musei, mostre, storia, teatro e divulgazione.', coverage:'Italia e mondo', status:'Guide culturali e calendari da collegare' },
+  { id:'cultura', name:'Arte, cultura e libri', icon:'🎨', description:'Arte, musei, mostre, artisti, libri, storia, teatro e divulgazione.', coverage:'Italia e mondo', status:'Notizie e approfondimenti culturali tramite Google News' },
   { id:'viaggi', name:'Viaggi e luoghi', icon:'✈️', description:'Destinazioni, turismo, guide, curiosità, condizioni locali e idee di viaggio.', coverage:'Tutto il mondo', status:'Informazioni territoriali e servizi viaggio da collegare' },
   { id:'economia', name:'Economia e mercati', icon:'💹', description:'Economia, imprese, mercati, valute e aggiornamenti finanziari.', coverage:'Mercati internazionali', status:'Dati di mercato da fornitori autorizzati; non è consulenza finanziaria' },
 ];
@@ -39,6 +39,22 @@ export default function RiverWorldLive() {
   const [selected, setSelected] = useState('meteo');
   const [query, setQuery] = useState('');
   const [sportSelected, setSportSelected] = useState('football');
+  const [newsItems, setNewsItems] = useState([]);
+  const [newsLoading, setNewsLoading] = useState(false);
+  const [newsError, setNewsError] = useState('');
+  useEffect(() => {
+    if (selected !== 'news' && selected !== 'cultura') return;
+    let active = true;
+    setNewsLoading(true);
+    setNewsError('');
+    const topic = selected === 'cultura' ? 'arte' : 'generale';
+    fetch(`/api/riverworld/news?topic=${topic}`)
+      .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Notizie momentaneamente non disponibili'); return data; })
+      .then(data => { if (active) setNewsItems(Array.isArray(data.items) ? data.items : []); })
+      .catch(error => { if (active) setNewsError(error.message || 'Errore nel caricamento delle notizie'); })
+      .finally(() => { if (active) setNewsLoading(false); });
+    return () => { active = false; };
+  }, [selected]);
   const current = channels.find(c => c.id === selected) || channels[0];
   const currentSport = sports.find(s => s.id === sportSelected) || sports[0];
   const filtered = useMemo(() => channels.filter(c => (c.name + ' ' + c.description + ' ' + c.coverage).toLowerCase().includes(query.toLowerCase())), [query]);
@@ -68,6 +84,14 @@ export default function RiverWorldLive() {
           <div className="rounded-2xl bg-white p-5 shadow-sm md:p-6"><div className="text-4xl">{current.icon}</div><h2 className="mt-2 text-2xl font-extrabold text-[#073b4c]">{current.name}</h2><p className="mt-2 text-sm leading-6 text-slate-600">{current.description}</p><div className="mt-4 border-t border-slate-100 pt-3"><div className="text-xs font-bold uppercase tracking-wide text-slate-400">Copertura</div><p className="mt-1 text-sm text-slate-700">{current.coverage}</p></div></div>
           <aside className="rounded-2xl border border-amber-200 bg-amber-50 p-5"><div className="font-bold text-amber-950">📡 Stato dei collegamenti</div><p className="mt-2 text-sm text-amber-900">{current.status}. I contenuti in diretta saranno mostrati solo quando collegati a fonti affidabili e autorizzate.</p><div className="mt-4 rounded-xl bg-white/70 p-3 text-xs text-amber-950">Nessun dato inventato, nessuna diretta simulata e nessun contenuto protetto trasmesso senza licenza.</div></aside>
         </section>
+        {(selected === 'news' || selected === 'cultura') && <section className="mt-5 rounded-2xl bg-white p-5 shadow-sm md:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-extrabold text-[#073b4c]">{selected === 'news' ? '📰 Ultime notizie' : '🎨 Arte, cultura e libri'}</h2><p className="mt-1 text-xs text-slate-500">Titoli e link forniti da Google News · edizione italiana</p></div><a href={selected === 'news' ? 'https://news.google.com/?hl=it&gl=IT&ceid=IT:it' : 'https://news.google.com/search?q=arte&hl=it&gl=IT&ceid=IT:it'} target="_blank" rel="noreferrer" className="rounded-full bg-[#073b4c] px-4 py-2 text-sm font-bold text-white">Apri Google News ↗</a></div>
+          {newsLoading && <p className="mt-4 text-sm text-slate-500">Caricamento delle notizie…</p>}
+          {newsError && <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{newsError}. Puoi comunque aprire Google News dal pulsante qui sopra.</p>}
+          {!newsLoading && !newsError && newsItems.length === 0 && <p className="mt-4 text-sm text-slate-500">Nessun titolo disponibile in questo momento. Riprova tra poco.</p>}
+          <div className="mt-4 grid gap-3">{newsItems.map((item, index) => <article key={item.link || index} className="rounded-xl border border-slate-200 p-4"><a href={item.link} target="_blank" rel="noreferrer" className="font-bold leading-6 text-[#075e67] hover:underline">{item.title}</a><div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500"><span>{item.source || 'Google News'}</span>{item.publishedAt && <time dateTime={item.publishedAt}>{new Date(item.publishedAt).toLocaleString('it-IT')}</time>}</div></article>)}</div>
+          <p className="mt-4 text-xs text-slate-400">Servizio provvisorio: River News sostituirà questo collegamento quando sarà pronto.</p>
+        </section>}
         {selected === 'sport' && <section className="mt-5 rounded-2xl bg-white p-5 shadow-sm md:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-extrabold text-[#073b4c]">🏆 RiverSport Live</h2><span className="text-xs text-slate-500">Calcio: prima priorità</span></div>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{sportFiltered.map(s => <button key={s.id} onClick={() => setSportSelected(s.id)} className={`rounded-xl border p-3 text-left ${sportSelected === s.id ? 'border-teal-600 bg-teal-50' : 'border-slate-200 hover:bg-slate-50'}`}><span className="text-xl">{s.icon}</span><span className="mt-1 block text-sm font-bold">{s.name}</span></button>)}</div>
