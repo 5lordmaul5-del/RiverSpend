@@ -30,7 +30,7 @@ test('WebRTC signaling migration restricts calls to active direct-conversation m
 });
 
 test('TURN credentials are generated inside the authenticated Supabase Edge gateway', () => {
-  const api = fs.readFileSync(path.join(__dirname, '..', 'pages', 'api', 'signals', 'turn-credentials.js'), 'utf8');
+  const api = fs.readFileSync(path.join(__dirname, '..', 'pages', 'api', 'signals', 'ice.js'), 'utf8');
   const gateway = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'signals-gateway', 'index.ts'), 'utf8');
   assert.match(api, /callSignalsGateway\(req, 'turn-credentials'\)/);
   assert.match(gateway, /authClient\.auth\.getUser\(token\)/);
