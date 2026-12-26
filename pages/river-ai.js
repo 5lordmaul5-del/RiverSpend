@@ -56,10 +56,22 @@ export default function RiverAI() {
       if (sessionError) console.warn("RiverSSAI session restore:", sessionError.message);
       if (!alive) return;
       if (!session?.access_token) {
+        // Open access: no login required to use RiverSSAI.
         setToken("");
-        setStorageKey("");
-        setMessages([]);
-        setAccess("login");
+        const guestKey = STORAGE_KEY + ":guest";
+        try {
+          const parsed = JSON.parse(localStorage.getItem(guestKey) || "[]");
+          if (Array.isArray(parsed)) setMessages(parsed.slice(-40));
+        } catch {}
+        setStorageKey(guestKey);
+        setAccess("ready");
+        try {
+          const readinessResponse = await fetch("/api/river-ai/ready", { method: "GET", cache: "no-store" });
+          const readiness = await readinessResponse.json().catch(() => ({}));
+          if (alive) { setRuntimeStatus(readiness.ok === true ? "ready" : "unavailable"); setRuntimeInfo(readiness); }
+        } catch {
+          if (alive) { setRuntimeStatus("unavailable"); setRuntimeInfo(null); }
+        }
         return;
       }
       try {
@@ -68,16 +80,8 @@ export default function RiverAI() {
           headers: { Authorization: `Bearer ${session.access_token}` }
         });
         if (!alive) return;
-        if (response.status === 403 || response.status === 401) {
-          setDeniedEmail(session.user?.email || "");
-          setDeniedReason(response.status === 403 ? "wrong-account" : "invalid-session");
-          setToken("");
-          setStorageKey("");
-          setMessages([]);
-          setAccess("denied");
-          return;
-        }
-        if (!response.ok) throw new Error("Verifica dei permessi non disponibile.");
+        // Open access: owner check no longer gates the assistant.
+        if (!response.ok && response.status >= 500) throw new Error("Verifica dei permessi non disponibile.");
         const key = `${STORAGE_KEY}:${session.user.id}`;
         let saved = [];
         try {

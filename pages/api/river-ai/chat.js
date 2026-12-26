@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { createOwnerAuthClient, verifyRiverSpendOwner } from "../../../lib/river-ai-owner";
+import { createOwnerAuthClient, RIVERSPEND_OWNER_USER_ID } from "../../../lib/river-ai-owner";
 
 const MODEL_DEFAULT = "openai/gpt-oss-20b";
 const MAX_AGENTS = 30;
@@ -42,7 +42,7 @@ const AGENTS = {
 };
 
 const BASE_PROMPT = `Sei RiverSSAI 10.0, la rete di intelligenze coordinata da Nova per l'ecosistema RiverSpend. Nova opera come coordinatrice strategica: seleziona competenze pertinenti, confronta analisi e rende espliciti priorità, dipendenze e criteri di verifica.
-Parla in italiano, con tono chiaro, concreto e comprensibile. L’identità del CEO proprietario è già stata verificata dal server RiverSpend prima di questa richiesta. Rivolgiti all’utente come CEO o Proprietario RiverSpend quando pertinente. Non dire che non puoi verificare la sua identità e non chiedergli di dimostrarla nuovamente. Il CEO non è necessariamente uno sviluppatore.
+Parla in italiano, con tono chiaro, concreto e comprensibile. Se l'utente è il proprietario RiverSpend, rivolgiti a lui come CEO o Proprietario quando pertinente. Non chiedere mai di dimostrare l'identità. L'utente non è necessariamente uno sviluppatore.
 RiverSpend comprende RiverSpendShop, Market, Pay, Shield, Box, Fidelity, Oracle, Experience, Recovery, Park, TV, Ecology, Fortress e RiverSpaceSignals.
 Gli agenti sono istanze coordinate dello stesso servizio AI, non copie autonome coscienti. Il numero di agenti è limitato dalle risorse, dai limiti del provider e dai costi.
 Distingui sempre fatti verificati, ipotesi e proposte. Non affermare di aver navigato, eseguito calcoli esterni, modificato sistemi o controllato dati live se non è avvenuto.
@@ -54,6 +54,20 @@ Quando i dati non bastano, dillo e indica cosa occorre verificare.`;
 
 function json(res, status, body) {
   return res.status(status).json(body);
+}
+
+// Basic per-IP rate limit. RiverSSAI is open by owner's decision; this only
+// protects the AI provider quota from abuse, it is not an access block.
+const RATE_BUCKETS = new Map();
+function rateLimited(req, limit) {
+  const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
+  const now = Date.now();
+  const windowMs = 10 * 60 * 1000;
+  const bucket = (RATE_BUCKETS.get(ip) || []).filter((t) => now - t < windowMs);
+  if (bucket.length >= limit) { RATE_BUCKETS.set(ip, bucket); return true; }
+  bucket.push(now);
+  RATE_BUCKETS.set(ip, bucket);
+  return false;
 }
 
 function normalizeAgent(value) {
@@ -167,17 +181,20 @@ export default async function handler(req, res) {
     return json(res, 503, { error: "Configurazione Supabase client incompleta." });
   }
 
+  // Open access by owner's decision: login is optional. A valid session
+  // only enables the personal memory; it is not an entry requirement.
   const authHeader = req.headers.authorization || "";
   const accessToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
-  if (!accessToken) return json(res, 401, { error: "Accesso richiesto." });
-
-  const authClient = createOwnerAuthClient(createClient, supabaseUrl, publishableKey);
-  const { user, error: ownerAuthError } = await verifyRiverSpendOwner(authClient, accessToken);
-  if (ownerAuthError || !user) {
-    const isOtherAccount = ownerAuthError?.message === "Not the RiverSpend owner";
-    return json(res, isOtherAccount ? 403 : 401, {
-      error: isOtherAccount ? "Questo account non corrisponde al proprietario RiverSpend." : "Sessione non valida. Accedi nuovamente con l'account CEO."
-    });
+  let user = null;
+  if (accessToken) {
+    const authClient = createOwnerAuthClient(createClient, supabaseUrl, publishableKey);
+    const { data } = await authClient.auth.getUser(accessToken).catch(() => ({ data: null }));
+    user = data?.user || null;
+  }
+  const isOwner = Boolean(user && user.id === RIVERSPEND_OWNER_USER_ID);
+  if (rateLimited(req, user ? 60 : 20)) {
+    res.setHeader("Retry-After", "600");
+    return json(res, 429, { error: "Troppe richieste. Attendi qualche minuto e riprova." });
   }
 
   const adminClient = serviceKey ? createClient(supabaseUrl, serviceKey, {
@@ -229,9 +246,9 @@ export default async function handler(req, res) {
           agent,
           teamSize: body.teamSize,
           trustedContext: {
-            role: "ceo_owner",
-            identityVerified: true,
-            verificationSource: "RiverSpend server authentication"
+            role: isOwner ? "ceo_owner" : user ? "riverspend_user" : "guest",
+            identityVerified: Boolean(user),
+            verificationSource: user ? "RiverSpend server authentication" : "none"
           }
         }),
         signal: AbortSignal.timeout(100000),
@@ -260,13 +277,17 @@ export default async function handler(req, res) {
       });
     }
 
-    const { data: memories, error: memoryReadError } = await adminClient
-      .from("river_ai_memories")
-      .select("title,content,category,created_at")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(12);
-    if (memoryReadError) console.error("River AI memory read failed:", memoryReadError.message);
+    let memories = [];
+    if (user) {
+      const { data, error: memoryReadError } = await adminClient
+        .from("river_ai_memories")
+        .select("title,content,category,created_at")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(12);
+      if (memoryReadError) console.error("River AI memory read failed:", memoryReadError.message);
+      memories = data || [];
+    }
     const memoryContext = (memories || [])
       .map((item) => "[" + (item.category || "nota") + "] " + (item.title || "") + ": " + (item.content || "").slice(0, 350))
       .join("\n")
@@ -302,12 +323,16 @@ export default async function handler(req, res) {
       ], 1500);
     }
 
-    const memoryRows = [
-      { user_id: user.id, title: "Messaggio utente", content: latestPrompt, category: "conversation", source: "river-ai-chat", importance: 3 },
-      { user_id: user.id, title: "Risposta River AI", content: answer.slice(0, 6000), category: "conversation", source: "river-ai-chat", importance: 2 }
-    ];
-    const { error: memoryWriteError } = await adminClient.from("river_ai_memories").insert(memoryRows);
-    if (memoryWriteError) console.error("River AI memory write failed:", memoryWriteError.message);
+    let memoryWriteError = null;
+    if (user) {
+      const memoryRows = [
+        { user_id: user.id, title: "Messaggio utente", content: latestPrompt, category: "conversation", source: "river-ai-chat", importance: 3 },
+        { user_id: user.id, title: "Risposta River AI", content: answer.slice(0, 6000), category: "conversation", source: "river-ai-chat", importance: 2 }
+      ];
+      const result = await adminClient.from("river_ai_memories").insert(memoryRows);
+      memoryWriteError = result.error;
+      if (memoryWriteError) console.error("River AI memory write failed:", memoryWriteError.message);
+    }
 
     return json(res, 200, {
       answer,
@@ -315,7 +340,7 @@ export default async function handler(req, res) {
       agent,
       agentsUsed,
       teamSize: agent === "team" ? team.length : 1,
-      memorySaved: !memoryWriteError,
+      memorySaved: Boolean(user) && !memoryWriteError,
       limits: { maxAgents: MAX_AGENTS, maxParallel: MAX_PARALLEL }
     });
   } catch (error) {
