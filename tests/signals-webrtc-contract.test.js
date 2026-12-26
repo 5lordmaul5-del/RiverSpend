@@ -29,12 +29,16 @@ test('WebRTC signaling migration restricts calls to active direct-conversation m
   assert.match(sql, /pg_column_size\(payload\) <= 65536/);
 });
 
-test('TURN credentials are generated server-side from an authenticated identity', () => {
+test('TURN credentials are generated server-side from a verified Supabase access token', () => {
   const api = fs.readFileSync(path.join(__dirname, '..', 'pages', 'api', 'signals', 'turn-credentials.js'), 'utf8');
-  assert.match(api, /getSignalsUser\(admin, req\)/);
+  assert.match(api, /createClient\(url, publishableKey/);
+  assert.match(api, /auth\.getUser\(token\)/);
+  assert.match(api, /readBearerToken\(req\)/);
+  assert.match(api, /Sessione RiverSpend non valida/);
   assert.match(api, /createHmac\('sha1', secret\)/);
   assert.match(api, /SIGNALS_TURN_SHARED_SECRET/);
   assert.doesNotMatch(api, /NEXT_PUBLIC_.*TURN.*SECRET/);
+  assert.doesNotMatch(api, /createSignalsAdminClient/);
 });
 
 test('pending call signaling events are rehydrated after realtime reconnect', () => {
