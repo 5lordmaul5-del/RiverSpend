@@ -52,6 +52,20 @@ async function uploadScrollChatVideoRiverCloud(file, accessToken, onProgress) {
   return created.key;
 }
 
+
+async function compressRiverCloudVideo(sourceKey, accessToken, profile = 'balanced', onProgress = () => {}) {
+  const started = await callRiverCloud('compress-create', { sourceKey, profile }, accessToken);
+  if (!started.jobId) throw new Error('RiverCloud non ha restituito il codice della lavorazione.');
+  for (let attempt = 0; attempt < 900; attempt += 1) {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    const status = await callRiverCloud('compress-status', { jobId: String(started.jobId) }, accessToken);
+    onProgress(Number.isFinite(status.progress) ? status.progress : 0);
+    if (status.state === 'completed' && status.result?.outputKey) return status.result.outputKey;
+    if (status.state === 'failed') throw new Error(status.error || 'Compressione non riuscita.');
+  }
+  throw new Error('La compressione sta richiedendo troppo tempo. L’originale è conservato; puoi riprovare.');
+}
+
 function encodeTusMetadata(value) {
   return btoa(unescape(encodeURIComponent(String(value))));
 }
@@ -243,6 +257,7 @@ export default function ScrollChat() {
   const [publishing, setPublishing] = useState(false);
   const [appendToPostId, setAppendToPostId] = useState('');
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [compressionProfile, setCompressionProfile] = useState('balanced');
   const [message, setMessage] = useState('');
   const [currentUser, setCurrentUser] = useState(null);
   const [profile, setProfile] = useState({ handle: '', display_name: '', bio: '', avatar_url: '', background_url: '' });
@@ -1203,6 +1218,12 @@ export default function ScrollChat() {
           } else {
             // Larger videos require the separately configured RiverCloud multipart service.
             uploadedPath = await uploadScrollChatVideoRiverCloud(file, session.access_token, setUploadProgress);
+            try {
+              const originalPath = uploadedPath;
+              uploadedPath = await compressRiverCloudVideo(originalPath, session.access_token, compressionProfile);
+            } catch (compressionError) {
+              setMessage('Video caricato. Compressione non completata: verrà pubblicato l’originale. ' + (compressionError?.message || ''));
+            }
           }
         } else {
           uploadedPath = user.id + '/' + crypto.randomUUID() + '.' + extension;
@@ -1596,6 +1617,7 @@ export default function ScrollChat() {
           {(preview || linkUrl.trim()) && <section className="mt-5 rounded-2xl border border-violet-300/30 bg-white/5 p-4">
             <div className="mb-3 flex items-center justify-between gap-2"><strong className="text-sm">{appendToPostId ? "Aggiungi foto al Reel" : "Anteprima contenuto"}</strong><button onClick={() => { previewItems.forEach((item) => URL.revokeObjectURL(item.url)); if (preview && !previewItems.length) URL.revokeObjectURL(preview); setPreview(''); setPreviewItems([]); setSelectedFiles([]); setSelectedFile(null); setLinkUrl(''); setCaption(''); if(fileRef.current) fileRef.current.value=''; }} className="text-sm text-rose-200">Rimuovi</button></div>
             {selectedFiles.length > 1 ? <div className="grid grid-cols-2 gap-2">{previewItems.map((item, index) => <div key={item.url} className="relative"><img src={item.url} alt={`Anteprima foto ${index + 1}`} className="aspect-square w-full rounded-lg bg-black object-cover" /><span className="absolute bottom-1 right-1 rounded bg-black/70 px-2 py-1 text-[10px]">{index + 1}/{selectedFiles.length}</span></div>)}</div> : selectedFile?.type.startsWith('video/') ? <video src={preview} controls playsInline className="max-h-[55vh] w-full rounded-xl bg-black" /> : selectedFile ? <img src={preview} alt="Anteprima del contenuto" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'youtube' ? <iframe src={getExternalMedia(linkUrl).embedUrl} title="Anteprima YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-video w-full rounded-xl bg-black" /> : getExternalMedia(linkUrl)?.kind === 'image' ? <img src={getExternalMedia(linkUrl).href} alt="Anteprima della foto collegata" referrerPolicy="no-referrer" className="max-h-[55vh] w-full rounded-xl object-contain" /> : getExternalMedia(linkUrl)?.kind === 'video' ? <video src={getExternalMedia(linkUrl).href} controls playsInline preload="metadata" className="max-h-[55vh] w-full rounded-xl bg-black" /> : <p className="rounded-xl bg-black/20 p-4 text-sm text-cyan-100">Link esterno: l’anteprima dipende dal sito. Nel post sarà disponibile un collegamento sicuro.</p>}
+            {selectedFile?.type.startsWith('video/') && selectedFile.size > SUPABASE_VIDEO_MAX_BYTES && tab !== 'storie' && <label className="mt-3 block text-sm font-semibold text-cyan-100">Compressione video <select value={compressionProfile} onChange={(event) => setCompressionProfile(event.target.value)} className="mt-2 w-full rounded-xl border border-cyan-200/30 bg-[#0b2938] p-3 text-sm text-white"><option value="high">Alta qualità · obiettivo 500 MB</option><option value="balanced">Bilanciato · obiettivo 250 MB</option><option value="data_saver">Risparmio dati · obiettivo 50 MB</option></select><span className="mt-1 block text-xs font-normal text-slate-300">Il video originale viene conservato. Il peso finale dipende da durata e qualità della sorgente.</span></label>}
             <label className="mt-3 block text-sm font-semibold" htmlFor="scrollchat-caption">Didascalia</label>
             <textarea id="scrollchat-caption" value={caption} onChange={(event) => setCaption(event.target.value.slice(0,500))} maxLength={500} rows={3} placeholder="Scrivi qualcosa..." className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white placeholder:text-slate-400" />
             <div className="mt-2"><button type="button" onClick={() => setRiverEmojiOpen((open) => !open)} aria-expanded={riverEmojiOpen} className="rounded-full border border-cyan-200/30 bg-[#0b526b] px-3 py-2 text-xs font-bold text-cyan-50">🌊 RiverSpendEmoji · {riverEmojiOpen ? 'Chiudi' : 'Apri'}</button>{riverEmojiOpen && <div className="mt-2 rounded-xl border border-cyan-200/20 bg-[#082f43] p-3"><p className="mb-2 text-xs font-semibold text-cyan-100">RiverSpendEmoji v1.0 · scegli una faccina</p><RiverSpendEmojiPicker onSelect={(glyph) => setCaption((value) => (value + glyph).slice(0,500))} /></div>}</div>

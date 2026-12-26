@@ -90,7 +90,9 @@ export default async function handler(req, res) {
     "part-url": "/v1/uploads/part-url",
     complete: "/v1/uploads/complete",
     "read-url": "/v1/uploads/read-url",
-    abort: "/v1/uploads/abort"
+    abort: "/v1/uploads/abort",
+    "compress-create": "/v1/compress/jobs",
+    "compress-status": "/v1/compress/jobs/status"
   };
   if (!Object.hasOwn(paths, action)) {
     return reply(res, 400, { error: "Operazione RiverCloud non valida." });
@@ -108,6 +110,16 @@ export default async function handler(req, res) {
       return reply(res, 400, { error: "File video non valido o oltre il limite di 1 GiB." });
     }
     Object.assign(payload, { fileName: fileName.trim(), contentType, size });
+  } else if (action === "compress-create") {
+    if (!validVideoKey(input.sourceKey, ownerId) || !["high", "balanced", "data_saver"].includes(input.profile)) {
+      return reply(res, 400, { error: "Richiesta di compressione non valida." });
+    }
+    Object.assign(payload, { sourceKey: input.sourceKey, profile: input.profile });
+  } else if (action === "compress-status") {
+    if (typeof input.jobId !== "string" || !/^[0-9]+$/.test(input.jobId)) {
+      return reply(res, 400, { error: "Lavorazione non valida." });
+    }
+    payload.jobId = input.jobId;
   } else if (action === "read-url") {
     const postId = String(input.postId || "");
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(postId)) {

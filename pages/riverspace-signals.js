@@ -10,6 +10,67 @@ import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigma
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 import RiverSpendStickerPicker, { RiverSpendSticker, RiverSpendEmojiPicker } from '../components/SignalsRiverSpendStickers';
 
+const SIGNALS_MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
+
+async function callSignalsRiverCloud(action, payload, accessToken) {
+  const response = await fetch('/api/signals/rivercloud', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ action, payload }), cache: 'no-store' });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `RiverCloud non disponibile (${response.status}).`);
+  return result;
+}
+
+async function uploadSignalsVideoRiverCloud(file, accessToken, onProgress) {
+  const fingerprint = [file.name, file.size, file.lastModified, file.type].join(':');
+  const checkpointKey = `signals-rivercloud-upload:${fingerprint}`;
+  let checkpoint = null;
+  try { checkpoint = JSON.parse(sessionStorage.getItem(checkpointKey) || 'null'); } catch {}
+  if (!checkpoint || checkpoint.fileSize !== file.size || checkpoint.fileName !== file.name) {
+    const created = await callSignalsRiverCloud('create', { fileName: file.name, contentType: file.type, size: file.size }, accessToken);
+    if (!created.uploadId || !created.key || !created.partCount || !created.partSize) throw new Error('Sessione RiverCloud non valida.');
+    checkpoint = { uploadId: created.uploadId, key: created.key, partCount: created.partCount, partSize: created.partSize, fileSize: file.size, fileName: file.name, parts: [] };
+    try { sessionStorage.setItem(checkpointKey, JSON.stringify(checkpoint)); } catch {}
+  }
+  if (!checkpoint.uploadId || !checkpoint.key || !checkpoint.partCount || !checkpoint.partSize || !Array.isArray(checkpoint.parts)) {
+    throw new Error('Ripresa caricamento non disponibile: seleziona nuovamente il video.');
+  }
+  const completed = new Map(checkpoint.parts.map(part => [part.partNumber, part.etag]));
+  let sent = checkpoint.parts.reduce((sum, part) => sum + Math.min(checkpoint.partSize, file.size - (part.partNumber - 1) * checkpoint.partSize), 0);
+  onProgress(Math.min(99, Math.round(sent / file.size * 100)));
+  for (let partNumber = 1; partNumber <= checkpoint.partCount; partNumber += 1) {
+    if (completed.has(partNumber)) continue;
+    const start = (partNumber - 1) * checkpoint.partSize;
+    const chunk = file.slice(start, Math.min(start + checkpoint.partSize, file.size));
+    const signed = await callSignalsRiverCloud('part-url', { key: checkpoint.key, uploadId: checkpoint.uploadId, partNumber }, accessToken);
+    const uploaded = await fetch(signed.url, { method: 'PUT', body: chunk });
+    if (!uploaded.ok) throw new Error(`Blocco video ${partNumber} non caricato (${uploaded.status}). Il caricamento è conservato: riseleziona lo stesso video per riprendere.`);
+    const etag = uploaded.headers.get('ETag');
+    if (!etag) throw new Error('Conferma del blocco non ricevuta. Il caricamento è conservato: riseleziona lo stesso video per riprendere.');
+    completed.set(partNumber, etag);
+    checkpoint.parts = Array.from(completed, ([number, value]) => ({ partNumber: number, etag: value })).sort((a, b) => a.partNumber - b.partNumber);
+    try { sessionStorage.setItem(checkpointKey, JSON.stringify(checkpoint)); } catch {}
+    sent += chunk.size;
+    onProgress(Math.min(99, Math.round(sent / file.size * 100)));
+  }
+  const parts = Array.from(completed, ([partNumber, etag]) => ({ partNumber, etag })).sort((a, b) => a.partNumber - b.partNumber);
+  await callSignalsRiverCloud('complete', { key: checkpoint.key, uploadId: checkpoint.uploadId, parts }, accessToken);
+  try { sessionStorage.removeItem(checkpointKey); } catch {}
+  onProgress(100); return checkpoint.key;
+}
+
+
+async function compressRiverCloudVideo(sourceKey, accessToken, profile = 'balanced', onProgress = () => {}) {
+  const started = await callSignalsRiverCloud('compress-create', { sourceKey, profile }, accessToken);
+  if (!started.jobId) throw new Error('RiverCloud non ha restituito il codice della lavorazione.');
+  for (let attempt = 0; attempt < 900; attempt += 1) {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    const status = await callSignalsRiverCloud('compress-status', { jobId: String(started.jobId) }, accessToken);
+    onProgress(Number.isFinite(status.progress) ? status.progress : 0);
+    if (status.state === 'completed' && status.result?.outputKey) return status.result.outputKey;
+    if (status.state === 'failed') throw new Error(status.error || 'Compressione non riuscita.');
+  }
+  throw new Error('La compressione sta richiedendo troppo tempo. L’originale è conservato; puoi riprovare.');
+}
+
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
@@ -62,6 +123,8 @@ export default function SpaceSignals() {
   const [attachment, setAttachment] = useState(null);
   const [mediaUrls, setMediaUrls] = useState({});
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [compressionProfile, setCompressionProfile] = useState('balanced');
   const [recording, setRecording] = useState('');
   const [moneyAction, setMoneyAction] = useState('');
   const [moneyAmount, setMoneyAmount] = useState('');
@@ -933,11 +996,25 @@ export default function SpaceSignals() {
         }
       }
       if (message.attachment_path) {
-        const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
-        if (!signedError && signed?.signedUrl) {
+        let mediaUrl = null;
+        const isRiverCloudVideo = message.message_type === 'video' && message.attachment_path.startsWith(`users/${message.sender_id}/videos/`);
+        if (isRiverCloudVideo) {
+          try {
+            const { data: sessionData } = await supabase.auth.getSession();
+            const accessToken = sessionData?.session?.access_token;
+            if (accessToken) {
+              const signed = await callSignalsRiverCloud('read-url', { messageId: message.id }, accessToken);
+              mediaUrl = signed.url || null;
+            }
+          } catch (readError) { console.warn('Signals RiverCloud media URL:', readError.message); }
+        } else {
+          const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
+          if (!signedError && signed?.signedUrl) mediaUrl = signed.signedUrl;
+        }
+        if (mediaUrl) {
           if (message.metadata?.enigma && message.metadata?.enigma_file && conversations.find(c => c.id === conversationId)?.conversation_type !== 'group') {
             try {
-              const response = await fetch(signed.signedUrl);
+              const response = await fetch(mediaUrl);
               if (!response.ok) throw new Error('Download cifrato non riuscito');
               const encryptedBlob = await response.blob();
               const peerId = message.sender_id === user?.id ? otherId : message.sender_id;
@@ -946,7 +1023,7 @@ export default function SpaceSignals() {
               media[message.id] = URL.createObjectURL(result.blob);
               row.attachment_name = result.meta.name; row.attachment_mime = result.meta.mime;
             } catch { row.displayBody = '🔒 Allegato ENIGMA: impossibile decifrare su questo dispositivo.'; }
-          } else media[message.id] = signed.signedUrl;
+          } else media[message.id] = mediaUrl;
         }
       }
       return row;
@@ -1551,9 +1628,12 @@ export default function SpaceSignals() {
     setAttachment(file);
     setAttachMenuOpen(false);
     const isChatMedia = file.type.startsWith('image/') || file.type.startsWith('video/');
-    if (isChatMedia) {
-      // WhatsApp-style: selecting a photo/video in the open chat starts sending immediately.
+    if (file.type.startsWith('image/')) {
+      // Photos keep the immediate-send flow. Videos remain in the composer so
+      // the sender can choose the compression profile before uploading.
       void sendMessage(null, file);
+    } else if (file.type.startsWith('video/')) {
+      setNotice('Video pronto: scegli la compressione e premi Invia.');
     }
   }
 
@@ -1562,12 +1642,12 @@ export default function SpaceSignals() {
     const body = draft.trim(), file = selectedFile || attachment, conversationId = active, conversation = activeConversation;
     if ((!body && !file) || !conversationId || !user || busy) return;
     const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'file';
-    if (file && ((messageType === 'image' && file.size > 10 * 1024 * 1024) || (messageType === 'video' && file.size > 50 * 1024 * 1024))) {
-      setError(messageType === 'image' ? 'Foto troppo grande: limite Signals 10 MB per immagine.' : 'Video troppo grande: limite Signals 50 MB per video.'); return;
+    if (file && ((messageType === 'image' && file.size > 10 * 1024 * 1024) || (messageType === 'video' && file.size > SIGNALS_MAX_VIDEO_BYTES))) {
+      setError(messageType === 'image' ? 'Foto troppo grande: limite Signals 10 MB per immagine.' : 'Video troppo grande: limite SpaceSignals 2 GB per video.'); return;
     }
     if (file && !['image','video'].includes(messageType) && !lifetimeUnlocked) { setError('Nel piano gratuito sono consentite solo foto e video.'); openLifetimeUpgrade('Allegati avanzati'); return; }
     if (!lifetimeUnlocked && !isFreeSignalsMessage({ conversationType: conversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) { setError('Questa funzione è riservata a Signals Premium.'); openLifetimeUpgrade('Questo tipo di messaggio'); return; }
-    setBusy(true); setUploading(Boolean(file)); setError('');
+    setBusy(true); setUploading(Boolean(file)); setUploadProgress(0); setError('');
     let storedBody = body || (messageType === 'image' ? 'Immagine' : 'Video messaggio'), uploadFile = file;
     let messageMetadata = file ? { upload_status: 'uploading' } : {};
     let storedName = file?.name || null, storedMime = file?.type || null, storedSize = file?.size || null;
@@ -1590,9 +1670,26 @@ export default function SpaceSignals() {
       }
       // Upload first: never create a visible message pointing to a missing object.
       if (file) {
-        const { error: uploadError } = await supabase.storage.from('signals-private-media').upload(attachmentPath, uploadFile, { contentType: uploadFile.type || 'application/octet-stream', upsert: false });
-        if (uploadError) throw uploadError;
-        uploadedPath = attachmentPath;
+        if (messageType === 'video' && uploadFile.size > 50 * 1024 * 1024 && !enigmaActive) {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const accessToken = sessionData?.session?.access_token;
+          if (!accessToken) throw new Error('Sessione scaduta: accedi nuovamente a SpaceSignals.');
+          uploadedPath = await uploadSignalsVideoRiverCloud(uploadFile, accessToken, setUploadProgress);
+          if (!enigmaActive) {
+            const originalPath = uploadedPath;
+            try {
+              uploadedPath = await compressRiverCloudVideo(originalPath, accessToken, compressionProfile, setUploadProgress);
+              messageMetadata = { ...messageMetadata, compression_profile: 'balanced', compression_original_path: originalPath };
+            } catch (compressionError) {
+              messageMetadata = { ...messageMetadata, compression_status: 'failed', compression_original_path: originalPath };
+              setError('Video caricato senza compressione; l’originale è conservato. ' + (compressionError?.message || ''));
+            }
+          }
+        } else {
+          const { error: uploadError } = await supabase.storage.from('signals-private-media').upload(attachmentPath, uploadFile, { contentType: uploadFile.type || 'application/octet-stream', upsert: false });
+          if (uploadError) throw uploadError;
+          uploadedPath = attachmentPath;
+        }
       }
       const messageId = createCallId();
       const { error: insertError } = await supabase.from('rs_chat_messages').insert({
@@ -1995,9 +2092,10 @@ export default function SpaceSignals() {
               {stickerOpen && <div className="absolute bottom-16 left-2 z-30 flex max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><div><div className="text-sm font-black text-[#073b4c]">RiverSpend Exclusive</div><div className="text-[10px] text-slate-500">Sticker originali · SpaceSignals</div></div><button type="button" aria-label="Chiudi sticker" onClick={() => setStickerOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="min-h-0 overflow-y-auto overscroll-contain"><RiverSpendStickerPicker onSelect={sendSticker} /></div><div className="mt-2 shrink-0 border-t border-slate-100 pt-2 text-center text-[10px] text-slate-400">Collezione RiverSpend · {24} sticker</div></div>}
               {emojiOpen && <div className="absolute bottom-16 left-2 z-30 max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex items-center justify-between"><div><div className="text-sm font-black text-[#073b4c]">RiverSpendEmoji</div><div className="text-[10px] text-slate-500">100 emoji · Collezione RiverSpend</div></div><button type="button" aria-label="Chiudi emoji" onClick={() => setEmojiOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="max-h-[min(58dvh,440px)] overflow-y-auto overscroll-contain"><RiverSpendEmojiPicker onSelect={addEmoji} /></div></div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
+              {attachment?.type.startsWith('video/') && attachment.size > 50 * 1024 * 1024 && !enigmaActive && <label className="block w-full text-xs font-semibold text-cyan-100">Compressione video <select value={compressionProfile} onChange={e => setCompressionProfile(e.target.value)} className="mt-1 w-full rounded-lg border border-cyan-200/30 bg-[#172b35] p-2 text-sm text-white"><option value="high">Alta qualità · obiettivo 500 MB</option><option value="balanced">Bilanciato · obiettivo 250 MB</option><option value="data_saver">Risparmio dati · obiettivo 50 MB</option></select><span className="mt-1 block font-normal text-slate-400">L’originale viene conservato; il peso finale dipende da durata e qualità.</span></label>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
               <textarea value={draft} onChange={e => handleDraftChange(e.target.value)} rows={1} placeholder="Scrivi un messaggio…" className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
-              <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{uploading ? 'Carico…' : busy ? '…' : 'Invia'}</button>
+              <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{uploading ? (uploadProgress ? `Carico ${uploadProgress}%` : 'Preparo…') : busy ? '…' : 'Invia'}</button>
             </form>
           </> : <div className="grid flex-1 place-items-center p-8 text-center">
             <div><div className="text-6xl">🌊</div><h2 className="mt-4 text-2xl font-bold text-[#073b4c]">Il tuo spazio, i tuoi segnali</h2><p className="mt-2 max-w-sm text-sm text-slate-500">Scegli una conversazione oppure trova un membro RiverSpend per iniziare a scrivere.</p><Link href="/karma-zen-relax.html" className="mt-5 inline-block rounded-full border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800">🪷 Apri Karma Zen Relax</Link></div>

@@ -1,0 +1,16 @@
+{
+  "name": "rivercloud-media-api",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "worker": "node worker.mjs",
+    "check": "node --check server.mjs && node --check worker.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.850.0",
+    "@aws-sdk/s3-request-presigner": "^3.850.0",
+    "bullmq": "^5.58.5"
+  }
+}
