@@ -106,39 +106,16 @@ export default function SpaceSignals() {
   const shouldStickToBottomRef = useRef(true);
   const appShellRef = useRef(null);
   useEffect(() => {
-    const shell = appShellRef.current;
-    if (!shell || typeof window === 'undefined') return;
-    let frame = 0;
-    const syncVisibleViewport = () => {
-      // Only react to actual viewport-size changes. A visualViewport scroll event
-      // can be emitted repeatedly while Android Chrome animates the keyboard;
-      // writing fixed-position geometry during that scroll causes repaint loops.
-      if (frame) cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        const viewport = window.visualViewport;
-        const height = viewport?.height || window.innerHeight;
-        const offsetTop = viewport?.offsetTop || 0;
-        const nextHeight = `${height}px`;
-        const nextTop = `${offsetTop}px`;
-        if (shell.style.position !== 'fixed') shell.style.position = 'fixed';
-        if (shell.style.height !== nextHeight) shell.style.height = nextHeight;
-        if (shell.style.top !== nextTop) shell.style.top = nextTop;
-        if (shell.style.left !== '0px') shell.style.left = '0px';
-        if (shell.style.right !== '0px') shell.style.right = '0px';
-      });
-    };
+    // Keep the document from scrolling behind the app shell. The shell itself
+    // uses a stable CSS small-viewport height; do not write geometry from
+    // visualViewport resize events, which can fire repeatedly during Android
+    // browser chrome and keyboard animations on some devices.
+    if (typeof document === 'undefined') return;
     const previousHtmlOverflow = document.documentElement.style.overflow;
     const previousBodyOverflow = document.body.style.overflow;
     document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
-    syncVisibleViewport();
-    window.addEventListener('resize', syncVisibleViewport);
-    window.visualViewport?.addEventListener('resize', syncVisibleViewport);
     return () => {
-      if (frame) cancelAnimationFrame(frame);
-      window.removeEventListener('resize', syncVisibleViewport);
-      window.visualViewport?.removeEventListener('resize', syncVisibleViewport);
       document.documentElement.style.overflow = previousHtmlOverflow;
       document.body.style.overflow = previousBodyOverflow;
     };
@@ -1812,7 +1789,7 @@ export default function SpaceSignals() {
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
-    <main ref={appShellRef} translate="no" className="signals-whatsapp-theme fixed inset-x-0 top-0 z-0 flex w-screen max-w-none flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ height: "100dvh", width: "100vw", maxWidth: "100vw", left: 0, right: 0 }}>
+    <main ref={appShellRef} translate="no" className="signals-whatsapp-theme fixed inset-x-0 top-0 z-0 flex w-screen max-w-none flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ height: "100svh", minHeight: "100svh", width: "100vw", maxWidth: "100vw", left: 0, right: 0 }}>
       <header className="shrink-0 bg-[#0b141a] px-3 py-3 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="min-w-0 flex-1"><div className="truncate text-2xl font-bold tracking-tight text-[#f1f3f4]">SpaceSignals</div></div>
