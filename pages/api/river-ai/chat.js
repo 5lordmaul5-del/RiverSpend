@@ -498,24 +498,16 @@ export default async function handler(req, res) {
       }
     }
 
-    let memoryWriteError = null;
-    if (user) {
-      const memoryRows = [
-        { user_id: user.id, title: "Messaggio utente", content: latestPrompt, category: "conversation", source: "river-ai-chat", importance: 3 },
-        { user_id: user.id, title: "Risposta River AI", content: answer.slice(0, 6000), category: "conversation", source: "river-ai-chat", importance: 2 }
-      ];
-      const result = await adminClient.from("river_ai_memories").insert(memoryRows);
-      memoryWriteError = result.error;
-      if (memoryWriteError) console.error("River AI memory write failed:", memoryWriteError.message);
-    }
-
+    // La cronologia della chat resta nella conversazione; la memoria persistente
+    // viene aggiornata soltanto tramite lo strumento esplicito save_memory.
     return json(res, 200, {
       answer,
       model,
       agent,
       agentsUsed,
       teamSize: agent === "team" ? team.length : 1,
-      memorySaved: Boolean(user) && !memoryWriteError,
+      memorySaved: false,
+      memoryPolicy: "explicit-only",
       toolCalls,
       taskTracking,
       limits: { maxAgents: MAX_AGENTS, maxParallel: MAX_PARALLEL, maxToolRounds: 3 }
