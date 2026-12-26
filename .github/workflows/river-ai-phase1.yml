@@ -62,22 +62,9 @@ jobs:
         env:
           PGPASSWORD: riverssai-test-password
         run: |
-          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
-          BEGIN
-            IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.river_ai_tasks'::regclass) THEN
-              RAISE EXCEPTION 'RLS is not enabled on river_ai_tasks';
-            END IF;
-            IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.river_ai_runs'::regclass) THEN
-              RAISE EXCEPTION 'RLS is not enabled on river_ai_runs';
-            END IF;
-            IF has_table_privilege('anon', 'public.river_ai_tasks', 'SELECT')
-              OR has_table_privilege('authenticated', 'public.river_ai_tasks', 'SELECT') THEN
-              RAISE EXCEPTION 'Browser roles must not read river_ai_tasks directly';
-            END IF;
-            IF NOT has_table_privilege('service_role', 'public.river_ai_tasks', 'SELECT')
-              OR NOT has_table_privilege('service_role', 'public.river_ai_runs', 'SELECT') THEN
-              RAISE EXCEPTION 'service_role must be able to read orchestration tables';
-            END IF;
-          END $;
-          SQL
+          psql -h 127.0.0.1 -U postgres -d postgres -Atc "SELECT relrowsecurity FROM pg_class WHERE oid='public.river_ai_tasks'::regclass" | grep -qx t
+          psql -h 127.0.0.1 -U postgres -d postgres -Atc "SELECT relrowsecurity FROM pg_class WHERE oid='public.river_ai_runs'::regclass" | grep -qx t
+          psql -h 127.0.0.1 -U postgres -d postgres -Atc "SELECT NOT has_table_privilege('anon', 'public.river_ai_tasks', 'SELECT')" | grep -qx t
+          psql -h 127.0.0.1 -U postgres -d postgres -Atc "SELECT NOT has_table_privilege('authenticated', 'public.river_ai_tasks', 'SELECT')" | grep -qx t
+          psql -h 127.0.0.1 -U postgres -d postgres -Atc "SELECT has_table_privilege('service_role', 'public.river_ai_tasks', 'SELECT')" | grep -qx t
+          psql -h 127.0.0.1 -U postgres -d postgres -Atc "SELECT has_table_privilege('service_role', 'public.river_ai_runs', 'SELECT')" | grep -qx t
