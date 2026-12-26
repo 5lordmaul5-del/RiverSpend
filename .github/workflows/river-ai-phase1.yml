@@ -23,7 +23,7 @@ jobs:
       - name: Test safe tools
         run: node --test tests/riverSSAI/agentTools.test.mjs
       - name: Check JavaScript syntax
-        run: node --check lib/riverSSAI/agentTools.mjs && node --check pages/api/river-ai/chat.js
+        run: node --check lib/riverSSAI/agentTools.mjs && node --check pages/api/river-ai/chat.js && node --check pages/api/river-ai/tasks.js
 
   validate-database-migration:
     runs-on: ubuntu-latest
@@ -63,9 +63,21 @@ jobs:
           PGPASSWORD: riverssai-test-password
         run: |
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
-          SELECT relrowsecurity FROM pg_class WHERE oid='public.river_ai_tasks'::regclass;
-          SELECT relrowsecurity FROM pg_class WHERE oid='public.river_ai_runs'::regclass;
-          SELECT count(*) = 2 AS expected_tables
-          FROM information_schema.tables
-          WHERE table_schema='public' AND table_name IN ('river_ai_tasks','river_ai_runs');
+          DO $
+          BEGIN
+            IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.river_ai_tasks'::regclass) THEN
+              RAISE EXCEPTION 'RLS is not enabled on river_ai_tasks';
+            END IF;
+            IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.river_ai_runs'::regclass) THEN
+              RAISE EXCEPTION 'RLS is not enabled on river_ai_runs';
+            END IF;
+            IF has_table_privilege('anon', 'public.river_ai_tasks', 'SELECT')
+              OR has_table_privilege('authenticated', 'public.river_ai_tasks', 'SELECT') THEN
+              RAISE EXCEPTION 'Browser roles must not read river_ai_tasks directly';
+            END IF;
+            IF NOT has_table_privilege('service_role', 'public.river_ai_tasks', 'SELECT')
+              OR NOT has_table_privilege('service_role', 'public.river_ai_runs', 'SELECT') THEN
+              RAISE EXCEPTION 'service_role must be able to read orchestration tables';
+            END IF;
+          END $;
           SQL
