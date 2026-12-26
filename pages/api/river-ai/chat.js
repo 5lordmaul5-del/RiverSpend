@@ -1,11 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
 import { createOwnerAuthClient, RIVERSPEND_OWNER_USER_ID } from "../../../lib/river-ai-owner";
+import { executeAgentTool, safeCalculate, isExplicitMemoryRequest } from "../../../lib/riverSSAI/agentTools.mjs";
 
 const MODEL_DEFAULT = "openai/gpt-oss-20b";
-const MAX_AGENTS = 30;
+const MAX_AGENTS = 4;
 const MAX_MESSAGE_CHARS = 4000;
 const MAX_HISTORY = 16;
-const MAX_PARALLEL = 3; // squadra leggermente più reattiva, con limite prudente del provider
+const MAX_PARALLEL = 2; // massimo due specialisti contemporanei per contenere la quota Groq
 
 const AGENTS = {
   nova: "Coordinatrice generale: scomponi il problema, assegna priorità, integra i risultati e dichiara le incertezze.",
@@ -198,6 +199,8 @@ async function runWithLimit(items, limit, worker) {
 // ---- Nova coordinatrice: strumenti veri (Fase 1 piano agenti) ----
 const NOVA_TOOLS = [
   { type: "function", function: { name: "get_datetime", description: "Data e ora attuali in Italia (Europe/Rome).", parameters: { type: "object", properties: {} } } },
+  { type: "function", function: { name: "web_search", description: "Cerca sul web e restituisce titoli e URL delle fonti. Usa query precise.", parameters: { type: "object", properties: { query: { type: "string", minLength: 3, maxLength: 180 } }, required: ["query"], additionalProperties: false } } },
+  { type: "function", function: { name: "calculate", description: "Calcola espressioni aritmetiche in modo sicuro: +, -, *, /, %, ^ e parentesi. Non esegue codice.", parameters: { type: "object", properties: { expression: { type: "string", minLength: 1, maxLength: 180 } }, required: ["expression"], additionalProperties: false } } },
   { type: "function", function: { name: "check_riverspend_status", description: "Controlla dal vivo lo stato dei servizi RiverSpend: motore RiverSSAI, pagina principale, SpaceSignals.", parameters: { type: "object", properties: {} } } },
   { type: "function", function: { name: "fetch_public_page", description: "Legge il testo di una pagina web pubblica (solo https, niente indirizzi privati).", parameters: { type: "object", properties: { url: { type: "string", description: "URL https pubblico da leggere" } }, required: ["url"] } } },
   { type: "function", function: { name: "delegate_specialists", description: "Delega sotto-compiti a specialisti RiverSSAI in parallelo e ricevi i loro rapporti. Usa per analisi multi-aspetto.", parameters: { type: "object", properties: { tasks: { type: "array", maxItems: 4, items: { type: "object", properties: { specialist: { type: "string", description: "Nome specialista: tech, design, business, finance, control, research, marketing, product, data, ai, cloud, legal, operations" }, task: { type: "string", description: "Compito preciso per lo specialista" } }, required: ["specialist", "task"] } } }, required: ["tasks"] } } },
@@ -230,6 +233,14 @@ async function runNovaTool(name, args, ctx) {
     }
     return lines.join("\n");
   }
+  if (name === "calculate") {
+    try { return "Risultato: " + safeCalculate(args.expression); }
+    catch (error) { return "Calcolo non eseguito: " + String(error?.message || "espressione non valida"); }
+  }
+  if (name === "web_search") {
+    const result = await executeAgentTool("web_search", args, ctx);
+    return JSON.stringify(result);
+  }
   if (name === "fetch_public_page") {
     let url;
     try { url = new URL(String(args.url || "")); } catch { return "URL non valido."; }
@@ -245,24 +256,41 @@ async function runNovaTool(name, args, ctx) {
     if (!tasks.length) return "Nessun compito delegato.";
     const reports = await runWithLimit(tasks, MAX_PARALLEL, async (item) => {
       const specialist = normalizeAgent(item.specialist);
+      const taskText = String(item.task || "").slice(0, 2000);
+      let taskId = null;
+      if (ctx.runId) {
+        const { data: taskRow, error: taskInsertError } = await ctx.adminClient.from("river_ai_tasks")
+          .insert({ run_id: ctx.runId, specialist, task: taskText, status: "running" })
+          .select("id").single();
+        if (!taskInsertError) taskId = taskRow?.id || null;
+      }
       try {
         const report = await callModelResilient(ctx.groqKey, ctx.model, [
           { role: "system", content: BASE_PROMPT + "\nRUOLO SPECIALISTA: " + AGENTS[specialist] + "\nRapporto sintetico: conclusione, priorità, un rischio, verifica essenziale." },
-          { role: "user", content: String(item.task || "").slice(0, 2000) }
+          { role: "user", content: taskText }
         ], 350);
+        if (taskId) await ctx.adminClient.from("river_ai_tasks").update({
+          status: "done", report: String(report).slice(0, 5000), finished_at: new Date().toISOString()
+        }).eq("id", taskId);
         return { specialist, report };
-      } catch (e) { return { specialist, report: "(specialista non disponibile: " + e.message + ")" }; }
+      } catch (error) {
+        if (taskId) await ctx.adminClient.from("river_ai_tasks").update({
+          status: "error", error: String(error?.message || "Specialista non disponibile.").slice(0, 500), finished_at: new Date().toISOString()
+        }).eq("id", taskId);
+        return { specialist, report: "(specialista non disponibile: " + String(error?.message || "errore") + ")" };
+      }
     });
     ctx.delegated.push(...reports.map((r) => r.specialist));
     return reports.map((r) => "SPECIALISTA " + r.specialist.toUpperCase() + ":\n" + r.report).join("\n\n");
   }
   if (name === "save_note") {
+    if (ctx.allowMemoryWrite !== true) return "Nota non salvata: puoi memorizzarla soltanto quando l'utente lo chiede esplicitamente.";
     if (!ctx.user) return "Nota non salvata: serve l'accesso con l'account RiverSpend per la memoria personale.";
     const { error } = await ctx.adminClient.from("river_ai_memories").insert({
       user_id: ctx.user.id, title: String(args.title || "Nota").slice(0, 120),
       content: String(args.content || "").slice(0, 4000), category: "note", source: "river-ai-tool", importance: 4
     });
-    return error ? "Salvataggio fallito: " + error.message : "Nota salvata in memoria.";
+    return error ? "Salvataggio fallito." : "Nota salvata in memoria.";
   }
   return "Strumento sconosciuto: " + name;
 }
@@ -326,6 +354,7 @@ export default async function handler(req, res) {
   const adminClient = serviceKey ? createClient(supabaseUrl, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false }
   }) : null;
+  let runRecordId = null;
   if (process.env.RIVER_AI_BACKEND !== "standalone" && (!adminClient || !groqKey)) {
     return json(res, 503, { error: "Backend River AI classico non configurato. Attiva il gateway standalone o configura le credenziali server." });
   }
@@ -423,18 +452,44 @@ export default async function handler(req, res) {
     let answer;
     let agentsUsed = team;
     let toolsUsed = [];
+    const { data: runRow, error: runInsertError } = await adminClient.from("river_ai_runs").insert({
+      user_id: user?.id || null,
+      agent,
+      status: "running",
+      prompt: latestPrompt.slice(0, 4000),
+      tools_used: [],
+      agents_used: []
+    }).select("id").single();
+    if (!runInsertError) runRecordId = runRow?.id || null;
 
     if (agent === "team") {
       // La Squadra usa un contesto compatto per rispettare il limite TPM del provider.
       const teamHistory = safeMessages.slice(-4);
       const teamMemory = memoryContext.slice(0, 900);
       const reports = await runWithLimit(team, MAX_PARALLEL, async (specialist) => {
-        const report = await callModelResilient(groqKey, model, [
-          { role: "system", content: BASE_PROMPT + "\nRUOLO SPECIALISTA: " + AGENTS[specialist] + "\nFornisci un rapporto sintetico: priorità, un rischio e verifica essenziale." },
-          ...(teamMemory ? [{ role: "system", content: "CONTESTO PRIVATO RIVERSPEND (sintesi):\n" + teamMemory }] : []),
-          ...teamHistory
-        ], 300);
-        return { specialist, report };
+        let taskId = null;
+        if (runRecordId) {
+          const { data: taskRow, error: taskInsertError } = await adminClient.from("river_ai_tasks")
+            .insert({ run_id: runRecordId, specialist, task: latestPrompt.slice(0, 2000), status: "running" })
+            .select("id").single();
+          if (!taskInsertError) taskId = taskRow?.id || null;
+        }
+        try {
+          const report = await callModelResilient(groqKey, model, [
+            { role: "system", content: BASE_PROMPT + "\nRUOLO SPECIALISTA: " + AGENTS[specialist] + "\nFornisci un rapporto sintetico: priorità, un rischio e verifica essenziale." },
+            ...(teamMemory ? [{ role: "system", content: "CONTESTO PRIVATO RIVERSPEND (sintesi):\n" + teamMemory }] : []),
+            ...teamHistory
+          ], 300);
+          if (taskId) await adminClient.from("river_ai_tasks").update({
+            status: "done", report: String(report).slice(0, 5000), finished_at: new Date().toISOString()
+          }).eq("id", taskId);
+          return { specialist, report };
+        } catch (error) {
+          if (taskId) await adminClient.from("river_ai_tasks").update({
+            status: "error", error: String(error?.message || "Specialista non disponibile.").slice(0, 500), finished_at: new Date().toISOString()
+          }).eq("id", taskId);
+          throw error;
+        }
       });
       const synthesis = await callModelResilient(groqKey, model, [
         { role: "system", content: BASE_PROMPT + "\nSei NOVA, coordinatrice. Confronta i rapporti, risolvi le contraddizioni senza nasconderle e restituisci decisione, piano, rischi e verifiche." },
@@ -443,10 +498,14 @@ export default async function handler(req, res) {
       answer = synthesis;
       agentsUsed = ["nova", ...team];
     } else if (agent === "nova") {
-      const ctx = { groqKey, model, user, adminClient, delegated: [], toolsUsed: [] };
+      const ctx = {
+        groqKey, model, user, adminClient, delegated: [], toolsUsed: [],
+        runId: runRecordId,
+        allowMemoryWrite: isExplicitMemoryRequest(latestPrompt)
+      };
       answer = await runNovaCoordinator(ctx,
         BASE_PROMPT + "\nRUOLO ATTIVO: " + AGENTS.nova +
-        "\nSei la coordinatrice: hai strumenti veri. Usali quando servono fatti attuali, stato dei servizi, lettura di pagine o analisi multi-aspetto (delegate_specialists). Dichiara cosa hai verificato con gli strumenti e cosa resta ipotesi." +
+        "\nSei la coordinatrice: hai strumenti veri. Usali quando servono ricerca web, calcoli, fatti attuali, stato dei servizi, lettura di pagine o analisi multi-aspetto. Salva note soltanto su richiesta esplicita dell'utente. Dichiara cosa hai verificato con gli strumenti e cosa resta ipotesi." +
         (memoryContext ? "\nMEMORIA PRIVATA RIVER AI:\n" + memoryContext : ""),
         safeMessages);
       agentsUsed = ["nova", ...ctx.delegated];
@@ -459,15 +518,15 @@ export default async function handler(req, res) {
       ], 1000);
     }
 
-    let memoryWriteError = null;
-    if (user) {
-      const memoryRows = [
-        { user_id: user.id, title: "Messaggio utente", content: latestPrompt, category: "conversation", source: "river-ai-chat", importance: 3 },
-        { user_id: user.id, title: "Risposta River AI", content: answer.slice(0, 6000), category: "conversation", source: "river-ai-chat", importance: 2 }
-      ];
-      const result = await adminClient.from("river_ai_memories").insert(memoryRows);
-      memoryWriteError = result.error;
-      if (memoryWriteError) console.error("River AI memory write failed:", memoryWriteError.message);
+    // La cronologia resta sul dispositivo/conversazione. La memoria persistente è esplicita.
+    if (runRecordId) {
+      await adminClient.from("river_ai_runs").update({
+        status: "done",
+        answer: String(answer).slice(0, 6000),
+        tools_used: toolsUsed.slice(0, 30),
+        agents_used: agentsUsed.slice(0, 30),
+        finished_at: new Date().toISOString()
+      }).eq("id", runRecordId);
     }
 
     return json(res, 200, {
@@ -477,10 +536,20 @@ export default async function handler(req, res) {
       agentsUsed,
       toolsUsed,
       teamSize: agent === "team" ? team.length : 1,
-      memorySaved: Boolean(user) && !memoryWriteError,
+      memorySaved: false,
+      memoryPolicy: "explicit-only",
+      runId: runRecordId,
+      taskTracking: Boolean(runRecordId),
       limits: { maxAgents: MAX_AGENTS, maxParallel: MAX_PARALLEL }
     });
   } catch (error) {
+    if (runRecordId && adminClient) {
+      await adminClient.from("river_ai_runs").update({
+        status: "error",
+        error: String(error?.message || "Richiesta non riuscita.").slice(0, 500),
+        finished_at: new Date().toISOString()
+      }).eq("id", runRecordId);
+    }
     console.error("River AI request failed:", error?.message || "unknown");
     if (error?.status === 429) {
       const waitMatch = String(error?.message || "").match(/try again in ([0-9.]+)s/i);
