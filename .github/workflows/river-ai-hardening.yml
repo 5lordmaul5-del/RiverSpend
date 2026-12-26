@@ -64,7 +64,14 @@ jobs:
           if (!String(payload.answer || "").includes("21")) {
             throw new Error("Nova did not return the expected calculation result.");
           }
-          console.log("Groq function calling verified:", payload.toolsUsed);
+          if (payload.memoryPolicy !== "explicit-only" || payload.memorySaved !== false) {
+            throw new Error("RiverSSAI memory is not in explicit-only mode.");
+          }
+          const privateTasks = await fetch(base + "/api/river-ai/tasks", { cache: "no-store" });
+          if (privateTasks.status !== 401) {
+            throw new Error("Task history endpoint must reject requests without a user session.");
+          }
+          console.log("Groq function calling, explicit memory policy and task API access verified:", payload.toolsUsed);
           NODE
 
   validate-database-access:
