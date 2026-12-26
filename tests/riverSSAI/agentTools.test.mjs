@@ -22,7 +22,7 @@ test("tool registry exposes only the intended first-phase tools", () => {
 });
 
 test("memory tool refuses to save for a guest session", async () => {
-  const result = await executeAgentTool("save_memory", { title: "Test", content: "Test" }, {});
+  const result = await executeAgentTool("save_memory", { title: "Test", content: "Test" }, { allowMemoryWrite: true });
   assert.equal(result.ok, false);
   assert.match(result.error, /accedere/i);
 });
