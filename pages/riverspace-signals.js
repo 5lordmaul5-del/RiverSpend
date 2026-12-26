@@ -422,7 +422,7 @@ export default function SpaceSignals() {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData?.session?.access_token;
       if (token) {
-        const response = await fetch('/api/signals/turn-credentials', {
+        const response = await fetch('/api/signals/ice', {
           headers: { Authorization: 'Bearer ' + token }
         });
         const result = await response.json().catch(() => ({}));
@@ -1134,7 +1134,7 @@ export default function SpaceSignals() {
         if (sessionError) throw sessionError;
         const token = sessionData?.session?.access_token;
         if (!token) throw new Error('Sessione non disponibile per verificare la licenza.');
-        const response = await fetch('/api/signals/entitlement', {
+        const response = await fetch('/api/signals/access', {
           headers: { Authorization: 'Bearer ' + token }
         });
         const result = await response.json().catch(() => ({}));
