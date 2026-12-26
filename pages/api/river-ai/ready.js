@@ -25,7 +25,7 @@ export default async function handler(req, res) {
     const openaiConfigured = Boolean(process.env.OPENAI_API_KEY);
     const activeProvider = process.env.RIVER_AI_PROVIDER === "openai" && openaiConfigured ? "openai" : "groq";
     const activeModel = activeProvider === "openai"
-      ? (process.env.OPENAI_MODEL || "gpt-4.1-mini")
+      ? (process.env.OPENAI_MODEL || "gpt-6-luna")
       : (process.env.RIVER_AI_MODEL || "openai/gpt-oss-20b");
     const classicReady = Boolean((groqConfigured || openaiConfigured) && process.env.SUPABASE_SERVICE_ROLE_KEY);
     return json(res, classicReady ? 200 : 503, {
@@ -36,7 +36,7 @@ export default async function handler(req, res) {
       model: activeModel,
       providers: [
         { id: "groq", configured: groqConfigured, model: process.env.RIVER_AI_MODEL || "openai/gpt-oss-20b" },
-        { id: "openai", configured: openaiConfigured, model: process.env.OPENAI_MODEL || "gpt-4.1-mini" }
+        { id: "openai", configured: openaiConfigured, model: process.env.OPENAI_MODEL || "gpt-6-luna" }
       ],
       status: classicReady ? "ready" : "not-ready",
       ...(classicReady ? {} : { error: "Backend RiverSSAI classico non configurato." })
