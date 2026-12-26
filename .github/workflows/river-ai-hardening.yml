@@ -29,8 +29,8 @@ jobs:
         run: node --check lib/riverSSAI/agentTools.mjs && node --check lib/riverSSAI/modelConfig.mjs && node --check pages/api/river-ai/chat.js && node --check pages/api/river-ai/tasks.js && node --check pages/api/river-ai/ready.js
       - name: Verify Groq function calling on Vercel Preview
         env:
-          PREVIEW_URL: https://river-spend-i1marn8ti-mauryle75-8055s-projects.vercel.app
-          EXPECTED_SHA: 9205ae27aa83c9dc0fc41ca6300f85c754dd480f
+          PREVIEW_URL: https://river-spend-qnvgvjark-mauryle75-8055s-projects.vercel.app
+          EXPECTED_SHA: 564a0c6db4d0768910cb15f502e4cb2079f271f9
         run: |
           node --input-type=module <<'NODE'
           const base = process.env.PREVIEW_URL;
