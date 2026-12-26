@@ -141,7 +141,9 @@ async function callModel(apiKey, model, messages, maxTokens = 850, tools = null,
         model,
         messages,
         temperature: 0.25,
-        max_tokens: maxTokens,
+        ...(useOpenAI
+          ? { max_completion_tokens: maxTokens, reasoning_effort: "none" }
+          : { max_tokens: maxTokens }),
         ...(tools ? { tools, tool_choice: "auto" } : {})
       }),
       signal: controller.signal
@@ -417,7 +419,7 @@ export default async function handler(req, res) {
   const agent = body.agent === "team" ? "team" : normalizeAgent(body.agent);
   const team = chooseTeam(agent, body.teamSize, safeMessages[safeMessages.length - 1].content);
   const model = activeProvider === "openai"
-    ? (process.env.OPENAI_MODEL || "gpt-4.1-mini")
+    ? (process.env.OPENAI_MODEL || "gpt-6-luna")
     : (process.env.RIVER_AI_MODEL || MODEL_DEFAULT);
 
   try {
