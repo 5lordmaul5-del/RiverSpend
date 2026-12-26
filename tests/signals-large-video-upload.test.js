@@ -44,6 +44,13 @@ test('chat unread refresh uses a stable callback and latest conversations ref', 
   assert.match(page, /setUnreadCounts\(counts\);\n  }, \[\]\);/);
 });
 
+test('chat viewport does not rewrite layout on every visual viewport scroll', () => {
+  assert.match(page, /const syncAppViewport = \(\) =>/);
+  assert.match(page, /visualViewport\?\.addEventListener\('resize', syncAppViewport\)/);
+  assert.doesNotMatch(page, /visualViewport\?\.addEventListener\('scroll',/);
+  assert.doesNotMatch(page, /keepAppAtVisibleTop/);
+});
+
 test('interrupted uploads retain their object path for retry after reselecting the same file', () => {
   assert.match(page, /signals-pending-upload:/);
   assert.match(page, /savedUploadPath/);
