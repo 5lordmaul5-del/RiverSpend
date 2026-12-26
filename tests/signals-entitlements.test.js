@@ -96,3 +96,13 @@ test('Morse and ENIGMA have visible, mobile-wrapping entry points', () => {
   assert.match(ui, /Apri una chat privata per attivare ENIGMA/);
   assert.match(ui, /requireLifetimeUnlock\('Morse e Walkie'\)/);
 });
+
+
+test('SpaceSignals entitlement uses the Supabase Edge gateway and keeps payments disabled during testing', () => {
+  const api = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pages', 'api', 'signals', 'access.js'), 'utf8');
+  const gateway = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'supabase', 'functions', 'signals-gateway', 'index.ts'), 'utf8');
+  assert.match(api, /callSignalsGateway\(req, 'entitlement'\)/);
+  assert.match(gateway, /paymentsAvailable: false/);
+  assert.match(gateway, /testingMode: true/);
+  assert.match(gateway, /action === "entitlement"/);
+});
