@@ -1,3 +1,5 @@
+import { resolveGroqModel } from "../../../lib/riverSSAI/modelConfig.mjs";
+
 
 function json(res, status, body) {
   res.setHeader("Cache-Control", "no-store");
