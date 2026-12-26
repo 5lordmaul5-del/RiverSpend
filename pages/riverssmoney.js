@@ -1,27 +1,28 @@
-import Head from 'next/head';
+import Link from 'next/link';
+import FinancialAppShell from '../components/FinancialAppShell';
+
+const features = [
+  ['🎁', 'Gift Card RiverSpend', 'Riscatto di codici regalo e consultazione del credito Shop quando il servizio sarà attivato.', '/gift-card'],
+  ['📥', 'Ricariche', 'Richieste di ricarica attraverso metodi e provider effettivamente disponibili.', null],
+  ['📊', 'Movimenti', 'Storico delle operazioni confermate dai sistemi di pagamento collegati.', null],
+  ['🪙', 'River Token', 'Programma promozionale da definire: nessun valore monetario attribuito in questa fase.', null]
+];
 
 export default function RiverSSMoney() {
-  const services = [
-    ['💶', 'RiverMoney', 'Circuito euro e servizi collegati tramite partner autorizzati'],
-    ['🔄', 'Ricariche ecosistema', 'Richieste di ricarica RiverPay e servizi RiverSpend'],
-    ['📊', 'Movimenti', 'Storico unificato quando i dati del partner sono disponibili'],
-    ['🎁', 'River Token', 'Punti promozionali demo separati dal denaro e senza valore monetario']
-  ];
-  return <><Head><title>RiverSSMoney | RiverSpend</title><meta name="description" content="RiverSSMoney, l’area RiverMoney dell’ecosistema RiverSpend."/><meta name="theme-color" content="#082f49"/></Head>
-    <main style={{minHeight:'100vh',background:'linear-gradient(160deg,#082f49,#041323)',color:'#effcff',padding:'28px 16px 52px'}}>
-      <div style={{maxWidth:900,margin:'0 auto'}}>
-        <a href="/app" style={{color:'#67e8f9',textDecoration:'none'}}>← App RiverSpend</a>
-        <header style={{textAlign:'center',padding:'44px 0 30px'}}>
-          <img src="/icons/riverssmoney.svg" alt="RiverSSMoney" width="104" height="104" style={{margin:'0 auto 18px'}}/>
-          <div style={{color:'#fbbf24',fontWeight:900,letterSpacing:3,fontSize:12}}>YOUR MONEY · YOUR FLOW</div>
-          <h1 style={{fontSize:'clamp(34px,7vw,56px)',fontWeight:950,margin:'10px 0'}}>RiverSSMoney</h1>
-          <p style={{maxWidth:640,margin:'0 auto',color:'#c6e8ef',lineHeight:1.7}}>Il portafoglio dei servizi RiverMoney: un punto ordinato per consultare ricariche, movimenti e vantaggi dell’ecosistema.</p>
-        </header>
-        <section style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:14}}>
-          {services.map(([icon,title,body])=><article key={title} style={{background:'rgba(255,255,255,.06)',border:'1px solid rgba(103,232,249,.25)',borderRadius:18,padding:20}}><div style={{fontSize:28}}>{icon}</div><h2 style={{fontSize:19,fontWeight:900,margin:'10px 0 6px'}}>{title}</h2><p style={{fontSize:13,color:'#c6e8ef',lineHeight:1.6}}>{body}</p></article>)}
-        </section>
-        <div style={{marginTop:24,padding:18,border:'1px solid rgba(251,191,36,.4)',borderRadius:16,color:'#fef3c7',fontSize:13,lineHeight:1.6}}>Anteprima del servizio. Non è un conto bancario né un deposito: nessun saldo reale viene creato o custodito da questa pagina. I fondi reali, se attivati in futuro, saranno gestiti da un partner autorizzato. River Token resta un programma promozionale separato.</div>
-        <div style={{textAlign:'center',marginTop:24}}><a href="/riverssbank" style={{display:'inline-block',background:'#fbbf24',color:'#082f49',padding:'12px 20px',borderRadius:999,fontWeight:900,textDecoration:'none'}}>Vai a RiverSSBank →</a></div>
-      </div>
-    </main></>;
+  return <FinancialAppShell title="RiverSSMoney" icon="🪙" eyebrow="Il portafoglio RiverSpend" description="Un'area ordinata per Gift Card, ricariche, vantaggi e movimenti. I saldi in euro saranno mostrati soltanto quando forniti e confermati da un operatore autorizzato.">
+    <section className="rounded-2xl border border-cyan-300/25 bg-gradient-to-br from-cyan-950/60 to-[#0b2b43] p-5">
+      <div className="text-xs font-black uppercase tracking-widest text-cyan-200">Area personale</div>
+      <h2 className="mt-2 text-2xl font-black">Il tuo portafoglio</h2>
+      <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-200">Qui troverai le Gift Card associate al tuo account e i movimenti disponibili. Non mostriamo un saldo fittizio: nessun credito demo viene presentato come denaro.</p>
+      <Link href="/gift-card" className="mt-4 inline-flex rounded-xl bg-cyan-400 px-4 py-3 text-sm font-black text-[#062b45]">Vai alle Gift Card →</Link>
+    </section>
+    <section className="grid gap-3 sm:grid-cols-2">
+      {features.map(([icon,name,body,href]) => <article key={name} className="rounded-2xl border border-white/10 bg-white/[.05] p-5">
+        <div className="text-3xl">{icon}</div><h3 className="mt-3 text-lg font-black">{name}</h3><p className="mt-2 text-sm leading-6 text-slate-300">{body}</p>
+        {href && <Link href={href} className="mt-3 inline-flex text-sm font-black text-cyan-200 underline underline-offset-4">Apri servizio →</Link>}
+      </article>)}
+    </section>
+    <aside className="rounded-2xl border border-amber-200/25 bg-amber-950/20 p-4 text-sm leading-6 text-amber-50">Questa pagina non è un conto bancario né un deposito: nessun saldo reale viene creato o custodito qui. I fondi reali, se attivati, saranno gestiti da un partner autorizzato. River Token resta separato dal denaro.</aside>
+    <div className="text-center"><Link href="/riverssbank" className="text-sm font-bold text-cyan-200 underline">← Torna a RiverSSBank</Link></div>
+  </FinancialAppShell>;
 }
