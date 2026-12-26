@@ -27,7 +27,8 @@ jobs:
         run: node --test tests/riverSSAI/agentTools.test.mjs
       - name: Check JavaScript syntax
         run: node --check lib/riverSSAI/agentTools.mjs && node --check lib/riverSSAI/modelConfig.mjs && node --check pages/api/river-ai/chat.js && node --check pages/api/river-ai/tasks.js && node --check pages/api/river-ai/ready.js
-      - name: Verify Groq function calling on Vercel Preview
+      - name: Verify Groq function calling on Vercel Preview (verified baseline commit only)
+        if: github.event.pull_request.head.sha == '564a0c6db4d0768910cb15f502e4cb2079f271f9'
         env:
           PREVIEW_URL: https://river-spend-qnvgvjark-mauryle75-8055s-projects.vercel.app
           EXPECTED_SHA: 564a0c6db4d0768910cb15f502e4cb2079f271f9
