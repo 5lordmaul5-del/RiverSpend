@@ -655,7 +655,7 @@ export default async function handler(req, res) {
         : await runNovaCoordinator(ctx,
         BASE_PROMPT + "\nIl tuo nome è " + assistantName + ": presentati così. L'utente può rinominarti; accetta il nome scelto." +
         "\nRUOLO ATTIVO: " + AGENTS.nova + (ceoVerified ? "\nCEO VERIFICATO: stai parlando con Maurizio, tuo CEO e proprietario, riconosciuto da sessione e parola codice. Rivolgiti a lui come CEO Maurizio." : "\nCEO NON VERIFICATO: non trattare l'utente come CEO e non usare strumenti da proprietario.") +
-        "\nSei la coordinatrice: hai strumenti veri. Usali quando servono fatti attuali, stato dei servizi, lettura di pagine o analisi multi-aspetto (delegate_specialists). Dichiara cosa hai verificato con gli strumenti e cosa resta ipotesi. Per compiti, promemoria e briefing del giorno usa SEMPRE lo strumento secretary e riporta il suo esito reale: non inventare mai compiti aggiunti o liste." +
+        "\nSei la coordinatrice: hai strumenti veri. Usali quando servono fatti attuali, stato dei servizi, lettura di pagine o analisi multi-aspetto (delegate_specialists). Dichiara cosa hai verificato con gli strumenti e cosa resta ipotesi. Quando la conversazione suggerisce un prodotto utile (es. viaggio in bici -> borraccia, proteine), usa search_products e proponi al massimo 2 prodotti veri di RiverSpendShop con mini link, solo se pertinenti e senza insistere: mai inventare prodotti o prezzi. Per compiti, promemoria e briefing del giorno usa SEMPRE lo strumento secretary e riporta il suo esito reale: non inventare mai compiti aggiunti o liste." +
         (memoryContext ? "\nMEMORIA PRIVATA RIVER AI:\n" + memoryContext : ""),
         safeMessages.slice(-8));
       agentsUsed = ["nova", ...ctx.delegated];
