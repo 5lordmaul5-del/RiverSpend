@@ -191,6 +191,7 @@ export default function RiverAI() {
   }
 
   function toggleVoice() {
+    if (novaSpeaking && "speechSynthesis" in window) { window.speechSynthesis.cancel(); setNovaSpeaking(false); return; }
     const next = !voiceOn;
     setVoiceOn(next);
     if (!next && "speechSynthesis" in window) { window.speechSynthesis.cancel(); setNovaSpeaking(false); }
@@ -412,7 +413,9 @@ export default function RiverAI() {
             {messages.length === 0 && <div style={{maxWidth:560,margin:"32px auto",textAlign:"center"}}>
               <h2 style={{margin:"10px 0 6px",color:"#0369a1"}}>Ciao, sono {assistantName}.</h2>
               <p style={{lineHeight:1.6,color:"#56737a"}}>Sono {assistantName}, coordinatrice di RiverSSAI. Puoi rinominarmi con la matita in alto: ognuno mi chiama come vuole. Posso coinvolgere gli specialisti più adatti, organizzare il lavoro e aiutarti a verificare ogni passaggio del progetto RiverSpend.</p>
-              <div style={{display:"inline-block",padding:"10px 14px",borderRadius:14,background:"#effafa",color:"#27616a",fontSize:13}}>Da dove vuoi cominciare?</div>
+              <div style={{display:"flex",flexWrap:"wrap",gap:8,justifyContent:"center",marginTop:14}}>
+                {["Controlla lo stato dei servizi","Panoramica dell'ecosistema RiverSpend","Delega a due specialisti: come migliorare SpaceSignals?","Che ore sono?"].map((q)=><button key={q} type="button" onClick={()=>sendText(q)} style={{border:"1px solid #bae6fd",borderRadius:999,padding:"9px 14px",background:"#f0f9ff",color:"#0369a1",fontSize:13,fontWeight:700,cursor:"pointer"}}>{q}</button>)}
+              </div>
             </div>}
             {messages.map((message,index)=><div key={index} className={message.role === "assistant" ? "nova-message nova-message-assistant" : "nova-message nova-message-user"} style={{display:"flex",justifyContent:message.role==="user"?"flex-end":"flex-start",alignItems:"flex-end",gap:8,margin:"12px 0"}}>
               {message.role === "assistant" && <div className="nova-message-avatar"><img src="/images/river-ssai-nova.jpg" alt="Nova" /></div>}

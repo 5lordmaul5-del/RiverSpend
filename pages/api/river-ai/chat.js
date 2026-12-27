@@ -200,7 +200,7 @@ const NOVA_TOOLS = [
   { type: "function", function: { name: "get_datetime", description: "Data e ora attuali in Italia (Europe/Rome).", parameters: { type: "object", properties: {} } } },
   { type: "function", function: { name: "check_riverspend_status", description: "Controlla dal vivo lo stato dei servizi RiverSpend: motore RiverSSAI, pagina principale, SpaceSignals.", parameters: { type: "object", properties: {} } } },
   { type: "function", function: { name: "fetch_public_page", description: "Legge il testo di una pagina web pubblica (solo https, niente indirizzi privati).", parameters: { type: "object", properties: { url: { type: "string", description: "URL https pubblico da leggere" } }, required: ["url"] } } },
-  { type: "function", function: { name: "delegate_specialists", description: "Delega sotto-compiti a specialisti RiverSSAI in parallelo e ricevi i loro rapporti. Usa per analisi multi-aspetto.", parameters: { type: "object", properties: { tasks: { type: "array", maxItems: 4, items: { type: "object", properties: { specialist: { type: "string", description: "Nome specialista: tech, design, business, finance, control, research, marketing, product, data, ai, cloud, legal, operations" }, task: { type: "string", description: "Compito preciso per lo specialista" } }, required: ["specialist", "task"] } } }, required: ["tasks"] } } },
+  { type: "function", function: { name: "delegate_specialists", description: "Delega sotto-compiti a specialisti RiverSSAI in parallelo e ricevi i loro rapporti. Usa per analisi multi-aspetto.", parameters: { type: "object", properties: { tasks: { type: "array", items: { type: "object", properties: { specialist: { type: "string", description: "Nome specialista: tech, design, business, finance, control, research, marketing, product, data, ai, cloud, legal, operations" }, task: { type: "string", description: "Compito preciso per lo specialista" } }, required: ["specialist", "task"] } } }, required: ["tasks"] } } },
   { type: "function", function: { name: "ecosystem_overview", description: "Panoramica ecosistema RiverSpend: conteggi prodotti pubblicati, post ScrollChat, stanze live. Dati aggregati non sensibili.", parameters: { type: "object", properties: {} } } },
   { type: "function", function: { name: "search_products", description: "Cerca prodotti pubblicati nel catalogo RiverSpendShop per parola chiave.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } } },
   { type: "function", function: { name: "owner_ecosystem_report", description: "Report proprietario su tutto l'ecosistema: ordini, pagamenti, tesoreria, SpaceSignals (solo conteggi, mai contenuti messaggi), utenti. Solo sessione proprietario verificata.", parameters: { type: "object", properties: {} } } },
@@ -329,7 +329,14 @@ async function runNovaTool(name, args, ctx) {
 async function runNovaCoordinator(ctx, systemContent, history) {
   const messages = [{ role: "system", content: systemContent }, ...history];
   for (let round = 0; round < 4; round++) {
-    const message = await callModelResilient(ctx.groqKey, ctx.model, messages, 800, NOVA_TOOLS);
+    let message;
+    try {
+      message = await callModelResilient(ctx.groqKey, ctx.model, messages, 800, NOVA_TOOLS);
+    } catch (error) {
+      if (!/tool|validation/i.test(error.message || "")) throw error;
+      const plain = await callModelResilient(ctx.groqKey, ctx.model, messages, 800);
+      return typeof plain === "string" ? plain : String(plain.content || "");
+    }
     const toolCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
     if (!toolCalls.length) {
       const answer = String(message.content || "").trim();
