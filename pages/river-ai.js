@@ -29,7 +29,7 @@ export default function RiverAI() {
   const [voiceOn, setVoiceOn] = useState(false);
   const [listening, setListening] = useState(false);
   const [callMode, setCallMode] = useState(false);
-  const [assistantName, setAssistantName] = useState("RiveR1one");
+  const [assistantName, setAssistantName] = useState("River");
   useEffect(() => {
     try {
       const saved = localStorage.getItem("riverssai-assistant-name");
@@ -39,7 +39,7 @@ export default function RiverAI() {
   function renameAssistant() {
     const next = window.prompt("Come vuoi chiamare la tua assistente?", assistantName);
     if (next === null) return;
-    const clean = next.trim().slice(0, 24) || "RiveR1one";
+    const clean = next.trim().slice(0, 24) || "River";
     setAssistantName(clean);
     try { localStorage.setItem("riverssai-assistant-name", clean); } catch {}
   }
@@ -358,7 +358,7 @@ export default function RiverAI() {
 
   return (
     <>
-    <Head><title>RiverSSAI · RiveR1one</title><meta name="description" content="RiverSSAI 10.0: Nova, i tre comandanti River e la rete dei 30 specialisti."/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-title" content="RiverSSAI 10.0"/><link rel="icon" href="/icons/river-ssai-192.png" type="image/png"/><link rel="apple-touch-icon" href="/icons/river-ssai-192.png"/></Head>
+    <Head><title>RiverSSAI · River</title><meta name="description" content="RiverSSAI 10.0: Nova, i tre comandanti River e la rete dei 30 specialisti."/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-title" content="RiverSSAI 10.0"/><link rel="icon" href="/icons/river-ssai-192.png" type="image/png"/><link rel="apple-touch-icon" href="/icons/river-ssai-192.png"/></Head>
     <main className="river-ai-app">
       <section className="river-ai-shell">
         <header className="river-ai-header">
@@ -505,13 +505,18 @@ export default function RiverAI() {
             <div ref={endRef}/>
           </div>
           {error && <div role="alert" style={{margin:"0 16px 10px",padding:12,borderRadius:12,background:"#fff3f0",color:"#9a3412",fontSize:13}}>{error}</div>}
-          <form onSubmit={send} className="river-ai-composer">
-            <button type="button" onClick={toggleVoice} aria-pressed={voiceOn} title={voiceOn ? "Disattiva voce Nova" : "Attiva voce Nova"} style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:voiceOn?"#0284c7":"#fff",color:voiceOn?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>{voiceOn ? "🔊" : "🔇"}</button>
-            <button type="button" onClick={cycleVoice} title="Cambia voce: prova le voci italiane del dispositivo" style={{border:"1px solid #bae6fd",borderRadius:12,padding:"10px 12px",background:"#f0f9ff",color:"#0369a1",fontWeight:800,cursor:"pointer"}}>🎙️</button>
-            <button type="button" onClick={toggleCall} aria-pressed={callMode} title={callMode ? "Chiudi chiamata con Nova" : "Chiama Nova"} style={{border:"1px solid #bae6fd",borderRadius:12,padding:"10px 12px",background:callMode?"#dc2626":"#0284c7",color:"#fff",fontWeight:800,cursor:"pointer"}}>{callMode ? "📵" : "📞"}</button>
-            <button type="button" onClick={toggleListening} aria-pressed={listening} title="Parla con Nova" style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:listening?"#b91c1c":"#fff",color:listening?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>🎤</button>
-            <textarea value={input} onChange={e=>setInput(e.target.value)} placeholder={listening ? "Ti ascolto…" : "Scrivi o parla con " + assistantName + "…"} rows={1} maxLength={4000} disabled={busy} className="river-ai-input"/>
-            <button type="submit" disabled={busy || !input.trim()} className="river-ai-send">{busy ? "…" : "↑"}</button>
+          <form onSubmit={send} className="river-ai-composer" style={{flexDirection:"column",alignItems:"stretch",gap:8}}>
+            <div style={{display:"flex",gap:8,alignItems:"center"}}>
+              <button type="button" onClick={toggleVoice} aria-pressed={voiceOn} title={voiceOn ? "Disattiva voce Nova" : "Attiva voce Nova"} style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:voiceOn?"#0284c7":"#fff",color:voiceOn?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>{voiceOn ? "🔊" : "🔇"}</button>
+              <button type="button" onClick={cycleVoice} title="Cambia voce: prova le voci italiane del dispositivo" style={{border:"1px solid #bae6fd",borderRadius:12,padding:"10px 12px",background:"#f0f9ff",color:"#0369a1",fontWeight:800,cursor:"pointer"}}>🎙️</button>
+              <button type="button" onClick={toggleCall} aria-pressed={callMode} title={callMode ? "Chiudi chiamata con Nova" : "Chiama Nova"} style={{border:"1px solid #bae6fd",borderRadius:12,padding:"10px 12px",background:callMode?"#dc2626":"#0284c7",color:"#fff",fontWeight:800,cursor:"pointer"}}>{callMode ? "📵" : "📞"}</button>
+              <button type="button" onClick={toggleListening} aria-pressed={listening} title="Parla con Nova" style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:listening?"#b91c1c":"#fff",color:listening?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>🎤</button>
+              <span style={{fontSize:12,color:"#0369a1",fontWeight:700}}>{callMode ? "In chiamata" : listening ? "Ti ascolto…" : voiceOn ? "Voce attiva" : ""}</span>
+            </div>
+            <div style={{display:"flex",gap:8,alignItems:"flex-end"}}>
+              <textarea value={input} onChange={e=>
+              <button type="submit" disabled={busy || !input.trim()} className="river-ai-send">{busy ? "…" : "↑"}</button>
+            </div>
           </form>
          </>}
       </section>

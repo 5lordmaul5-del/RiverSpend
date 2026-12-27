@@ -607,7 +607,7 @@ export default async function handler(req, res) {
       }
       const ctx = { groqKey, model, user, isOwner, adminClient, delegated: [], toolsUsed: [],
         onToken: wantStream ? (token) => res.write("data: " + JSON.stringify({ token }) + "\n\n") : null };
-      const assistantName = String(body.assistantName || "RiveR1one").replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 24) || "RiveR1one";
+      const assistantName = String(body.assistantName || "River").replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 24) || "River";
       answer = await runNovaCoordinator(ctx,
         BASE_PROMPT + "\nIl tuo nome è " + assistantName + ": presentati così. L'utente può rinominarti; accetta il nome scelto." +
         "\nRUOLO ATTIVO: " + AGENTS.nova +
