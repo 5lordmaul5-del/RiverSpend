@@ -78,3 +78,5 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: 'Configurazione ICE/TURN non disponibile.' });
   }
 }
+
+// Metered TURN preview verification.
