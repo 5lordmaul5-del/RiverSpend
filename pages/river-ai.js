@@ -26,6 +26,9 @@ export default function RiverAI() {
   const endRef = useRef(null);
   const sendLock = useRef(false);
   const [novaSpeaking, setNovaSpeaking] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(false);
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef(null);
   const speakingTimerRef = useRef(null);
   useEffect(() => () => { if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current); }, []);
 
@@ -149,6 +152,55 @@ export default function RiverAI() {
     }
   }
 
+  function speakNova(text) {
+    if (!voiceOn || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const clean = String(text || "")
+      .replace(/\*\*([^*]+)\*\*/g, "$1").replace(/[#>`_]/g, " ")
+      .replace(/\|/g, ", ").replace(/\s+/g, " ").trim().slice(0, 1200);
+    if (!clean) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(clean);
+    utterance.lang = "it-IT";
+    utterance.rate = 1.02;
+    utterance.pitch = 1.05;
+    const voices = window.speechSynthesis.getVoices();
+    const italian = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith("it"));
+    utterance.voice = italian.find((v) => /elsa|alice|federica|female|donna/i.test(v.name)) || italian[0] || null;
+    utterance.onstart = () => setNovaSpeaking(true);
+    utterance.onend = () => setNovaSpeaking(false);
+    utterance.onerror = () => setNovaSpeaking(false);
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function toggleVoice() {
+    const next = !voiceOn;
+    setVoiceOn(next);
+    if (!next && "speechSynthesis" in window) { window.speechSynthesis.cancel(); setNovaSpeaking(false); }
+    if (next && "speechSynthesis" in window) {
+      const hello = new SpeechSynthesisUtterance("Ciao Maurizio, sono Nova. Ora ho una voce.");
+      hello.lang = "it-IT";
+      window.speechSynthesis.speak(hello);
+    }
+  }
+
+  function toggleListening() {
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) { setError("Il riconoscimento vocale non è supportato da questo browser. Usa Chrome."); return; }
+    if (listening) { recognitionRef.current?.stop(); return; }
+    const recognition = new Recognition();
+    recognition.lang = "it-IT";
+    recognition.interimResults = true;
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results).map((r) => r[0].transcript).join(" ");
+      setInput(transcript);
+    };
+    recognition.onend = () => setListening(false);
+    recognition.onerror = () => setListening(false);
+    recognitionRef.current = recognition;
+    setListening(true);
+    recognition.start();
+  }
+
   async function send(event) {
     event?.preventDefault();
     const text = input.trim();
@@ -171,6 +223,7 @@ export default function RiverAI() {
       if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current);
       speakingTimerRef.current = setTimeout(() => setNovaSpeaking(false), 1900);
       setMessages((current) => [...current, { role: "assistant", content: data.answer }].slice(-40));
+      speakNova(data.answer);
     } catch (err) {
       setError(err.message || "Errore di connessione.");
     } finally {
@@ -320,7 +373,9 @@ export default function RiverAI() {
           </div>
           {error && <div role="alert" style={{margin:"0 16px 10px",padding:12,borderRadius:12,background:"#fff3f0",color:"#9a3412",fontSize:13}}>{error}</div>}
           <form onSubmit={send} className="river-ai-composer">
-            <textarea value={input} onChange={e=>setInput(e.target.value)} placeholder="Scrivi a Nova…" rows={1} maxLength={4000} disabled={busy} className="river-ai-input"/>
+            <button type="button" onClick={toggleVoice} aria-pressed={voiceOn} title={voiceOn ? "Disattiva voce Nova" : "Attiva voce Nova"} style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:voiceOn?"#087f89":"#fff",color:voiceOn?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>{voiceOn ? "🔊" : "🔇"}</button>
+            <button type="button" onClick={toggleListening} aria-pressed={listening} title="Parla con Nova" style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:listening?"#b91c1c":"#fff",color:listening?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>🎤</button>
+            <textarea value={input} onChange={e=>setInput(e.target.value)} placeholder={listening ? "Ti ascolto…" : "Scrivi o parla con Nova…"} rows={1} maxLength={4000} disabled={busy} className="river-ai-input"/>
             <button type="submit" disabled={busy || !input.trim()} className="river-ai-send">{busy ? "…" : "↑"}</button>
           </form>
          </>}
