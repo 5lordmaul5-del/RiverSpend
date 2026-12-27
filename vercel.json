@@ -1,3 +1,9 @@
 {
-  "cleanUrls": true
+  "cleanUrls": true,
+  "crons": [
+    {
+      "path": "/api/river-ai/daily-report",
+      "schedule": "0 7 * * *"
+    }
+  ]
 }
