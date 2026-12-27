@@ -195,8 +195,8 @@ export default function RiverSpendSocialNetwork() {
     <Head>
       <title>RiverSpend Social Network</title>
       <meta name="theme-color" content="#061b36" />
-      <link rel="icon" href="/icons/riverspend-social.svg" type="image/svg+xml" />
-      <link rel="apple-touch-icon" href="/icons/riverspend-social.svg" />
+      <link rel="icon" href="/icons/riverspend-social-rssn.jpg" type="image/svg+xml" />
+      <link rel="apple-touch-icon" href="/icons/riverspend-social-rssn.jpg" />
     </Head>
     <main className="min-h-screen bg-[#eaf7ff] text-slate-900">
       <header className="sticky top-0 z-30 border-b border-sky-900/10 bg-white/95 px-4 py-3 backdrop-blur">

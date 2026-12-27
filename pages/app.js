@@ -87,7 +87,7 @@ const apps = [
     name: 'RiverSpendSocialNetwork',
     subtitle: 'Il social network RiverSpend',
     description: 'Condividi post, notizie, video e link; partecipa alla community e alle conversazioni. Le funzioni social di Signals confluiscono qui.',
-    logo: '/icons/riverspend-social.svg',
+    logo: '/icons/riverspend-social-rssn.jpg',
     href: '/riverspend-social-network',
     color: '#0f766e',
     action: 'Apri RiverSpend Social'
