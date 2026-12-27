@@ -204,6 +204,8 @@ const NOVA_TOOLS = [
   { type: "function", function: { name: "ecosystem_overview", description: "Panoramica ecosistema RiverSpend: conteggi prodotti pubblicati, post ScrollChat, stanze live. Dati aggregati non sensibili.", parameters: { type: "object", properties: {} } } },
   { type: "function", function: { name: "search_products", description: "Cerca prodotti pubblicati nel catalogo RiverSpendShop per parola chiave.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } } },
   { type: "function", function: { name: "owner_ecosystem_report", description: "Report proprietario su tutto l'ecosistema: ordini, pagamenti, tesoreria, SpaceSignals (solo conteggi, mai contenuti messaggi), utenti. Solo sessione proprietario verificata.", parameters: { type: "object", properties: {} } } },
+  { type: "function", function: { name: "create_image", description: "Crea un'immagine da una descrizione dettagliata (in inglese per il generatore). Restituisce markdown con l'immagine: includilo tale e quale nella risposta.", parameters: { type: "object", properties: { prompt: { type: "string", description: "Descrizione dettagliata dell'immagine, in inglese" } }, required: ["prompt"] } } },
+  { type: "function", function: { name: "create_game", description: "Crea un videogioco giocabile nel browser da una descrizione. Restituisce un blocco html-game: includilo tale e quale nella risposta.", parameters: { type: "object", properties: { description: { type: "string", description: "Che gioco creare, in italiano" } }, required: ["description"] } } },
   { type: "function", function: { name: "save_note", description: "Salva una nota nella memoria personale RiverSSAI (solo se l'utente è collegato).", parameters: { type: "object", properties: { title: { type: "string" }, content: { type: "string" } }, required: ["title", "content"] } } }
 ];
 
@@ -313,6 +315,23 @@ async function runNovaTool(name, args, ctx) {
       "Movimenti tesoreria: " + (treasury ?? "n/d"),
       "SpaceSignals conversazioni: " + (conversations ?? "n/d") + " | messaggi (conteggio): " + (messages ?? "n/d") + " | sblocchi lifetime: " + (unlocks ?? "n/d")
     ].join("\n") + recentOrders;
+  }
+  if (name === "create_image") {
+    const prompt = String(args.prompt || "").slice(0, 500);
+    if (!prompt) return "Descrizione immagine mancante.";
+    const seed = Math.floor(Math.random() * 1000000);
+    const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) + "?width=1024&height=1024&seed=" + seed + "&nologo=true";
+    return "Immagine creata. Includi nella risposta esattamente questo markdown:\n![Immagine creata da RiverSSAI](" + url + ")";
+  }
+  if (name === "create_game") {
+    const description = String(args.description || "").slice(0, 300);
+    if (!description) return "Descrizione gioco mancante.";
+    const html = await callModelResilient(ctx.groqKey, ctx.model, [
+      { role: "system", content: "Sei un game developer. Crea UN singolo file HTML completo e autocontenuto (CSS e JS inline, niente risorse esterne) per un videogioco giocabile su telefono e desktop, controlli touch e mouse/tastiera, punteggio visibile, pulsante ricomincia. Massimo 6000 caratteri. Rispondi SOLO con il codice HTML, senza spiegazioni e senza recinti markdown." },
+      { role: "user", content: "Gioco richiesto: " + description }
+    ], 2500);
+    const code = String(html).replace(/^```(?:html)?/i, "").replace(/```$/, "").trim().slice(0, 9000);
+    return "Gioco creato. Includi nella risposta esattamente questo blocco, senza modificarlo:\n```html-game\n" + code + "\n```";
   }
   if (name === "save_note") {
     if (!ctx.user) return "Nota non salvata: serve l'accesso con l'account RiverSpend per la memoria personale.";
