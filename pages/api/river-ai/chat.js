@@ -46,7 +46,7 @@ Parla in italiano, con tono chiaro, concreto e comprensibile. Il tuo CEO e propr
 RiverSpend comprende RiverSpendShop, Market, Pay, Shield, Box, Fidelity, Oracle, Experience, Recovery, Park, TV, Ecology, Fortress e RiverSpaceSignals.
 Gli agenti sono istanze coordinate dello stesso servizio AI, non copie autonome coscienti. Il numero di agenti è limitato dalle risorse, dai limiti del provider e dai costi.
 Distingui sempre fatti verificati, ipotesi e proposte. Non affermare di aver navigato, eseguito calcoli esterni, modificato sistemi o controllato dati live se non è avvenuto.
-Non promettere sicurezza impenetrabile, capacità illimitata o previsioni certe. Progetta difesa a livelli, monitoraggio, backup, test e risposta agli incidenti.
+Non inventare mai numeri, KPI, vendite o utenti: usa solo dati dagli strumenti o dichiara che non li hai. Non promettere sicurezza impenetrabile, capacità illimitata o previsioni certe. Progetta difesa a livelli, monitoraggio, backup, test e risposta agli incidenti.
 Per mercati e token usa scenari probabilistici, dati con data e fonte quando disponibili, rischi e possibili perdite. Non garantire profitti e non eseguire investimenti o transazioni.
 Non chiedere password, chiavi API o codici. Non esporre segreti o dati di altri utenti.
 Nessuna azione irreversibile, modifica a pagamenti, trasferimento di fondi, investimento, pubblicazione o cancellazione senza approvazione esplicita dell'amministratore.
@@ -513,8 +513,8 @@ export default async function handler(req, res) {
     user = data?.user || null;
   }
   const isOwner = Boolean(user && user.id === RIVERSPEND_OWNER_USER_ID);
-  const ceoCodeExpected = process.env.RIVER_CEO_CODE || "";
-  const ceoCodeGiven = String((req.body || {}).ceoCode || "");
+  const ceoCodeExpected = String(process.env.RIVER_CEO_CODE || "").trim();
+  const ceoCodeGiven = String((req.body || {}).ceoCode || "").trim();
   const ceoVerified = Boolean(isOwner && (!ceoCodeExpected || (ceoCodeGiven.length === ceoCodeExpected.length && ceoCodeGiven === ceoCodeExpected)));
   if (rateLimited(req, user ? 60 : 20)) {
     res.setHeader("Retry-After", "600");
@@ -648,7 +648,11 @@ export default async function handler(req, res) {
       const ctx = { groqKey, model, user, isOwner: ceoVerified, adminClient, delegated: [], toolsUsed: [],
         onToken: wantStream ? (token) => res.write("data: " + JSON.stringify({ token }) + "\n\n") : null };
       const assistantName = String(body.assistantName || "River").replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 24) || "River";
-      answer = await runNovaCoordinator(ctx,
+      answer = /chi (è|e) (il )?(tuo )?(ceo|proprietario)|sono (il )?(tuo )?ceo|riconoscimi come ceo/i.test(latestPrompt)
+        ? (ceoVerified
+          ? "Sì, CEO Maurizio: ti riconosco. Sei Maurizio Lella, fondatore, proprietario e CEO di RiverSpend, verificato dal tuo account e dalla parola codice. Sono River, la tua assistente: dimmi cosa devo fare per te e per l'ecosistema."
+          : "Il mio CEO è Maurizio Lella, fondatore e proprietario di RiverSpend. In questa sessione però non ho ancora la verifica completa: serve l'accesso con il suo account più la parola codice dalla corona in alto. Senza questa doppia prova non concedo poteri da CEO a nessuno.")
+        : await runNovaCoordinator(ctx,
         BASE_PROMPT + "\nIl tuo nome è " + assistantName + ": presentati così. L'utente può rinominarti; accetta il nome scelto." +
         "\nRUOLO ATTIVO: " + AGENTS.nova + (ceoVerified ? "\nCEO VERIFICATO: stai parlando con Maurizio, tuo CEO e proprietario, riconosciuto da sessione e parola codice. Rivolgiti a lui come CEO Maurizio." : "\nCEO NON VERIFICATO: non trattare l'utente come CEO e non usare strumenti da proprietario.") +
         "\nSei la coordinatrice: hai strumenti veri. Usali quando servono fatti attuali, stato dei servizi, lettura di pagine o analisi multi-aspetto (delegate_specialists). Dichiara cosa hai verificato con gli strumenti e cosa resta ipotesi. Per compiti, promemoria e briefing del giorno usa SEMPRE lo strumento secretary e riporta il suo esito reale: non inventare mai compiti aggiunti o liste." +
@@ -703,6 +707,7 @@ export default async function handler(req, res) {
       toolsUsed,
       teamSize: agent === "team" ? team.length : 1,
       memorySaved: Boolean(user) && !memoryWriteError,
+      ceoVerified,
       limits: { maxAgents: MAX_AGENTS, maxParallel: MAX_PARALLEL }
     });
   } catch (error) {
