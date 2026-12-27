@@ -9,6 +9,7 @@ export default function RiverAI() {
   const [deniedEmail, setDeniedEmail] = useState("");
   const [deniedReason, setDeniedReason] = useState("");
   const [token, setToken] = useState("");
+  const [accountEmail, setAccountEmail] = useState("");
   const [messages, setMessages] = useState([]);
   const [storageKey, setStorageKey] = useState("");
   const [input, setInput] = useState("");
@@ -111,7 +112,7 @@ export default function RiverAI() {
         } catch {}
         setMessages(saved);
         setStorageKey(key);
-        setToken(session.access_token);
+        setToken(session.access_token); setAccountEmail(session.user.email || "account collegato");
         setAccess("ready");
         try {
           const readinessResponse = await fetch("/api/river-ai/ready", {
@@ -365,7 +366,7 @@ export default function RiverAI() {
           <img src="/icons/river-ssai-192.png" alt="Nova RiverSSAI" width="52" height="52" style={{width:52,height:52,borderRadius:16,background:"#071a2d",border:"1px solid #20c9ef",objectFit:"cover"}}/>
           <div className="river-ai-brand" style={{ flex:1, minWidth:0 }}>
             <div style={{ fontSize:21,fontWeight:800 }}>{assistantName} <button type="button" onClick={() => { const code = window.prompt("Parola codice CEO (solo Maurizio):"); if (code) { sessionStorage.setItem("riverssai-ceo-code", code); alert("Codice CEO salvato per questa sessione. River ti riconoscerà come CEO Maurizio."); } }} title="Riconoscimento CEO" style={{border:0,background:"transparent",cursor:"pointer",fontSize:14,padding:2}}>👑</button><button type="button" onClick={renameAssistant} title="Rinomina la tua assistente" style={{border:0,background:"transparent",cursor:"pointer",fontSize:14,padding:2}}>✏️</button></div>
-            <div style={{ fontSize:12,opacity:.85 }}>CEO Edition · Area privata RiverSpend</div>
+            <div style={{ fontSize:12,opacity:.85 }}>{accountEmail ? "Account: " + accountEmail : "Ospite · accedi per riconoscimento CEO"}</div>
           </div>
           <button onClick={installApp} style={{ border:"1px solid #f5d77a",borderRadius:11,padding:"9px 11px",background:"#f5d77a",color:"#12343b",fontWeight:800 }}>Installa app</button>
           <a href="/area-51" style={{ border:"1px solid #d9b65c",borderRadius:11,padding:"9px 11px",background:"rgba(217,182,92,.12)",color:"#f5d77a",fontWeight:800,textDecoration:"none",fontSize:13 }}>◈ Area 51</a>
