@@ -14,7 +14,7 @@ export default async function handler(req, res) {
   const auth = createClient(url, publishable, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data, error } = await auth.auth.getUser(token);
   if (error || !data?.user) return res.status(401).json({ error: "Sessione non valida." });
-  if (data.user.id !== RIVERSPEND_OWNER_USER_ID) return res.status(403).json({ error: "Solo il CEO Maurizio può aprire RSPC." });
+  if (data.user.id !== RIVERSPEND_OWNER_USER_ID) return res.status(403).json({ error: "Account collegato non riconosciuto come CEO: " + (data.user.email || data.user.id) + ". Accedi con l'account proprietario RiverSpend." });
   const expected = String(process.env.RIVER_CEO_CODE || "").trim();
   const given = String(req.headers["x-ceo-code"] || "").trim();
   if (expected && given !== expected) return res.status(403).json({ error: "Parola codice CEO mancante o errata." });
