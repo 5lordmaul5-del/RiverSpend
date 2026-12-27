@@ -537,6 +537,22 @@ export default function RiverAI() {
       .river-ai-send { width:48px; height:48px; flex:0 0 48px; border:0; border-radius:50%; background:linear-gradient(135deg,#38bdf8,#0284c7); color:white; font-size:25px; font-weight:700; display:grid; place-items:center; }
       .river-ai-send:disabled { background:#c5d2d6; }
       @media(min-width:700px) { .river-ai-shell { border-left:1px solid #edf0f2; border-right:1px solid #edf0f2; } .river-ai-messages { padding-left:48px; padding-right:48px; } }
+      /* Chat a tutto schermo: testate compatte, spazio alla conversazione */
+      .river-ai-header { padding:7px 12px !important; }
+      .river-ai-header img { width:32px !important; height:32px !important; }
+      .river-ai-brand > div:first-child { font-size:15px !important; }
+      .river-ai-brand > div:last-child { display:none; }
+      .river-ai-shell > [role=status] { display:none !important; }
+      .river-ai-shell section[aria-label="Stato motori RiverSSAI"] { display:none !important; }
+      .nova-chat-hint { display:none !important; }
+      .river-ai-shell > div[style*="padding:9px 14px"] { padding:5px 12px !important; }
+      .nova-chat-panel { padding:2px 10px 4px !important; }
+      .nova-chat-panel .nova-avatar-stage { min-height:40px !important; }
+      .nova-chat-panel .nova-avatar-frame { width:38px !important; height:38px !important; border-radius:11px !important; }
+      .nova-chat-panel .nova-avatar-status { display:none; }
+      .nova-chat-panel .nova-core-title { font-size:10px !important; }
+      .river-ai-input { min-height:56px !important; font-size:16px !important; padding:15px 18px !important; }
+      .river-ai-messages { padding-top:14px !important; }
       @media(max-width:600px) {
         .river-ai-header { padding:9px 11px; gap:7px; flex-wrap:nowrap; }
         .river-ai-header .river-ai-brand { flex:1 1 auto !important; }
