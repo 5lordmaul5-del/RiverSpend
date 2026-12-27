@@ -1290,8 +1290,17 @@ export default function SpaceSignals() {
           return;
         }
         if (payload.eventType === 'UPDATE') {
-          // Read receipts and metadata updates must not reload the whole chat.
-          setMessages(current => current.map(message => message.id === payload.new?.id ? { ...message, read_at: payload.new.read_at || message.read_at } : message));
+          // Apply a read receipt only when its value actually changed.
+          // Returning the existing array prevents needless chat-wide rerenders
+          // when Realtime repeats an UPDATE for an already-read message.
+          const nextReadAt = payload.new?.read_at || null;
+          setMessages(current => {
+            const index = current.findIndex(message => message.id === payload.new?.id);
+            if (index < 0 || (current[index].read_at || null) === nextReadAt) return current;
+            const next = current.slice();
+            next[index] = { ...current[index], read_at: nextReadAt };
+            return next;
+          });
           return;
         }
         if (realtimeReloadTimerRef.current) clearTimeout(realtimeReloadTimerRef.current);
