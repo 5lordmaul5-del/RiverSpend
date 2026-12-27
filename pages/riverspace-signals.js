@@ -144,6 +144,7 @@ export default function SpaceSignals() {
   }, []);
 
   const mediaUrlsRef = useRef({});
+  const realtimeReloadTimerRef = useRef(null);
   const [incomingCall, setIncomingCall] = useState(null);
   const [callInfo, setCallInfo] = useState(null);
   const [callStatus, setCallStatus] = useState('');
@@ -1289,7 +1290,15 @@ export default function SpaceSignals() {
           setMessages(current => current.filter(message => message.id !== payload.old.id));
           return;
         }
-        loadMessages(active, { preserveExisting: true }).catch(e => setError(e.message));
+        if (payload.eventType === 'UPDATE') {
+          // Read receipts and metadata updates must not reload the whole chat.
+          setMessages(current => current.map(message => message.id === payload.new?.id ? { ...message, read_at: payload.new.read_at || message.read_at } : message));
+          return;
+        }
+        if (realtimeReloadTimerRef.current) clearTimeout(realtimeReloadTimerRef.current);
+        realtimeReloadTimerRef.current = setTimeout(() => {
+          loadMessages(active, { preserveExisting: true }).catch(e => setError(e.message));
+        }, 600);
       }).subscribe();
     return () => {
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
