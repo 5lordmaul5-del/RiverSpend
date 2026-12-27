@@ -505,13 +505,18 @@ export default function RiverAI() {
             <div ref={endRef}/>
           </div>
           {error && <div role="alert" style={{margin:"0 16px 10px",padding:12,borderRadius:12,background:"#fff3f0",color:"#9a3412",fontSize:13}}>{error}</div>}
-          <form onSubmit={send} className="river-ai-composer">
-            <button type="button" onClick={toggleVoice} aria-pressed={voiceOn} title={voiceOn ? "Disattiva voce Nova" : "Attiva voce Nova"} style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:voiceOn?"#0284c7":"#fff",color:voiceOn?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>{voiceOn ? "🔊" : "🔇"}</button>
-            <button type="button" onClick={cycleVoice} title="Cambia voce: prova le voci italiane del dispositivo" style={{border:"1px solid #bae6fd",borderRadius:12,padding:"10px 12px",background:"#f0f9ff",color:"#0369a1",fontWeight:800,cursor:"pointer"}}>🎙️</button>
-            <button type="button" onClick={toggleCall} aria-pressed={callMode} title={callMode ? "Chiudi chiamata con Nova" : "Chiama Nova"} style={{border:"1px solid #bae6fd",borderRadius:12,padding:"10px 12px",background:callMode?"#dc2626":"#0284c7",color:"#fff",fontWeight:800,cursor:"pointer"}}>{callMode ? "📵" : "📞"}</button>
-            <button type="button" onClick={toggleListening} aria-pressed={listening} title="Parla con Nova" style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:listening?"#b91c1c":"#fff",color:listening?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>🎤</button>
-            <textarea value={input} onChange={e=>setInput(e.target.value)} placeholder={listening ? "Ti ascolto…" : "Scrivi o parla con " + assistantName + "…"} rows={1} maxLength={4000} disabled={busy} className="river-ai-input"/>
-            <button type="submit" disabled={busy || !input.trim()} className="river-ai-send">{busy ? "…" : "↑"}</button>
+          <form onSubmit={send} className="river-ai-composer" style={{flexDirection:"column",alignItems:"stretch",gap:8}}>
+            <div style={{display:"flex",gap:8,alignItems:"center"}}>
+              <button type="button" onClick={toggleVoice} aria-pressed={voiceOn} title={voiceOn ? "Disattiva voce Nova" : "Attiva voce Nova"} style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:voiceOn?"#0284c7":"#fff",color:voiceOn?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>{voiceOn ? "🔊" : "🔇"}</button>
+              <button type="button" onClick={cycleVoice} title="Cambia voce: prova le voci italiane del dispositivo" style={{border:"1px solid #bae6fd",borderRadius:12,padding:"10px 12px",background:"#f0f9ff",color:"#0369a1",fontWeight:800,cursor:"pointer"}}>🎙️</button>
+              <button type="button" onClick={toggleCall} aria-pressed={callMode} title={callMode ? "Chiudi chiamata con Nova" : "Chiama Nova"} style={{border:"1px solid #bae6fd",borderRadius:12,padding:"10px 12px",background:callMode?"#dc2626":"#0284c7",color:"#fff",fontWeight:800,cursor:"pointer"}}>{callMode ? "📵" : "📞"}</button>
+              <button type="button" onClick={toggleListening} aria-pressed={listening} title="Parla con Nova" style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:listening?"#b91c1c":"#fff",color:listening?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>🎤</button>
+              <span style={{fontSize:12,color:"#0369a1",fontWeight:700}}>{callMode ? "In chiamata" : listening ? "Ti ascolto…" : voiceOn ? "Voce attiva" : ""}</span>
+            </div>
+            <div style={{display:"flex",gap:8,alignItems:"flex-end"}}>
+              <textarea value={input} onChange={e=>
+              <button type="submit" disabled={busy || !input.trim()} className="river-ai-send">{busy ? "…" : "↑"}</button>
+            </div>
           </form>
          </>}
       </section>
