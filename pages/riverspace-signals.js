@@ -947,7 +947,9 @@ export default function SpaceSignals() {
           } catch { row.displayBody = '🔒 Messaggio ENIGMA: impossibile decifrare su questo dispositivo.'; }
         }
       }
-      if (message.attachment_path) {
+      if (message.attachment_path && mediaUrlsRef.current[message.id]) {
+        media[message.id] = mediaUrlsRef.current[message.id];
+      } else if (message.attachment_path) {
         const { data: signed, error: signedError } = await supabase.storage.from('signals-private-media').createSignedUrl(message.attachment_path, 3600);
         if (!signedError && signed?.signedUrl) {
           if (message.metadata?.enigma && message.metadata?.enigma_file && conversations.find(c => c.id === conversationId)?.conversation_type !== 'group') {
@@ -984,7 +986,12 @@ export default function SpaceSignals() {
     } else if (options.preserveExisting) {
       setMessages(current => {
         const merged = new Map(current.map(item => [item.id, item]));
-        chronological.forEach(item => merged.set(item.id, item));
+        let changed = false;
+        chronological.forEach(item => {
+          const prev = merged.get(item.id);
+          if (!prev || prev.displayBody !== item.displayBody || prev.read_at !== item.read_at) { merged.set(item.id, item); changed = true; }
+        });
+        if (!changed && merged.size === current.length) return current;
         return [...merged.values()].sort((left, right) => new Date(left.created_at).getTime() - new Date(right.created_at).getTime());
       });
       setMediaUrls(current => ({ ...current, ...media }));
