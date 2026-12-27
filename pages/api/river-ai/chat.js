@@ -502,8 +502,10 @@ export default async function handler(req, res) {
       agentsUsed = ["nova", ...team];
     } else if (agent === "nova") {
       const ctx = { groqKey, model, user, isOwner, adminClient, delegated: [], toolsUsed: [] };
+      const assistantName = String(body.assistantName || "RiveR1one").replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 24) || "RiveR1one";
       answer = await runNovaCoordinator(ctx,
-        BASE_PROMPT + "\nRUOLO ATTIVO: " + AGENTS.nova +
+        BASE_PROMPT + "\nIl tuo nome è " + assistantName + ": presentati così. L'utente può rinominarti; accetta il nome scelto." +
+        "\nRUOLO ATTIVO: " + AGENTS.nova +
         "\nSei la coordinatrice: hai strumenti veri. Usali quando servono fatti attuali, stato dei servizi, lettura di pagine o analisi multi-aspetto (delegate_specialists). Dichiara cosa hai verificato con gli strumenti e cosa resta ipotesi." +
         (memoryContext ? "\nMEMORIA PRIVATA RIVER AI:\n" + memoryContext : ""),
         safeMessages.slice(-8));

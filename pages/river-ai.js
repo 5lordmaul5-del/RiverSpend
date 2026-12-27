@@ -29,6 +29,20 @@ export default function RiverAI() {
   const [voiceOn, setVoiceOn] = useState(false);
   const [listening, setListening] = useState(false);
   const [callMode, setCallMode] = useState(false);
+  const [assistantName, setAssistantName] = useState("RiveR1one");
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("riverssai-assistant-name");
+      if (saved && saved.trim()) setAssistantName(saved.trim().slice(0, 24));
+    } catch {}
+  }, []);
+  function renameAssistant() {
+    const next = window.prompt("Come vuoi chiamare la tua assistente?", assistantName);
+    if (next === null) return;
+    const clean = next.trim().slice(0, 24) || "RiveR1one";
+    setAssistantName(clean);
+    try { localStorage.setItem("riverssai-assistant-name", clean); } catch {}
+  }
   const callModeRef = useRef(false);
   const messagesRef = useRef([]);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
@@ -181,7 +195,7 @@ export default function RiverAI() {
     setVoiceOn(next);
     if (!next && "speechSynthesis" in window) { window.speechSynthesis.cancel(); setNovaSpeaking(false); }
     if (next && "speechSynthesis" in window) {
-      const hello = new SpeechSynthesisUtterance("Ciao Maurizio, sono Nova. Ora ho una voce.");
+      const hello = new SpeechSynthesisUtterance("Ciao, sono " + assistantName + ". Ora ho una voce.");
       hello.lang = "it-IT";
       window.speechSynthesis.speak(hello);
     }
@@ -248,7 +262,7 @@ export default function RiverAI() {
       const response = await fetch("/api/river-ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ messages: next, agent: selectedAgent, teamSize })
+        body: JSON.stringify({ messages: next, agent: selectedAgent, teamSize, assistantName })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "River AI non disponibile.");
@@ -279,7 +293,7 @@ export default function RiverAI() {
         <header className="river-ai-header">
           <img src="/icons/river-ssai-192.png" alt="Nova RiverSSAI" width="52" height="52" style={{width:52,height:52,borderRadius:16,background:"#071a2d",border:"1px solid #20c9ef",objectFit:"cover"}}/>
           <div className="river-ai-brand" style={{ flex:1, minWidth:0 }}>
-            <div style={{ fontSize:21,fontWeight:800 }}>RiverSSAI 10.0</div>
+            <div style={{ fontSize:21,fontWeight:800 }}>{assistantName} <button type="button" onClick={renameAssistant} title="Rinomina la tua assistente" style={{border:0,background:"transparent",cursor:"pointer",fontSize:14,padding:2}}>✏️</button></div>
             <div style={{ fontSize:12,opacity:.85 }}>CEO Edition · Area privata RiverSpend</div>
           </div>
           <button onClick={installApp} style={{ border:"1px solid #f5d77a",borderRadius:11,padding:"9px 11px",background:"#f5d77a",color:"#12343b",fontWeight:800 }}>Installa app</button>
@@ -336,7 +350,7 @@ export default function RiverAI() {
           <div style={{padding:"9px 14px",borderBottom:"1px solid #e3eeee",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
             <label htmlFor="river-agent" style={{fontWeight:800,color:"#075766"}}>Agente operativo</label>
             <select id="river-agent" value={selectedAgent} onChange={e=>setSelectedAgent(e.target.value)} style={{flex:1,minWidth:190,border:"1px solid #c7dfe1",borderRadius:11,padding:10,background:"#fff",color:"#173b42",fontSize:14}}>
-              <option value="nova">🌊 Nova · Coordinatrice</option>
+              <option value="nova">🌊 {assistantName} · Coordinatrice</option>
               <option value="team">⚡ Squadra Ultra · gruppo coordinato</option>
               <option value="tech">💻 River Tech · Programmazione</option>
               <option value="design">🎨 River Design · Immagini e video</option>
@@ -388,7 +402,7 @@ export default function RiverAI() {
             <span className="nova-hand nova-hand-left" aria-hidden="true">🤚</span>
             <span className="nova-hand nova-hand-right" aria-hidden="true">✋</span>
             {(novaSpeaking || listening) && <span className="nova-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>}
-            <span className="nova-avatar-status">{callMode ? (listening ? "IN CHIAMATA · TI ASCOLTO" : busy ? "IN CHIAMATA · ELABORO" : "IN CHIAMATA · NOVA PARLA") : busy ? "NOVA · STA ELABORANDO" : novaSpeaking ? "NOVA · STA PARLANDO" : "NOVA · ONLINE"}</span>
+            <span className="nova-avatar-status">{callMode ? (listening ? "IN CHIAMATA · TI ASCOLTO" : busy ? "IN CHIAMATA · ELABORO" : "IN CHIAMATA · PARLA") : busy ? "NOVA · STA ELABORANDO" : novaSpeaking ? "NOVA · STA PARLANDO" : "NOVA · ONLINE"}</span>
           </div>
           <div className="nova-core-title">{busy ? "NOVA · ELABORAZIONE IN CORSO" : "NOVA · NUCLEO INTELLIGENTE"}</div>
           <div className="nova-core-subtitle">{busy ? "Analisi della richiesta · coordinamento degli specialisti · preparazione risposta" : "Il centro di regia di RiverSSAI"}</div>
@@ -396,8 +410,8 @@ export default function RiverAI() {
         </section>
           <div className="river-ai-messages">
             {messages.length === 0 && <div style={{maxWidth:560,margin:"32px auto",textAlign:"center"}}>
-              <h2 style={{margin:"10px 0 6px",color:"#075766"}}>Ciao, sono Nova.</h2>
-              <p style={{lineHeight:1.6,color:"#56737a"}}>Sono Nova, coordinatrice di RiverSSAI 10.0. Posso coinvolgere gli specialisti più adatti, organizzare il lavoro e aiutarti a verificare ogni passaggio del progetto RiverSpend.</p>
+              <h2 style={{margin:"10px 0 6px",color:"#0369a1"}}>Ciao, sono {assistantName}.</h2>
+              <p style={{lineHeight:1.6,color:"#56737a"}}>Sono {assistantName}, coordinatrice di RiverSSAI. Puoi rinominarmi con la matita in alto: ognuno mi chiama come vuole. Posso coinvolgere gli specialisti più adatti, organizzare il lavoro e aiutarti a verificare ogni passaggio del progetto RiverSpend.</p>
               <div style={{display:"inline-block",padding:"10px 14px",borderRadius:14,background:"#effafa",color:"#27616a",fontSize:13}}>Da dove vuoi cominciare?</div>
             </div>}
             {messages.map((message,index)=><div key={index} className={message.role === "assistant" ? "nova-message nova-message-assistant" : "nova-message nova-message-user"} style={{display:"flex",justifyContent:message.role==="user"?"flex-end":"flex-start",alignItems:"flex-end",gap:8,margin:"12px 0"}}>
@@ -412,7 +426,7 @@ export default function RiverAI() {
             <button type="button" onClick={toggleVoice} aria-pressed={voiceOn} title={voiceOn ? "Disattiva voce Nova" : "Attiva voce Nova"} style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:voiceOn?"#0284c7":"#fff",color:voiceOn?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>{voiceOn ? "🔊" : "🔇"}</button>
             <button type="button" onClick={toggleCall} aria-pressed={callMode} title={callMode ? "Chiudi chiamata con Nova" : "Chiama Nova"} style={{border:"1px solid #bae6fd",borderRadius:12,padding:"10px 12px",background:callMode?"#dc2626":"#0284c7",color:"#fff",fontWeight:800,cursor:"pointer"}}>{callMode ? "📵" : "📞"}</button>
             <button type="button" onClick={toggleListening} aria-pressed={listening} title="Parla con Nova" style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:listening?"#b91c1c":"#fff",color:listening?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>🎤</button>
-            <textarea value={input} onChange={e=>setInput(e.target.value)} placeholder={listening ? "Ti ascolto…" : "Scrivi o parla con Nova…"} rows={1} maxLength={4000} disabled={busy} className="river-ai-input"/>
+            <textarea value={input} onChange={e=>setInput(e.target.value)} placeholder={listening ? "Ti ascolto…" : "Scrivi o parla con " + assistantName + "…"} rows={1} maxLength={4000} disabled={busy} className="river-ai-input"/>
             <button type="submit" disabled={busy || !input.trim()} className="river-ai-send">{busy ? "…" : "↑"}</button>
           </form>
          </>}
