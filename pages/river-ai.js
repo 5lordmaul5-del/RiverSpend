@@ -447,12 +447,20 @@ export default function RiverAI() {
               <h2 style={{margin:"10px 0 6px",color:"#0369a1"}}>Ciao, sono {assistantName}.</h2>
               <p style={{lineHeight:1.6,color:"#56737a"}}>Sono {assistantName}, coordinatrice di RiverSSAI. Puoi rinominarmi con la matita in alto: ognuno mi chiama come vuole. Posso coinvolgere gli specialisti più adatti, organizzare il lavoro e aiutarti a verificare ogni passaggio del progetto RiverSpend.</p>
               <div style={{display:"flex",flexWrap:"wrap",gap:8,justifyContent:"center",marginTop:14}}>
-                {["Controlla lo stato dei servizi","Panoramica dell'ecosistema RiverSpend","Delega a due specialisti: come migliorare SpaceSignals?","Che ore sono?"].map((q)=><button key={q} type="button" onClick={()=>sendText(q)} style={{border:"1px solid #bae6fd",borderRadius:999,padding:"9px 14px",background:"#f0f9ff",color:"#0369a1",fontSize:13,fontWeight:700,cursor:"pointer"}}>{q}</button>)}
+                {["Controlla lo stato dei servizi","Panoramica dell'ecosistema RiverSpend","Delega a due specialisti: come migliorare SpaceSignals?","Crea un'immagine di un fiume azzurro al tramonto","Crea un videogioco: acchiappa le gocce","Scrivi il testo di una canzone su RiverSpend"].map((q)=><button key={q} type="button" onClick={()=>sendText(q)} style={{border:"1px solid #bae6fd",borderRadius:999,padding:"9px 14px",background:"#f0f9ff",color:"#0369a1",fontSize:13,fontWeight:700,cursor:"pointer"}}>{q}</button>)}
               </div>
             </div>}
             {messages.map((message,index)=><div key={index} className={message.role === "assistant" ? "nova-message nova-message-assistant" : "nova-message nova-message-user"} style={{display:"flex",justifyContent:message.role==="user"?"flex-end":"flex-start",alignItems:"flex-end",gap:8,margin:"12px 0"}}>
               {message.role === "assistant" && <div className="nova-message-avatar"><img src="/images/river-ssai-nova.jpg" alt="Nova" /></div>}
-              <div style={{maxWidth:"88%",padding:"12px 14px",borderRadius:16,background:message.role==="user"?"linear-gradient(135deg,#38bdf8,#0284c7)":"#f0f9ff",color:message.role==="user"?"#fff":"#0c2d3f",whiteSpace:"pre-wrap",lineHeight:1.55,overflowWrap:"anywhere"}}>{message.content.split(/(\*\*[^*]+\*\*)/g).map((part, partIndex) => part.startsWith("**") && part.endsWith("**") ? <strong key={partIndex}>{part.slice(2, -2)}</strong> : <span key={partIndex}>{part}</span>)}</div>
+              <div style={{maxWidth:"88%",padding:"12px 14px",borderRadius:16,background:message.role==="user"?"linear-gradient(135deg,#38bdf8,#0284c7)":"#f0f9ff",color:message.role==="user"?"#fff":"#0c2d3f",whiteSpace:"pre-wrap",lineHeight:1.55,overflowWrap:"anywhere"}}>{message.content.split(/(```html-game[\s\S]*?```|!\[[^\]]*\]\(https:[^)]+\))/g).map((part, partIndex) => {
+                if (part.startsWith("```html-game")) {
+                  const code = part.replace(/^```html-game/, "").replace(/```$/, "").trim();
+                  return <iframe key={partIndex} title="Videogioco RiverSSAI" sandbox="allow-scripts" srcDoc={code} style={{width:"100%",minWidth:280,height:420,border:"2px solid #38bdf8",borderRadius:14,background:"#fff",display:"block",margin:"8px 0"}} />;
+                }
+                const img = part.match(/^!\[([^\]]*)\]\((https:[^)]+)\)$/);
+                if (img) return <img key={partIndex} src={img[2]} alt={img[1] || "Immagine RiverSSAI"} loading="lazy" style={{width:"100%",maxWidth:520,borderRadius:14,display:"block",margin:"8px 0"}} />;
+                return part.split(/(\*\*[^*]+\*\*)/g).map((sub, subIndex) => sub.startsWith("**") && sub.endsWith("**") ? <strong key={partIndex + "-" + subIndex}>{sub.slice(2, -2)}</strong> : <span key={partIndex + "-" + subIndex}>{sub}</span>);
+              })}</div>
             </div>)}
             {busy && <div style={{color:"#54757b",fontSize:13,padding:8}}>River AI sta pensando…</div>}
             <div ref={endRef}/>
