@@ -514,7 +514,7 @@ export default function RiverAI() {
               <span style={{fontSize:12,color:"#0369a1",fontWeight:700}}>{callMode ? "In chiamata" : listening ? "Ti ascolto…" : voiceOn ? "Voce attiva" : ""}</span>
             </div>
             <div style={{display:"flex",gap:8,alignItems:"flex-end"}}>
-              <textarea value={input} onChange={e=>
+              <textarea value={input} onChange={e=>setInput(e.target.value)} placeholder={listening ? "Ti ascolto…" : "Scrivi o parla con " + assistantName + "…"} rows={1} maxLength={4000} disabled={busy} className="river-ai-input"/>
               <button type="submit" disabled={busy || !input.trim()} className="river-ai-send">{busy ? "…" : "↑"}</button>
             </div>
           </form>

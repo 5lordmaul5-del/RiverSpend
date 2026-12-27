@@ -114,8 +114,10 @@ export default function SpaceSignals() {
       const height = viewport?.height || window.innerHeight;
       const offsetTop = viewport?.offsetTop || 0;
       shell.style.position = 'fixed';
-      shell.style.height = `${height}px`;
-      shell.style.top = `${offsetTop}px`;
+      const nextHeight = `${Math.round(height)}px`;
+      if (shell.style.height !== nextHeight) shell.style.height = nextHeight;
+      const nextTop = `${Math.round(offsetTop)}px`;
+      if (shell.style.top !== nextTop) shell.style.top = nextTop;
       shell.style.left = '0';
       shell.style.right = '0';
     };
@@ -131,12 +133,10 @@ export default function SpaceSignals() {
     keepAppAtVisibleTop();
     window.addEventListener('resize', keepAppAtVisibleTop);
     window.visualViewport?.addEventListener('resize', keepAppAtVisibleTop);
-    window.visualViewport?.addEventListener('scroll', keepAppAtVisibleTop);
     shell.addEventListener('focusin', onFieldFocus);
     return () => {
       window.removeEventListener('resize', keepAppAtVisibleTop);
       window.visualViewport?.removeEventListener('resize', keepAppAtVisibleTop);
-      window.visualViewport?.removeEventListener('scroll', keepAppAtVisibleTop);
       shell.removeEventListener('focusin', onFieldFocus);
       document.documentElement.style.overflow = previousHtmlOverflow;
       document.body.style.overflow = previousBodyOverflow;
