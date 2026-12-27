@@ -170,6 +170,39 @@ export default function RiverAI() {
     }
   }
 
+  function pickNaturalVoice() {
+    const voices = window.speechSynthesis.getVoices();
+    const italian = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith("it"));
+    if (!italian.length) return null;
+    let saved = null;
+    try { saved = localStorage.getItem("riverssai-voice-name"); } catch {}
+    if (saved) { const found = italian.find((v) => v.name === saved); if (found) return found; }
+    const score = (v) => {
+      let n = 0;
+      if (/natural|neural|premium|enhanced/i.test(v.name)) n += 50;
+      if (/google/i.test(v.name)) n += 40;
+      if (/elsa|alice|federica|isabella|female|donna/i.test(v.name)) n += 20;
+      if (!v.localService) n += 10;
+      return n;
+    };
+    return italian.slice().sort((a, b) => score(b) - score(a))[0];
+  }
+
+  function cycleVoice() {
+    if (!("speechSynthesis" in window)) return;
+    const italian = window.speechSynthesis.getVoices().filter((v) => v.lang && v.lang.toLowerCase().startsWith("it"));
+    if (!italian.length) { setError("Nessuna voce italiana sul dispositivo."); return; }
+    const current = pickNaturalVoice();
+    const idx = italian.findIndex((v) => current && v.name === current.name);
+    const next = italian[(idx + 1) % italian.length];
+    try { localStorage.setItem("riverssai-voice-name", next.name); } catch {}
+    setVoiceOn(true);
+    window.speechSynthesis.cancel();
+    const hello = new SpeechSynthesisUtterance("Ciao, sono " + assistantName + ". Questa è la mia nuova voce: " + next.name + ".");
+    hello.lang = "it-IT"; hello.voice = next; hello.rate = 0.98; hello.pitch = 1.02;
+    window.speechSynthesis.speak(hello);
+  }
+
   function speakNova(text, force = false) {
     if ((!voiceOn && !force) || typeof window === "undefined" || !("speechSynthesis" in window)) { if (callModeRef.current) startListening(true); return; }
     const clean = String(text || "")
@@ -177,17 +210,21 @@ export default function RiverAI() {
       .replace(/\|/g, ", ").replace(/\s+/g, " ").trim().slice(0, 1200);
     if (!clean) return;
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.lang = "it-IT";
-    utterance.rate = 1.02;
-    utterance.pitch = 1.05;
-    const voices = window.speechSynthesis.getVoices();
-    const italian = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith("it"));
-    utterance.voice = italian.find((v) => /elsa|alice|federica|female|donna/i.test(v.name)) || italian[0] || null;
-    utterance.onstart = () => setNovaSpeaking(true);
-    utterance.onend = () => { setNovaSpeaking(false); if (callModeRef.current) startListening(true); };
-    utterance.onerror = () => { setNovaSpeaking(false); if (callModeRef.current) startListening(true); };
-    window.speechSynthesis.speak(utterance);
+    const voice = pickNaturalVoice();
+    const sentences = clean.match(/[^.!?…]+[.!?…]*/g) || [clean];
+    sentences.forEach((sentence, i) => {
+      const utterance = new SpeechSynthesisUtterance(sentence.trim());
+      utterance.lang = "it-IT";
+      utterance.rate = 0.98;
+      utterance.pitch = 1.02;
+      utterance.voice = voice;
+      if (i === 0) utterance.onstart = () => setNovaSpeaking(true);
+      if (i === sentences.length - 1) {
+        utterance.onend = () => { setNovaSpeaking(false); if (callModeRef.current) startListening(true); };
+        utterance.onerror = () => { setNovaSpeaking(false); if (callModeRef.current) startListening(true); };
+      }
+      window.speechSynthesis.speak(utterance);
+    });
   }
 
   function toggleVoice() {
@@ -470,6 +507,7 @@ export default function RiverAI() {
           {error && <div role="alert" style={{margin:"0 16px 10px",padding:12,borderRadius:12,background:"#fff3f0",color:"#9a3412",fontSize:13}}>{error}</div>}
           <form onSubmit={send} className="river-ai-composer">
             <button type="button" onClick={toggleVoice} aria-pressed={voiceOn} title={voiceOn ? "Disattiva voce Nova" : "Attiva voce Nova"} style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:voiceOn?"#0284c7":"#fff",color:voiceOn?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>{voiceOn ? "🔊" : "🔇"}</button>
+            <button type="button" onClick={cycleVoice} title="Cambia voce: prova le voci italiane del dispositivo" style={{border:"1px solid #bae6fd",borderRadius:12,padding:"10px 12px",background:"#f0f9ff",color:"#0369a1",fontWeight:800,cursor:"pointer"}}>🎙️</button>
             <button type="button" onClick={toggleCall} aria-pressed={callMode} title={callMode ? "Chiudi chiamata con Nova" : "Chiama Nova"} style={{border:"1px solid #bae6fd",borderRadius:12,padding:"10px 12px",background:callMode?"#dc2626":"#0284c7",color:"#fff",fontWeight:800,cursor:"pointer"}}>{callMode ? "📵" : "📞"}</button>
             <button type="button" onClick={toggleListening} aria-pressed={listening} title="Parla con Nova" style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:listening?"#b91c1c":"#fff",color:listening?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>🎤</button>
             <textarea value={input} onChange={e=>setInput(e.target.value)} placeholder={listening ? "Ti ascolto…" : "Scrivi o parla con " + assistantName + "…"} rows={1} maxLength={4000} disabled={busy} className="river-ai-input"/>
