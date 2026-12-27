@@ -208,6 +208,7 @@ const NOVA_TOOLS = [
   { type: "function", function: { name: "create_game", description: "Crea un videogioco giocabile nel browser da una descrizione. Restituisce un blocco html-game: includilo tale e quale nella risposta.", parameters: { type: "object", properties: { description: { type: "string", description: "Che gioco creare, in italiano" } }, required: ["description"] } } },
   { type: "function", function: { name: "create_video", description: "Crea un video animato (scene con immagini generate, movimento e testi) da una descrizione. Restituisce un blocco html-video: includilo tale e quale.", parameters: { type: "object", properties: { description: { type: "string", description: "Tema del video, in italiano" } }, required: ["description"] } } },
   { type: "function", function: { name: "create_song", description: "Crea una canzone in qualsiasi lingua richiesta (italiano, inglese, spagnolo, francese, tedesco, portoghese e altre): testo nella lingua scelta e base musicale riproducibile nel browser. Restituisce un blocco html-song: includilo tale e quale, con il testo sopra il blocco.", parameters: { type: "object", properties: { description: { type: "string", description: "Tema e stile della canzone" }, language: { type: "string", description: "Lingua del testo, es. italiano, inglese, spagnolo. Default: lingua della richiesta" } }, required: ["description"] } } },
+  { type: "function", function: { name: "secretary", description: "Segretaria ecosistema: gestisce compiti e promemoria dell'utente collegato. Azioni: add_task, list_tasks, complete_task, add_reminder, list_reminders, today_briefing (report del giorno, compiti aperti, promemoria).", parameters: { type: "object", properties: { action: { type: "string", enum: ["add_task","list_tasks","complete_task","add_reminder","list_reminders","today_briefing"] }, title: { type: "string" }, when: { type: "string", description: "Quando ricordare, testo libero es. domani alle 9" } }, required: ["action"] } } },
   { type: "function", function: { name: "save_note", description: "Salva una nota nella memoria personale RiverSSAI (solo se l'utente è collegato).", parameters: { type: "object", properties: { title: { type: "string" }, content: { type: "string" } }, required: ["title", "content"] } } }
 ];
 
@@ -362,6 +363,42 @@ async function runNovaTool(name, args, ctx) {
     ], 700);
     const html = "<!doctype html><html><head><meta charset=utf-8><style>body{margin:0;font-family:sans-serif;background:linear-gradient(135deg,#0c2d3f,#0284c7);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;gap:14px}button{border:0;border-radius:999px;padding:14px 28px;background:#38bdf8;color:#04263b;font-size:18px;font-weight:900;cursor:pointer}.note{font-size:44px;animation:p 1s infinite alternate}@keyframes p{from{transform:translateY(0)}to{transform:translateY(-10px)}}</style></head><body><div class=note>🎵</div><div>Base musicale RiverSSAI</div><button id=b>▶ Suona la base</button><script>var ctx=null,timer=null,step=0;var chords=[[261.6,329.6,392],[220,261.6,329.6],[174.6,220,261.6],[196,246.9,293.7]];var melody=[523.3,587.3,659.3,783.99,659.3,587.3,523.3,440];function tone(f,t,d,type,g){var o=ctx.createOscillator(),v=ctx.createGain();o.type=type;o.frequency.value=f;v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(0.001,t+d);o.connect(v);v.connect(ctx.destination);o.start(t);o.stop(t+d)}function bar(){var t=ctx.currentTime+0.05,c=chords[step%4];c.forEach(function(f){tone(f,t,1.8,'triangle',0.08)});tone(c[0]/2,t,1.8,'sine',0.12);for(var i=0;i<4;i++)tone(melody[(step*2+i)%8],t+i*0.45,0.42,'sine',0.1);step++}document.getElementById('b').onclick=function(){if(timer){clearInterval(timer);timer=null;this.textContent='▶ Suona la base';return}ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();bar();timer=setInterval(bar,1800);this.textContent='⏸ Ferma'};</script></body></html>";
     return "Canzone creata. Nella risposta metti prima il testo qui sotto, poi esattamente questo blocco senza modificarlo:\n\n" + String(lyrics).slice(0, 3000) + "\n\n```html-song\n" + html + "\n```";
+  }
+  if (name === "secretary") {
+    if (!ctx.user) return "Segretaria non attiva: serve l'accesso con l'account RiverSpend, così compiti e promemoria restano personali.";
+    const db = ctx.adminClient;
+    const action = String(args.action || "");
+    const title = String(args.title || "").slice(0, 160);
+    if (action === "add_task" || action === "add_reminder") {
+      if (!title) return "Titolo mancante.";
+      const category = action === "add_task" ? "task-open" : "reminder";
+      const content = title + (args.when ? " — quando: " + String(args.when).slice(0, 80) : "");
+      const { error } = await db.from("river_ai_memories").insert({
+        user_id: ctx.user.id, title, content, category, source: "river-secretary", importance: 5
+      });
+      return error ? "Salvataggio fallito: " + error.message : (action === "add_task" ? "Compito aggiunto: " : "Promemoria salvato: ") + content;
+    }
+    if (action === "complete_task") {
+      if (!title) return "Dimmi quale compito hai completato.";
+      const { data } = await db.from("river_ai_memories").select("id,title")
+        .eq("user_id", ctx.user.id).eq("category", "task-open")
+        .ilike("title", "%" + title.replace(/[%_]/g, "") + "%").limit(1);
+      if (!data || !data.length) return "Compito non trovato tra quelli aperti: " + title;
+      const { error } = await db.from("river_ai_memories").update({ category: "task-done" }).eq("id", data[0].id);
+      return error ? "Aggiornamento fallito: " + error.message : "Compito completato: " + data[0].title;
+    }
+    const categories = action === "list_reminders" ? ["reminder"]
+      : action === "today_briefing" ? ["task-open", "reminder", "daily-report"] : ["task-open"];
+    const { data, error } = await db.from("river_ai_memories")
+      .select("title,content,category,created_at")
+      .eq("user_id", ctx.user.id).in("category", categories)
+      .order("created_at", { ascending: false }).limit(30);
+    if (error) return "Lettura fallita: " + error.message;
+    if (!data || !data.length) return action === "today_briefing"
+      ? "Nessun compito aperto, promemoria o report salvato. Il report quotidiano arriva ogni mattina alle 8:00."
+      : "Niente in lista.";
+    const label = { "task-open": "Compito aperto", reminder: "Promemoria", "daily-report": "Report" };
+    return data.map((r) => "- [" + (label[r.category] || r.category) + "] " + String(r.content || r.title).slice(0, 600)).join("\n");
   }
   if (name === "save_note") {
     if (!ctx.user) return "Nota non salvata: serve l'accesso con l'account RiverSpend per la memoria personale.";
