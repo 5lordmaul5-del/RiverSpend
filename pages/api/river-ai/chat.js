@@ -206,6 +206,8 @@ const NOVA_TOOLS = [
   { type: "function", function: { name: "owner_ecosystem_report", description: "Report proprietario su tutto l'ecosistema: ordini, pagamenti, tesoreria, SpaceSignals (solo conteggi, mai contenuti messaggi), utenti. Solo sessione proprietario verificata.", parameters: { type: "object", properties: {} } } },
   { type: "function", function: { name: "create_image", description: "Crea un'immagine da una descrizione dettagliata (in inglese per il generatore). Restituisce markdown con l'immagine: includilo tale e quale nella risposta.", parameters: { type: "object", properties: { prompt: { type: "string", description: "Descrizione dettagliata dell'immagine, in inglese" } }, required: ["prompt"] } } },
   { type: "function", function: { name: "create_game", description: "Crea un videogioco giocabile nel browser da una descrizione. Restituisce un blocco html-game: includilo tale e quale nella risposta.", parameters: { type: "object", properties: { description: { type: "string", description: "Che gioco creare, in italiano" } }, required: ["description"] } } },
+  { type: "function", function: { name: "create_video", description: "Crea un video animato (scene con immagini generate, movimento e testi) da una descrizione. Restituisce un blocco html-video: includilo tale e quale.", parameters: { type: "object", properties: { description: { type: "string", description: "Tema del video, in italiano" } }, required: ["description"] } } },
+  { type: "function", function: { name: "create_song", description: "Crea una canzone: testo in italiano e base musicale riproducibile nel browser. Restituisce un blocco html-song: includilo tale e quale, con il testo sopra il blocco.", parameters: { type: "object", properties: { description: { type: "string", description: "Tema e stile della canzone, in italiano" } }, required: ["description"] } } },
   { type: "function", function: { name: "save_note", description: "Salva una nota nella memoria personale RiverSSAI (solo se l'utente è collegato).", parameters: { type: "object", properties: { title: { type: "string" }, content: { type: "string" } }, required: ["title", "content"] } } }
 ];
 
@@ -332,6 +334,33 @@ async function runNovaTool(name, args, ctx) {
     ], 2500);
     const code = String(html).replace(/^```(?:html)?/i, "").replace(/```$/, "").trim().slice(0, 9000);
     return "Gioco creato. Includi nella risposta esattamente questo blocco, senza modificarlo:\n```html-game\n" + code + "\n```";
+  }
+  if (name === "create_video") {
+    const description = String(args.description || "").slice(0, 300);
+    if (!description) return "Descrizione video mancante.";
+    const scenesRaw = await callModelResilient(ctx.groqKey, ctx.model, [
+      { role: "system", content: "Crea 4 scene per un breve video animato. Rispondi SOLO con JSON valido: array di oggetti {caption: testo breve in italiano sullo schermo, image: descrizione immagine dettagliata in inglese}. Niente altro testo." },
+      { role: "user", content: "Tema video: " + description }
+    ], 700);
+    let scenes = [];
+    try { scenes = JSON.parse(String(scenesRaw).replace(/^```(?:json)?/i, "").replace(/```$/, "").trim()); } catch {}
+    if (!Array.isArray(scenes) || !scenes.length) scenes = [{ caption: description, image: description }];
+    const slides = scenes.slice(0, 4).map((sc, i) => {
+      const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(String(sc.image || description).slice(0, 400)) + "?width=1280&height=720&seed=" + (1000 + i * 777) + "&nologo=true";
+      return { caption: String(sc.caption || "").slice(0, 120), url };
+    });
+    const html = "<!doctype html><html><head><meta charset=utf-8><style>body{margin:0;background:#000;font-family:sans-serif;overflow:hidden}.stage{position:relative;width:100%;height:100vh}.slide{position:absolute;inset:0;opacity:0;transition:opacity 1.2s}.slide.on{opacity:1}.slide img{width:100%;height:100%;object-fit:cover;animation:kb 6s ease-in-out infinite alternate}@keyframes kb{from{transform:scale(1) translate(0,0)}to{transform:scale(1.15) translate(-2%,2%)}}.cap{position:absolute;left:0;right:0;bottom:8%;text-align:center;color:#fff;font-size:clamp(18px,4vw,34px);font-weight:800;text-shadow:0 2px 14px #000;padding:0 16px}button{position:absolute;top:12px;right:12px;z-index:3;border:0;border-radius:999px;padding:10px 16px;background:#0284c7;color:#fff;font-weight:800;cursor:pointer}</style></head><body><div class=stage id=s><button id=b>▶ Riproduci</button></div><script>var slides=" + JSON.stringify(slides) + ";var s=document.getElementById('s');slides.forEach(function(x){var d=document.createElement('div');d.className='slide';d.innerHTML='<img src=\''+x.url+'\'><div class=cap></div>';d.querySelector('.cap').textContent=x.caption;s.appendChild(d)});var els=s.querySelectorAll('.slide'),i=0,t=null;function show(){els.forEach(function(e,j){e.classList.toggle('on',j===i)});i=(i+1)%els.length}document.getElementById('b').onclick=function(){if(t){clearInterval(t);t=null;this.textContent='▶ Riproduci'}else{show();t=setInterval(show,4500);this.textContent='⏸ Pausa'}};show();</script></body></html>";
+    return "Video animato creato. Includi nella risposta esattamente questo blocco, senza modificarlo:\n```html-video\n" + html + "\n```";
+  }
+  if (name === "create_song") {
+    const description = String(args.description || "").slice(0, 300);
+    if (!description) return "Descrizione canzone mancante.";
+    const lyrics = await callModelResilient(ctx.groqKey, ctx.model, [
+      { role: "system", content: "Sei un cantautore italiano. Scrivi il testo di una canzone breve: titolo, strofa, ritornello, strofa, ritornello. Solo il testo, con le sezioni etichettate." },
+      { role: "user", content: "Canzone richiesta: " + description }
+    ], 700);
+    const html = "<!doctype html><html><head><meta charset=utf-8><style>body{margin:0;font-family:sans-serif;background:linear-gradient(135deg,#0c2d3f,#0284c7);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;gap:14px}button{border:0;border-radius:999px;padding:14px 28px;background:#38bdf8;color:#04263b;font-size:18px;font-weight:900;cursor:pointer}.note{font-size:44px;animation:p 1s infinite alternate}@keyframes p{from{transform:translateY(0)}to{transform:translateY(-10px)}}</style></head><body><div class=note>🎵</div><div>Base musicale RiverSSAI</div><button id=b>▶ Suona la base</button><script>var ctx=null,timer=null,step=0;var chords=[[261.6,329.6,392],[220,261.6,329.6],[174.6,220,261.6],[196,246.9,293.7]];var melody=[523.3,587.3,659.3,783.99,659.3,587.3,523.3,440];function tone(f,t,d,type,g){var o=ctx.createOscillator(),v=ctx.createGain();o.type=type;o.frequency.value=f;v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(0.001,t+d);o.connect(v);v.connect(ctx.destination);o.start(t);o.stop(t+d)}function bar(){var t=ctx.currentTime+0.05,c=chords[step%4];c.forEach(function(f){tone(f,t,1.8,'triangle',0.08)});tone(c[0]/2,t,1.8,'sine',0.12);for(var i=0;i<4;i++)tone(melody[(step*2+i)%8],t+i*0.45,0.42,'sine',0.1);step++}document.getElementById('b').onclick=function(){if(timer){clearInterval(timer);timer=null;this.textContent='▶ Suona la base';return}ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();bar();timer=setInterval(bar,1800);this.textContent='⏸ Ferma'};</script></body></html>";
+    return "Canzone creata. Nella risposta metti prima il testo qui sotto, poi esattamente questo blocco senza modificarlo:\n\n" + String(lyrics).slice(0, 3000) + "\n\n```html-song\n" + html + "\n```";
   }
   if (name === "save_note") {
     if (!ctx.user) return "Nota non salvata: serve l'accesso con l'account RiverSpend per la memoria personale.";
