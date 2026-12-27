@@ -28,6 +28,10 @@ export default function RiverAI() {
   const [novaSpeaking, setNovaSpeaking] = useState(false);
   const [voiceOn, setVoiceOn] = useState(false);
   const [listening, setListening] = useState(false);
+  const [callMode, setCallMode] = useState(false);
+  const callModeRef = useRef(false);
+  const messagesRef = useRef([]);
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
   const recognitionRef = useRef(null);
   const speakingTimerRef = useRef(null);
   useEffect(() => () => { if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current); }, []);
@@ -152,8 +156,8 @@ export default function RiverAI() {
     }
   }
 
-  function speakNova(text) {
-    if (!voiceOn || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  function speakNova(text, force = false) {
+    if ((!voiceOn && !force) || typeof window === "undefined" || !("speechSynthesis" in window)) { if (callModeRef.current) startListening(true); return; }
     const clean = String(text || "")
       .replace(/\*\*([^*]+)\*\*/g, "$1").replace(/[#>`_]/g, " ")
       .replace(/\|/g, ", ").replace(/\s+/g, " ").trim().slice(0, 1200);
@@ -167,8 +171,8 @@ export default function RiverAI() {
     const italian = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith("it"));
     utterance.voice = italian.find((v) => /elsa|alice|federica|female|donna/i.test(v.name)) || italian[0] || null;
     utterance.onstart = () => setNovaSpeaking(true);
-    utterance.onend = () => setNovaSpeaking(false);
-    utterance.onerror = () => setNovaSpeaking(false);
+    utterance.onend = () => { setNovaSpeaking(false); if (callModeRef.current) startListening(true); };
+    utterance.onerror = () => { setNovaSpeaking(false); if (callModeRef.current) startListening(true); };
     window.speechSynthesis.speak(utterance);
   }
 
@@ -183,30 +187,59 @@ export default function RiverAI() {
     }
   }
 
-  function toggleListening() {
+  function startListening(autoSend = false) {
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition) { setError("Il riconoscimento vocale non è supportato da questo browser. Usa Chrome."); return; }
-    if (listening) { recognitionRef.current?.stop(); return; }
+    try { recognitionRef.current?.stop(); } catch {}
     const recognition = new Recognition();
     recognition.lang = "it-IT";
     recognition.interimResults = true;
+    let finalText = "";
     recognition.onresult = (event) => {
-      const transcript = Array.from(event.results).map((r) => r[0].transcript).join(" ");
-      setInput(transcript);
+      finalText = Array.from(event.results).map((r) => r[0].transcript).join(" ");
+      setInput(finalText);
     };
-    recognition.onend = () => setListening(false);
+    recognition.onend = () => {
+      setListening(false);
+      if (autoSend && callModeRef.current && finalText.trim()) sendText(finalText.trim());
+      else if (autoSend && callModeRef.current) startListening(true);
+    };
     recognition.onerror = () => setListening(false);
     recognitionRef.current = recognition;
     setListening(true);
-    recognition.start();
+    try { recognition.start(); } catch { setListening(false); }
+  }
+
+  function toggleListening() {
+    if (listening) { recognitionRef.current?.stop(); return; }
+    startListening(false);
+  }
+
+  function toggleCall() {
+    const next = !callMode;
+    setCallMode(next);
+    callModeRef.current = next;
+    if (next) {
+      setVoiceOn(true);
+      setError("");
+      startListening(true);
+    } else {
+      try { recognitionRef.current?.stop(); } catch {}
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      setListening(false);
+      setNovaSpeaking(false);
+    }
   }
 
   async function send(event) {
     event?.preventDefault();
-    const text = input.trim();
+    return sendText(input.trim());
+  }
+
+  async function sendText(text) {
     if (!text || busy || sendLock.current || access !== "ready") return;
     sendLock.current = true;
-    const next = [...messages, { role: "user", content: text }].slice(-16);
+    const next = [...messagesRef.current, { role: "user", content: text }].slice(-16);
     setMessages(next);
     setInput("");
     setBusy(true);
@@ -223,7 +256,7 @@ export default function RiverAI() {
       if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current);
       speakingTimerRef.current = setTimeout(() => setNovaSpeaking(false), 1900);
       setMessages((current) => [...current, { role: "assistant", content: data.answer }].slice(-40));
-      speakNova(data.answer);
+      speakNova(data.answer, callModeRef.current);
     } catch (err) {
       setError(err.message || "Errore di connessione.");
     } finally {
@@ -352,7 +385,10 @@ export default function RiverAI() {
               <img src="/images/river-ssai-nova.jpg" alt="Nova, assistente RiverSSAI 10.0" />
               <span className="nova-avatar-mouth" aria-hidden="true"></span>
             </div>
-            <span className="nova-avatar-status">{busy ? "NOVA · STA ELABORANDO" : novaSpeaking ? "NOVA · STA PARLANDO" : "NOVA · ONLINE"}</span>
+            <span className="nova-hand nova-hand-left" aria-hidden="true">🤚</span>
+            <span className="nova-hand nova-hand-right" aria-hidden="true">✋</span>
+            {(novaSpeaking || listening) && <span className="nova-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>}
+            <span className="nova-avatar-status">{callMode ? (listening ? "IN CHIAMATA · TI ASCOLTO" : busy ? "IN CHIAMATA · ELABORO" : "IN CHIAMATA · NOVA PARLA") : busy ? "NOVA · STA ELABORANDO" : novaSpeaking ? "NOVA · STA PARLANDO" : "NOVA · ONLINE"}</span>
           </div>
           <div className="nova-core-title">{busy ? "NOVA · ELABORAZIONE IN CORSO" : "NOVA · NUCLEO INTELLIGENTE"}</div>
           <div className="nova-core-subtitle">{busy ? "Analisi della richiesta · coordinamento degli specialisti · preparazione risposta" : "Il centro di regia di RiverSSAI"}</div>
@@ -374,6 +410,7 @@ export default function RiverAI() {
           {error && <div role="alert" style={{margin:"0 16px 10px",padding:12,borderRadius:12,background:"#fff3f0",color:"#9a3412",fontSize:13}}>{error}</div>}
           <form onSubmit={send} className="river-ai-composer">
             <button type="button" onClick={toggleVoice} aria-pressed={voiceOn} title={voiceOn ? "Disattiva voce Nova" : "Attiva voce Nova"} style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:voiceOn?"#0284c7":"#fff",color:voiceOn?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>{voiceOn ? "🔊" : "🔇"}</button>
+            <button type="button" onClick={toggleCall} aria-pressed={callMode} title={callMode ? "Chiudi chiamata con Nova" : "Chiama Nova"} style={{border:"1px solid #bae6fd",borderRadius:12,padding:"10px 12px",background:callMode?"#dc2626":"#0284c7",color:"#fff",fontWeight:800,cursor:"pointer"}}>{callMode ? "📵" : "📞"}</button>
             <button type="button" onClick={toggleListening} aria-pressed={listening} title="Parla con Nova" style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:listening?"#b91c1c":"#fff",color:listening?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>🎤</button>
             <textarea value={input} onChange={e=>setInput(e.target.value)} placeholder={listening ? "Ti ascolto…" : "Scrivi o parla con Nova…"} rows={1} maxLength={4000} disabled={busy} className="river-ai-input"/>
             <button type="submit" disabled={busy || !input.trim()} className="river-ai-send">{busy ? "…" : "↑"}</button>
@@ -553,6 +590,23 @@ export default function RiverAI() {
       .nova-chat-panel .nova-core-title { font-size:10px !important; }
       .river-ai-input { min-height:56px !important; font-size:16px !important; padding:15px 18px !important; }
       .river-ai-messages { padding-top:14px !important; }
+      /* Nova viva: respiro, gesti, onda vocale */
+      .nova-avatar-frame { animation:nova-alive 3.6s ease-in-out infinite !important; }
+      .nova-avatar-speaking .nova-avatar-frame { animation:nova-talk-alive .9s ease-in-out infinite !important; }
+      @keyframes nova-alive { 0%,100% { transform:translateY(0) rotate(0deg) scale(1); } 30% { transform:translateY(-3px) rotate(-1.2deg) scale(1.02); } 65% { transform:translateY(1px) rotate(1.2deg) scale(1.01); } }
+      @keyframes nova-talk-alive { 0%,100% { transform:translateY(0) rotate(-1.6deg) scale(1.03); } 50% { transform:translateY(-5px) rotate(1.6deg) scale(1.06); } }
+      .nova-hand { position:absolute; z-index:3; bottom:6px; font-size:20px; filter:drop-shadow(0 2px 4px #0006); opacity:.95; }
+      .nova-hand-left { left:calc(50% - 52px); transform-origin:bottom center; animation:nova-wave-left 2.8s ease-in-out infinite; }
+      .nova-hand-right { right:calc(50% - 52px); transform-origin:bottom center; animation:nova-wave-right 2.8s ease-in-out infinite; }
+      .nova-avatar-speaking .nova-hand-left { animation-duration:.8s; }
+      .nova-avatar-speaking .nova-hand-right { animation-duration:.8s; }
+      @keyframes nova-wave-left { 0%,100% { transform:rotate(8deg) translateY(0); } 50% { transform:rotate(-22deg) translateY(-6px); } }
+      @keyframes nova-wave-right { 0%,100% { transform:rotate(-8deg) translateY(0); } 50% { transform:rotate(22deg) translateY(-6px); } }
+      .nova-wave { position:absolute; z-index:3; bottom:-2px; left:50%; transform:translateX(-50%); display:flex; gap:3px; align-items:flex-end; height:16px; }
+      .nova-wave i { width:4px; border-radius:2px; background:#0ea5e9; animation:nova-wave-bar .7s ease-in-out infinite; }
+      .nova-wave i:nth-child(2) { animation-delay:.12s; } .nova-wave i:nth-child(3) { animation-delay:.24s; }
+      .nova-wave i:nth-child(4) { animation-delay:.36s; } .nova-wave i:nth-child(5) { animation-delay:.48s; }
+      @keyframes nova-wave-bar { 0%,100% { height:5px; } 50% { height:16px; } }
       @media(max-width:600px) {
         .river-ai-header { padding:9px 11px; gap:7px; flex-wrap:nowrap; }
         .river-ai-header .river-ai-brand { flex:1 1 auto !important; }
