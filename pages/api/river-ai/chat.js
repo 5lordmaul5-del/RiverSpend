@@ -512,7 +512,7 @@ export default async function handler(req, res) {
     const { data } = await authClient.auth.getUser(accessToken).catch(() => ({ data: null }));
     user = data?.user || null;
   }
-  const isOwner = Boolean(user && user.id === RIVERSPEND_OWNER_USER_ID);
+  const isOwner = Boolean(user && (user.id === RIVERSPEND_OWNER_USER_ID || ["5lordmaul5@gmail.com","mauriziolella@yahoo.it"].includes(String(user.email||"").toLowerCase())));
   const ceoCodeExpected = String(process.env.RIVER_CEO_CODE || "").trim();
   const ceoCodeGiven = String((req.body || {}).ceoCode || "").trim();
   const ceoVerified = Boolean(isOwner && (!ceoCodeExpected || (ceoCodeGiven.length === ceoCodeExpected.length && ceoCodeGiven === ceoCodeExpected)));
