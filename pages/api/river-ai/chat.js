@@ -325,6 +325,43 @@ async function runNovaTool(name, args, ctx) {
   return "Strumento sconosciuto: " + name;
 }
 
+async function callModelStream(apiKey, model, messages, maxTokens, onToken) {
+  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ model, messages, temperature: 0.25, max_tokens: maxTokens, stream: true }),
+    signal: AbortSignal.timeout(120000)
+  });
+  if (!response.ok || !response.body) throw new Error("Streaming non disponibile: HTTP " + response.status);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let full = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || "";
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) continue;
+      const data = trimmed.slice(5).trim();
+      if (data === "[DONE]") continue;
+      try {
+        const token = JSON.parse(data)?.choices?.[0]?.delta?.content || "";
+        if (token) { full += token; onToken(token); }
+      } catch {}
+    }
+  }
+  return full.trim();
+}
+
+function emitChunks(ctx, text) {
+  if (!ctx.onToken) return;
+  for (const part of String(text).split(/(\s+)/)) if (part) ctx.onToken(part);
+}
+
 // Nova loop: model may call tools up to 4 rounds, then must answer.
 async function runNovaCoordinator(ctx, systemContent, history) {
   const messages = [{ role: "system", content: systemContent }, ...history];
@@ -335,12 +372,14 @@ async function runNovaCoordinator(ctx, systemContent, history) {
     } catch (error) {
       if (!/tool|validation/i.test(error.message || "")) throw error;
       const plain = await callModelResilient(ctx.groqKey, ctx.model, messages, 800);
-      return typeof plain === "string" ? plain : String(plain.content || "");
+      const text = typeof plain === "string" ? plain : String(plain.content || "");
+      emitChunks(ctx, text);
+      return text;
     }
     const toolCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
     if (!toolCalls.length) {
       const answer = String(message.content || "").trim();
-      if (answer) return answer;
+      if (answer) { emitChunks(ctx, answer); return answer; }
       break;
     }
     messages.push({ role: "assistant", content: message.content || "", tool_calls: toolCalls });
@@ -354,8 +393,13 @@ async function runNovaCoordinator(ctx, systemContent, history) {
       messages.push({ role: "tool", tool_call_id: call.id, content: String(result).slice(0, 6000) });
     }
   }
+  if (ctx.onToken) {
+    try { return await callModelStream(ctx.groqKey, ctx.model, messages, 800, ctx.onToken); } catch {}
+  }
   const final = await callModelResilient(ctx.groqKey, ctx.model, messages, 800);
-  return typeof final === "string" ? final : String(final.content || "");
+  const text = typeof final === "string" ? final : String(final.content || "");
+  emitChunks(ctx, text);
+  return text;
 }
 
 export default async function handler(req, res) {
@@ -508,7 +552,12 @@ export default async function handler(req, res) {
       answer = synthesis;
       agentsUsed = ["nova", ...team];
     } else if (agent === "nova") {
-      const ctx = { groqKey, model, user, isOwner, adminClient, delegated: [], toolsUsed: [] };
+      const wantStream = body.stream === true;
+      if (wantStream) {
+        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
+      }
+      const ctx = { groqKey, model, user, isOwner, adminClient, delegated: [], toolsUsed: [],
+        onToken: wantStream ? (token) => res.write("data: " + JSON.stringify({ token }) + "\n\n") : null };
       const assistantName = String(body.assistantName || "RiveR1one").replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 24) || "RiveR1one";
       answer = await runNovaCoordinator(ctx,
         BASE_PROMPT + "\nIl tuo nome è " + assistantName + ": presentati così. L'utente può rinominarti; accetta il nome scelto." +
@@ -537,6 +586,10 @@ export default async function handler(req, res) {
       if (memoryWriteError) console.error("River AI memory write failed:", memoryWriteError.message);
     }
 
+    if (body.stream === true && agent === "nova") {
+      res.write("data: " + JSON.stringify({ done: true, answer, agentsUsed, toolsUsed }) + "\n\n");
+      return res.end();
+    }
     return json(res, 200, {
       answer,
       model,

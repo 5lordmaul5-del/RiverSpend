@@ -263,9 +263,42 @@ export default function RiverAI() {
       const response = await fetch("/api/river-ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ messages: next, agent: selectedAgent, teamSize, assistantName })
+        body: JSON.stringify({ messages: next, agent: selectedAgent, teamSize, assistantName, stream: selectedAgent === "nova" })
       });
-      const data = await response.json();
+      let data;
+      if (response.ok && (response.headers.get("content-type") || "").includes("text/event-stream") && response.body) {
+        setMessages((current) => [...current, { role: "assistant", content: "" }].slice(-40));
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let streamed = "";
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+          for (const line of lines) {
+            if (!line.startsWith("data:")) continue;
+            try {
+              const event = JSON.parse(line.slice(5).trim());
+              if (event.token) {
+                streamed += event.token;
+                const snapshot = streamed;
+                setMessages((current) => current.map((m, i) => i === current.length - 1 ? { ...m, content: snapshot } : m));
+              }
+              if (event.done) data = { answer: event.answer || streamed };
+            } catch {}
+          }
+        }
+        data = data || { answer: streamed };
+        setNovaSpeaking(true);
+        if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current);
+        speakingTimerRef.current = setTimeout(() => setNovaSpeaking(false), 1900);
+        speakNova(data.answer, callModeRef.current);
+        return;
+      }
+      data = await response.json();
       if (!response.ok) throw new Error(data.error || "River AI non disponibile.");
       setNovaSpeaking(true);
       if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current);
