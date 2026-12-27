@@ -366,14 +366,14 @@ export default function RiverAI() {
             </div>}
             {messages.map((message,index)=><div key={index} className={message.role === "assistant" ? "nova-message nova-message-assistant" : "nova-message nova-message-user"} style={{display:"flex",justifyContent:message.role==="user"?"flex-end":"flex-start",alignItems:"flex-end",gap:8,margin:"12px 0"}}>
               {message.role === "assistant" && <div className="nova-message-avatar"><img src="/images/river-ssai-nova.jpg" alt="Nova" /></div>}
-              <div style={{maxWidth:"88%",padding:"12px 14px",borderRadius:16,background:message.role==="user"?"#087f89":"#f0f5f6",color:message.role==="user"?"#fff":"#193c43",whiteSpace:"pre-wrap",lineHeight:1.55,overflowWrap:"anywhere"}}>{message.content.split(/(\*\*[^*]+\*\*)/g).map((part, partIndex) => part.startsWith("**") && part.endsWith("**") ? <strong key={partIndex}>{part.slice(2, -2)}</strong> : <span key={partIndex}>{part}</span>)}</div>
+              <div style={{maxWidth:"88%",padding:"12px 14px",borderRadius:16,background:message.role==="user"?"linear-gradient(135deg,#38bdf8,#0284c7)":"#f0f9ff",color:message.role==="user"?"#fff":"#0c2d3f",whiteSpace:"pre-wrap",lineHeight:1.55,overflowWrap:"anywhere"}}>{message.content.split(/(\*\*[^*]+\*\*)/g).map((part, partIndex) => part.startsWith("**") && part.endsWith("**") ? <strong key={partIndex}>{part.slice(2, -2)}</strong> : <span key={partIndex}>{part}</span>)}</div>
             </div>)}
             {busy && <div style={{color:"#54757b",fontSize:13,padding:8}}>River AI sta pensando…</div>}
             <div ref={endRef}/>
           </div>
           {error && <div role="alert" style={{margin:"0 16px 10px",padding:12,borderRadius:12,background:"#fff3f0",color:"#9a3412",fontSize:13}}>{error}</div>}
           <form onSubmit={send} className="river-ai-composer">
-            <button type="button" onClick={toggleVoice} aria-pressed={voiceOn} title={voiceOn ? "Disattiva voce Nova" : "Attiva voce Nova"} style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:voiceOn?"#087f89":"#fff",color:voiceOn?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>{voiceOn ? "🔊" : "🔇"}</button>
+            <button type="button" onClick={toggleVoice} aria-pressed={voiceOn} title={voiceOn ? "Disattiva voce Nova" : "Attiva voce Nova"} style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:voiceOn?"#0284c7":"#fff",color:voiceOn?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>{voiceOn ? "🔊" : "🔇"}</button>
             <button type="button" onClick={toggleListening} aria-pressed={listening} title="Parla con Nova" style={{border:"1px solid #c7dfe1",borderRadius:12,padding:"10px 12px",background:listening?"#b91c1c":"#fff",color:listening?"#fff":"#075766",fontWeight:800,cursor:"pointer"}}>🎤</button>
             <textarea value={input} onChange={e=>setInput(e.target.value)} placeholder={listening ? "Ti ascolto…" : "Scrivi o parla con Nova…"} rows={1} maxLength={4000} disabled={busy} className="river-ai-input"/>
             <button type="submit" disabled={busy || !input.trim()} className="river-ai-send">{busy ? "…" : "↑"}</button>
@@ -504,7 +504,7 @@ export default function RiverAI() {
       html, body, #__next { min-height:100%; margin:0; }
       body { background:#fff !important; }
       .river-ai-app { min-height:100dvh; height:100dvh; box-sizing:border-box; padding:0; background:#fff; color:#202a35; font-family:Arial,Helvetica,sans-serif; }
-      .river-ai-shell { width:100%; max-width:980px; height:100dvh; min-height:100dvh; margin:0 auto; display:flex; flex-direction:column; overflow:hidden; background:#fff; border:0; border-radius:0; box-shadow:none; }
+      .river-ai-shell { width:100%; max-width:1120px; height:100dvh; min-height:100dvh; margin:0 auto; display:flex; flex-direction:column; overflow:hidden; background:#fff; border:0; border-radius:0; box-shadow:none; }
       .river-ai-header { flex:0 0 auto; display:flex; align-items:center; gap:11px; padding:12px 16px; background:#fff; color:#17212b; border-bottom:1px solid #e8edf0; }
       .river-ai-header img { width:42px !important; height:42px !important; border-radius:50% !important; background:#081d2b !important; }
       .river-ai-brand > div:first-child { font-size:17px !important; color:#18232e; }
@@ -519,19 +519,22 @@ export default function RiverAI() {
       .river-ai-shell > div[style*="padding:9px 14px"] label { font-size:12px; }
       .river-ai-shell > div[style*="padding:9px 14px"] select { padding:8px !important; font-size:12px !important; }
       .nova-chat-panel { flex:0 0 auto; min-height:0; padding:5px 10px 8px; background:#fff; border-bottom:1px solid #eef1f3; color:#172b37; }
-      .nova-chat-panel .nova-avatar-stage { min-height:82px; gap:2px; }
-      .nova-chat-panel .nova-avatar-frame { width:68px; height:68px; border-radius:15px; }
+      .nova-chat-panel .nova-avatar-stage { min-height:64px; gap:2px; }
+      .nova-chat-panel .nova-avatar-frame { width:54px; height:54px; border-radius:14px; }
       .nova-chat-panel .nova-avatar-status { font-size:8px; letter-spacing:1px; }
-      .nova-chat-panel .nova-core-title { color:#087f89; font-size:11px; letter-spacing:1px; }
-      .nova-chat-panel .nova-core-subtitle { margin-top:2px; color:#6a7c86; font-size:10px; }
+      .nova-chat-panel .nova-core-title { color:#0284c7; font-size:11px; letter-spacing:1px; }
+      .nova-chat-panel .nova-core-subtitle { display:none; }
       .nova-chat-panel .nova-core-network { display:none; }
-      .river-ai-messages { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:18px clamp(14px,4vw,36px) 24px; background:#fff; }
+      .river-ai-messages { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:22px clamp(12px,3vw,40px) 28px; background:linear-gradient(180deg,#f7fcff,#fff 30%); }
       .river-ai-messages > div[style*="justifyContent"] { margin:15px 0 !important; }
-      .river-ai-messages > div[style*="justifyContent"] > div { max-width:min(88%,680px) !important; padding:13px 16px !important; border-radius:18px !important; font-size:15px; line-height:1.6 !important; }
-      .river-ai-composer { flex:0 0 auto; display:flex; align-items:flex-end; gap:9px; padding:12px 14px max(12px,env(safe-area-inset-bottom)); border-top:1px solid #e8edf0; background:#fff; }
+      .river-ai-messages > div[style*="justifyContent"] > div { max-width:min(94%,840px) !important; padding:14px 18px !important; border-radius:20px !important; font-size:16px; line-height:1.65 !important; box-shadow:0 2px 10px #0284c714; }
+      .nova-message-assistant > div:last-child { border:1px solid #e0f2fe; }
+      .nova-message-user > div { border-bottom-right-radius:6px !important; }
+      .nova-message-assistant > div:last-child { border-bottom-left-radius:6px !important; }
+      .river-ai-composer { flex:0 0 auto; display:flex; align-items:flex-end; gap:9px; margin:10px clamp(10px,3vw,28px) max(12px,env(safe-area-inset-bottom)); padding:10px; border:1px solid #bae6fd; border-radius:26px; background:#fff; box-shadow:0 8px 28px #0284c71f; }
       .river-ai-input { flex:1; min-width:0; min-height:48px; max-height:140px; resize:vertical; box-sizing:border-box; border:1px solid #d6dfe4; border-radius:24px; padding:13px 17px; font:15px Arial,sans-serif; color:#172b37; outline:none; background:#f8fafb; }
-      .river-ai-input:focus { border-color:#0b8d98; box-shadow:0 0 0 3px #0b8d9818; }
-      .river-ai-send { width:48px; height:48px; flex:0 0 48px; border:0; border-radius:50%; background:#087f89; color:white; font-size:25px; font-weight:700; display:grid; place-items:center; }
+      .river-ai-input:focus { border-color:#38bdf8; box-shadow:0 0 0 3px #38bdf822; }
+      .river-ai-send { width:48px; height:48px; flex:0 0 48px; border:0; border-radius:50%; background:linear-gradient(135deg,#38bdf8,#0284c7); color:white; font-size:25px; font-weight:700; display:grid; place-items:center; }
       .river-ai-send:disabled { background:#c5d2d6; }
       @media(min-width:700px) { .river-ai-shell { border-left:1px solid #edf0f2; border-right:1px solid #edf0f2; } .river-ai-messages { padding-left:48px; padding-right:48px; } }
       @media(max-width:600px) {
