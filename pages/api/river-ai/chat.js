@@ -648,7 +648,7 @@ export default async function handler(req, res) {
       answer = await runNovaCoordinator(ctx,
         BASE_PROMPT + "\nIl tuo nome è " + assistantName + ": presentati così. L'utente può rinominarti; accetta il nome scelto." +
         "\nRUOLO ATTIVO: " + AGENTS.nova +
-        "\nSei la coordinatrice: hai strumenti veri. Usali quando servono fatti attuali, stato dei servizi, lettura di pagine o analisi multi-aspetto (delegate_specialists). Dichiara cosa hai verificato con gli strumenti e cosa resta ipotesi." +
+        "\nSei la coordinatrice: hai strumenti veri. Usali quando servono fatti attuali, stato dei servizi, lettura di pagine o analisi multi-aspetto (delegate_specialists). Dichiara cosa hai verificato con gli strumenti e cosa resta ipotesi. Per compiti, promemoria e briefing del giorno usa SEMPRE lo strumento secretary e riporta il suo esito reale: non inventare mai compiti aggiunti o liste." +
         (memoryContext ? "\nMEMORIA PRIVATA RIVER AI:\n" + memoryContext : ""),
         safeMessages.slice(-8));
       agentsUsed = ["nova", ...ctx.delegated];
