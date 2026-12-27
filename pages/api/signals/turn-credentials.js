@@ -51,6 +51,18 @@ export default async function handler(req, res) {
       return res.status(200).json({ iceServers: servers, turnAvailable: true });
     }
 
+    // Metered Open Relay static credential (free tier, no card).
+    const meteredUser = process.env.SIGNALS_TURN_USERNAME;
+    const meteredPass = process.env.SIGNALS_TURN_PASSWORD;
+    if (meteredUser && meteredPass) {
+      iceServers.push(
+        { urls: 'turn:global.relay.metered.ca:80', username: meteredUser, credential: meteredPass },
+        { urls: 'turn:global.relay.metered.ca:443', username: meteredUser, credential: meteredPass },
+        { urls: 'turns:global.relay.metered.ca:443?transport=tcp', username: meteredUser, credential: meteredPass }
+      );
+      return res.status(200).json({ iceServers, turnAvailable: true });
+    }
+
     // Fallback: self-hosted coturn with a shared secret (TURN REST API).
     const urls = parseTurnUrls(process.env.SIGNALS_TURN_URLS);
     const secret = process.env.SIGNALS_TURN_SHARED_SECRET;
