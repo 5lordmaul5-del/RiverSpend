@@ -653,6 +653,22 @@ export default async function handler(req, res) {
         safeMessages.slice(-8));
       agentsUsed = ["nova", ...ctx.delegated];
       toolsUsed = ctx.toolsUsed;
+      const lower = latestPrompt.toLowerCase();
+      const secretaryAction =
+        /briefing di oggi|briefing del giorno/.test(lower) ? "today_briefing"
+        : /aggiungi compito|nuovo compito|segna compito/.test(lower) ? "add_task"
+        : /compiti aperti|che compiti|lista compiti/.test(lower) ? "list_tasks"
+        : /ho completato|compito completato|fatto il compito/.test(lower) ? "complete_task"
+        : /ricordami|promemoria/.test(lower) && !/che promemoria|lista promemoria/.test(lower) ? "add_reminder"
+        : /che promemoria|lista promemoria/.test(lower) ? "list_reminders"
+        : null;
+      if (secretaryAction && !toolsUsed.includes("secretary")) {
+        const title = latestPrompt.replace(/^(aggiungi compito|nuovo compito|segna compito|ricordami|ho completato|compito completato)[:\s]*/i, "").trim();
+        const result = await runNovaTool("secretary", { action: secretaryAction, title }, ctx);
+        answer = result;
+        toolsUsed = [...toolsUsed, "secretary"];
+        if (wantStream && ctx.onToken) ctx.onToken(answer);
+      }
     } else {
       answer = await callModelResilient(groqKey, model, [
         { role: "system", content: BASE_PROMPT + "\nRUOLO ATTIVO: " + AGENTS[agent] },
