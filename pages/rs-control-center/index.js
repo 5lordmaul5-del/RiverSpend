@@ -6,7 +6,7 @@ export default function RSPC() {
   const [data, setData] = useState(null);
   async function load(code) {
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.access_token) { setState("Ospite: accedi con il tuo account CEO Maurizio, poi ricarica."); return; }
+    if (!session?.access_token) { setState("Ospite su questo dominio: accedi prima su RiverSpend con il tuo account CEO, poi torna qui e ricarica."); return; }
     const r = await fetch("/api/rspc/overview", { headers: { Authorization: "Bearer " + session.access_token, "x-ceo-code": code || sessionStorage.getItem("riverssai-ceo-code") || "" } });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) { setState(body.error || "Accesso negato."); return; }
