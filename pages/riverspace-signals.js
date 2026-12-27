@@ -1281,7 +1281,6 @@ export default function SpaceSignals() {
       }).subscribe();
     shouldStickToBottomRef.current = true;
     scrollRestoreRef.current = null;
-    setHasOlderMessages(true);
     loadMessages(active).catch(e => setError(e.message || 'Non riesco a caricare i messaggi.'));
     const channel = supabase.channel('signals-messages-' + active)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_chat_messages', filter: 'conversation_id=eq.' + active }, payload => {

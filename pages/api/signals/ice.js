@@ -1,7 +1,8 @@
-import { callSignalsGateway } from '../../../lib/signals-edge-gateway';
+import turnCredentialsHandler from './turn-credentials';
 
+// The call client requests /api/signals/ice. Serve it from the same
+// session-validated Metered TURN logic as turn-credentials, without
+// routing through the Edge Function or any service role key.
 export default async function handler(req, res) {
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Metodo non consentito.' });
-  const result = await callSignalsGateway(req, 'turn-credentials');
-  return res.status(result.status).json(result.body);
+  return turnCredentialsHandler(req, res);
 }
