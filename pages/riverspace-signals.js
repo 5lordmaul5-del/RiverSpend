@@ -102,46 +102,7 @@ export default function SpaceSignals() {
   const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
   const shouldStickToBottomRef = useRef(true);
-  const appShellRef = useRef(null);
-  useEffect(() => {
-    const shell = appShellRef.current;
-    if (!shell || typeof window === 'undefined') return;
-    const keepAppAtVisibleTop = () => {
-      // Android Chrome may pan the layout viewport upward when the keyboard opens.
-      // Reset that page pan so the contact header and Signals Beam remain visible.
-      if (window.scrollY !== 0 || window.scrollX !== 0) window.scrollTo(0, 0);
-      const viewport = window.visualViewport;
-      const height = viewport?.height || window.innerHeight;
-      const offsetTop = viewport?.offsetTop || 0;
-      shell.style.position = 'fixed';
-      const nextHeight = `${Math.round(height)}px`;
-      if (shell.style.height !== nextHeight) shell.style.height = nextHeight;
-      const nextTop = `${Math.round(offsetTop)}px`;
-      if (shell.style.top !== nextTop) shell.style.top = nextTop;
-      shell.style.left = '0';
-      shell.style.right = '0';
-    };
-    const onFieldFocus = () => {
-      requestAnimationFrame(keepAppAtVisibleTop);
-      setTimeout(keepAppAtVisibleTop, 80);
-      setTimeout(keepAppAtVisibleTop, 220);
-    };
-    const previousHtmlOverflow = document.documentElement.style.overflow;
-    const previousBodyOverflow = document.body.style.overflow;
-    document.documentElement.style.overflow = 'hidden';
-    document.body.style.overflow = 'hidden';
-    keepAppAtVisibleTop();
-    window.addEventListener('resize', keepAppAtVisibleTop);
-    window.visualViewport?.addEventListener('resize', keepAppAtVisibleTop);
-    shell.addEventListener('focusin', onFieldFocus);
-    return () => {
-      window.removeEventListener('resize', keepAppAtVisibleTop);
-      window.visualViewport?.removeEventListener('resize', keepAppAtVisibleTop);
-      shell.removeEventListener('focusin', onFieldFocus);
-      document.documentElement.style.overflow = previousHtmlOverflow;
-      document.body.style.overflow = previousBodyOverflow;
-    };
-  }, []);
+
 
   const mediaUrlsRef = useRef({});
   const [incomingCall, setIncomingCall] = useState(null);
@@ -437,7 +398,7 @@ export default function SpaceSignals() {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData?.session?.access_token;
       if (token) {
-        const response = await fetch('/api/signals/ice', {
+        const response = await fetch('/api/signals/turn-credentials', {
           headers: { Authorization: 'Bearer ' + token }
         });
         const result = await response.json().catch(() => ({}));
@@ -1814,7 +1775,7 @@ export default function SpaceSignals() {
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
-    <main ref={appShellRef} translate="no" className="signals-whatsapp-theme fixed inset-x-0 top-0 z-0 flex w-screen max-w-none flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ height: "100dvh", width: "100vw", maxWidth: "100vw", left: 0, right: 0 }}>
+    <main translate="no" className="signals-whatsapp-theme fixed inset-0 z-0 flex w-screen max-w-none flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]">
       <header className="shrink-0 bg-[#0b141a] px-3 py-3 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="min-w-0 flex-1"><div className="truncate text-2xl font-bold tracking-tight text-[#f1f3f4]">SpaceSignals</div></div>
