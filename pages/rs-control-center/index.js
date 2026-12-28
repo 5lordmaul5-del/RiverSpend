@@ -11,6 +11,34 @@ const CONTINENTS = [
  [[113,-22],[114,-28],[115,-34],[118,-35],[124,-33],[130,-32],[136,-35],[140,-38],[145,-38],[150,-37],[153,-30],[153,-25],[151,-20],[146,-19],[142,-11],[142,-15],[141,-18],[136,-15],[136,-12],[132,-11],[126,-14],[122,-17],[118,-20],[113,-22]],
  [[-45,60],[-42,65],[-50,70],[-55,71],[-58,76],[-50,80],[-35,82],[-25,80],[-20,76],[-22,70],[-30,68],[-40,63],[-45,60]]
 ];
+
+// --- Grafica mappamondo stile Google Earth (procedurale, nessuna texture esterna) ---
+const seeded = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const STARS = Array.from({ length: 170 }, (_, i) => [seeded(i + 1), seeded(i + 501), 0.4 + seeded(i + 901) * 1.3, 0.25 + seeded(i + 1301) * 0.75]);
+function inPoly(lon, lat, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+// Punti di texture terra: griglia con jitter dentro i continenti, calcolati una volta.
+const LAND_TEXTURE = [];
+for (let lon = -178; lon < 180; lon += 2.1) for (let lat = -58; lat < 84; lat += 2.1) {
+  const jLon = lon + seeded(lon * 3 + lat) * 1.8, jLat = lat + seeded(lat * 5 - lon) * 1.8;
+  if (CONTINENTS.some(p => inPoly(jLon, jLat, p))) LAND_TEXTURE.push([jLon, jLat, seeded(jLon + jLat * 7)]);
+}
+// Nuvole: macchie morbide che scorrono lentamente sopra la superficie.
+const CLOUDS = Array.from({ length: 90 }, (_, i) => [seeded(i + 41) * 360 - 180, seeded(i + 241) * 130 - 65, 14 + seeded(i + 441) * 30, 0.10 + seeded(i + 641) * 0.16]);
+function landColor(lat, v) {
+  const a = Math.abs(lat);
+  if (a > 68) return v > 0.5 ? "#f4f8fb" : "#e6eef5";            // calotte polari
+  if (a > 58) return v > 0.5 ? "#8a9a7b" : "#77876a";            // tundra
+  if (a > 38) return v > 0.6 ? "#5d8a4c" : v > 0.3 ? "#4c7a42" : "#6b8f52"; // temperato
+  if (a > 16) return v > 0.55 ? "#c2a468" : v > 0.3 ? "#b08d57" : "#a98a5f"; // deserti / savana
+  return v > 0.5 ? "#2f7d46" : "#27693c";                        // tropici
+}
 function Globe({ geo, appFilter, selected, onSelect }) {
   const canvasRef = React.useRef(null);
   const rotRef = React.useRef({ lon: 12, lat: 25, vLon: 0.15, vLat: 0, dragging: false, moved: 0, lastX: 0, lastY: 0 });
@@ -23,11 +51,17 @@ function Globe({ geo, appFilter, selected, onSelect }) {
       const W = canvas.width, H = canvas.height, cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 8;
       const rot = rotRef.current;
       if (!rot.dragging) { rot.lon += rot.vLon; rot.lat += rot.vLat; rot.vLon *= 0.96; rot.vLat *= 0.96; if (Math.abs(rot.vLon) < 0.02) rot.vLon = 0.02; rot.lat = Math.max(-65, Math.min(65, rot.lat)); }
+      const t = performance.now() / 1000;
+      // Spazio profondo con stelle
       ctx.clearRect(0, 0, W, H);
-      const grad = ctx.createRadialGradient(cx - R * 0.4, cy - R * 0.4, R * 0.2, cx, cy, R);
-      grad.addColorStop(0, "#155e83"); grad.addColorStop(1, "#06283d");
-      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fillStyle = grad; ctx.fill();
-      ctx.strokeStyle = "#38bdf866"; ctx.lineWidth = 1.5; ctx.stroke();
+      const space = ctx.createRadialGradient(cx, cy, R * 0.4, cx, cy, Math.max(W, H) * 0.75);
+      space.addColorStop(0, "#0a1c33"); space.addColorStop(0.55, "#050d1d"); space.addColorStop(1, "#01030a");
+      ctx.fillStyle = space; ctx.fillRect(0, 0, W, H);
+      STARS.forEach(([sx, sy, sr, sa]) => { ctx.beginPath(); ctx.arc(sx * W, sy * H, sr, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,255,255," + (sa * (0.65 + 0.35 * Math.sin(t * 1.7 + sx * 40))) + ")"; ctx.fill(); });
+      // Alone atmosferico azzurro attorno al pianeta
+      const atmo = ctx.createRadialGradient(cx, cy, R * 0.96, cx, cy, R * 1.14);
+      atmo.addColorStop(0, "rgba(96,180,255,0.55)"); atmo.addColorStop(0.35, "rgba(64,140,255,0.28)"); atmo.addColorStop(1, "rgba(64,140,255,0)");
+      ctx.beginPath(); ctx.arc(cx, cy, R * 1.14, 0, Math.PI * 2); ctx.fillStyle = atmo; ctx.fill();
       const project = (lon, lat) => {
         const lo = (lon - rot.lon) * Math.PI / 180, la = lat * Math.PI / 180, la0 = rot.lat * Math.PI / 180;
         const x = Math.cos(la) * Math.sin(lo);
@@ -35,19 +69,64 @@ function Globe({ geo, appFilter, selected, onSelect }) {
         const z = Math.sin(la0) * Math.sin(la) + Math.cos(la0) * Math.cos(la) * Math.cos(lo);
         return [cx + R * x, cy - R * y, z];
       };
-      ctx.fillStyle = "#2e9e6b";
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+      // Oceani: blu profondo da satellite
+      const ocean = ctx.createRadialGradient(cx - R * 0.45, cy - R * 0.5, R * 0.1, cx, cy, R * 1.25);
+      ocean.addColorStop(0, "#2f7fc4"); ocean.addColorStop(0.35, "#1663a8"); ocean.addColorStop(0.7, "#0a3f78"); ocean.addColorStop(1, "#05264d");
+      ctx.fillStyle = ocean; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+      // Continenti con colori naturali per latitudine
+      const landPath = new Path2D();
       CONTINENTS.forEach(poly => {
-        ctx.beginPath(); let started = false;
-        poly.forEach(([lon, lat]) => { const [x, y, z] = project(lon, lat); if (z > 0.02) { if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y); } else started = false; });
-        ctx.fill();
+        let started = false;
+        poly.forEach(([lon, lat]) => { const [x, y, z] = project(lon, lat); if (z > 0.015) { if (!started) { landPath.moveTo(x, y); started = true; } else landPath.lineTo(x, y); } else started = false; });
+        landPath.closePath();
       });
+      ctx.fillStyle = "#4c7a42"; ctx.fill(landPath);
+      ctx.save(); ctx.clip(landPath);
+      LAND_TEXTURE.forEach(([lon, lat, v]) => {
+        const [x, y, z] = project(lon, lat); if (z <= 0.03) return;
+        ctx.beginPath(); ctx.arc(x, y, 2.6 + v * 3.4, 0, Math.PI * 2);
+        ctx.fillStyle = landColor(lat, v); ctx.globalAlpha = 0.55 + z * 0.45; ctx.fill(); ctx.globalAlpha = 1;
+      });
+      ctx.restore();
+      ctx.strokeStyle = "rgba(220,240,255,0.35)"; ctx.lineWidth = 1; ctx.stroke(landPath);
+      // Calotte polari
+      [[90, 1], [-90, -1]].forEach(([poleLat]) => {
+        const [, py, pz] = project(rot.lon, poleLat);
+        if (pz > -0.25) { const g = ctx.createRadialGradient(cx, py, 2, cx, py, R * 0.34); g.addColorStop(0, "rgba(255,255,255,0.95)"); g.addColorStop(1, "rgba(255,255,255,0)"); ctx.fillStyle = g; ctx.fillRect(cx - R, cy - R, R * 2, R * 2); }
+      });
+      // Nuvole leggere in movimento lento
+      CLOUDS.forEach(([lon, lat, size, alpha]) => {
+        const [x, y, z] = project(lon + t * 0.55, lat); if (z <= 0.08) return;
+        const cg = ctx.createRadialGradient(x, y, 1, x, y, size * (0.5 + z * 0.7));
+        cg.addColorStop(0, "rgba(255,255,255," + (alpha * z) + ")"); cg.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.save(); ctx.translate(x, y); ctx.scale(1.9, 0.62); ctx.translate(-x, -y);
+        ctx.beginPath(); ctx.arc(x, y, size * (0.5 + z * 0.7), 0, Math.PI * 2); ctx.fillStyle = cg; ctx.fill(); ctx.restore();
+      });
+      // Riflesso luminoso del sole sugli oceani
+      const spec = ctx.createRadialGradient(cx - R * 0.42, cy - R * 0.48, 2, cx - R * 0.42, cy - R * 0.48, R * 0.62);
+      spec.addColorStop(0, "rgba(255,255,255,0.34)"); spec.addColorStop(0.5, "rgba(190,225,255,0.12)"); spec.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = spec; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+      // Ombreggiatura sferica: terminatore giorno/notte morbido
+      const shade = ctx.createRadialGradient(cx - R * 0.55, cy - R * 0.6, R * 0.35, cx + R * 0.25, cy + R * 0.3, R * 1.45);
+      shade.addColorStop(0, "rgba(0,0,0,0)"); shade.addColorStop(0.62, "rgba(0,0,20,0.08)"); shade.addColorStop(0.88, "rgba(0,0,25,0.52)"); shade.addColorStop(1, "rgba(0,0,20,0.78)");
+      ctx.fillStyle = shade; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+      ctx.restore();
+      // Bordo luminoso dell'atmosfera
+      ctx.beginPath(); ctx.arc(cx, cy, R - 0.75, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(140,205,255,0.85)"; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, R + 2.5, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(90,165,255,0.30)"; ctx.lineWidth = 5; ctx.stroke();
       const maxV = Math.max(1, ...points.map(g => g.value));
       canvas._dots = [];
       points.forEach(g => {
         const [lon, lat] = COUNTRY_COORDS[g.country]; const [x, y, z] = project(lon, lat);
         if (z <= 0.05) return;
         const r = 5 + 13 * Math.sqrt(g.value / maxV);
-        ctx.beginPath(); ctx.arc(x, y, r + 5, 0, Math.PI * 2); ctx.fillStyle = "rgba(239,68,68,0.30)"; ctx.fill();
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 420 + g.value);
+        ctx.beginPath(); ctx.arc(x, y, r + 6 + pulse * 7, 0, Math.PI * 2); ctx.fillStyle = "rgba(239,68,68," + (0.34 - pulse * 0.16) + ")"; ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, r + 3, 0, Math.PI * 2); ctx.fillStyle = "rgba(239,68,68,0.45)"; ctx.fill();
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = selected === g.country ? "#facc15" : "#ef4444"; ctx.fill();
         ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke();
         ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center"; ctx.fillText(g.country, x, y - r - 7);
@@ -59,7 +138,7 @@ function Globe({ geo, appFilter, selected, onSelect }) {
   }, [geo, appFilter, selected]);
   const pos = e => { const rect = canvasRef.current.getBoundingClientRect(); return [(e.clientX - rect.left) * (canvasRef.current.width / rect.width), (e.clientY - rect.top) * (canvasRef.current.height / rect.height)]; };
   return <canvas ref={canvasRef} width={640} height={640}
-    style={{ width: "100%", maxWidth: 430, aspectRatio: "1", display: "block", margin: "0 auto", touchAction: "none", cursor: "grab" }}
+    style={{ width: "100%", maxWidth: 430, aspectRatio: "1", display: "block", margin: "0 auto", touchAction: "none", cursor: "grab", borderRadius: 18, background: "#01030a", boxShadow: "0 0 42px rgba(64,140,255,0.35)" }}
     onPointerDown={e => { const rot = rotRef.current; rot.dragging = true; rot.moved = 0; rot.lastX = e.clientX; rot.lastY = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
     onPointerMove={e => { const rot = rotRef.current; if (!rot.dragging) return; const dx = e.clientX - rot.lastX, dy = e.clientY - rot.lastY; rot.moved += Math.abs(dx) + Math.abs(dy); rot.lon -= dx * 0.45; rot.lat = Math.max(-65, Math.min(65, rot.lat + dy * 0.35)); rot.vLon = -dx * 0.12; rot.vLat = dy * 0.08; rot.lastX = e.clientX; rot.lastY = e.clientY; }}
     onPointerUp={e => { const rot = rotRef.current; rot.dragging = false; if (rot.moved < 6) { const [x, y] = pos(e); const dots = canvasRef.current._dots || []; const hit = dots.find(d => Math.hypot(d.x - x, d.y - y) <= d.r); if (hit) onSelect(hit.country); } }}
