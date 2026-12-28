@@ -99,6 +99,19 @@ export default function RSPC() {
           <strong>{detail.title}: {detail.value}</strong>
           <p style={{ margin: "8px 0 0" }}>{detail.info}</p>
         </div>}
+        <h2>🕵️ Concorrenti sotto osservazione (fonti pubbliche)</h2>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
+          {["Meta", "SpaceX", "Anthropic", "Google", "Amazon", "OpenAI", "TikTok", "Telegram", "Apple", "Microsoft"].map(name => (
+            <div key={name} style={{ background: "#0b3448", borderRadius: 14, padding: 14 }}>
+              <strong>{name}</strong>
+              <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+                <a href={"https://news.google.com/search?q=" + encodeURIComponent(name) + "&hl=it"} target="_blank" rel="noreferrer" style={{ color: "#7dd3fc" }}>Notizie</a>
+                <a href={"https://www.google.com/search?q=" + encodeURIComponent(name + " nuovi prodotti prezzi lanci")} target="_blank" rel="noreferrer" style={{ color: "#7dd3fc" }}>Prodotti e prezzi</a>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p style={{ opacity: .8, fontSize: 13 }}>Solo informazioni pubbliche e legali: notizie, lanci, prezzi, brevetti e annunci ufficiali. Niente accessi non autorizzati.</p>
         <h2>⬇️ Report scaricabili</h2>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
           {[["daily", "📅 Giornaliero"], ["weekly", "🗓️ Settimanale"], ["monthly", "📆 Mensile"], ["yearly", "🏆 Annuale"]].map(([key, label]) => (
