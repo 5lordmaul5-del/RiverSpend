@@ -58,6 +58,30 @@ export const SYMBOL_ALPHABETS = {
     names: ["Mano sulla Roccia","Bisonte","Sole Antico","Lancia","Fuoco","Caverna","Cervo","Cavallo Selvaggio","Orso","Lupo","Pesce del Fiume","Uccello","Albero","Montagna","Fiume","Luna Primitiva","Stella Cadente","Impronta","Arco","Freccia","Pietra Focaia","Ascia di Pietra","Mammut","Reno","Capra","Serpente","Spirale","Cerchio del Sole","Zero Caverna","Uno Fuoco","Due Mani","Tre Lance","Quattro Impronte","Cinque Pietre","Sei Stelle","Sette Fuochi","Punto di Ocra","Virgola di Cenere","Domanda della Caverna","Grido del Cacciatore","Apostrofo di Pietra","Linea di Ocra"],
     phrases: ["Ciao Maurizio","Pace dalla caverna","Messaggio sulla roccia","Il fuoco ci guida","RiverSpend ovunque","Segnale ricevuto"],
     note: "Alfabeto Primitivo inventato da SpaceSignals by RiverSpend, graffiti di caverna disegnati da zero: pura invenzione giocosa."
+  },
+  elvish: {
+    id: "elvish", label: "Elfico", icon: "🌿", title: "Alfabeto Elfico SpaceSignals",
+    header: "🌿 Messaggio dal Bosco delle Stelle · SpaceSignals by RiverSpend",
+    messageTitle: "🌿 MESSAGGIO DAL BOSCO DELLE STELLE",
+    names: ["Aria di Luna","Brina Verde","Canto del Bosco","Danza di Foglie","Eco Argento","Fiume Chiaro","Goccia di Rugiada","Halo di Stella","Iris del Bosco","Jasmin Notturno","Kora Vento","Luce Lunare","Mormorio","Nebbia Dolce","Onda Verde","Petalo","Quercia Antica","Radice Viva","Soffio Elfico","Tiglio","Umbra Serena","Vela di Foglia","Wren del Bosco","Xilofono di Rami","Yuna Luna","Zefiro Verde","Cerchio Vuoto","Uno Germoglio","Due Foglie","Tre Stelle","Quattro Ruscelli","Cinque Petali","Sei Lucciole","Sette Alberi","Otto Rugiade","Nove Canti","Punto di Rugiada","Virgola di Foglia","Domanda del Bosco","Grido del Vento","Apostrofo di Luna","Linea del Ruscello"],
+    phrases: ["Ciao Maurizio","Pace dal Bosco delle Stelle","Messaggio tra le foglie","La luna ci guida","RiverSpend ovunque","Segnale ricevuto"],
+    note: "Alfabeto Elfico originale SpaceSignals, curve fluide disegnate da zero: pura invenzione, nessuna copia di libri o film."
+  },
+  runic: {
+    id: "runic", label: "Runico", icon: "🪨", title: "Alfabeto Runico SpaceSignals",
+    header: "🪨 Messaggio dalla Pietra del Nord · SpaceSignals by RiverSpend",
+    messageTitle: "🪨 MESSAGGIO DALLA PIETRA DEL NORD",
+    names: ["Ascia del Nord","Barca Lunga","Corno di Ghiaccio","Dente di Lupo","Eco di Pietra","Fiordo","Ghiacciaio","Halla Roccia","Isola Fredda","Jarl Vento","Kraken Serena","Lancia del Nord","Monte Bianco","Neve Antica","Orso Polare","Pietra Runica","Quercia del Nord","Runa Madre","Scudo Rotondo","Torcia","Urlo del Vento","Vela Nera","Wulf Lupo","Xilofono di Ghiaccio","Ymir Roccia","Zanna","Cerchio di Pietra","Uno Taglio","Due Incisioni","Tre Monti","Quattro Fiordi","Cinque Nevi","Sei Lupi","Sette Stelle Fredde","Otto Onde","Nove Pietre","Punto di Ghiaccio","Virgola di Pietra","Domanda del Nord","Grido del Corno","Apostrofo di Neve","Linea Incisa"],
+    phrases: ["Ciao Maurizio","Pace dalla Pietra del Nord","Messaggio inciso","Il vento del nord ci guida","RiverSpend ovunque","Segnale ricevuto"],
+    note: "Alfabeto Runico originale SpaceSignals, incisioni su pietra disegnate da zero: ispirato al Nord, non scrittura storica autentica."
+  },
+  roman: {
+    id: "roman", label: "Romano", icon: "🏛️", title: "Alfabeto Antico Romano SpaceSignals",
+    header: "🏛️ Messaggio da Roma Antica · SpaceSignals by RiverSpend",
+    messageTitle: "🏛️ MESSAGGIO DA ROMA ANTICA",
+    names: ["Aquila","Basilica","Colonna","Denario","Edicola","Foro","Gladio Serena","Hortus Giardino","Insula","Janus Porta","Kardo Via","Legione","Mosaico","Navis Nave","Olimpo","Ponte","Quadriga","Roma","Senato","Tempio","Urbe","Via Appia","Wagon Carro","Xilografia","Ypsilon Greca","Zodiaco Romano","Zero Foro","Uno Denario","Due Colonne","Tre Archi","Quattro Vie","Cinque Aquile","Sei Templi","Sette Colli","Otto Ponti","Nove Legioni","Punto di Marmo","Virgola di Pietra","Domanda del Foro","Grido dell'Aquila","Apostrofo di Marmo","Linea della Via"],
+    phrases: ["Ciao Maurizio","Pace da Roma Antica","Messaggio dal Foro","Le aquile ci guidano","RiverSpend ovunque","Segnale ricevuto"],
+    note: "Alfabeto Antico Romano originale SpaceSignals, capitali lapidarie disegnate da zero: ispirato a Roma, non scrittura storica autentica."
   }
 };
 export function getSymbolAlphabet(id) { return SYMBOL_ALPHABETS[id] || SYMBOL_ALPHABETS.alien; }
@@ -73,10 +97,13 @@ export function detectSymbolAlphabet(body, metadata) {
   if (text.includes("Messaggio dal Calendario")) return "maya";
   if (text.includes("Messaggio dal Deserto")) return "aramaic";
   if (text.includes("Messaggio dalla Caverna")) return "primitive";
+  if (text.includes("Messaggio dal Bosco delle Stelle")) return "elvish";
+  if (text.includes("Messaggio dalla Pietra del Nord")) return "runic";
+  if (text.includes("Messaggio da Roma Antica")) return "roman";
   return "alien";
 }
 export function isSymbolMessage(body, metadata) {
-  return metadata?.kind === "symbol_alphabet" || metadata?.kind === "alien_alphabet" || /Messaggio (dallo spazio|dal Nilo|dal Calendario|dal Deserto|dalla Caverna) · SpaceSignals by RiverSpend/.test(String(body || ""));
+  return metadata?.kind === "symbol_alphabet" || metadata?.kind === "alien_alphabet" || /Messaggio (dallo spazio|dal Nilo|dal Calendario|dal Deserto|dalla Caverna|dal Bosco delle Stelle|dalla Pietra del Nord|da Roma Antica) · SpaceSignals by RiverSpend/.test(String(body || ""));
 }
 
 export function normalizeAlienText(value) {
@@ -231,11 +258,79 @@ export function PrimitiveGlyph({ char, size = 44, active = false }) {
   );
 }
 
+
+export function ElvishGlyph({ char, size = 44, active = false }) {
+  const idx = Math.max(0, ALIEN_CHARS.indexOf(char));
+  const v = idx % 7, h = Math.floor(idx / 7) % 6;
+  const ink = "#14532d", silver = "#64748b", leaf = "#16a34a";
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label={"Simbolo elfico SpaceSignals " + char} style={{ display: "block" }}>
+      <path d="M32 3q24 10 27 29-3 19-27 29Q8 51 5 32 8 13 32 3Z" fill={active ? "#bbf7d0" : "#ecfdf5"} stroke={leaf} strokeWidth="2.2" />
+      <g stroke={ink} strokeWidth="2.6" strokeLinecap="round" fill="none">
+        <path d={"M" + (18 + v) + " 52 Q" + (24 + h * 3) + " 30 " + (38 + (idx % 4) * 2) + " 14"} />
+        <path d={"M" + (24 + v) + " 38 Q36 " + (30 + h * 2) + " 48 " + (34 + (idx % 5))} stroke={silver} strokeWidth="2.1" />
+        {idx % 2 === 0 && <path d="M22 24q10-8 20 0-8 8-20 0Z" fill="#a7f3d0" stroke={leaf} strokeWidth="1.8" />}
+        {idx % 3 === 0 && <path d="M18 46q14 8 28-2" stroke={leaf} strokeWidth="2" />}
+        {idx % 4 === 1 && <circle cx={26 + (idx % 5) * 4} cy="20" r="3.4" fill="#fef9c3" stroke="#ca8a04" strokeWidth="1.6" />}
+      </g>
+      {Array.from({ length: 1 + (idx % 4) }).map((_, i) => <circle key={i} cx={22 + i * 7} cy="56" r="1.7" fill={leaf} />)}
+    </svg>
+  );
+}
+
+export function RunicGlyph({ char, size = 44, active = false }) {
+  const idx = Math.max(0, ALIEN_CHARS.indexOf(char));
+  const v = idx % 6, h = Math.floor(idx / 6) % 7;
+  const ink = "#1c1917", cut = "#f5f5f4";
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label={"Runa SpaceSignals " + char} style={{ display: "block" }}>
+      <path d="M12 6h40l6 14-4 38H12L6 20Z" fill={active ? "#d6d3d1" : "#e7e5e4"} stroke={ink} strokeWidth="2.6" strokeLinejoin="round" />
+      <path d="M14 14h36M12 50h40" stroke="#a8a29e" strokeWidth="1.4" strokeDasharray="3 4" />
+      <g stroke={ink} strokeWidth="4" strokeLinecap="square" fill="none">
+        <path d={"M" + (24 + v * 2) + " 14 V50"} />
+        <path d={"M" + (24 + v * 2) + " " + (20 + h * 2) + " L" + (42 - (idx % 4)) + " " + (30 + (idx % 5) * 2)} />
+        {idx % 2 === 0 && <path d={"M" + (24 + v * 2) + " 42 L42 " + (34 + (idx % 4) * 3)} />}
+        {idx % 3 === 0 && <path d="M18 50 L46 14" strokeWidth="2.6" />}
+        {idx % 4 === 1 && <path d="M18 20h12M34 46h12" strokeWidth="2.6" />}
+      </g>
+      <path d="M16 56h32" stroke={cut} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+    </svg>
+  );
+}
+
+export function RomanGlyph({ char, size = 44, active = false }) {
+  const idx = Math.max(0, ALIEN_CHARS.indexOf(char));
+  const motif = idx % 10;
+  const ink = "#44403c", gold = "#b45309", red = "#991b1b";
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label={"Capitale romana SpaceSignals " + char} style={{ display: "block" }}>
+      <rect x="5" y="5" width="54" height="54" rx="4" fill={active ? "#fde68a" : "#fef3c7"} stroke={ink} strokeWidth="2.6" />
+      <path d="M10 12h44M10 52h44" stroke={gold} strokeWidth="2" />
+      <g stroke={ink} strokeWidth="3.4" strokeLinecap="square" strokeLinejoin="miter" fill="none">
+        {motif === 0 && <path d="M18 48 L32 16 L46 48 M24 36h16" />}
+        {motif === 1 && <path d="M22 16v32M22 16h14q10 8 0 16H22M22 32h16q10 8 0 16H22" />}
+        {motif === 2 && <path d="M46 22q-14-10-24 2-8 14 4 22 10 6 20-2" />}
+        {motif === 3 && <path d="M22 16v32M22 16h12q14 6 12 16t-12 16H22" />}
+        {motif === 4 && <path d="M44 16H22v32h22M22 32h18" />}
+        {motif === 5 && <path d="M44 16H22v32" />}
+        {motif === 6 && <path d="M46 24q-12-10-22 0-8 12 2 20 10 6 20-2V34H34" />}
+        {motif === 7 && <path d="M20 16v32M44 16v32M20 32h24" />}
+        {motif === 8 && <path d="M32 16v32M20 16h24M20 48h24" />}
+        {motif === 9 && <path d="M18 16l14 20 14-20M32 36v12" />}
+      </g>
+      {Array.from({ length: 1 + (idx % 4) }).map((_, i) => <rect key={i} x={20 + i * 7} y="55" width="4" height="2.4" fill={red} />)}
+    </svg>
+  );
+}
+
 export function SymbolGlyph({ alphabet = "alien", char, size = 44, active = false }) {
   if (alphabet === "egyptian") return <EgyptianGlyph char={char} size={size} active={active} />;
   if (alphabet === "maya") return <MayaGlyph char={char} size={size} active={active} />;
   if (alphabet === "aramaic") return <AramaicGlyph char={char} size={size} active={active} />;
   if (alphabet === "primitive") return <PrimitiveGlyph char={char} size={size} active={active} />;
+  if (alphabet === "elvish") return <ElvishGlyph char={char} size={size} active={active} />;
+  if (alphabet === "runic") return <RunicGlyph char={char} size={size} active={active} />;
+  if (alphabet === "roman") return <RomanGlyph char={char} size={size} active={active} />;
   return <AlienGlyph char={char} size={size} active={active} />;
 }
 
@@ -293,7 +388,7 @@ export default function SignalsAlienAlphabet({ onSendAlien, canSend = false }) {
       const ctx = new Ctx();
       const idx = Math.max(0, ALIEN_CHARS.indexOf(char));
       const osc = ctx.createOscillator(); const gain = ctx.createGain();
-      osc.type = "sine"; osc.frequency.value = (alphabet === "egyptian" ? 300 : alphabet === "maya" ? 240 : alphabet === "aramaic" ? 200 : alphabet === "primitive" ? 150 : 420) + idx * 15;
+      osc.type = "sine"; osc.frequency.value = (alphabet === "egyptian" ? 300 : alphabet === "maya" ? 240 : alphabet === "aramaic" ? 200 : alphabet === "primitive" ? 150 : alphabet === "elvish" ? 520 : alphabet === "runic" ? 180 : alphabet === "roman" ? 260 : 420) + idx * 15;
       gain.gain.setValueAtTime(0.0001, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.03);
       gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.42);
@@ -308,7 +403,7 @@ export default function SignalsAlienAlphabet({ onSendAlien, canSend = false }) {
 
   return <div className="space-y-4">
     <div className="rounded-2xl border border-cyan-300/40 bg-[radial-gradient(circle_at_top,#164e63,#07111f_65%)] p-4">
-      <div className="text-4xl">👽 𓂀 🌀 𐡀 🖐️</div>
+      <div className="text-4xl">👽 𓂀 🌀 𐡀 🖐️ 🌿 🪨 🏛️</div>
       <h4 className="mt-2 text-lg font-black text-cyan-100">Alfabeti Antichi SpaceSignals</h4>
       <p className="mt-1 text-xs leading-relaxed text-cyan-50/75">{cfg.note} Scrivi in italiano, esempio «ciao Maurizio»: diventa simboli lettera per lettera. Invia nella chat aperta e chi riceve tocca «Traduci».</p>
       <div className="mt-3 grid grid-cols-3 gap-2" role="tablist" aria-label="Scegli alfabeto">
