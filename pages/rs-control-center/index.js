@@ -1,5 +1,70 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
+
+
+const COUNTRY_COORDS = { IT:[12.5,42.8],FR:[2.5,46.6],DE:[10.4,51.1],ES:[-3.6,40.2],PT:[-8.2,39.6],GB:[-2.5,53.8],IE:[-8.2,53.2],CH:[8.2,46.8],AT:[14.1,47.6],BE:[4.6,50.6],NL:[5.3,52.2],LU:[6.1,49.8],DK:[10,56.2],SE:[15,62],NO:[9,61.5],FI:[25,63.5],IS:[-18.6,65],PL:[19.4,52.1],CZ:[15.5,49.8],SK:[19.7,48.7],HU:[19.5,47.2],SI:[14.8,46.1],HR:[16.4,45.3],BA:[17.7,43.9],RS:[20.8,44],ME:[19.3,42.7],AL:[20,41.1],MK:[21.7,41.6],BG:[25.5,42.7],RO:[25,45.9],MD:[28.4,47.4],UA:[31.5,49],BY:[27.9,53.7],LT:[23.9,56],LV:[24.6,56.9],EE:[25,58.6],GR:[22,39.1],MT:[14.4,35.9],CY:[33,35.1],TR:[32.9,39],RU:[60,60],US:[-98,39.5],CA:[-106,56.5],MX:[-102,23.6],BR:[-52,-10.8],AR:[-63.6,-38.4],CL:[-70.7,-33.4],CO:[-74,4.6],PE:[-75.2,-9.2],VE:[-66.6,7.1],EG:[30.8,26.8],MA:[-7.1,31.8],TN:[9.6,33.9],DZ:[2.6,28],NG:[8.7,9.6],KE:[37.9,0.5],ZA:[24.7,-29],ET:[40.5,9.1],CN:[104.2,35.9],JP:[138.3,36.2],KR:[127.9,36.4],IN:[78.9,21.1],PK:[69.3,30.4],BD:[90.4,23.7],ID:[107,-6.2],TH:[101,15.9],VN:[106.3,16.2],PH:[122,12.9],MY:[102.2,4.2],SG:[103.8,1.35],AU:[134.5,-25.3],NZ:[172.8,-41.8],AE:[54.3,24.2],SA:[45.1,23.9],IL:[34.9,31],IR:[53.7,32.4],IQ:[43.7,33.2] };
+const CONTINENTS = [
+ [[-168,66],[-140,70],[-125,71],[-110,68],[-95,69],[-85,66],[-80,62],[-78,58],[-65,50],[-55,47],[-65,44],[-70,42],[-74,39],[-76,35],[-80,32],[-81,26],[-84,30],[-89,30],[-94,29],[-97,26],[-97,22],[-94,18],[-90,21],[-87,21],[-88,16],[-83,9],[-79,9],[-83,15],[-87,14],[-92,15],[-97,16],[-102,18],[-105,20],[-110,23],[-114,29],[-117,33],[-122,37],[-124,42],[-124,47],[-130,54],[-145,60],[-158,58],[-165,60],[-168,66]],
+ [[-79,9],[-72,12],[-64,10],[-52,5],[-44,-3],[-35,-8],[-39,-13],[-40,-21],[-48,-26],[-52,-33],[-58,-39],[-65,-41],[-65,-45],[-68,-50],[-68,-55],[-71,-54],[-74,-50],[-73,-44],[-72,-37],[-71,-30],[-70,-20],[-70,-15],[-75,-15],[-79,-8],[-80,-4],[-77,4],[-79,9]],
+ [[-17,15],[-16,21],[-13,28],[-9,31],[-6,35],[3,37],[10,37],[11,34],[20,32],[30,31],[32,31],[35,28],[38,22],[40,15],[43,12],[48,11],[51,12],[48,5],[42,-2],[40,-10],[38,-18],[35,-24],[32,-29],[26,-34],[19,-35],[16,-29],[14,-22],[13,-12],[12,-6],[9,-1],[9,4],[4,6],[-2,5],[-8,4],[-13,8],[-17,15]],
+ [[-9,37],[-9,43],[-2,44],[-1,46],[-5,48],[0,49],[2,51],[7,54],[8,57],[10,59],[5,60],[5,62],[11,65],[14,67],[18,69],[25,71],[32,70],[40,67],[48,68],[58,69],[68,70],[80,73],[95,76],[110,74],[125,72],[140,72],[155,70],[170,67],[178,65],[170,60],[160,55],[156,51],[142,50],[141,45],[135,35],[129,33],[122,31],[120,25],[110,20],[108,12],[104,6],[100,6],[98,10],[94,17],[91,22],[88,22],[84,19],[80,13],[77,8],[73,16],[69,22],[66,25],[61,25],[57,27],[52,26],[50,29],[48,30],[43,12],[42,15],[39,21],[35,28],[34,31],[36,36],[30,36],[27,37],[22,37],[19,40],[15,38],[16,40],[12,44],[7,44],[3,43],[3,39],[0,38],[-2,37],[-9,37]],
+ [[113,-22],[114,-28],[115,-34],[118,-35],[124,-33],[130,-32],[136,-35],[140,-38],[145,-38],[150,-37],[153,-30],[153,-25],[151,-20],[146,-19],[142,-11],[142,-15],[141,-18],[136,-15],[136,-12],[132,-11],[126,-14],[122,-17],[118,-20],[113,-22]],
+ [[-45,60],[-42,65],[-50,70],[-55,71],[-58,76],[-50,80],[-35,82],[-25,80],[-20,76],[-22,70],[-30,68],[-40,63],[-45,60]]
+];
+function Globe({ geo, appFilter, selected, onSelect }) {
+  const canvasRef = React.useRef(null);
+  const rotRef = React.useRef({ lon: 12, lat: 25, vLon: 0.15, vLat: 0, dragging: false, moved: 0, lastX: 0, lastY: 0 });
+  const points = (geo || []).filter(g => COUNTRY_COORDS[g.country]).map(g => ({ ...g, value: appFilter === "all" ? g.total : (g[appFilter] || 0) })).filter(g => g.value > 0);
+  React.useEffect(() => { if (selected && COUNTRY_COORDS[selected]) { rotRef.current.lon = COUNTRY_COORDS[selected][0]; rotRef.current.lat = Math.max(-60, Math.min(60, COUNTRY_COORDS[selected][1])); } }, [selected]);
+  React.useEffect(() => {
+    const canvas = canvasRef.current; if (!canvas) return;
+    const ctx = canvas.getContext("2d"); let raf;
+    const draw = () => {
+      const W = canvas.width, H = canvas.height, cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 8;
+      const rot = rotRef.current;
+      if (!rot.dragging) { rot.lon += rot.vLon; rot.lat += rot.vLat; rot.vLon *= 0.96; rot.vLat *= 0.96; if (Math.abs(rot.vLon) < 0.02) rot.vLon = 0.02; rot.lat = Math.max(-65, Math.min(65, rot.lat)); }
+      ctx.clearRect(0, 0, W, H);
+      const grad = ctx.createRadialGradient(cx - R * 0.4, cy - R * 0.4, R * 0.2, cx, cy, R);
+      grad.addColorStop(0, "#155e83"); grad.addColorStop(1, "#06283d");
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fillStyle = grad; ctx.fill();
+      ctx.strokeStyle = "#38bdf866"; ctx.lineWidth = 1.5; ctx.stroke();
+      const project = (lon, lat) => {
+        const lo = (lon - rot.lon) * Math.PI / 180, la = lat * Math.PI / 180, la0 = rot.lat * Math.PI / 180;
+        const x = Math.cos(la) * Math.sin(lo);
+        const y = Math.cos(la0) * Math.sin(la) - Math.sin(la0) * Math.cos(la) * Math.cos(lo);
+        const z = Math.sin(la0) * Math.sin(la) + Math.cos(la0) * Math.cos(la) * Math.cos(lo);
+        return [cx + R * x, cy - R * y, z];
+      };
+      ctx.fillStyle = "#2e9e6b";
+      CONTINENTS.forEach(poly => {
+        ctx.beginPath(); let started = false;
+        poly.forEach(([lon, lat]) => { const [x, y, z] = project(lon, lat); if (z > 0.02) { if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y); } else started = false; });
+        ctx.fill();
+      });
+      const maxV = Math.max(1, ...points.map(g => g.value));
+      canvas._dots = [];
+      points.forEach(g => {
+        const [lon, lat] = COUNTRY_COORDS[g.country]; const [x, y, z] = project(lon, lat);
+        if (z <= 0.05) return;
+        const r = 5 + 13 * Math.sqrt(g.value / maxV);
+        ctx.beginPath(); ctx.arc(x, y, r + 5, 0, Math.PI * 2); ctx.fillStyle = "rgba(239,68,68,0.30)"; ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = selected === g.country ? "#facc15" : "#ef4444"; ctx.fill();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center"; ctx.fillText(g.country, x, y - r - 7);
+        canvas._dots.push({ country: g.country, x, y, r: Math.max(22, r + 8) });
+      });
+      raf = requestAnimationFrame(draw);
+    };
+    draw(); return () => cancelAnimationFrame(raf);
+  }, [geo, appFilter, selected]);
+  const pos = e => { const rect = canvasRef.current.getBoundingClientRect(); return [(e.clientX - rect.left) * (canvasRef.current.width / rect.width), (e.clientY - rect.top) * (canvasRef.current.height / rect.height)]; };
+  return <canvas ref={canvasRef} width={640} height={640}
+    style={{ width: "100%", maxWidth: 430, aspectRatio: "1", display: "block", margin: "0 auto", touchAction: "none", cursor: "grab" }}
+    onPointerDown={e => { const rot = rotRef.current; rot.dragging = true; rot.moved = 0; rot.lastX = e.clientX; rot.lastY = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
+    onPointerMove={e => { const rot = rotRef.current; if (!rot.dragging) return; const dx = e.clientX - rot.lastX, dy = e.clientY - rot.lastY; rot.moved += Math.abs(dx) + Math.abs(dy); rot.lon -= dx * 0.45; rot.lat = Math.max(-65, Math.min(65, rot.lat + dy * 0.35)); rot.vLon = -dx * 0.12; rot.vLat = dy * 0.08; rot.lastX = e.clientX; rot.lastY = e.clientY; }}
+    onPointerUp={e => { const rot = rotRef.current; rot.dragging = false; if (rot.moved < 6) { const [x, y] = pos(e); const dots = canvasRef.current._dots || []; const hit = dots.find(d => Math.hypot(d.x - x, d.y - y) <= d.r); if (hit) onSelect(hit.country); } }}
+    onPointerCancel={() => { rotRef.current.dragging = false; }} />;
+}
 
 export default function RSPC() {
   const [state, setState] = useState("Verifica accesso CEO…");
@@ -12,6 +77,9 @@ export default function RSPC() {
   const [roleMsg, setRoleMsg] = useState("");
   const [form, setForm] = useState({ type: "expense", name: "", amount: "", extra: "", note: "", start: "", end: "" });
   const [formMsg, setFormMsg] = useState("");
+  const [tab, setTab] = useState("panoramica");
+  const [appFilter, setAppFilter] = useState("all");
+  const [selCountry, setSelCountry] = useState(null);
   async function submitForm() {
     const r = await fetch("/api/rspc/manage", { method: "POST", headers: await authHeaders(), body: JSON.stringify(form) });
     const body = await r.json().catch(() => ({}));
@@ -74,13 +142,17 @@ export default function RSPC() {
       <button onClick={() => { const code = window.prompt("Parola codice CEO (solo Maurizio):"); if (code) { sessionStorage.setItem("riverssai-ceo-code", code); load(code); } }}
         style={{ border: 0, borderRadius: 12, padding: "12px 16px", background: "#f5d77a", fontWeight: 800, cursor: "pointer" }}>👑 Inserisci parola codice CEO</button>
       {data && <>
+        <div style={{ display: "flex", gap: 8, overflowX: "auto", padding: "14px 0 4px", WebkitOverflowScrolling: "touch" }}>
+          {[["panoramica", "🏠 Panoramica"], ["mappa", "🌍 Mappa"], ["utenti", "👥 Utenti"], ["finanze", "💶 Finanze"], ["consegne", "🚚 Consegne"], ["magazzino", "🏬 Magazzino"], ["nomine", "👑 Nomine"]].filter(([k]) => k !== "nomine" || data.viewerRole === "ceo").filter(([k]) => k !== "utenti" || data.viewerRole !== "collaborator").map(([k, label]) => <button key={k} onClick={() => setTab(k)} style={{ border: 0, whiteSpace: "nowrap", borderRadius: 99, padding: "12px 18px", fontWeight: 800, fontSize: 16, cursor: "pointer", background: tab === k ? "#f5d77a" : "#0e4a66", color: tab === k ? "#06202e" : "#fff" }}>{label}</button>)}
+        </div>
+        {tab === "panoramica" && <>
         <h2>Servizi</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 12 }}>
           {data.services.map(s => <div key={s.name} style={{ background: "#0b3448", borderRadius: 14, padding: 14 }}><strong>{s.name}</strong><div>{s.status === 200 ? "✅ attivo" : "⚠️ " + (s.status || "non raggiungibile")}</div></div>)}
         </div>
         <h2>Ecosistema (dati veri)</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
-          {Object.entries(data.counts).map(([k, v]) => <div key={k} style={{ background: "#0b3448", borderRadius: 14, padding: 14 }}><div>{labels[k] || k}</div><strong style={{ fontSize: 28 }}>{v === null ? "da collegare" : v}</strong></div>)}
+          {Object.entries(data.counts).map(([k, v]) => <button key={k} onClick={() => setDetail({ title: labels[k] || k, value: v === null ? "da collegare" : v, info: "Conteggio vero dal database RiverSpend, aggiornato a ogni apertura o con Aggiorna dati." })} style={card}><div>{labels[k] || k}</div><strong style={{ fontSize: 28 }}>{v === null ? "da collegare" : v}</strong></button>)}
         </div>
         <h2>Centro comando CEO</h2>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
@@ -91,6 +163,18 @@ export default function RSPC() {
         <div style={{ display: "grid", gap: 10 }}>
           {Object.entries(data.counts).filter(([, v]) => typeof v === "number").map(([k, v]) => { const max = Math.max(1, ...Object.values(data.counts).filter(x => typeof x === "number")); return <div key={k}><div style={{ display: "flex", justifyContent: "space-between" }}><span>{labels[k] || k}</span><strong>{v}</strong></div><div style={{ height: 14, background: "#0b3448", borderRadius: 99 }}><div style={{ height: 14, width: Math.max(3, Math.round(v / max * 100)) + "%", background: "#38bdf8", borderRadius: 99 }} /></div></div>; })}
         </div>
+        
+        <h3>Andamento ultimi 30 giorni</h3>
+        {(() => { const t = data.trend30 || []; const max = Math.max(1, ...t.flatMap(d => [d.profiles, d.orders, d.messages])); const line = key => t.map((d, i) => (i / Math.max(1, t.length - 1) * 600) + "," + (170 - d[key] / max * 150)).join(" "); return <div style={{ background: "#0b3448", borderRadius: 14, padding: 14 }}>
+          <svg viewBox="0 0 600 190" style={{ width: "100%", height: "auto" }}>
+            <line x1="0" y1="170" x2="600" y2="170" stroke="#ffffff33" />
+            <polyline points={line("profiles")} fill="none" stroke="#38bdf8" strokeWidth="3" />
+            <polyline points={line("orders")} fill="none" stroke="#f5d77a" strokeWidth="3" />
+            <polyline points={line("messages")} fill="none" stroke="#4ade80" strokeWidth="3" />
+          </svg>
+          <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 14 }}><span style={{ color: "#38bdf8" }}>● Nuovi profili</span><span style={{ color: "#f5d77a" }}>● Ordini</span><span style={{ color: "#4ade80" }}>● Messaggi SpaceSignals</span></div>
+          <div style={{ opacity: .8, fontSize: 13 }}>Ultimi 30 giorni, dati veri per giorno. Massimo giornaliero: {max}.</div>
+        </div>; })()}
         <h2>Report e controllo (tocca una scheda)</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
           {reports.map(([title, value, info]) => <button key={title} onClick={() => setDetail(detail?.title === title ? null : { title, value, info })} style={card}><strong>{title}</strong><div style={{ fontSize: 22, fontWeight: 800 }}>{value}</div></button>)}
@@ -99,6 +183,29 @@ export default function RSPC() {
           <strong>{detail.title}: {detail.value}</strong>
           <p style={{ margin: "8px 0 0" }}>{detail.info}</p>
         </div>}
+</>}
+        {tab === "mappa" && <>
+        <h2>🌍 Mappamondo RiverSpend</h2>
+        <p style={{ opacity: .85 }}>Gira il globo con il dito da destra a sinistra e dall'alto in basso. I punti rossi sono le nazioni con attività vera: più grande il punto, più attività. Tocca un punto per i dettagli.</p>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+          {[["all", "🌐 Tutti"], ["shop", "🛒 Shop"], ["scrollchat", "📱 ScrollChat"], ["spacesignals", "💬 SpaceSignals"]].map(([k, label]) => <button key={k} onClick={() => setAppFilter(k)} style={{ border: 0, borderRadius: 99, padding: "10px 16px", fontWeight: 800, cursor: "pointer", background: appFilter === k ? "#ef4444" : "#0e4a66", color: "#fff" }}>{label}</button>)}
+        </div>
+        <Globe geo={data.geo || []} appFilter={appFilter} selected={selCountry} onSelect={setSelCountry} />
+        {!(data.geo || []).length && <p style={{ background: "#0b3448", borderRadius: 14, padding: 16 }}>Ancora nessun dato geografico: i punti rossi appariranno con le prime attività con consenso.</p>}
+        {selCountry && (() => { const g = (data.geo || []).find(x => x.country === selCountry); if (!g) return null; const regions = Object.entries(g.regions || {}).sort((a, b) => b[1] - a[1]); return <div style={{ background: "#0e4a66", borderRadius: 14, padding: 16, marginTop: 12 }}>
+          <strong style={{ fontSize: 20 }}>🔴 {g.country}</strong>
+          <div>🛒 Shop (venditori, consegne, visite): <b>{g.shop}</b></div>
+          <div>📱 ScrollChat: <b>{g.scrollchat}</b></div>
+          <div>💬 SpaceSignals: <b>{g.spacesignals}</b></div>
+          <div>🤖 River: <b>{g.river}</b></div>
+          {regions.length > 0 && <div>Regioni: {regions.map(([r, n]) => r + " (" + n + ")").join(", ")}</div>}
+        </div>; })()}
+        <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
+          {(data.geo || []).map(g => <button key={g.country} onClick={() => setSelCountry(g.country)} style={card}><strong>🔴 {g.country}</strong> · attività {appFilter === "all" ? g.total : (g[appFilter] || 0)} · Shop {g.shop} · ScrollChat {g.scrollchat} · SpaceSignals {g.spacesignals}</button>)}
+        </div>
+        <p style={{ opacity: .8, fontSize: 13 }}>Solo nazione e regione aggregate, raccolte con consenso cookie. Mai posizione precisa, mai contenuti delle chat.</p>
+        </>}
+        {tab === "finanze" && <>
         <h2>📜 Registro totale RiverSpend</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 12 }}>
           <div style={{ background: "#0b3448", borderRadius: 14, padding: 14 }}>
@@ -142,6 +249,8 @@ export default function RSPC() {
             }} style={{ border: 0, background: "#0e4a66", color: "#fff", borderRadius: 12, padding: "12px 16px", fontWeight: 800, cursor: "pointer" }}>{label}</button>
           ))}
         </div>
+        </>}
+        {tab === "utenti" && <>
         <h2>📊 Statistiche e utenti</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
           {[["👥 Utenti registrati", (data.users || []).length], ["🟢 Attivi 7 giorni", (data.users || []).filter(u => u.active7d).length], ["🟢 Attivi 30 giorni", (data.users || []).filter(u => u.active30d).length], ["🌐 Sessioni sito 24h", data.apps?.sessions24h ?? "da collegare"], ["💬 SpaceSignals messaggi 7g", data.apps?.spacesignals?.messages7d ?? "da collegare"], ["📱 ScrollChat post", data.apps?.scrollchat?.posts ?? "da collegare"], ["❤️ ScrollChat like", data.apps?.scrollchat?.likes ?? "da collegare"], ["🌊 RiverSpendSocialNetwork post", data.apps?.socialNetwork?.posts ?? "da collegare"], ["🤖 River esecuzioni", data.apps?.river?.runs ?? "da collegare"]].map(([t, v]) => <div key={t} style={{ background: "#0b3448", borderRadius: 14, padding: 14 }}><div>{t}</div><strong style={{ fontSize: 26 }}>{v}</strong></div>)}
@@ -158,6 +267,8 @@ export default function RSPC() {
           {(data.customers || []).length === 0 && <span>Nessun ordine registrato.</span>}
           {(data.customers || []).map(c => <div key={c.id} style={{ padding: "6px 0" }}><strong>{c.name}</strong> · {c.orders} ordini</div>)}
         </div>
+        </>}
+        {tab === "consegne" && <>
         <h2>🚚 Consegne</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
           {[["📦 Ordini totali", data.delivery?.total ?? 0], ["✅ Consegne effettuate", data.delivery?.delivered ?? 0], ["⏳ In attesa conferma", data.delivery?.pending ?? 0], ["🚛 Spedizioni registrate", m.shipments ?? "da collegare"]].map(([t, v]) => <div key={t} style={{ background: "#0b3448", borderRadius: 14, padding: 14 }}><div>{t}</div><strong style={{ fontSize: 26 }}>{v}</strong></div>)}
@@ -170,10 +281,14 @@ export default function RSPC() {
           {(data.campaigns || []).length === 0 && <span>Nessuna promozione in corso.</span>}
           {(data.campaigns || []).map(c => <div key={c.id}><strong>{c.title}</strong> · {c.advertiser_name || ""} · {c.status} · budget {money(c.budget_eur)}</div>)}
         </div>
+        </>}
+        {tab === "finanze" && <>
         <h2>💶 Finanze: incassi, perdite, buste paga</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
           {[["💶 Incassi veri", money(data.finance?.revenue)], ["💸 Spese / perdite", money(data.finance?.expenses)], ["↩️ Resi (importo)", money(data.finance?.returnsAmount)], ["🧾 Buste paga netto", money(data.finance?.payrollNet)], ["🏦 Saldo (incassi - spese - resi - buste)", money(data.finance?.balance)]].map(([t, v]) => <div key={t} style={{ background: "#0b3448", borderRadius: 14, padding: 14 }}><div>{t}</div><strong style={{ fontSize: 24 }}>{v}</strong></div>)}
         </div>
+        </>}
+        {tab === "magazzino" && <>
         <h2>🧑‍💼 Dipendenti e 🏭 fornitori</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 12 }}>
           <div style={{ background: "#0b3448", borderRadius: 14, padding: 16 }}>
@@ -220,6 +335,8 @@ export default function RSPC() {
           <button onClick={submitForm} style={{ border: 0, background: "#f5d77a", borderRadius: 12, padding: "14px 16px", fontWeight: 800, cursor: "pointer", fontSize: 16 }}>Salva in RSPC</button>
           {formMsg && <p style={{ margin: 0 }}>{formMsg}</p>}
         </div>
+        </>}
+        {tab === "nomine" && <>
         <h2>👑 Nomine e collaboratori</h2>
         <div style={{ background: "#0b3448", borderRadius: 14, padding: 16, display: "grid", gap: 10 }}>
           <p style={{ margin: 0, opacity: .85 }}>Gerarchia: CEO unico Maurizio → Vice CEO → Collaboratore per categoria → Cliente → Ospite. Ogni nomina e revoca finisce nel registro di controllo.</p>
@@ -251,6 +368,7 @@ export default function RSPC() {
           {(rolesData?.audit || []).length === 0 && <span style={{ opacity: .8 }}>Nessuna nomina ancora.</span>}
           {(rolesData?.audit || []).map((a, i) => <div key={i} style={{ opacity: .9, fontSize: 14 }}>{new Date(a.created_at).toLocaleString("it-IT")} · {a.action === "grant" ? "Nomina" : "Revoca"} {a.role || ""}{a.category ? " (" + a.category + ")" : ""}</div>)}
         </div>
+        </>}
         <p style={{ opacity: .7, fontSize: 12 }}>Aggiornato: {new Date(data.generatedAt).toLocaleString("it-IT")} · Solo conteggi, mai contenuti messaggi.</p>
       </>}
     </main>

@@ -135,6 +135,35 @@ export default async function handler(req, res) {
   const pageCounts = {};
   (topPages || []).forEach(r => { if (r.page_path) pageCounts[r.page_path] = (pageCounts[r.page_path] || 0) + 1; });
   const topPagesList = Object.entries(pageCounts).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([path, views]) => ({ path, views }));
+
+  // Andamento 30 giorni + geografia reale (niente punti inventati)
+  const [trendProfiles, trendOrders, trendMessages, geoProducts, geoShipments, geoMedia, geoSite, geoOrders] = await Promise.all([
+    rows("profiles", "created_at", q => q.gte("created_at", since(30)), 10000),
+    rows("payment_orders", "created_at", q => q.gte("created_at", since(30)), 10000),
+    rows("rs_chat_messages", "created_at", q => q.gte("created_at", since(30)), 10000),
+    rows("products", "seller_country, origin_country, region, province", null, 2000),
+    rows("rs_shipments", "destination_country, origin_country", null, 2000),
+    rows("rs_media_analytics_events", "country_code, module", q => q.not("country_code", "is", null), 10000),
+    rows("rs_site_analytics_events", "page_path, metadata", q => q.gte("created_at", since(90)), 10000),
+    rows("orders", "delivery_details", null, 2000),
+  ]);
+  const dayKey = d => new Date(d).toISOString().slice(0, 10);
+  const trendMap = {};
+  for (let i = 29; i >= 0; i--) { const k = dayKey(Date.now() - i * 86400000); trendMap[k] = { date: k, profiles: 0, orders: 0, messages: 0 }; }
+  (trendProfiles || []).forEach(r => { const k = dayKey(r.created_at); if (trendMap[k]) trendMap[k].profiles++; });
+  (trendOrders || []).forEach(r => { const k = dayKey(r.created_at); if (trendMap[k]) trendMap[k].orders++; });
+  (trendMessages || []).forEach(r => { const k = dayKey(r.created_at); if (trendMap[k]) trendMap[k].messages++; });
+  const trend30 = Object.values(trendMap);
+  const countryNames = { ITALIA: "IT", ITALY: "IT", FRANCIA: "FR", FRANCE: "FR", GERMANIA: "DE", GERMANY: "DE", SPAGNA: "ES", SPAIN: "ES", PORTOGALLO: "PT", "REGNO UNITO": "GB", "UNITED KINGDOM": "GB", SVIZZERA: "CH", AUSTRIA: "AT", BELGIO: "BE", OLANDA: "NL", NETHERLANDS: "NL", POLONIA: "PL", ROMANIA: "RO", GRECIA: "GR", TURCHIA: "TR", "STATI UNITI": "US", USA: "US", CANADA: "CA", BRASILE: "BR", ARGENTINA: "AR", MESSICO: "MX", CINA: "CN", GIAPPONE: "JP", INDIA: "IN", AUSTRALIA: "AU", EGITTO: "EG", MAROCCO: "MA", TUNISIA: "TN", ALBANIA: "AL", CROAZIA: "HR", SLOVENIA: "SI", UNGHERIA: "HU", BULGARIA: "BG", UCRAINA: "UA", RUSSIA: "RU", SVEZIA: "SE", NORVEGIA: "NO", DANIMARCA: "DK", FINLANDIA: "FI", IRLANDA: "IE", "REPUBBLICA CECA": "CZ", SLOVACCHIA: "SK", LITUANIA: "LT", LETTONIA: "LV", ESTONIA: "EE", MALTA: "MT", CIPRO: "CY", ISLANDA: "IS", LUSSEMBURGO: "LU" };
+  const normCountry = v => { if (!v) return null; const t = String(v).trim().toUpperCase(); if (/^[A-Z]{2}$/.test(t)) return t; return countryNames[t] || null; };
+  const geoMap = {};
+  const addGeo = (country, app, region) => { const c = normCountry(country); if (!c) return; if (!geoMap[c]) geoMap[c] = { country: c, shop: 0, scrollchat: 0, spacesignals: 0, river: 0, total: 0, regions: {} }; geoMap[c][app] = (geoMap[c][app] || 0) + 1; geoMap[c].total++; if (region) { const r = String(region).trim().slice(0, 60); if (r) geoMap[c].regions[r] = (geoMap[c].regions[r] || 0) + 1; } };
+  (geoProducts || []).forEach(r => addGeo(r.seller_country || r.origin_country, "shop", r.region || r.province));
+  (geoShipments || []).forEach(r => addGeo(r.destination_country, "shop"));
+  (geoMedia || []).forEach(r => { const m = String(r.module || "").toLowerCase(); addGeo(r.country_code, m.includes("scroll") ? "scrollchat" : m.includes("signal") ? "spacesignals" : m.includes("river") ? "river" : "shop"); });
+  (geoSite || []).forEach(r => { const meta = r.metadata || {}; if (!meta.country) return; const path = String(r.page_path || ""); addGeo(meta.country, path.includes("scrollchat") ? "scrollchat" : path.includes("signal") ? "spacesignals" : path.includes("river-ai") ? "river" : "shop", meta.region); });
+  (geoOrders || []).forEach(r => { let d = r.delivery_details; if (typeof d === "string") { try { d = JSON.parse(d); } catch { d = null; } } if (d && typeof d === "object") addGeo(d.country || d.paese || d.nazione || d.country_code, "shop", d.region || d.regione || d.province || d.provincia); });
+  let geo = Object.values(geoMap).sort((a, b) => b.total - a.total);
   const finance = {
     revenue, expenses, returnsAmount, payrollNet: payroll, payrollGross, payrollNetItems,
     balance: [revenue, expenses, returnsAmount, payroll].every(v => v != null) ? revenue - expenses - returnsAmount - payroll : null,
@@ -145,7 +174,7 @@ export default async function handler(req, res) {
     metrics: { revenue, paidOrders, shopOrders, profiles7d, profiles30d, orders7d, orders30d, expenses, returnsCount, shipments, suppliers, employees, payroll },
     services,
     users, customers, delivery, eventdays, campaigns,
-    supplierRows, hrRows, warehouseRows, lowStock, finance, periods, recentEvents, roleAudit, topPagesList,
+    supplierRows, hrRows, warehouseRows, lowStock, finance, periods, recentEvents, roleAudit, topPagesList, geo, trend30,
     apps: {
       spacesignals: { conversations, messages, statuses, messages7d: msg7d },
       scrollchat: { posts: scrollPosts, likes: scrollLikes, comments: scrollComments },
@@ -161,6 +190,8 @@ export default async function handler(req, res) {
     payload.users = []; payload.customers = []; payload.hrRows = [];
     payload.finance = null; payload.roleAudit = []; payload.recentEvents = [];
     payload.metrics = { ...payload.metrics, revenue: null, expenses: null, payroll: null };
+    const appKey = { shop: "shop", scrollchat: "scrollchat", spacesignals: "spacesignals" }[viewerCategory];
+    payload.geo = appKey ? (payload.geo || []).map(g => ({ country: g.country, regions: g.regions, shop: appKey === "shop" ? g.shop : 0, scrollchat: appKey === "scrollchat" ? g.scrollchat : 0, spacesignals: appKey === "spacesignals" ? g.spacesignals : 0, river: 0, total: g[appKey] || 0 })).filter(g => g.total > 0) : [];
     if (viewerCategory !== "shop") { payload.supplierRows = []; payload.warehouseRows = []; payload.lowStock = []; }
     if (viewerCategory !== "marketing") { payload.campaigns = []; payload.eventdays = []; }
   }
