@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Head from "next/head";
 import { supabase } from "../lib/supabase";
+import { RS_LANGUAGES, RS_ACTIVE_LANGUAGES, rsT, rsInitialLanguage, rsSetLanguage } from "../lib/riverspend-i18n";
 
 const STORAGE_KEY = "riverspend-river-ai-chat-v1";
 
@@ -31,6 +32,9 @@ export default function RiverAI() {
   const [listening, setListening] = useState(false);
   const [callMode, setCallMode] = useState(false);
   const [assistantName, setAssistantName] = useState("River");
+  const [rsLanguage, setRsLanguage] = useState("it");
+  const t = (key) => rsT(rsLanguage, key);
+  useEffect(() => { setRsLanguage(rsInitialLanguage()); const sync=(e)=>setRsLanguage(e.detail?.language||rsInitialLanguage()); window.addEventListener("riverspend:language-change",sync); return ()=>window.removeEventListener("riverspend:language-change",sync); }, []);
   useEffect(() => {
     try {
       const saved = localStorage.getItem("riverssai-assistant-name");
@@ -301,7 +305,7 @@ export default function RiverAI() {
       const response = await fetch("/api/river-ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ messages: next, agent: selectedAgent, teamSize, assistantName, stream: selectedAgent === "nova", ceoCode: sessionStorage.getItem("riverssai-ceo-code") || "" })
+        body: JSON.stringify({ messages: next, agent: selectedAgent, teamSize, assistantName, language: rsLanguage, stream: selectedAgent === "nova", ceoCode: sessionStorage.getItem("riverssai-ceo-code") || "" })
       });
       let data;
       if (response.ok && (response.headers.get("content-type") || "").includes("text/event-stream") && response.body) {
@@ -368,6 +372,7 @@ export default function RiverAI() {
             <div style={{ fontSize:21,fontWeight:800 }}>{assistantName} <button type="button" onClick={() => { const code = window.prompt("Parola codice CEO (solo Maurizio):"); if (code) { sessionStorage.setItem("riverssai-ceo-code", code); alert("Codice CEO salvato per questa sessione. River ti riconoscerà come CEO Maurizio."); } }} title="Riconoscimento CEO" style={{border:0,background:"transparent",cursor:"pointer",fontSize:14,padding:2}}>👑</button><button type="button" onClick={renameAssistant} title="Rinomina la tua assistente" style={{border:0,background:"transparent",cursor:"pointer",fontSize:14,padding:2}}>✏️</button></div>
             <div style={{ fontSize:12,opacity:.85 }}>{accountEmail ? "Account: " + accountEmail : "Ospite · accedi per riconoscimento CEO"}</div>
           </div>
+          <select value={rsLanguage} aria-label={t("language")} title={t("riverAnswersIn")} onChange={(e)=>{setRsLanguage(e.target.value);rsSetLanguage(e.target.value);}} style={{border:"1px solid #55e6ff",borderRadius:11,padding:"9px 6px",background:"#071a2d",color:"#b9f5ff",fontWeight:800,maxWidth:118}}>{RS_LANGUAGES.map(([code,label])=><option key={code} value={code}>{label}{RS_ACTIVE_LANGUAGES.includes(code)?"":" · "+t("comingSoon")}</option>)}</select>
           <button onClick={installApp} style={{ border:"1px solid #f5d77a",borderRadius:11,padding:"9px 11px",background:"#f5d77a",color:"#12343b",fontWeight:800 }}>Installa app</button>
           <a href="/area-51" style={{ border:"1px solid #d9b65c",borderRadius:11,padding:"9px 11px",background:"rgba(217,182,92,.12)",color:"#f5d77a",fontWeight:800,textDecoration:"none",fontSize:13 }}>◈ Area 51</a>
           <a href="/river-ai/umpsd" style={{ border:"1px solid #55e6ff",borderRadius:11,padding:"9px 11px",background:"rgba(85,230,255,.12)",color:"#b9f5ff",fontWeight:800,textDecoration:"none",fontSize:13 }}>UMPSD 20.0</a>
@@ -515,7 +520,7 @@ export default function RiverAI() {
               <span style={{fontSize:12,color:"#0369a1",fontWeight:700}}>{callMode ? "In chiamata" : listening ? "Ti ascolto…" : voiceOn ? "Voce attiva" : ""}</span>
             </div>
             <div style={{display:"flex",gap:8,alignItems:"flex-end"}}>
-              <textarea value={input} onChange={e=>setInput(e.target.value)} placeholder={listening ? "Ti ascolto…" : "Scrivi o parla con " + assistantName + "…"} rows={1} maxLength={4000} disabled={busy} className="river-ai-input"/>
+              <textarea value={input} onChange={e=>setInput(e.target.value)} placeholder={listening ? "…" : t("askRiver")} rows={1} maxLength={4000} disabled={busy} className="river-ai-input"/>
               <button type="submit" disabled={busy || !input.trim()} className="river-ai-send">{busy ? "…" : "↑"}</button>
             </div>
           </form>
