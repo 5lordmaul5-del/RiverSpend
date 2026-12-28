@@ -60,6 +60,18 @@ function recordSite(eventType, path, duration = 0, metadata = {}) {
   }).catch(() => {});
 }
 
+function recordGeo(path) {
+  if (!analyticsAllowed()) return;
+  try {
+    fetch('/api/analytics/geo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ consent: true, session_id: sessionId(), page_path: cleanPath(path), device_type: deviceType() }),
+      keepalive: true
+    }).catch(() => {});
+  } catch {}
+}
+
 function recordMedia(module, eventType, path, duration = 0, contentId = null) {
   if (!analyticsAllowed()) return;
   supabase.from('rs_media_analytics_events').insert({
@@ -93,6 +105,7 @@ export default function AnalyticsTracker() {
       const now = Date.now();
       pageRef.current = { path, lastMark: now, startedAt: now };
       recordSite('page_view', path, 0, { tracking_version: 1 });
+      recordGeo(path);
       clearInterval(pageTimer);
       pageTimer = setInterval(() => {
         if (document.visibilityState !== 'visible' || !analyticsAllowed()) return;
