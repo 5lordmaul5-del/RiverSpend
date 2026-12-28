@@ -14,7 +14,7 @@ const modules = [
   { id: "morse", title: "Codice Morse", tag: "SEGNALI", icon: "〰️", art: "from-slate-950 via-slate-700 to-black", desc: "Conversione testo, punti, linee e segnale audio." },
   { id: "nato", title: "Alfabeto NATO", tag: "FONETICA", icon: "🔠", art: "from-[#233b2a] via-[#65724b] to-[#151e17]", desc: "Alfabeto fonetico internazionale e pronuncia." },
   { id: "radio", title: "Walkie-talkie", tag: "COMUNICAZIONE", icon: "📻", art: "from-[#17251c] via-[#4c5b43] to-[#101510]", desc: "Push-to-talk per messaggi vocali; messaggio vocale push-to-talk nella chat aperta." },
-  { id: "alien", title: "👽 Alfabeti Antichi SpaceSignals", tag: "ALIENO · EGIZIANO · MAYA · ARAMAICO · PRIMITIVO", icon: "👽", art: "from-[#07111f] via-[#164e63] to-[#1e1b4b]", desc: "Alieno, egiziano, Maya, aramaico e primitivo originali SpaceSignals: scrivi in italiano, diventa simboli, invia in chat." }
+  { id: "alien", title: "👽 Alfabeti Antichi SpaceSignals", tag: "ALIENO · EGIZIANO · MAYA · ARAMAICO · PRIMITIVO · ELFICO · RUNICO · ROMANO", icon: "👽", art: "from-[#07111f] via-[#164e63] to-[#1e1b4b]", desc: "Alieno, egiziano, Maya, aramaico, primitivo, elfico, runico e romano originali SpaceSignals: scrivi in italiano, diventa simboli, invia in chat." }
 ];
 
 function CompassRose({ degrees }) {
