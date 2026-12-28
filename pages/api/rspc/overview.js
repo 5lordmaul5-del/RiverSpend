@@ -14,11 +14,18 @@ export default async function handler(req, res) {
   const auth = createClient(url, publishable, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data, error } = await auth.auth.getUser(token);
   if (error || !data?.user) return res.status(401).json({ error: "Sessione non valida." });
-  if (data.user.id !== RIVERSPEND_OWNER_USER_ID && !["5lordmaul5@gmail.com","mauriziolella@yahoo.it"].includes(String(data.user.email||"").toLowerCase())) return res.status(403).json({ error: "Account collegato non riconosciuto come CEO: " + (data.user.email || data.user.id) + ". Accedi con l'account proprietario RiverSpend." });
-  const expected = String(process.env.RIVER_CEO_CODE || "").trim();
-  const given = String(req.headers["x-ceo-code"] || "").trim();
-  if (expected && given !== expected) return res.status(403).json({ error: "Parola codice CEO mancante o errata." });
+  const isCeo = data.user.id === RIVERSPEND_OWNER_USER_ID || ["5lordmaul5@gmail.com","mauriziolella@yahoo.it"].includes(String(data.user.email||"").toLowerCase());
   const db = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  let viewerRole = "ceo", viewerCategory = null;
+  if (isCeo) {
+    const expected = String(process.env.RIVER_CEO_CODE || "").trim();
+    const given = String(req.headers["x-ceo-code"] || "").trim();
+    if (expected && given !== expected) return res.status(403).json({ error: "Parola codice CEO mancante o errata." });
+  } else {
+    const { data: roleRow } = await db.from("rs_user_roles").select("role, category").eq("user_id", data.user.id).maybeSingle();
+    if (!roleRow || !["vice_ceo", "collaborator"].includes(roleRow.role)) return res.status(403).json({ error: "Accesso RSPC riservato a CEO, Vice CEO e collaboratori nominati." });
+    viewerRole = roleRow.role; viewerCategory = roleRow.category || null;
+  }
   const count = async (table, filter) => {
     try {
       let q = db.from(table).select("*", { count: "exact", head: true });
@@ -132,8 +139,8 @@ export default async function handler(req, res) {
     revenue, expenses, returnsAmount, payrollNet: payroll, payrollGross, payrollNetItems,
     balance: [revenue, expenses, returnsAmount, payroll].every(v => v != null) ? revenue - expenses - returnsAmount - payroll : null,
   };
-  return res.status(200).json({
-    ceo: "Maurizio Lella", generatedAt: new Date().toISOString(),
+  const payload = {
+    ceo: "Maurizio Lella", viewerRole, viewerCategory, generatedAt: new Date().toISOString(),
     counts: { products, profiles, orders, scrollPosts, conversations, messages, statuses, roles },
     metrics: { revenue, paidOrders, shopOrders, profiles7d, profiles30d, orders7d, orders30d, expenses, returnsCount, shipments, suppliers, employees, payroll },
     services,
@@ -147,5 +154,18 @@ export default async function handler(req, res) {
       sessions24h: new Set(analytics24.map(a => a.session_id)).size,
       stockTotal,
     },
-  });
+  };
+  if (viewerRole === "collaborator") {
+    // Collaborators see only their category aggregates: no user contacts,
+    // no payroll/finance detail, no role audit, no raw event log.
+    payload.users = []; payload.customers = []; payload.hrRows = [];
+    payload.finance = null; payload.roleAudit = []; payload.recentEvents = [];
+    payload.metrics = { ...payload.metrics, revenue: null, expenses: null, payroll: null };
+    if (viewerCategory !== "shop") { payload.supplierRows = []; payload.warehouseRows = []; payload.lowStock = []; }
+    if (viewerCategory !== "marketing") { payload.campaigns = []; payload.eventdays = []; }
+  }
+  if (viewerRole === "vice_ceo") {
+    payload.users = (payload.users || []).map(u => ({ ...u, email: null, phone: null }));
+  }
+  return res.status(200).json(payload);
 }
