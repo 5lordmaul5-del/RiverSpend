@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { riverSpendCategorySections as categorieSezioni, riverSpendCategories as categorie } from '../lib/riverSpendCategories';
+import RecommendedForYou from '../components/RecommendedForYou';
 
 const LANGUAGES = [
   ['it', '🇮🇹 Italiano'], ['en', '🇬🇧 English'], ['es', '🇪🇸 Español'], ['fr', '🇫🇷 Français'],
@@ -1618,6 +1619,7 @@ export default function Home() {
               ) : <p className="rounded-xl border border-dashed border-emerald-700 bg-white/70 p-4 text-sm">I prodotti del catalogo appariranno qui appena il negozio li avrà caricati.</p>}
             </section>
 
+        <RecommendedForYou />
         <section className="mx-auto max-w-6xl px-2 py-4 sm:px-4">
           <div id="rs-products-section" className="mb-5 scroll-mt-40 flex items-end justify-between gap-3">
             <div>
