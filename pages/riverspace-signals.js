@@ -9,6 +9,7 @@ import { SymbolMessage, encodeSymbolText, getSymbolAlphabet, isSymbolMessage } f
 import SignalsGroupMeeting from '../components/SignalsGroupMeeting';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
+import { RS_LANGUAGES, RS_ACTIVE_LANGUAGES, rsT, rsInitialLanguage, rsSetLanguage } from '../lib/riverspend-i18n';
 import RiverSpendStickerPicker, { RiverSpendSticker, RiverSpendEmojiPicker, RiverSpendGift, RiverSpendGiftPicker, RIVERSPEND_GIFTS } from '../components/SignalsRiverSpendStickers';
 
 export default function SpaceSignals() {
@@ -41,6 +42,9 @@ export default function SpaceSignals() {
   const [storageInfo, setStorageInfo] = useState('');
   const [deviceTestInfo, setDeviceTestInfo] = useState('');
   const [signalsPrefs, setSignalsPrefs] = useState({ vibration: true, sound: true, chatTheme: 'fiume-chiaro', textSize: 'normale', autoMedia: true, toneMessages: 'fiume', toneGroups: 'orbita', toneCalls: 'stella', downloadPhotos: true, downloadVideos: false, highContrast: false, largeText: false, reduceMotion: false, language: 'it', favorites: [], archived: [], muted: [], blocked: [], events: [] });
+  const [rsLanguage, setRsLanguage] = useState('it');
+  const t = (key) => rsT(rsLanguage, key);
+  useEffect(() => { const initial = rsInitialLanguage(); setRsLanguage(initial); const sync = (e) => setRsLanguage(e.detail?.language || rsInitialLanguage()); window.addEventListener('riverspend:language-change', sync); return () => window.removeEventListener('riverspend:language-change', sync); }, []);
   const [eventTitle, setEventTitle] = useState('');
   const [uploadProgress, setUploadProgress] = useState(0);
   const [eventDate, setEventDate] = useState('');
@@ -537,10 +541,10 @@ export default function SpaceSignals() {
     : notificationPermission === 'denied'
       ? 'Notifiche bloccate'
       : pushSubscriptionReady
-        ? 'Avvisi attivi · Prova di nuovo'
+        ? t('alertsOn')
         : notificationPermission === 'granted'
           ? 'Completa gli avvisi'
-          : 'Attiva avvisi';
+          : t('enableAlerts');
   const notificationStatusLabel = notificationPermission === 'denied'
     ? 'Bloccate dal browser: tocca per la guida allo sblocco'
     : pushSubscriptionReady
@@ -2255,7 +2259,7 @@ export default function SpaceSignals() {
       <header className="shrink-0 bg-[#0b141a] px-3 py-3 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="min-w-0 flex-1"><div className="whitespace-nowrap text-lg font-bold tracking-tight text-[#f1f3f4] sm:text-2xl">SpaceSignals</div></div>
-          <button type="button" onClick={shareSignalsApp} aria-label="Condividi app SpaceSignals" title="Condividi app SpaceSignals" className="flex h-11 shrink-0 items-center gap-1 rounded-xl border border-amber-300/60 bg-amber-300 px-2.5 text-xs font-extrabold text-slate-950 shadow-sm hover:bg-amber-200">↗ <span>Condividi</span></button>
+          <button type="button" onClick={shareSignalsApp} aria-label="Condividi app SpaceSignals" title="Condividi app SpaceSignals" className="flex h-11 shrink-0 items-center gap-1 rounded-xl border border-amber-300/60 bg-amber-300 px-2.5 text-xs font-extrabold text-slate-950 shadow-sm hover:bg-amber-200">↗ <span>{t('share')}</span></button>
           <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
           {moreMenuOpen && <nav aria-label="Opzioni SpaceSignals" className="absolute right-12 top-12 z-[60] max-h-[78dvh] w-[min(90vw,330px)] overflow-y-auto rounded-3xl border border-cyan-100 bg-[#f4fbfb] py-2 text-sm text-slate-800 shadow-2xl">
             <div className="border-b border-cyan-100 bg-gradient-to-r from-[#073b4c] to-[#087e8b] px-4 py-3 text-white">
@@ -2266,7 +2270,7 @@ export default function SpaceSignals() {
             <button type="button" disabled={notificationBusy} onClick={openNotificationsFromMenu} className="flex w-full items-center gap-3 bg-amber-50 px-4 py-3 text-left font-bold text-amber-950 hover:bg-amber-100 disabled:opacity-60"><span className="text-xl">🔔</span><span className="min-w-0"><span className="block">Notifiche · {notificationActionLabel}</span><span className="block text-xs font-medium text-amber-900/80">{notificationStatusLabel}</span></span></button>
             <button type="button" onClick={openSignalsSettings} className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold hover:bg-cyan-50"><span className="text-lg">🌊</span><span>Impostazioni SpaceSignals</span></button>
             {activeConversation?.conversation_type === 'group' && <button type="button" onClick={() => { setMoreMenuOpen(false); openGroupManagement(); }} className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold hover:bg-cyan-50"><span className="text-lg">⚙️</span><span>Gestisci questo gruppo</span></button>}
-            <button type="button" onClick={() => { setMoreMenuOpen(false); setAvatarDialogOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">🎭</span><span>Aspetto e avatar</span></button>
+            <button type="button" onClick={() => { setMoreMenuOpen(false); setAvatarDialogOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">🎭</span><span>{t('appearance')}</span></button>
             <button type="button" onClick={() => { setMoreMenuOpen(false); setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">👥</span><span>Crea un gruppo</span></button>
             <button type="button" onClick={() => { setMoreMenuOpen(false); setNotice('Per usare SpaceSignals su un altro telefono apri signals.riverspend.com ed entra con lo stesso account. Le notifiche vanno attivate su ogni telefono da Opzioni → Notifiche.'); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">📱</span><span>Usa su un altro telefono</span></button>
             <Link href="/tutela#privacy" onClick={() => setMoreMenuOpen(false)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">🛡️</span><span>Privacy e tutela</span></Link>
@@ -2280,7 +2284,7 @@ export default function SpaceSignals() {
           {signalsMenuOpen && <nav aria-label="Menu SpaceSignals" className="absolute right-0 top-12 z-50 grid w-[min(88vw,340px)] grid-cols-2 gap-2 rounded-2xl border border-cyan-200/30 bg-[#06283b] p-3 text-sm text-white shadow-2xl">
             <div className="col-span-2 rounded-xl bg-white/10 px-3 py-2"><div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-100">Il tuo profilo nel Fiume</div><div className="truncate font-bold">{activeAccountLabel}</div></div>
             <button type="button" disabled={notificationBusy} onClick={openNotificationsFromMenu} className="col-span-2 rounded-xl border border-amber-200/60 bg-amber-300 px-3 py-3 text-left font-bold text-slate-950 disabled:opacity-60">🔔 Notifiche · {notificationActionLabel}<span className="block text-xs font-semibold text-slate-800">{notificationStatusLabel}</span></button>
-            <button type="button" onClick={openSignalsSettings} className="col-span-2 rounded-xl border border-cyan-200/50 bg-cyan-300/15 px-3 py-3 text-left font-bold text-cyan-50">🌊 Impostazioni SpaceSignals<span className="block text-xs font-medium text-cyan-100">Profilo, suoni, privacy, chat, chiamate e spazio</span></button>
+            <button type="button" onClick={openSignalsSettings} className="col-span-2 rounded-xl border border-cyan-200/50 bg-cyan-300/15 px-3 py-3 text-left font-bold text-cyan-50">🌊 {t('settings')}<span className="block text-xs font-medium text-cyan-100">Profilo, suoni, privacy, chat, chiamate e spazio</span></button>
             <button type="button" onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setArea51Open(true); }} className="rounded-xl border border-amber-300/50 bg-[#263b2a] px-3 py-3 text-left font-bold text-amber-100">🚨 AREA51 · TOP SECRET</button>
               <button type="button" onClick={() => { if (activeConversation?.conversation_type === 'group') setNotice('ENIGMA è disponibile solo nelle chat private.'); else if (lifetimeUnlocked && active) (enigmaActive ? disableEnigma() : enableEnigma()); else if (!active) setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); else enableEnigma(); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-amber-50/10 px-3 py-3 text-left font-semibold text-amber-100">🔐 ENIGMA · {enigmaActive ? 'Disattiva' : lifetimeUnlocked ? 'Attiva' : 'Sblocca'}</button>
             <button type="button" onClick={() => { setMoneyAction('send'); setMoreMenuOpen(false); setSignalsMenuOpen(false); if (!active) setNotice('Apri una conversazione per preparare una richiesta di denaro in chat. Nessun pagamento viene eseguito da SpaceSignals.'); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">💸 Richiedi denaro in chat<span className="block text-xs font-medium text-white/70">Solo richiesta, nessun pagamento</span></button>
@@ -2467,7 +2471,7 @@ export default function SpaceSignals() {
               {emojiOpen && <div className="absolute bottom-16 left-2 z-30 max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex items-center justify-between"><div><div className="text-sm font-black text-[#073b4c]">RiverSpendEmoji</div><div className="text-[10px] text-slate-500">100 emoji · Collezione RiverSpend</div></div><button type="button" aria-label="Chiudi emoji" onClick={() => setEmojiOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="max-h-[min(58dvh,440px)] overflow-y-auto overscroll-contain"><RiverSpendEmojiPicker onSelect={addEmoji} /></div></div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
-              <textarea value={draft} onChange={e => handleDraftChange(e.target.value)} rows={1} placeholder="Scrivi un messaggio…" className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
+              <textarea value={draft} onChange={e => handleDraftChange(e.target.value)} rows={1} placeholder={t('writeMessage')} className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
               <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{uploading ? (uploadProgress ? 'Carico ' + uploadProgress + '%' : 'Carico…') : busy ? '…' : 'Invia'}</button>
             </form>
           </> : <div className="grid flex-1 place-items-center p-8 text-center">
@@ -2480,7 +2484,7 @@ export default function SpaceSignals() {
         <section className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-cyan-200/70 bg-[#f4fbfb] text-slate-800 shadow-2xl">
           <header className="shrink-0 bg-gradient-to-r from-[#073b4c] via-[#087e8b] to-[#35b779] px-5 py-4 text-white">
             <div className="flex items-start justify-between gap-3">
-              <div><h2 id="signals-settings-title" className="text-xl font-black">🌊 Impostazioni SpaceSignals</h2><p className="mt-1 text-xs text-cyan-50">Il tuo angolo nel Fiume: profilo, avvisi, chat e chiamate.</p></div>
+              <div><h2 id="signals-settings-title" className="text-xl font-black">🌊 {t('settings')}</h2><p className="mt-1 text-xs text-cyan-50">Il tuo angolo nel Fiume: profilo, avvisi, chat e chiamate.</p></div>
               <button type="button" onClick={() => setSettingsOpen(false)} aria-label="Chiudi impostazioni" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/15 text-2xl font-bold">×</button>
             </div>
           </header>
@@ -2499,7 +2503,7 @@ export default function SpaceSignals() {
             </section>
 
             <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm">
-              <h3 className="font-black text-amber-950">🔔 Notifiche e suoni</h3>
+              <h3 className="font-black text-amber-950">🔔 {t('notifications')}</h3>
               <p className="mt-1 text-sm font-semibold">{notificationStatusLabel}</p>
               <button type="button" disabled={notificationBusy} onClick={enableSignalsNotifications} className="mt-3 w-full rounded-xl bg-amber-300 px-4 py-3 font-black text-slate-950 disabled:opacity-60">{notificationActionLabel}</button>
               <div className="mt-3 grid grid-cols-2 gap-2">
@@ -2557,7 +2561,7 @@ export default function SpaceSignals() {
             </section>
 
             <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
-              <h3 className="font-black text-[#073b4c]">💾 Dati e spazio</h3>
+              <h3 className="font-black text-[#073b4c]">💾 {t('dataSpace')}</h3>
               <p className="mt-1 text-sm leading-relaxed">{storageInfo || 'Tocca Aggiorna per vedere lo spazio usato su questo telefono.'}</p>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <button type="button" onClick={refreshStorageInfo} className="rounded-xl border border-cyan-200 px-3 py-3 font-bold text-[#073b4c]">Aggiorna spazio</button>
@@ -2571,7 +2575,7 @@ export default function SpaceSignals() {
             </section>
 
             <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
-              <h3 className="font-black text-[#073b4c]">📱 Dispositivi collegati</h3>
+              <h3 className="font-black text-[#073b4c]">📱 {t('devices')}</h3>
               <p className="mt-1 text-sm leading-relaxed">Questo telefono: {isInstalled ? 'app installata' : 'browser'} · notifiche {pushSubscriptionReady ? 'attive' : 'da completare'}.</p>
               <p className="mt-1 text-xs leading-relaxed text-slate-500">Su un altro telefono apri signals.riverspend.com ed entra con lo stesso account; poi attiva le notifiche anche lì. Gli account ospite non si trasferiscono da soli.</p>
               <div className="mt-3 grid grid-cols-2 gap-2">
@@ -2581,20 +2585,21 @@ export default function SpaceSignals() {
             </section>
 
             <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
-              <h3 className="font-black text-[#073b4c]">🌍 Lingua</h3>
-              <div className="mt-3 grid grid-cols-3 gap-2">{[['it','🇮🇹 Italiano'],['en','English · in arrivo'],['es','Español · in arrivo']].map(([v,l]) => <button key={v} type="button" onClick={() => { updateSignalsPref('language', v); if (v !== 'it') setNotice('Lingua salvata come preferenza: traduzione completa in arrivo, per ora SpaceSignals resta in italiano.'); }} className={'rounded-xl border px-2 py-3 text-xs font-bold ' + (signalsPrefs.language === v ? 'border-cyan-500 bg-cyan-100' : 'border-slate-200')}>{l}</button>)}</div>
+              <h3 className="font-black text-[#073b4c]">🌍 {t('language')}</h3>
+              <p className="mt-1 text-xs text-slate-500">{t('languageNote')}</p>
+              <div className="mt-3 grid grid-cols-3 gap-2">{RS_LANGUAGES.map(([v,l]) => <button key={v} type="button" onClick={() => { setRsLanguage(v); rsSetLanguage(v); updateSignalsPref('language', v); if (!RS_ACTIVE_LANGUAGES.includes(v)) setNotice(t('comingSoon') + ': ' + l); }} className={'rounded-xl border px-2 py-3 text-xs font-bold ' + (rsLanguage === v ? 'border-cyan-500 bg-cyan-100' : 'border-slate-200')}>{l}{RS_ACTIVE_LANGUAGES.includes(v) ? '' : ' · ' + t('comingSoon')}</button>)}</div>
             </section>
 
 
             <section className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-cyan-50 p-4 shadow-sm">
-              <h3 className="font-black text-[#073b4c]">💎 Abbonamenti River</h3>
+              <h3 className="font-black text-[#073b4c]">💎 {t('subscriptions')}</h3>
               <p className="mt-1 text-xs text-slate-600">Stato attuale onesto: piano gratuito attivo. Prezzi Argento, Oro e Diamante non ancora decisi: in arrivo, nessun pagamento finto.</p>
               <div className="mt-3 grid grid-cols-2 gap-2">{[['🥉 Bronzo','Gratis · attivo'],['🥈 Argento','In arrivo'],['🥇 Oro','In arrivo'],['💎 Diamante','In arrivo']].map(([n,v]) => <div key={n} className="rounded-xl bg-white/80 p-3 text-sm font-bold">{n}<span className="block text-xs font-semibold text-slate-500">{v}</span></div>)}</div>
               <Link href="/river-ai" className="mt-3 block rounded-xl bg-[#073b4c] px-4 py-3 text-center font-bold text-white">Apri River e i suoi piani</Link>
             </section>
 
             <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
-              <h3 className="font-black text-[#073b4c]">🔐 Account e sicurezza</h3>
+              <h3 className="font-black text-[#073b4c]">🔐 {t('accountSecurity')}</h3>
               <ul className="mt-2 space-y-2 text-sm leading-relaxed">
                 <li><strong>Account attivo:</strong> {activeAccountLabel}</li>
                 <li><strong>Email:</strong> {user.email || 'nessuna, account ospite su questo telefono'}</li>
@@ -2640,7 +2645,7 @@ export default function SpaceSignals() {
                 <a href="https://scrollchat.riverspend.com" className="rounded-xl bg-cyan-50 px-3 py-3 text-center font-bold text-[#073b4c]">📱 ScrollChat</a>
                 <Link href="/river-ai" className="rounded-xl bg-cyan-50 px-3 py-3 text-center font-bold text-[#073b4c]">🤖 River</Link>
                 <Link href="/" className="rounded-xl bg-cyan-50 px-3 py-3 text-center font-bold text-[#073b4c]">🛍️ RiverSpendShop</Link>
-                <button type="button" onClick={() => shareText('SpaceSignals RiverSpend', 'Entra in SpaceSignals, il messaggero di RiverSpend', 'https://signals.riverspend.com')} className="rounded-xl bg-amber-300 px-3 py-3 font-black text-slate-950">✉️ Invita un contatto</button>
+                <button type="button" onClick={() => shareText('SpaceSignals RiverSpend', 'Entra in SpaceSignals, il messaggero di RiverSpend', 'https://signals.riverspend.com')} className="rounded-xl bg-amber-300 px-3 py-3 font-black text-slate-950">✉️ {t('invite')}</button>
               </div>
             </section>
 
@@ -2658,7 +2663,7 @@ export default function SpaceSignals() {
                 <Link href="/tutela" className="rounded-xl border border-cyan-200 px-3 py-3 text-center font-bold text-[#073b4c]">Aiuto e assistenza</Link>
                 <button type="button" onClick={() => setNotice('SpaceSignals by RiverSpend: messaggi, chiamate, foto e gruppi nel tuo Fiume. Versione web installabile.')} className="rounded-xl border border-cyan-200 px-3 py-3 font-bold text-[#073b4c]">Info su SpaceSignals</button>
                 <button type="button" onClick={() => shareText('Feedback SpaceSignals', 'Feedback per SpaceSignals RiverSpend: ', 'https://signals.riverspend.com')} className="rounded-xl border border-cyan-200 px-3 py-3 font-bold text-[#073b4c]">Invia feedback</button>
-                <button type="button" onClick={() => shareText('SpaceSignals RiverSpend', 'Entra in SpaceSignals, il messaggero di RiverSpend', 'https://signals.riverspend.com')} className="rounded-xl bg-amber-300 px-3 py-3 font-black text-slate-950">Invita un contatto</button>
+                <button type="button" onClick={() => shareText('SpaceSignals RiverSpend', 'Entra in SpaceSignals, il messaggero di RiverSpend', 'https://signals.riverspend.com')} className="rounded-xl bg-amber-300 px-3 py-3 font-black text-slate-950">{t('invite')}</button>
               </div>
             </section>
 
@@ -2692,8 +2697,8 @@ export default function SpaceSignals() {
           <p className="mt-1 text-xs text-slate-500">Squillo originale SpaceSignals by RiverSpend</p>
           {ringAudioBlocked && <button type="button" onClick={() => { unlockSignalsAudio().then(ok => { if (ok) startCallRingtone('incoming'); }); }} className="mt-4 w-full rounded-xl bg-amber-300 px-4 py-3 font-black text-slate-950">🔔 Tocca per attivare il suono dello squillo</button>}
           <div className="mt-6 grid grid-cols-2 gap-3">
-            <button type="button" onClick={rejectIncomingCall} className="rounded-2xl bg-red-600 px-4 py-4 text-lg font-black text-white shadow">✕ Rifiuta</button>
-            <button type="button" onClick={acceptIncomingCall} className="rounded-2xl bg-emerald-600 px-4 py-4 text-lg font-black text-white shadow">✓ Rispondi</button>
+            <button type="button" onClick={rejectIncomingCall} className="rounded-2xl bg-red-600 px-4 py-4 text-lg font-black text-white shadow">✕ {t('decline')}</button>
+            <button type="button" onClick={acceptIncomingCall} className="rounded-2xl bg-emerald-600 px-4 py-4 text-lg font-black text-white shadow">✓ {t('answer')}</button>
           </div>
         </section>
       </div>}
