@@ -33,6 +33,9 @@ export default function SpaceSignals() {
   const [pushSubscriptionReady, setPushSubscriptionReady] = useState(false);
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [myDisplayName, setMyDisplayName] = useState('');
+  const [nameDraft, setNameDraft] = useState('');
+  const [nameBusy, setNameBusy] = useState(false);
   const [revealedMediaIds, setRevealedMediaIds] = useState([]);
   const [storageInfo, setStorageInfo] = useState('');
   const [deviceTestInfo, setDeviceTestInfo] = useState('');
@@ -239,7 +242,9 @@ export default function SpaceSignals() {
     });
   }
 
-  const profileHandle = user?.user_metadata?.display_name || user?.user_metadata?.full_name || (user?.email ? user.email.split('@')[0] : 'ospite-riverspend');
+  const cleanName = (value) => String(value || '').trim();
+  const myProfileName = cleanName(myDisplayName) || cleanName(user?.user_metadata?.full_name) || cleanName(user?.user_metadata?.display_name);
+  const profileHandle = (myProfileName || (user?.email ? user.email.split('@')[0] : 'ospite-riverspend')).toLowerCase().replace(/[^a-z0-9]+/g, '');
   const profileLink = typeof window !== 'undefined' ? window.location.origin + '/riverspace-signals?contatto=' + encodeURIComponent(profileHandle) : 'https://signals.riverspend.com/riverspace-signals?contatto=' + encodeURIComponent(profileHandle);
   async function shareText(title, text, url) {
     try {
@@ -440,10 +445,21 @@ export default function SpaceSignals() {
       : notificationPermission === 'granted'
         ? 'Permesso dato, collegamento da completare su questo telefono'
         : 'Da attivare su questo telefono';
-  const activeAccountLabel = user?.email || 'Account ospite su questo telefono';
+  const activeAccountLabel = myProfileName || 'Imposta il tuo nome in Impostazioni';
   function openNotificationsFromMenu() {
     setMoreMenuOpen(false); setSignalsMenuOpen(false);
     enableSignalsNotifications();
+  }
+  async function saveMyDisplayName() {
+    const name = nameDraft.trim().replace(/\s+/g, ' ');
+    if (!user || name.length < 2) { setNotice('Scrivi il tuo nome, per esempio Maurizio Lella.'); return; }
+    setNameBusy(true);
+    const { error: profileError } = await supabase.from('profiles').upsert({ id: user.id, display_name: name }, { onConflict: 'id' });
+    if (profileError) { setNameBusy(false); setError('Nome non salvato: ' + profileError.message); return; }
+    await supabase.auth.updateUser({ data: { display_name: name, full_name: name } }).catch(() => {});
+    setMyDisplayName(name); setNameDraft(name); setNameBusy(false);
+    setNotice('Nome profilo salvato: ora gli altri ti vedono come ' + name + '.');
+    loadPeople(user.id).catch(() => {});
   }
   function openSignalsSettings() {
     setMoreMenuOpen(false); setSignalsMenuOpen(false); setSettingsOpen(true);
@@ -974,6 +990,11 @@ export default function SpaceSignals() {
       offset+=1000;
     }
     const ids = [...rows.map(row => row.id), uid];
+    const { data: scrollProfiles } = await supabase.from('rs_scrollchat_profiles').select('user_id,handle,display_name').in('user_id', ids);
+    const scrollByUser = Object.fromEntries((scrollProfiles || []).map(item => [item.user_id, item]));
+    const { data: ownProfile } = await supabase.from('profiles').select('id,display_name').eq('id', uid).maybeSingle();
+    const ownName = String(ownProfile?.display_name || '').trim() || String(scrollByUser[uid]?.display_name || '').trim() || String(scrollByUser[uid]?.handle || '').trim();
+    if (ownName) { setMyDisplayName(ownName); setNameDraft(ownName); }
     const { data: appearanceRows, error: appearanceError } = await supabase.from('rs_signals_profile_appearance').select('user_id,avatar_kind,avatar_preset,avatar_path,beam_color').in('user_id', ids);
     if (appearanceError) throw appearanceError;
     const appearances = await Promise.all((appearanceRows || []).map(async item => {
@@ -985,7 +1006,7 @@ export default function SpaceSignals() {
       return [item.user_id, { ...item, avatarUrl }];
     }));
     const byUser = Object.fromEntries(appearances);
-    setProfiles(rows.map(row => ({ ...row, appearance: byUser[row.id] || null })));
+    setProfiles(rows.map(row => ({ ...row, display_name: String(row.display_name || '').trim() || String(scrollByUser[row.id]?.display_name || '').trim() || String(scrollByUser[row.id]?.handle || '').trim(), appearance: byUser[row.id] || null })));
     setMyAppearance(byUser[uid] || { avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
   }, []);
   useEffect(() => {
@@ -2318,7 +2339,10 @@ export default function SpaceSignals() {
           <div className={"min-h-0 space-y-4 overflow-y-auto overscroll-y-contain touch-pan-y p-4 " + (signalsPrefs.highContrast ? "contrast-125 " : "") + (signalsPrefs.largeText ? "text-lg " : "") + (signalsPrefs.reduceMotion ? "[&_*]:!transition-none [&_*]:!animate-none" : "")}>
             <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
               <h3 className="font-black text-[#073b4c]">👤 Profilo e account attivo</h3>
-              <div className="mt-2 flex items-center gap-3"><span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-gradient-to-br from-cyan-300 via-emerald-300 to-amber-300 text-3xl shadow">{myAppearance.avatar_preset || '🌊'}</span><span className="min-w-0"><span className="block truncate text-lg font-black">{profileHandle}</span><span className="block break-words text-sm font-semibold text-slate-500">{activeAccountLabel}</span><span className="text-xs text-slate-400">@{profileHandle} · segnale personale nel Fiume</span></span></div>
+              <div className="mt-2 flex items-center gap-3"><span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-gradient-to-br from-cyan-300 via-emerald-300 to-amber-300 text-3xl shadow">{myAppearance.avatar_preset || '🌊'}</span><span className="min-w-0"><span className="block truncate text-lg font-black">{myProfileName || 'Imposta il tuo nome'}</span><span className="block break-words text-sm font-semibold text-slate-500">{activeAccountLabel}</span><span className="text-xs text-slate-400">@{profileHandle} · segnale personale nel Fiume</span></span></div>
+              {!myProfileName && <p className="mt-3 rounded-xl bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-950">Imposta il tuo nome: senza nome gli altri ti vedono come membro generico.</p>}
+              <label className="mt-3 block text-sm font-bold text-[#073b4c]">Il tuo nome visibile<input value={nameDraft} onChange={e => setNameDraft(e.target.value)} placeholder="Per esempio Maurizio Lella" autoComplete="name" className="mt-1 w-full rounded-xl border border-cyan-200 bg-white px-3 py-3 font-semibold text-slate-900 outline-none focus:border-cyan-500" /></label>
+              <button type="button" disabled={nameBusy} onClick={saveMyDisplayName} className="mt-2 w-full rounded-xl bg-[#073b4c] px-4 py-3 font-black text-white disabled:opacity-50">{nameBusy ? 'Salvataggio…' : 'Salva il mio nome'}</button>
               <img src={'https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=8&data=' + encodeURIComponent(profileLink)} alt="Codice QR del tuo profilo SpaceSignals" className="mx-auto mt-3 h-40 w-40 rounded-2xl border border-cyan-100 bg-white p-2" />
               <p className="mt-2 break-all text-center text-xs text-slate-500">{profileLink}</p>
               <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" onClick={() => shareText('Il mio profilo SpaceSignals', 'Aggiungimi su SpaceSignals: ' + profileHandle, profileLink)} className="rounded-xl bg-amber-300 px-3 py-3 font-black text-slate-950">↗ Condividi profilo</button><button type="button" onClick={() => shareText('SpaceSignals', profileLink, profileLink)} className="rounded-xl border border-cyan-200 px-3 py-3 font-bold text-[#073b4c]">Copia link QR</button></div>
