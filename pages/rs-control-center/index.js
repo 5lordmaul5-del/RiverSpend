@@ -91,6 +91,59 @@ export default function RSPC() {
           <strong>{detail.title}: {detail.value}</strong>
           <p style={{ margin: "8px 0 0" }}>{detail.info}</p>
         </div>}
+        <h2>📊 Statistiche e utenti</h2>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
+          {[["👥 Utenti registrati", (data.users || []).length], ["🟢 Attivi 7 giorni", (data.users || []).filter(u => u.active7d).length], ["🟢 Attivi 30 giorni", (data.users || []).filter(u => u.active30d).length], ["🌐 Sessioni sito 24h", data.apps?.sessions24h ?? "da collegare"], ["💬 SpaceSignals messaggi 7g", data.apps?.spacesignals?.messages7d ?? "da collegare"], ["📱 ScrollChat post", data.apps?.scrollchat?.posts ?? "da collegare"], ["❤️ ScrollChat like", data.apps?.scrollchat?.likes ?? "da collegare"], ["🌊 RiverSpendSocialNetwork post", data.apps?.socialNetwork?.posts ?? "da collegare"], ["🤖 River esecuzioni", data.apps?.river?.runs ?? "da collegare"]].map(([t, v]) => <div key={t} style={{ background: "#0b3448", borderRadius: 14, padding: 14 }}><div>{t}</div><strong style={{ fontSize: 26 }}>{v}</strong></div>)}
+        </div>
+        <div style={{ background: "#0b3448", borderRadius: 14, padding: 16, marginTop: 12, maxHeight: 420, overflowY: "auto" }}>
+          <strong>Utenti (nome, età se registrata, contatti, ruolo, ultimo accesso)</strong>
+          {(data.users || []).map(u => <div key={u.id} style={{ padding: "8px 0", borderBottom: "1px solid #ffffff22", fontSize: 14 }}>
+            <strong>{u.name}</strong> · {u.role}{u.category ? " (" + u.category + ")" : ""}{u.age != null ? " · " + u.age + " anni" : " · età non registrata"}<br />
+            <span style={{ opacity: .85 }}>{u.email || "email non registrata"}{u.phone ? " · " + u.phone : ""} · ultimo accesso: {u.lastSignInAt ? new Date(u.lastSignInAt).toLocaleString("it-IT") : "mai"}</span>
+          </div>)}
+        </div>
+        <h2>🧑‍🤝‍🧑 Clienti che comprano di più</h2>
+        <div style={{ background: "#0b3448", borderRadius: 14, padding: 16 }}>
+          {(data.customers || []).length === 0 && <span>Nessun ordine registrato.</span>}
+          {(data.customers || []).map(c => <div key={c.id} style={{ padding: "6px 0" }}><strong>{c.name}</strong> · {c.orders} ordini</div>)}
+        </div>
+        <h2>🚚 Consegne</h2>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
+          {[["📦 Ordini totali", data.delivery?.total ?? 0], ["✅ Consegne effettuate", data.delivery?.delivered ?? 0], ["⏳ In attesa conferma", data.delivery?.pending ?? 0], ["🚛 Spedizioni registrate", m.shipments ?? "da collegare"]].map(([t, v]) => <div key={t} style={{ background: "#0b3448", borderRadius: 14, padding: 14 }}><div>{t}</div><strong style={{ fontSize: 26 }}>{v}</strong></div>)}
+        </div>
+        <h2>🎉 Calendario EventDay e promozioni</h2>
+        <div style={{ background: "#0b3448", borderRadius: 14, padding: 16, display: "grid", gap: 8 }}>
+          {(data.eventdays || []).length === 0 && <span>Nessun EventDay in calendario: quando ne crei uno, qui vedi quando parte, quando finisce e il budget.</span>}
+          {(data.eventdays || []).map(e => <div key={e.id}><strong>{e.title}</strong> · {e.status} · parte {new Date(e.starts_at).toLocaleString("it-IT")} · finisce {new Date(e.ends_at).toLocaleString("it-IT")} · budget {money(e.budget_eur)}</div>)}
+          <strong>Promozioni / campagne pubblicitarie</strong>
+          {(data.campaigns || []).length === 0 && <span>Nessuna promozione in corso.</span>}
+          {(data.campaigns || []).map(c => <div key={c.id}><strong>{c.title}</strong> · {c.advertiser_name || ""} · {c.status} · budget {money(c.budget_eur)}</div>)}
+        </div>
+        <h2>💶 Finanze: incassi, perdite, buste paga</h2>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
+          {[["💶 Incassi veri", money(data.finance?.revenue)], ["💸 Spese / perdite", money(data.finance?.expenses)], ["↩️ Resi (importo)", money(data.finance?.returnsAmount)], ["🧾 Buste paga netto", money(data.finance?.payrollNet)], ["🏦 Saldo (incassi - spese - resi - buste)", money(data.finance?.balance)]].map(([t, v]) => <div key={t} style={{ background: "#0b3448", borderRadius: 14, padding: 14 }}><div>{t}</div><strong style={{ fontSize: 24 }}>{v}</strong></div>)}
+        </div>
+        <h2>🧑‍💼 Dipendenti e 🏭 fornitori</h2>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 12 }}>
+          <div style={{ background: "#0b3448", borderRadius: 14, padding: 16 }}>
+            <strong>Dipendenti ({(data.hrRows || []).length})</strong>
+            {(data.hrRows || []).length === 0 && <div style={{ opacity: .85 }}>Nessun dipendente registrato.</div>}
+            {(data.hrRows || []).map(e => <div key={e.id} style={{ padding: "6px 0" }}><strong>{e.full_name}</strong> · {e.job_title || ""} · {e.department || ""} · {e.employment_status || ""}</div>)}
+          </div>
+          <div style={{ background: "#0b3448", borderRadius: 14, padding: 16 }}>
+            <strong>Fornitori ({(data.supplierRows || []).length})</strong>
+            {(data.supplierRows || []).length === 0 && <div style={{ opacity: .85 }}>Nessun fornitore registrato.</div>}
+            {(data.supplierRows || []).map(s => <div key={s.id} style={{ padding: "6px 0" }}><strong>{s.name}</strong> · {s.country || ""} · {s.contact || ""} · {s.active ? "attivo" : "non attivo"}</div>)}
+          </div>
+        </div>
+        <h2>🏬 Scorte di magazzino</h2>
+        <div style={{ background: "#0b3448", borderRadius: 14, padding: 16, display: "grid", gap: 8 }}>
+          <div>Quantità totale registrata sui prodotti Shop: <strong>{data.apps?.stockTotal ?? "da collegare"}</strong> · righe magazzino: <strong>{(data.warehouseRows || []).length}</strong></div>
+          {(data.warehouseRows || []).map(w => <div key={w.id}><strong>{w.item_name || w.sku}</strong> · quantità {w.quantity} · riservati {w.reserved_quantity} · minimo {w.minimum_quantity}</div>)}
+          <strong>⚠️ Prodotti quasi finiti (scorta ≤ 2)</strong>
+          {(data.lowStock || []).length === 0 && <span>Nessun prodotto quasi finito.</span>}
+          {(data.lowStock || []).map(p => <div key={p.id}><strong>{p.name}</strong> · scorta {p.stock} · {money(p.price)}</div>)}
+        </div>
         <h2>👑 Nomine e collaboratori</h2>
         <div style={{ background: "#0b3448", borderRadius: 14, padding: 16, display: "grid", gap: 10 }}>
           <p style={{ margin: 0, opacity: .85 }}>Gerarchia: CEO unico Maurizio → Vice CEO → Collaboratore per categoria → Cliente → Ospite. Ogni nomina e revoca finisce nel registro di controllo.</p>

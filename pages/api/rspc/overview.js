@@ -54,5 +54,79 @@ export default async function handler(req, res) {
     count("payment_orders", q => q.gte("created_at", since(30))),
     sum("rs_expenses", "amount"), count("rs_returns"), count("rs_shipments"), count("rs_suppliers"), count("rs_employees"), sum("rs_payroll", "net"),
   ]);
-  return res.status(200).json({ ceo: "Maurizio Lella", generatedAt: new Date().toISOString(), counts: { products, profiles, orders, scrollPosts, conversations, messages, statuses, roles }, metrics: { revenue, paidOrders, shopOrders, profiles7d, profiles30d, orders7d, orders30d, expenses, returnsCount, shipments, suppliers, employees, payroll }, services });
+  const rows = async (table, cols, filter, limit = 200) => {
+    try { let q = db.from(table).select(cols).limit(limit); if (filter) q = filter(q); const { data: r, error: e } = await q; return e ? [] : (r || []); } catch { return []; }
+  };
+  const [authList, profileRows, roleRows, eventdays, campaigns, supplierRows, hrRows, warehouseRows, lowStock, orderRows, analytics24] = await Promise.all([
+    db.auth.admin.listUsers({ page: 1, perPage: 1000 }).then(r => r.data?.users || []).catch(() => []),
+    rows("profiles", "id, display_name, seller_type, created_at", q => q.order("created_at", { ascending: false }), 500),
+    rows("rs_user_roles", "user_id, role, category"),
+    rows("rs_eventday_events", "id, title, event_type, starts_at, ends_at, status, budget_eur", q => q.order("starts_at", { ascending: true }), 50),
+    rows("rs_ads_campaigns", "id, advertiser_name, title, status, starts_at, ends_at, budget_eur", q => q.order("created_at", { ascending: false }), 50),
+    rows("rs_suppliers", "id, name, country, contact, active", null, 100),
+    rows("rs_hr_employees", "id, full_name, department, job_title, employment_status, weekly_hours", null, 100),
+    rows("rs_warehouse_stock", "id, sku, item_name, quantity, minimum_quantity, reserved_quantity", null, 200),
+    rows("products", "id, name, stock, status, price", q => q.eq("status", "published").lte("stock", 2).order("stock", { ascending: true }), 50),
+    rows("orders", "id, buyer_id, status, delivery_status, total, created_at", q => q.order("created_at", { ascending: false }), 500),
+    rows("rs_site_analytics_events", "session_id, page_path, created_at", q => q.gte("created_at", since(1)), 10000),
+  ]);
+  const roleById = Object.fromEntries(roleRows.map(r => [r.user_id, r]));
+  const nameById = Object.fromEntries(profileRows.map(p => [p.id, p.display_name || "Senza nome"]));
+  const now = Date.now();
+  const users = authList.map(u => {
+    const meta = u.user_metadata || {};
+    const dob = meta.date_of_birth || meta.dob || meta.birth_date || null;
+    const age = dob ? Math.floor((now - new Date(dob).getTime()) / (365.25 * 86400000)) : (meta.age || null);
+    return {
+      id: u.id,
+      name: nameById[u.id] || meta.display_name || meta.full_name || "Senza nome",
+      email: u.email || null,
+      phone: u.phone || null,
+      age: Number.isFinite(age) ? age : null,
+      role: roleById[u.id]?.role || "customer",
+      category: roleById[u.id]?.category || null,
+      createdAt: u.created_at,
+      lastSignInAt: u.last_sign_in_at || null,
+      active7d: !!u.last_sign_in_at && now - new Date(u.last_sign_in_at).getTime() < 7 * 86400000,
+      active30d: !!u.last_sign_in_at && now - new Date(u.last_sign_in_at).getTime() < 30 * 86400000,
+    };
+  }).sort((a, b) => String(b.lastSignInAt || "").localeCompare(String(a.lastSignInAt || "")));
+  const ordersByBuyer = {};
+  for (const o of orderRows) ordersByBuyer[o.buyer_id] = (ordersByBuyer[o.buyer_id] || 0) + 1;
+  const customers = Object.entries(ordersByBuyer).map(([id, n]) => ({ id, name: nameById[id] || "Senza nome", orders: n })).sort((a, b) => b.orders - a.orders).slice(0, 20);
+  const delivery = {
+    total: orderRows.length,
+    delivered: orderRows.filter(o => o.delivery_status === "delivered").length,
+    pending: orderRows.filter(o => o.delivery_status === "pending_confirmation").length,
+    byStatus: Object.entries(orderRows.reduce((acc, o) => { acc[o.delivery_status || o.status || "n/d"] = (acc[o.delivery_status || o.status || "n/d"] || 0) + 1; return acc; }, {})).map(([status, n]) => ({ status, n })),
+  };
+  const [msg7d, scrollLikes, scrollComments, socialPosts, socialLikes, socialComments, riverRuns, payrollGross, payrollNetItems, returnsAmount, stockTotal] = await Promise.all([
+    count("rs_chat_messages", q => q.gte("created_at", since(7))),
+    count("rs_scrollchat_likes"), count("rs_scrollchat_comments"),
+    count("rs_social_posts"), count("rs_social_likes"), count("rs_social_comments"),
+    count("river_ai_runs"),
+    sum("rs_payroll_items", "gross_amount"), sum("rs_payroll_items", "net_amount"),
+    sum("rs_returns", "amount"),
+    sum("products", "stock", q => q.in("status", ["published", "sold"])),
+  ]);
+  const finance = {
+    revenue, expenses, returnsAmount, payrollNet: payroll, payrollGross, payrollNetItems,
+    balance: [revenue, expenses, returnsAmount, payroll].every(v => v != null) ? revenue - expenses - returnsAmount - payroll : null,
+  };
+  return res.status(200).json({
+    ceo: "Maurizio Lella", generatedAt: new Date().toISOString(),
+    counts: { products, profiles, orders, scrollPosts, conversations, messages, statuses, roles },
+    metrics: { revenue, paidOrders, shopOrders, profiles7d, profiles30d, orders7d, orders30d, expenses, returnsCount, shipments, suppliers, employees, payroll },
+    services,
+    users, customers, delivery, eventdays, campaigns,
+    supplierRows, hrRows, warehouseRows, lowStock, finance,
+    apps: {
+      spacesignals: { conversations, messages, statuses, messages7d: msg7d },
+      scrollchat: { posts: scrollPosts, likes: scrollLikes, comments: scrollComments },
+      socialNetwork: { posts: socialPosts, likes: socialLikes, comments: socialComments },
+      river: { runs: riverRuns },
+      sessions24h: new Set(analytics24.map(a => a.session_id)).size,
+      stockTotal,
+    },
+  });
 }
