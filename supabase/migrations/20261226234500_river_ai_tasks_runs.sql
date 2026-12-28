@@ -1,5 +1,6 @@
--- RiverSSAI Fase 1 (piano agenti): coda task sotto-agenti e registro run.
--- Da applicare in dashboard Supabase / CLI. Nessun dato esistente toccato.
+-- RiverSSAI Fase 1: server-side task queue and run registry.
+begin;
+
 create table if not exists public.river_ai_runs (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references auth.users (id) on delete set null,
@@ -28,4 +29,10 @@ create table if not exists public.river_ai_tasks (
 
 alter table public.river_ai_runs enable row level security;
 alter table public.river_ai_tasks enable row level security;
--- Nessuna policy pubblica: accesso solo via service role dal server RiverSSAI.
+
+-- No direct browser access. RiverSSAI server uses service_role only.
+revoke all on table public.river_ai_runs, public.river_ai_tasks
+from public, anon, authenticated;
+grant all on table public.river_ai_runs, public.river_ai_tasks to service_role;
+
+commit;
