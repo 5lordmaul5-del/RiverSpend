@@ -120,6 +120,14 @@ export default async function handler(req, res) {
     return { days, revenue: rev, orders: ord, newProfiles: prof, messages: msg, expenses: exp };
   };
   const periods = { daily: await period(1), weekly: await period(7), monthly: await period(30), yearly: await period(365) };
+  const [recentEvents, roleAudit, topPages] = await Promise.all([
+    rows("rs_site_analytics_events", "event_type, page_path, device_type, created_at", q => q.order("created_at", { ascending: false }), 30),
+    rows("rs_role_audit", "*", q => q.order("created_at", { ascending: false }), 30),
+    rows("rs_site_analytics_events", "page_path", q => q.gte("created_at", since(7)), 10000),
+  ]);
+  const pageCounts = {};
+  (topPages || []).forEach(r => { if (r.page_path) pageCounts[r.page_path] = (pageCounts[r.page_path] || 0) + 1; });
+  const topPagesList = Object.entries(pageCounts).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([path, views]) => ({ path, views }));
   const finance = {
     revenue, expenses, returnsAmount, payrollNet: payroll, payrollGross, payrollNetItems,
     balance: [revenue, expenses, returnsAmount, payroll].every(v => v != null) ? revenue - expenses - returnsAmount - payroll : null,
@@ -130,7 +138,7 @@ export default async function handler(req, res) {
     metrics: { revenue, paidOrders, shopOrders, profiles7d, profiles30d, orders7d, orders30d, expenses, returnsCount, shipments, suppliers, employees, payroll },
     services,
     users, customers, delivery, eventdays, campaigns,
-    supplierRows, hrRows, warehouseRows, lowStock, finance, periods,
+    supplierRows, hrRows, warehouseRows, lowStock, finance, periods, recentEvents, roleAudit, topPagesList,
     apps: {
       spacesignals: { conversations, messages, statuses, messages7d: msg7d },
       scrollchat: { posts: scrollPosts, likes: scrollLikes, comments: scrollComments },
