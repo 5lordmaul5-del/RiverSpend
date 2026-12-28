@@ -41,20 +41,25 @@ function landColor(lat, v) {
 }
 function Globe({ geo, appFilter, selected, onSelect }) {
   const canvasRef = React.useRef(null);
-  const rotRef = React.useRef({ lon: 12, lat: 25, vLon: 0.15, vLat: 0, dragging: false, moved: 0, lastX: 0, lastY: 0 });
+  const rotRef = React.useRef({ lon: 12, lat: 25, vLon: 0.15, vLat: 0, dragging: false, moved: 0, lastX: 0, lastY: 0, zoom: 1, panX: 0, panY: 0, pointers: {}, pinchDist: 0, lastTap: 0, lastTapX: 0, lastTapY: 0 });
+  const clampZoom = z => Math.max(1, Math.min(4, z));
+  const zoomAt = (factor, px, py) => { const rot = rotRef.current; const canvas = canvasRef.current; if (!canvas) return; const rect = canvas.getBoundingClientRect(); const scale = canvas.width / rect.width; const x = (px - rect.left) * scale, y = (py - rect.top) * scale; const old = rot.zoom; rot.zoom = clampZoom(old * factor); const k = rot.zoom / old; rot.panX = x - canvas.width / 2 - (x - canvas.width / 2 - rot.panX) * k; rot.panY = y - canvas.height / 2 - (y - canvas.height / 2 - rot.panY) * k; if (rot.zoom <= 1.01) { rot.zoom = 1; rot.panX = 0; rot.panY = 0; } };
   const points = (geo || []).filter(g => COUNTRY_COORDS[g.country]).map(g => ({ ...g, value: appFilter === "all" ? g.total : (g[appFilter] || 0) })).filter(g => g.value > 0);
   React.useEffect(() => { if (selected && COUNTRY_COORDS[selected]) { rotRef.current.lon = COUNTRY_COORDS[selected][0]; rotRef.current.lat = Math.max(-60, Math.min(60, COUNTRY_COORDS[selected][1])); } }, [selected]);
   React.useEffect(() => {
     const canvas = canvasRef.current; if (!canvas) return;
     const ctx = canvas.getContext("2d"); let raf;
     const draw = () => {
-      const W = canvas.width, H = canvas.height, cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 8;
+      const W = canvas.width, H = canvas.height;
       const rot = rotRef.current;
+      const R = (Math.min(W, H) / 2 - 8) * rot.zoom;
+      rot.panX = Math.max(-R * 0.8, Math.min(R * 0.8, rot.panX)); rot.panY = Math.max(-R * 0.8, Math.min(R * 0.8, rot.panY));
+      const cx = W / 2 + rot.panX, cy = H / 2 + rot.panY;
       if (!rot.dragging) { rot.lon += rot.vLon; rot.lat += rot.vLat; rot.vLon *= 0.96; rot.vLat *= 0.96; if (Math.abs(rot.vLon) < 0.02) rot.vLon = 0.02; rot.lat = Math.max(-65, Math.min(65, rot.lat)); }
       const t = performance.now() / 1000;
       // Spazio profondo con stelle
       ctx.clearRect(0, 0, W, H);
-      const space = ctx.createRadialGradient(cx, cy, R * 0.4, cx, cy, Math.max(W, H) * 0.75);
+      const space = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.2, W / 2, H / 2, Math.max(W, H) * 0.75);
       space.addColorStop(0, "#173f6b"); space.addColorStop(0.55, "#0b2748"); space.addColorStop(1, "#04122b");
       ctx.fillStyle = space; ctx.fillRect(0, 0, W, H);
       STARS.forEach(([sx, sy, sr, sa]) => { ctx.beginPath(); ctx.arc(sx * W, sy * H, sr, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,255,255," + (sa * (0.65 + 0.35 * Math.sin(t * 1.7 + sx * 40))) + ")"; ctx.fill(); });
@@ -137,12 +142,29 @@ function Globe({ geo, appFilter, selected, onSelect }) {
     draw(); return () => cancelAnimationFrame(raf);
   }, [geo, appFilter, selected]);
   const pos = e => { const rect = canvasRef.current.getBoundingClientRect(); return [(e.clientX - rect.left) * (canvasRef.current.width / rect.width), (e.clientY - rect.top) * (canvasRef.current.height / rect.height)]; };
-  return <canvas ref={canvasRef} width={640} height={640}
-    style={{ width: "100%", maxWidth: 430, aspectRatio: "1", display: "block", margin: "0 auto", touchAction: "none", cursor: "grab", borderRadius: 18, background: "#04122b", boxShadow: "0 0 42px rgba(90,170,255,0.45)" }}
-    onPointerDown={e => { const rot = rotRef.current; rot.dragging = true; rot.moved = 0; rot.lastX = e.clientX; rot.lastY = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
-    onPointerMove={e => { const rot = rotRef.current; if (!rot.dragging) return; const dx = e.clientX - rot.lastX, dy = e.clientY - rot.lastY; rot.moved += Math.abs(dx) + Math.abs(dy); rot.lon -= dx * 0.45; rot.lat = Math.max(-65, Math.min(65, rot.lat + dy * 0.35)); rot.vLon = -dx * 0.12; rot.vLat = dy * 0.08; rot.lastX = e.clientX; rot.lastY = e.clientY; }}
-    onPointerUp={e => { const rot = rotRef.current; rot.dragging = false; if (rot.moved < 6) { const [x, y] = pos(e); const dots = canvasRef.current._dots || []; const hit = dots.find(d => Math.hypot(d.x - x, d.y - y) <= d.r); if (hit) onSelect(hit.country); } }}
-    onPointerCancel={() => { rotRef.current.dragging = false; }} />;
+  const btn = { width: 46, height: 46, borderRadius: 14, border: "1px solid rgba(255,255,255,0.35)", background: "rgba(6,42,72,0.88)", color: "#fff", fontSize: 24, fontWeight: 900, cursor: "pointer", lineHeight: 1 };
+  return <div style={{ position: "relative", width: "100%", maxWidth: 430, margin: "0 auto" }}>
+    <canvas ref={canvasRef} width={640} height={640}
+    style={{ width: "100%", aspectRatio: "1", display: "block", touchAction: "none", cursor: "grab", borderRadius: 18, background: "#04122b", boxShadow: "0 0 42px rgba(90,170,255,0.45)" }}
+    onWheel={e => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.18 : 0.85, e.clientX, e.clientY); }}
+    onPointerDown={e => { const rot = rotRef.current; rot.pointers[e.pointerId] = [e.clientX, e.clientY]; const pts = Object.values(rot.pointers); if (pts.length === 2) { rot.pinchDist = Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]); rot.moved = 99; } rot.dragging = true; if (pts.length === 1) rot.moved = 0; rot.lastX = e.clientX; rot.lastY = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
+    onPointerMove={e => { const rot = rotRef.current; if (!rot.dragging || !rot.pointers[e.pointerId]) return; rot.pointers[e.pointerId] = [e.clientX, e.clientY]; const pts = Object.values(rot.pointers);
+      if (pts.length === 2) { const d = Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]); if (rot.pinchDist > 0) zoomAt(d / rot.pinchDist, (pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2); rot.pinchDist = d; return; }
+      const dx = e.clientX - rot.lastX, dy = e.clientY - rot.lastY; rot.moved += Math.abs(dx) + Math.abs(dy);
+      if (rot.zoom > 1.6) { const rect = canvasRef.current.getBoundingClientRect(); const scale = canvasRef.current.width / rect.width; rot.panX += dx * scale; rot.panY += dy * scale; }
+      rot.lon -= dx * 0.45 / rot.zoom; rot.lat = Math.max(-65, Math.min(65, rot.lat + dy * 0.35 / rot.zoom)); rot.vLon = -dx * 0.12 / rot.zoom; rot.vLat = dy * 0.08 / rot.zoom; rot.lastX = e.clientX; rot.lastY = e.clientY; }}
+    onPointerUp={e => { const rot = rotRef.current; delete rot.pointers[e.pointerId]; if (Object.keys(rot.pointers).length === 0) rot.dragging = false;
+      if (rot.moved < 6) { const now = performance.now(); const isDouble = now - rot.lastTap < 350 && Math.hypot(e.clientX - rot.lastTapX, e.clientY - rot.lastTapY) < 48;
+        if (isDouble) { if (rot.zoom > 3.4) { rot.zoom = 1; rot.panX = 0; rot.panY = 0; } else zoomAt(1.9, e.clientX, e.clientY); rot.lastTap = 0; return; }
+        rot.lastTap = now; rot.lastTapX = e.clientX; rot.lastTapY = e.clientY;
+        const [x, y] = pos(e); const dots = canvasRef.current._dots || []; const hit = dots.find(d => Math.hypot(d.x - x, d.y - y) <= d.r); if (hit) onSelect(hit.country); } }}
+    onPointerCancel={e => { const rot = rotRef.current; delete rot.pointers[e.pointerId]; rot.dragging = false; }} />
+    <div style={{ position: "absolute", right: 10, bottom: 10, display: "grid", gap: 8 }}>
+      <button aria-label="Zoom avanti" style={btn} onClick={() => { const r = canvasRef.current.getBoundingClientRect(); zoomAt(1.45, r.left + r.width / 2, r.top + r.height / 2); }}>+</button>
+      <button aria-label="Zoom indietro" style={btn} onClick={() => { const r = canvasRef.current.getBoundingClientRect(); zoomAt(0.69, r.left + r.width / 2, r.top + r.height / 2); }}>−</button>
+      <button aria-label="Vista intera" style={{ ...btn, fontSize: 19 }} onClick={() => { const rot = rotRef.current; rot.zoom = 1; rot.panX = 0; rot.panY = 0; }}>🌍</button>
+    </div>
+  </div>;
 }
 
 export default function RSPC() {
@@ -265,7 +287,7 @@ export default function RSPC() {
 </>}
         {tab === "mappa" && <>
         <h2>🌍 Mappamondo RiverSpend</h2>
-        <p style={{ opacity: .85 }}>Gira il globo con il dito da destra a sinistra e dall'alto in basso. I punti rossi sono le nazioni con attività vera: più grande il punto, più attività. Tocca un punto per i dettagli.</p>
+        <p style={{ opacity: .85 }}>Gira il globo con il dito da destra a sinistra e dall'alto in basso. Zooma le zone con il pizzico di due dita, con i pulsanti + e − o con doppio tocco; 🌍 torna alla vista intera. I punti rossi sono le nazioni con attività vera: più grande il punto, più attività. Tocca un punto per i dettagli.</p>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
           {[["all", "🌐 Tutti"], ["shop", "🛒 Shop"], ["scrollchat", "📱 ScrollChat"], ["spacesignals", "💬 SpaceSignals"]].map(([k, label]) => <button key={k} onClick={() => setAppFilter(k)} style={{ border: 0, borderRadius: 99, padding: "10px 16px", fontWeight: 800, cursor: "pointer", background: appFilter === k ? "#ef4444" : "#0e4a66", color: "#fff" }}>{label}</button>)}
         </div>
