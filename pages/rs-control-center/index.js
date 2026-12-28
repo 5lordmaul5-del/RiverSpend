@@ -5,13 +5,34 @@ export default function RSPC() {
   const [state, setState] = useState("Verifica accesso CEO…");
   const [data, setData] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [rolesData, setRolesData] = useState(null);
+  const [selUser, setSelUser] = useState("");
+  const [selRole, setSelRole] = useState("collaborator");
+  const [selCat, setSelCat] = useState("general");
+  const [roleMsg, setRoleMsg] = useState("");
+  async function authHeaders() {
+    const { data: { session } } = await supabase.auth.getSession();
+    return { Authorization: "Bearer " + (session?.access_token || ""), "x-ceo-code": sessionStorage.getItem("riverssai-ceo-code") || "", "Content-Type": "application/json" };
+  }
+  async function loadRoles() {
+    const r = await fetch("/api/rspc/roles", { headers: await authHeaders() });
+    const body = await r.json().catch(() => ({}));
+    if (r.ok) setRolesData(body);
+  }
+  async function assignRole(role) {
+    if (!selUser) { setRoleMsg("Scegli prima un utente."); return; }
+    const r = await fetch("/api/rspc/roles", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ userId: selUser, role, category: selCat }) });
+    const body = await r.json().catch(() => ({}));
+    setRoleMsg(r.ok ? "Fatto: ruolo aggiornato e registrato." : (body.error || "Non riuscito."));
+    if (r.ok) { loadRoles(); load(); }
+  }
   async function load(code) {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) { setState("Ospite su questo dominio: accedi prima su RiverSpend con il tuo account CEO, poi torna qui e ricarica."); return; }
     const r = await fetch("/api/rspc/overview", { headers: { Authorization: "Bearer " + session.access_token, "x-ceo-code": code || sessionStorage.getItem("riverssai-ceo-code") || "" } });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) { setState(body.error || "Accesso negato."); return; }
-    setData(body); setState("CEO verificato: " + body.ceo);
+    setData(body); setState("CEO verificato: " + body.ceo); loadRoles();
   }
   useEffect(() => { load(); }, []);
   const labels = { products: "🛒 Prodotti Shop", profiles: "👥 Profili", orders: "🧾 Ordini", scrollPosts: "📱 Post ScrollChat", conversations: "💬 Conversazioni SpaceSignals", messages: "✉️ Messaggi (solo conteggio)", statuses: "⭕ Stati", roles: "👑 Ruoli assegnati" };
@@ -70,6 +91,37 @@ export default function RSPC() {
           <strong>{detail.title}: {detail.value}</strong>
           <p style={{ margin: "8px 0 0" }}>{detail.info}</p>
         </div>}
+        <h2>👑 Nomine e collaboratori</h2>
+        <div style={{ background: "#0b3448", borderRadius: 14, padding: 16, display: "grid", gap: 10 }}>
+          <p style={{ margin: 0, opacity: .85 }}>Gerarchia: CEO unico Maurizio → Vice CEO → Collaboratore per categoria → Cliente → Ospite. Ogni nomina e revoca finisce nel registro di controllo.</p>
+          <select value={selUser} onChange={e => setSelUser(e.target.value)} style={{ padding: 12, borderRadius: 10, fontSize: 16 }}>
+            <option value="">Scegli utente…</option>
+            {(rolesData?.profiles || []).map(p => <option key={p.id} value={p.id}>{p.name} · {p.role}{p.category ? " (" + p.category + ")" : ""}</option>)}
+          </select>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <select value={selRole} onChange={e => setSelRole(e.target.value)} style={{ padding: 12, borderRadius: 10, fontSize: 16 }}>
+              <option value="vice_ceo">Vice CEO</option>
+              <option value="collaborator">Collaboratore</option>
+              <option value="customer">Cliente</option>
+            </select>
+            <select value={selCat} onChange={e => setSelCat(e.target.value)} style={{ padding: 12, borderRadius: 10, fontSize: 16 }}>
+              <option value="shop">Shop</option>
+              <option value="spacesignals">SpaceSignals</option>
+              <option value="scrollchat">ScrollChat</option>
+              <option value="support">Supporto</option>
+              <option value="marketing">Marketing</option>
+              <option value="general">Generale</option>
+            </select>
+          </div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <button onClick={() => assignRole(selRole)} style={{ border: 0, background: "#f5d77a", borderRadius: 12, padding: "12px 16px", fontWeight: 800, cursor: "pointer" }}>Nomina</button>
+            <button onClick={() => assignRole("revoke")} style={{ border: 0, background: "#7f1d1d", color: "#fff", borderRadius: 12, padding: "12px 16px", fontWeight: 800, cursor: "pointer" }}>Revoca ruolo</button>
+          </div>
+          {roleMsg && <p style={{ margin: 0 }}>{roleMsg}</p>}
+          <strong>Registro di controllo (ultime azioni)</strong>
+          {(rolesData?.audit || []).length === 0 && <span style={{ opacity: .8 }}>Nessuna nomina ancora.</span>}
+          {(rolesData?.audit || []).map((a, i) => <div key={i} style={{ opacity: .9, fontSize: 14 }}>{new Date(a.created_at).toLocaleString("it-IT")} · {a.action === "grant" ? "Nomina" : "Revoca"} {a.role || ""}{a.category ? " (" + a.category + ")" : ""}</div>)}
+        </div>
         <p style={{ opacity: .7, fontSize: 12 }}>Aggiornato: {new Date(data.generatedAt).toLocaleString("it-IT")} · Solo conteggi, mai contenuti messaggi.</p>
       </>}
     </main>
