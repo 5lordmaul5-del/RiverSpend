@@ -1,44 +1,42 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import { LAND_RINGS } from "../../lib/rspc-land";
 
 
 const COUNTRY_COORDS = { IT:[12.5,42.8],FR:[2.5,46.6],DE:[10.4,51.1],ES:[-3.6,40.2],PT:[-8.2,39.6],GB:[-2.5,53.8],IE:[-8.2,53.2],CH:[8.2,46.8],AT:[14.1,47.6],BE:[4.6,50.6],NL:[5.3,52.2],LU:[6.1,49.8],DK:[10,56.2],SE:[15,62],NO:[9,61.5],FI:[25,63.5],IS:[-18.6,65],PL:[19.4,52.1],CZ:[15.5,49.8],SK:[19.7,48.7],HU:[19.5,47.2],SI:[14.8,46.1],HR:[16.4,45.3],BA:[17.7,43.9],RS:[20.8,44],ME:[19.3,42.7],AL:[20,41.1],MK:[21.7,41.6],BG:[25.5,42.7],RO:[25,45.9],MD:[28.4,47.4],UA:[31.5,49],BY:[27.9,53.7],LT:[23.9,56],LV:[24.6,56.9],EE:[25,58.6],GR:[22,39.1],MT:[14.4,35.9],CY:[33,35.1],TR:[32.9,39],RU:[60,60],US:[-98,39.5],CA:[-106,56.5],MX:[-102,23.6],BR:[-52,-10.8],AR:[-63.6,-38.4],CL:[-70.7,-33.4],CO:[-74,4.6],PE:[-75.2,-9.2],VE:[-66.6,7.1],EG:[30.8,26.8],MA:[-7.1,31.8],TN:[9.6,33.9],DZ:[2.6,28],NG:[8.7,9.6],KE:[37.9,0.5],ZA:[24.7,-29],ET:[40.5,9.1],CN:[104.2,35.9],JP:[138.3,36.2],KR:[127.9,36.4],IN:[78.9,21.1],PK:[69.3,30.4],BD:[90.4,23.7],ID:[107,-6.2],TH:[101,15.9],VN:[106.3,16.2],PH:[122,12.9],MY:[102.2,4.2],SG:[103.8,1.35],AU:[134.5,-25.3],NZ:[172.8,-41.8],AE:[54.3,24.2],SA:[45.1,23.9],IL:[34.9,31],IR:[53.7,32.4],IQ:[43.7,33.2] };
-const CONTINENTS = [
- [[-168,66],[-140,70],[-125,71],[-110,68],[-95,69],[-85,66],[-80,62],[-78,58],[-65,50],[-55,47],[-65,44],[-70,42],[-74,39],[-76,35],[-80,32],[-81,26],[-84,30],[-89,30],[-94,29],[-97,26],[-97,22],[-94,18],[-90,21],[-87,21],[-88,16],[-83,9],[-79,9],[-83,15],[-87,14],[-92,15],[-97,16],[-102,18],[-105,20],[-110,23],[-114,29],[-117,33],[-122,37],[-124,42],[-124,47],[-130,54],[-145,60],[-158,58],[-165,60],[-168,66]],
- [[-79,9],[-72,12],[-64,10],[-52,5],[-44,-3],[-35,-8],[-39,-13],[-40,-21],[-48,-26],[-52,-33],[-58,-39],[-65,-41],[-65,-45],[-68,-50],[-68,-55],[-71,-54],[-74,-50],[-73,-44],[-72,-37],[-71,-30],[-70,-20],[-70,-15],[-75,-15],[-79,-8],[-80,-4],[-77,4],[-79,9]],
- [[-17,15],[-16,21],[-13,28],[-9,31],[-6,35],[3,37],[10,37],[11,34],[20,32],[30,31],[32,31],[35,28],[38,22],[40,15],[43,12],[48,11],[51,12],[48,5],[42,-2],[40,-10],[38,-18],[35,-24],[32,-29],[26,-34],[19,-35],[16,-29],[14,-22],[13,-12],[12,-6],[9,-1],[9,4],[4,6],[-2,5],[-8,4],[-13,8],[-17,15]],
- [[-9,37],[-9,43],[-2,44],[-1,46],[-5,48],[0,49],[2,51],[7,54],[8,57],[10,59],[5,60],[5,62],[11,65],[14,67],[18,69],[25,71],[32,70],[40,67],[48,68],[58,69],[68,70],[80,73],[95,76],[110,74],[125,72],[140,72],[155,70],[170,67],[178,65],[170,60],[160,55],[156,51],[142,50],[141,45],[135,35],[129,33],[122,31],[120,25],[110,20],[108,12],[104,6],[100,6],[98,10],[94,17],[91,22],[88,22],[84,19],[80,13],[77,8],[73,16],[69,22],[66,25],[61,25],[57,27],[52,26],[50,29],[48,30],[43,12],[42,15],[39,21],[35,28],[34,31],[36,36],[30,36],[27,37],[22,37],[19,40],[15,38],[16,40],[12,44],[7,44],[3,43],[3,39],[0,38],[-2,37],[-9,37]],
- [[113,-22],[114,-28],[115,-34],[118,-35],[124,-33],[130,-32],[136,-35],[140,-38],[145,-38],[150,-37],[153,-30],[153,-25],[151,-20],[146,-19],[142,-11],[142,-15],[141,-18],[136,-15],[136,-12],[132,-11],[126,-14],[122,-17],[118,-20],[113,-22]],
- [[-45,60],[-42,65],[-50,70],[-55,71],[-58,76],[-50,80],[-35,82],[-25,80],[-20,76],[-22,70],[-30,68],[-40,63],[-45,60]]
-];
+
 
 // --- Grafica mappamondo stile Google Earth (procedurale, nessuna texture esterna) ---
 const seeded = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const STARS = Array.from({ length: 170 }, (_, i) => [seeded(i + 1), seeded(i + 501), 0.4 + seeded(i + 901) * 1.3, 0.25 + seeded(i + 1301) * 0.75]);
-function inPoly(lon, lat, poly) {
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i], [xj, yj] = poly[j];
-    if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-// Punti di texture terra: griglia con jitter dentro i continenti, calcolati una volta.
-const LAND_TEXTURE = [];
-for (let lon = -178; lon < 180; lon += 1.6) for (let lat = -58; lat < 84; lat += 1.6) {
-  const jLon = lon + seeded(lon * 3 + lat) * 1.8, jLat = lat + seeded(lat * 5 - lon) * 1.8;
-  if (CONTINENTS.some(p => inPoly(jLon, jLat, p))) LAND_TEXTURE.push([jLon, jLat, seeded(jLon + jLat * 7)]);
-}
-// Nuvole: macchie morbide che scorrono lentamente sopra la superficie.
-const CLOUDS = Array.from({ length: 90 }, (_, i) => [seeded(i + 41) * 360 - 180, seeded(i + 241) * 130 - 65, 14 + seeded(i + 441) * 30, 0.10 + seeded(i + 641) * 0.16]);
-function landColor(lat, v) {
-  const a = Math.abs(lat);
-  if (a > 68) return v > 0.5 ? "#f4f8fb" : "#e6eef5";            // calotte polari
-  if (a > 58) return v > 0.5 ? "#b3c493" : "#9db380";            // tundra
-  if (a > 38) return v > 0.6 ? "#84c168" : v > 0.3 ? "#67a854" : "#94c474"; // temperato
-  if (a > 16) return v > 0.55 ? "#e6c98c" : v > 0.3 ? "#d9b878" : "#cfa96a"; // deserti / savana
-  return v > 0.5 ? "#46b166" : "#359855";                        // tropici
-}
+// Terre: poligoni costieri reali Natural Earth (lib/rspc-land.js), vettori unitari
+// precalcolati con centro e raggio angolare per scartare in fretta gli anelli nascosti.
+const toVec = (lon, lat) => { const lo = lon * Math.PI / 180, la = lat * Math.PI / 180; return [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]; };
+const LAND = LAND_RINGS.map(ring => {
+  const pts = ring.map(([lon, lat]) => toVec(lon, lat));
+  let cx = 0, cy = 0, cz = 0;
+  pts.forEach(v => { cx += v[0]; cy += v[1]; cz += v[2]; });
+  const len = Math.hypot(cx, cy, cz) || 1;
+  const center = [cx / len, cy / len, cz / len];
+  let cosR = 1;
+  pts.forEach(v => { const d = v[0] * center[0] + v[1] * center[1] + v[2] * center[2]; if (d < cosR) cosR = d; });
+  return { pts, center, sinR: Math.sqrt(Math.max(0, 1 - cosR * cosR)) };
+});
+// Fasce di colore naturale per latitudine, disegnate sopra le terre ritagliate.
+const LAT_BANDS = [
+  [66, 90, "rgba(244,248,251,0.95)"], [55, 66, "rgba(163,186,138,0.55)"],
+  [38, 55, "rgba(110,175,92,0.50)"], [23, 38, "rgba(222,196,138,0.62)"],
+  [10, 23, "rgba(196,190,110,0.50)"], [-10, 10, "rgba(62,170,96,0.55)"],
+  [-23, -10, "rgba(196,190,110,0.50)"], [-38, -23, "rgba(222,196,138,0.55)"],
+  [-55, -38, "rgba(110,175,92,0.50)"], [-66, -55, "rgba(163,186,138,0.55)"],
+  [-90, -66, "rgba(244,248,251,0.95)"],
+];
+const BAND_RINGS = LAT_BANDS.map(([a, b]) => {
+  const ring = [];
+  for (let lon = -180; lon <= 180; lon += 6) ring.push(toVec(lon, b));
+  for (let lon = 180; lon >= -180; lon -= 6) ring.push(toVec(lon, a));
+  return ring;
+});
 function Globe({ geo, appFilter, selected, onSelect }) {
   const canvasRef = React.useRef(null);
   const rotRef = React.useRef({ lon: 12, lat: 25, vLon: 0.15, vLat: 0, dragging: false, moved: 0, lastX: 0, lastY: 0, zoom: 1, panX: 0, panY: 0, pointers: {}, pinchDist: 0, lastTap: 0, lastTapX: 0, lastTapY: 0 });
@@ -80,22 +78,63 @@ function Globe({ geo, appFilter, selected, onSelect }) {
       const ocean = ctx.createRadialGradient(cx - R * 0.45, cy - R * 0.5, R * 0.1, cx, cy, R * 1.25);
       ocean.addColorStop(0, "#8fd0f7"); ocean.addColorStop(0.35, "#4aa3e4"); ocean.addColorStop(0.7, "#257fc9"); ocean.addColorStop(1, "#1763a8");
       ctx.fillStyle = ocean; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
-      // Continenti con colori naturali per latitudine
+      // Continenti veri: poligoni costieri ritagliati sull'orizzonte della sfera.
+      const lo0 = rot.lon * Math.PI / 180, la0 = rot.lat * Math.PI / 180;
+      const view = [Math.cos(la0) * Math.cos(lo0), Math.cos(la0) * Math.sin(lo0), Math.sin(la0)];
+      const right = [-Math.sin(lo0), Math.cos(lo0), 0];
+      const up = [-Math.sin(la0) * Math.cos(lo0), -Math.sin(la0) * Math.sin(lo0), Math.cos(la0)];
+      const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const clipRing = pts => {
+        let poly = pts.map(v => [dot(v, right), dot(v, up), dot(v, view)]);
+        const clipped = [];
+        for (let i = 0; i < poly.length; i++) {
+          const cur = poly[i], prev = poly[(i + poly.length - 1) % poly.length];
+          const curIn = cur[2] >= 0, prevIn = prev[2] >= 0;
+          if (curIn !== prevIn) {
+            const t = prev[2] / (prev[2] - cur[2]);
+            clipped.push([prev[0] + (cur[0] - prev[0]) * t, prev[1] + (cur[1] - prev[1]) * t, 0]);
+          }
+          if (curIn) clipped.push(cur);
+        }
+        return clipped;
+      };
+      const tracePath = (path, poly) => {
+        if (poly.length < 3) return;
+        poly.forEach((p, i) => {
+          const x = cx + R * p[0], y = cy - R * p[1];
+          if (i === 0) { path.moveTo(x, y); return; }
+          const prev = poly[i - 1];
+          // Tratto sull'orizzonte: segui l'arco del bordo del pianeta, non la corda.
+          if (Math.abs(prev[2]) < 0.0001 && Math.abs(p[2]) < 0.0001) {
+            let a0 = Math.atan2(prev[1], prev[0]), a1 = Math.atan2(p[1], p[0]);
+            let da = a1 - a0;
+            while (da > Math.PI) da -= Math.PI * 2;
+            while (da < -Math.PI) da += Math.PI * 2;
+            const steps = Math.floor(Math.abs(da) / 0.12);
+            for (let k = 1; k <= steps; k++) {
+              const a = a0 + da * k / (steps + 1);
+              path.lineTo(cx + R * Math.cos(a), cy - R * Math.sin(a));
+            }
+          }
+          path.lineTo(x, y);
+        });
+        path.closePath();
+      };
       const landPath = new Path2D();
-      CONTINENTS.forEach(poly => {
-        let started = false;
-        poly.forEach(([lon, lat]) => { const [x, y, z] = project(lon, lat); if (z > 0.015) { if (!started) { landPath.moveTo(x, y); started = true; } else landPath.lineTo(x, y); } else started = false; });
-        landPath.closePath();
+      LAND.forEach(ring => {
+        if (dot(ring.center, view) < -ring.sinR) return;
+        tracePath(landPath, clipRing(ring.pts));
       });
-      ctx.fillStyle = "#74b45e"; ctx.fill(landPath);
+      ctx.fillStyle = "#7cb85f"; ctx.fill(landPath);
       ctx.save(); ctx.clip(landPath);
-      LAND_TEXTURE.forEach(([lon, lat, v]) => {
-        const [x, y, z] = project(lon, lat); if (z <= 0.03) return;
-        ctx.beginPath(); ctx.arc(x, y, 2.0 + v * 2.6, 0, Math.PI * 2);
-        ctx.fillStyle = landColor(lat, v); ctx.globalAlpha = 0.38 + z * 0.42; ctx.fill(); ctx.globalAlpha = 1;
+      LAT_BANDS.forEach(([, , color], i) => {
+        const bandPath = new Path2D();
+        tracePath(bandPath, clipRing(BAND_RINGS[i]));
+        ctx.fillStyle = color; ctx.fill(bandPath);
       });
       ctx.restore();
-      ctx.strokeStyle = "rgba(220,240,255,0.35)"; ctx.lineWidth = 1; ctx.stroke(landPath);
+      ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 1.1; ctx.stroke(landPath);
+      ctx.strokeStyle = "rgba(38,90,52,0.35)"; ctx.lineWidth = 0.6; ctx.stroke(landPath);
       // Calotte polari
       [[90, 1], [-90, -1]].forEach(([poleLat]) => {
         const [, py, pz] = project(rot.lon, poleLat);
