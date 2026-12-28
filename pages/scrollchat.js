@@ -198,6 +198,28 @@ function formatDate(value) {
   catch { return ''; }
 }
 
+async function ensureScrollChatProfile(user) {
+  if (!user?.id) return null;
+  const { data: existing } = await supabase.from('rs_scrollchat_profiles')
+    .select('user_id,handle,display_name,bio,avatar_url,background_url').eq('user_id', user.id).maybeSingle();
+  if (existing) return existing;
+  const meta = user.user_metadata || {};
+  const { data: core } = await supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle();
+  const displayName = String(core?.display_name || meta.full_name || meta.name || 'Membro RiverSpend').trim().slice(0, 40) || 'Membro RiverSpend';
+  const base = 'membro_' + user.id.replace(/-/g, '').slice(0, 12);
+  for (const handle of [base, base + '_2', base + '_3']) {
+    const { data, error } = await supabase.from('rs_scrollchat_profiles').insert({
+      user_id: user.id, handle, display_name: displayName, bio: '',
+      avatar_url: meta.avatar_url || meta.picture || null, updated_at: new Date().toISOString()
+    }).select('user_id,handle,display_name,bio,avatar_url,background_url').maybeSingle();
+    if (!error && data) return data;
+    if (error && error.code !== '23505') break;
+  }
+  const { data: retry } = await supabase.from('rs_scrollchat_profiles')
+    .select('user_id,handle,display_name,bio,avatar_url,background_url').eq('user_id', user.id).maybeSingle();
+  return retry || null;
+}
+
 export default function ScrollChat() {
   const [tab, setTab] = useState('per-te');
   const [activeSection, setActiveSection] = useState('feed');
@@ -219,6 +241,12 @@ export default function ScrollChat() {
   const [directMessageEditDraft, setDirectMessageEditDraft] = useState('');
   const [sendingDirectMessage, setSendingDirectMessage] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const [followerCount, setFollowerCount] = useState(0);
+  const [searchResults, setSearchResults] = useState([]);
+  const [selectedProfile, setSelectedProfile] = useState(null);
+  const [selectedProfileStats, setSelectedProfileStats] = useState({ followers: 0, following: 0, posts: 0 });
+  const [chatPeerId, setChatPeerId] = useState('');
+  const [chatProfiles, setChatProfiles] = useState({});
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const unreadNotificationCount = notifications.filter((item) => !item.read_at).length;
   const [blockedUsers, setBlockedUsers] = useState([]);
@@ -417,15 +445,22 @@ export default function ScrollChat() {
         if (isRiverCloud && mediaUrl) mediaUrls = [mediaUrl];
         return { ...post, mediaPaths, mediaUrls, mediaProvider: isRiverCloud ? 'rivercloud' : 'supabase', mediaUrl };
       }));
-      setPosts(rows);
       setCurrentUser(user);
       if (user) {
-        const { data: ownProfile } = await supabase.from('rs_scrollchat_profiles').select('handle,display_name,bio,avatar_url,background_url').eq('user_id', user.id).maybeSingle();
+        const ownProfile = await ensureScrollChatProfile(user);
         if (ownProfile) setProfile(ownProfile);
+        const { data: blockRows } = await supabase.from('rs_scrollchat_blocks').select('blocked_id').eq('blocker_id', user.id);
+        const blockedIds = new Set((blockRows || []).map((row) => row.blocked_id));
+        setPosts(rows.filter((post) => !blockedIds.has(post.user_id)));
+        const { count: followers } = await supabase.from('rs_scrollchat_follows')
+          .select('follower_id', { count: 'exact', head: true }).eq('following_id', user.id);
+        setFollowerCount(followers || 0);
         const { data: follows } = await supabase.from('rs_scrollchat_follows').select('following_id').eq('follower_id', user.id);
         setFollowedIds((follows || []).map((row) => row.following_id));
         const { data: likes } = await supabase.from('rs_scrollchat_likes').select('post_id').eq('user_id', user.id);
         setLikedIds((likes || []).map((row) => row.post_id));
+      } else {
+        setPosts(rows);
       }
       const postUserIds = rows.map((post) => post.user_id);
       const postIds = rows.map((post) => post.id);
@@ -875,6 +910,12 @@ export default function ScrollChat() {
       .eq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(50);
     if (error) { setMessage('Notifiche non disponibili: applica la migrazione ScrollChat aggiornata.'); return; }
     setNotifications(data || []);
+    const actorIds = [...new Set((data || []).map((item) => item.actor_id).filter(Boolean))];
+    if (actorIds.length) {
+      const { data: actorProfiles } = await supabase.from('rs_scrollchat_profiles')
+        .select('user_id,handle,display_name,avatar_url').in('user_id', actorIds);
+      if (actorProfiles) setProfiles((prev) => ({ ...prev, ...Object.fromEntries(actorProfiles.map((item) => [item.user_id, item])) }));
+    }
   }
 
   async function markAllNotificationsRead() {
@@ -951,9 +992,16 @@ export default function ScrollChat() {
     const { data, error } = await supabase.from('rs_scrollchat_messages')
       .select('id,sender_id,recipient_id,body,created_at,edited_at,deleted_at')
       .or('sender_id.eq.' + currentUser.id + ',recipient_id.eq.' + currentUser.id)
-      .order('created_at', { ascending: true }).limit(100);
+      .order('created_at', { ascending: false }).limit(500);
     if (error) { setMessage('Messaggi non disponibili: applica prima l’aggiornamento database ScrollChat.'); return; }
-    setDirectMessages(data || []);
+    const ordered = [...(data || [])].reverse();
+    setDirectMessages(ordered);
+    const peerIds = [...new Set(ordered.map((item) => item.sender_id === currentUser.id ? item.recipient_id : item.sender_id))];
+    if (peerIds.length) {
+      const { data: peerProfiles } = await supabase.from('rs_scrollchat_profiles')
+        .select('user_id,handle,display_name,avatar_url').in('user_id', peerIds);
+      if (peerProfiles) setChatProfiles(Object.fromEntries(peerProfiles.map((item) => [item.user_id, item])));
+    }
   }
 
   async function saveDirectMessageEdit(messageId) {
@@ -983,7 +1031,7 @@ export default function ScrollChat() {
     setSendingDirectMessage(true);
     try {
       const { data: target, error: targetError } = await supabase.from('rs_scrollchat_profiles')
-        .select('user_id,handle').eq('handle', handle).maybeSingle();
+        .select('user_id,handle').ilike('handle', handle).maybeSingle();
       if (targetError || !target) { setMessage('Non trovo questo profilo. Controlla il nome utente.'); return; }
       if (target.user_id === currentUser.id) { setMessage('Non puoi inviare un messaggio a te stesso.'); return; }
       const { error } = await supabase.from('rs_scrollchat_messages').insert({
@@ -991,6 +1039,7 @@ export default function ScrollChat() {
       });
       if (error) { setMessage('Invio non riuscito. Verifica che la migrazione Messaggi sia stata applicata.'); return; }
       setMessageText('');
+      setChatPeerId(target.user_id);
       setMessage('Messaggio inviato a @' + target.handle + '.');
       await loadDirectMessages();
     } catch (error) { setMessage(error?.message || 'Invio del messaggio non riuscito.'); }
@@ -1014,6 +1063,31 @@ export default function ScrollChat() {
     }
   }
 
+  async function searchUsers(query) {
+    const clean = query.trim().replace(/^@/, '').replace(/[%_,()]/g, '');
+    if (clean.length < 2) { setSearchResults([]); return; }
+    const { data, error } = await supabase.from('rs_scrollchat_profiles')
+      .select('user_id,handle,display_name,bio,avatar_url')
+      .or('handle.ilike.%' + clean + '%,display_name.ilike.%' + clean + '%')
+      .order('display_name', { ascending: true }).limit(20);
+    if (!error) setSearchResults(data || []);
+  }
+
+  async function openPublicProfile(userId) {
+    const known = profiles[userId] || searchResults.find((item) => item.user_id === userId) || chatProfiles[userId];
+    const { data } = known?.handle ? { data: known } : await supabase.from('rs_scrollchat_profiles')
+      .select('user_id,handle,display_name,bio,avatar_url,background_url').eq('user_id', userId).maybeSingle();
+    if (!data) { setMessage('Profilo non trovato.'); return; }
+    setSelectedProfile(data);
+    setActiveSection('utente');
+    const [{ count: followers }, { count: following }, { count: postCount }] = await Promise.all([
+      supabase.from('rs_scrollchat_follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', userId),
+      supabase.from('rs_scrollchat_follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', userId),
+      supabase.from('rs_scrollchat_posts').select('id', { count: 'exact', head: true }).eq('user_id', userId)
+    ]);
+    setSelectedProfileStats({ followers: followers || 0, following: following || 0, posts: postCount || 0 });
+  }
+
   const visiblePosts = posts.filter((post) => {
     const owner = profiles[post.user_id];
     const query = searchQuery.trim().toLocaleLowerCase('it');
@@ -1034,8 +1108,8 @@ export default function ScrollChat() {
     const result = isFollowing
       ? await supabase.from('rs_scrollchat_follows').delete().eq('follower_id', currentUser.id).eq('following_id', userId)
       : await supabase.from('rs_scrollchat_follows').insert({ follower_id: currentUser.id, following_id: userId });
-    if (result.error) { setMessage(result.error.message || 'Non riesco ad aggiornare i Seguiti.'); return; }
-    setFollowedIds((prev) => isFollowing ? prev.filter((id) => id !== userId) : [...prev, userId]);
+    if (result.error && result.error.code !== '23505') { setMessage(result.error.message || 'Non riesco ad aggiornare i Seguiti.'); return; }
+    setFollowedIds((prev) => isFollowing ? prev.filter((id) => id !== userId) : [...new Set([...prev, userId])]);
   }
 
   async function toggleLike(postId) {
@@ -1044,9 +1118,10 @@ export default function ScrollChat() {
     const result = liked
       ? await supabase.from('rs_scrollchat_likes').delete().eq('post_id', postId).eq('user_id', currentUser.id)
       : await supabase.from('rs_scrollchat_likes').insert({ post_id: postId, user_id: currentUser.id });
-    if (result.error) { setMessage(result.error.message || 'Non riesco a registrare la reazione.'); return; }
-    setLikedIds((prev) => liked ? prev.filter((id) => id !== postId) : [...prev, postId]);
-    setLikeCounts((prev) => ({ ...prev, [postId]: Math.max(0, (prev[postId] || 0) + (liked ? -1 : 1)) }));
+    if (result.error && result.error.code !== '23505') { setMessage(result.error.message || 'Non riesco a registrare la reazione.'); return; }
+    const alreadyCounted = Boolean(result.error);
+    setLikedIds((prev) => liked ? prev.filter((id) => id !== postId) : [...new Set([...prev, postId])]);
+    if (!alreadyCounted) setLikeCounts((prev) => ({ ...prev, [postId]: Math.max(0, (prev[postId] || 0) + (liked ? -1 : 1)) }));
   }
 
   function toggleLocalCollection(postId, collection) {
@@ -1300,7 +1375,8 @@ export default function ScrollChat() {
     return <article key={post.id} data-scrollchat-post={post.id} className={`relative overflow-hidden rounded-3xl border border-white/10 bg-[#12364b] ${isVideoPost ? 'snap-start' : ''}`}>
       {!isVideoPost && <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
         <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border border-violet-300/50 bg-slate-800 text-sm font-bold text-white">{owner?.avatar_url ? <img src={owner.avatar_url} alt={"Foto profilo di " + ownerName} className="h-full w-full object-cover" /> : ownerName.trim().charAt(0).toUpperCase()}</div>
-        <div className="min-w-0"><span className="truncate text-sm font-bold">{ownerName}</span><div className="truncate text-xs text-slate-400">{ownerHandle}</div></div>
+        <button type="button" onClick={() => openPublicProfile(post.user_id)} className="min-w-0 text-left"><span className="block truncate text-sm font-bold">{ownerName}</span><span className="block truncate text-xs text-slate-400">{ownerHandle}</span></button>
+        {currentUser && currentUser.id !== post.user_id && <button type="button" onClick={() => toggleFollow(post.user_id)} className="ml-auto shrink-0 rounded-full border border-cyan-300/40 px-3 py-1.5 text-xs font-bold text-cyan-100">{followedIds.includes(post.user_id) ? 'Seguito ✓' : 'Segui'}</button>}
       </div>}
 
       {post.media_path ? (post.media_type === 'video' ? <video src={post.mediaUrl} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain" /> : (post.mediaUrls?.length > 1 ? <div className="relative"><div className="flex snap-x snap-mandatory overflow-x-auto"><div className="flex w-full shrink-0 snap-center">{post.mediaUrls.map((url, index) => <img key={url} src={url} alt={`${post.caption || 'Foto ScrollChat'} ${index + 1}`} loading="lazy" className="max-h-[70vh] w-full shrink-0 snap-center bg-black object-contain" />)}</div></div><div className="absolute bottom-3 right-3 rounded-full bg-black/70 px-3 py-1 text-xs font-bold">{post.mediaUrls.length} foto</div></div> : <img src={post.mediaUrl} alt={post.caption || 'Contenuto ScrollChat'} loading="lazy" className="max-h-[70vh] w-full bg-black object-contain" />)) : externalMedia?.kind === 'youtube' ? <iframe src={externalMedia.embedUrl} title="Video YouTube condiviso su ScrollChat" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="aspect-[9/16] max-h-[76dvh] w-full bg-black" /> : externalMedia?.kind === 'image' ? <img src={externalMedia.href} alt={post.caption || 'Foto condivisa su ScrollChat'} loading="lazy" referrerPolicy="no-referrer" className="max-h-[70vh] w-full bg-black object-contain" /> : externalMedia?.kind === 'video' ? <video src={externalMedia.href} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[76dvh] w-full bg-black object-contain" /> : <LinkPreviewCard url={post.media_url} caption={post.caption} compact />}
@@ -1370,7 +1446,7 @@ export default function ScrollChat() {
               {notificationsOpen && <div role="dialog" aria-label="Menu notifiche" className="absolute right-0 top-11 z-50 w-[min(88vw,340px)] overflow-hidden rounded-2xl border border-amber-300/30 bg-[#16445a] text-left shadow-2xl">
                 <div className="flex items-center justify-between border-b border-white/10 px-4 py-3"><h2 className="text-sm font-extrabold">Notifiche</h2><button type="button" onClick={() => setNotificationsOpen(false)} aria-label="Chiudi notifiche" className="text-xl text-slate-300">×</button></div>
                 <div className="max-h-[55vh] space-y-1 overflow-y-auto p-2">
-                  {notifications.length ? notifications.slice(0, 20).map((item) => <div key={item.id} className={`rounded-xl px-3 py-2 ${item.read_at ? 'bg-white/[.03]' : 'bg-amber-300/[.09]'}`}><div className="flex items-start gap-2"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-red-500" style={{ opacity: item.read_at ? 0 : 1 }} /><div className="min-w-0 flex-1"><p className="text-xs font-bold">{item.kind === 'like' ? '❤️ Nuovo Mi piace' : item.kind === 'follow' ? '👥 Nuovo follower' : item.kind === 'comment' ? '💬 Nuovo commento' : 'Attività ScrollChat'}</p><p className="mt-1 text-[10px] text-slate-400">{formatDate(item.created_at)}</p></div></div></div>) : <p className="px-3 py-5 text-center text-xs text-slate-400">Nessuna notifica al momento.</p>}
+                  {notifications.length ? notifications.slice(0, 20).map((item) => <div key={item.id} className={`rounded-xl px-3 py-2 ${item.read_at ? 'bg-white/[.03]' : 'bg-amber-300/[.09]'}`}><div className="flex items-start gap-2"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-red-500" style={{ opacity: item.read_at ? 0 : 1 }} /><div className="min-w-0 flex-1"><p className="text-xs font-bold">{(profiles[item.actor_id]?.display_name || 'Un membro') + (item.kind === 'like' ? ' ha messo Mi piace al tuo post ❤️' : item.kind === 'follow' ? ' ha iniziato a seguirti 👥' : item.kind === 'comment' ? ' ha commentato il tuo post 💬' : item.kind === 'message' ? ' ti ha scritto in chat ✉️' : ': attività ScrollChat')}</p><p className="mt-1 text-[10px] text-slate-400">{formatDate(item.created_at)}</p></div></div></div>) : <p className="px-3 py-5 text-center text-xs text-slate-400">Nessuna notifica al momento.</p>}
                 </div>
                 <div className="flex items-center justify-between gap-2 border-t border-white/10 p-3"><button type="button" onClick={markAllNotificationsRead} disabled={!unreadNotificationCount} className="rounded-full border border-amber-300/30 px-3 py-2 text-[11px] font-bold text-amber-100 disabled:opacity-40">Segna tutte come lette</button><button type="button" onClick={() => { setNotificationsOpen(false); toggleActiveSection('notifiche'); }} className="rounded-full bg-amber-300 px-3 py-2 text-[11px] font-extrabold text-slate-950">Apri elenco</button></div>
               </div>}
@@ -1472,9 +1548,9 @@ export default function ScrollChat() {
             </div>}
             <div className="mt-5 grid grid-cols-4 gap-2 rounded-2xl border border-amber-300/20 bg-black/20 p-3 text-center">
               <div><strong className="block text-lg text-amber-200">{posts.filter((post) => post.user_id === currentUser.id).length}</strong><span className="text-[11px] text-slate-300">Contenuti</span></div>
-              <div><strong className="block text-lg text-amber-200">—</strong><span className="text-[11px] text-slate-300">Follower</span></div>
-              <div><strong className="block text-lg text-amber-200">—</strong><span className="text-[11px] text-slate-300">Seguiti</span></div>
-              <div><strong className="block text-lg text-amber-200">—</strong><span className="text-[11px] text-slate-300">Mi piace</span></div>
+              <div><strong className="block text-lg text-amber-200">{followerCount}</strong><span className="text-[11px] text-slate-300">Follower</span></div>
+              <div><strong className="block text-lg text-amber-200">{followedIds.length}</strong><span className="text-[11px] text-slate-300">Seguiti</span></div>
+              <div><strong className="block text-lg text-amber-200">{posts.filter((post) => post.user_id === currentUser.id).reduce((sum, post) => sum + (likeCounts[post.id] || 0), 0)}</strong><span className="text-[11px] text-slate-300">Mi piace</span></div>
             </div>
             <div className="mt-5 flex gap-2 overflow-x-auto border-b border-amber-300/30 pb-2">
               {['post','reel','video'].map((kind) => <button key={kind} type="button" onClick={() => setProfileContentTab(kind)} className={`shrink-0 rounded-full px-4 py-2 text-xs font-extrabold capitalize ${profileContentTab === kind ? 'bg-amber-300 text-slate-950' : 'border border-white/15 text-slate-300'}`}>{kind === 'post' ? 'Post' : kind === 'reel' ? 'Reel' : 'Video'}</button>)}
@@ -1493,7 +1569,7 @@ export default function ScrollChat() {
               <nav className="flex-1 space-y-1">
                 {[
                   ['profilo','◉','Il mio profilo'],['messaggi','✉','Messaggi'],['notifiche','♧','Notifiche'],['live','●','Live'],['abbonamenti','◇','Abbonamenti'],['sicurezza','♙','Privacy e sicurezza'],['impostazioni','⚙','Impostazioni'],['feed','⌂','Home · Per te']
-                ].map(([key,icon,label],index)=><button key={key+'-'+index} type="button" onClick={()=>{toggleActiveSection(key);if(key==='storie')setTab('storie');else if(key==='community')setTab('seguiti');else if(key==='feed')setTab('per-te');if(key==='spons')setShowSponsPanel(true);if(key==='live')loadLiveRooms();if(key==='blocked')loadBlockedUsers();setMenuOpen(false);}} className={`flex w-full items-center gap-4 rounded-xl px-3 py-3 text-left text-sm font-semibold ${activeSection===key?'bg-amber-300/15 text-amber-100':'text-slate-200 hover:bg-white/5'}`}><span className="w-6 text-center text-lg text-amber-300">{icon}</span>{label}<span className="ml-auto text-amber-200">›</span></button>)}
+                ].map(([key,icon,label],index)=><button key={key+'-'+index} type="button" onClick={()=>{toggleActiveSection(key);if(key==='storie')setTab('storie');else if(key==='community')setTab('seguiti');else if(key==='feed')setTab('per-te');if(key==='spons')setShowSponsPanel(true);if(key==='live')loadLiveRooms();if(key==='blocked')loadBlockedUsers();if(key==='messaggi')loadDirectMessages();if(key==='notifiche')loadNotifications();setMenuOpen(false);}} className={`flex w-full items-center gap-4 rounded-xl px-3 py-3 text-left text-sm font-semibold ${activeSection===key?'bg-amber-300/15 text-amber-100':'text-slate-200 hover:bg-white/5'}`}><span className="w-6 text-center text-lg text-amber-300">{icon}</span>{label}<span className="ml-auto text-amber-200">›</span></button>)}
               </nav>
               <div className="space-y-2 border-t border-white/10 pt-4"><Link href="/riverspace-signals" className="block rounded-xl border border-white/10 px-3 py-3 text-sm text-cyan-200">← Torna a SpaceSignals</Link><Link href="/app" className="block rounded-xl border border-white/10 px-3 py-3 text-sm text-amber-200">RiverSpend</Link></div>
             </aside>
@@ -1581,15 +1657,63 @@ export default function ScrollChat() {
           </section>}
 {activeSection === 'live' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><div><h2 className="font-extrabold">🎥 RS Live</h2><p className="mt-1 text-xs text-slate-400">Prepara e gestisci le tue sale</p></div><button type="button" onClick={loadLiveRooms} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><div className="mt-4 rounded-xl border border-cyan-300/15 bg-black/20 p-3"><label className="text-xs font-bold text-cyan-100">Titolo della sala</label><input value={liveTitle} onChange={(event) => setLiveTitle(event.target.value.slice(0,80))} maxLength={80} placeholder="Es. Benvenuti nella mia diretta" className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 p-3 text-sm text-white"/><label className="mt-3 block text-xs font-bold text-cyan-100">Descrizione (facoltativa)</label><textarea value={liveDescription} onChange={(event) => setLiveDescription(event.target.value.slice(0,300))} maxLength={300} rows={2} placeholder="Di cosa parlerai?" className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 p-3 text-sm text-white"/><button type="button" disabled={savingLiveRoom || liveTitle.trim().length < 3} onClick={prepareLiveRoom} className="mt-3 w-full rounded-full bg-cyan-500 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:opacity-40">{savingLiveRoom ? 'Preparo…' : 'Prepara sala Live'}</button><p className="mt-2 text-[11px] leading-5 text-amber-200">Nota: questa fase crea la sala e la rende visibile. Audio/video in diretta e spettatori saranno attivati con il server di trasmissione.</p></div><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Sale recenti</h3>{liveRooms.length ? liveRooms.map((room) => <article key={room.id} className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="break-words text-sm font-bold">{room.title}</p>{room.description && <p className="mt-1 text-xs text-slate-300">{room.description}</p>}<p className="mt-2 text-[11px] text-slate-400">{formatDate(room.created_at)} · {room.status === 'live' ? 'Diretta in corso' : room.status === 'scheduled' ? 'Sala preparata' : 'Sala chiusa'}</p></div><span className="shrink-0 rounded-full border border-white/15 px-2 py-1 text-[10px]">{room.status === 'live' ? 'LIVE' : room.status === 'scheduled' ? 'PREPARATA' : 'CHIUSA'}</span></div>{currentUser?.id === room.host_id && room.status !== 'closed' && <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => setSelectedLiveRoom({ ...room, role: 'host' })} className="rounded-full bg-cyan-500 px-3 py-2 text-xs font-extrabold text-slate-950">Avvia diretta</button><button type="button" onClick={() => closeLiveRoom(room)} className="rounded-full border border-rose-300/30 px-3 py-2 text-xs font-bold text-rose-200">Chiudi sala</button></div>}{currentUser?.id !== room.host_id && room.status === 'live' && currentUser?.id !== room.host_id && <button type="button" onClick={() => setSelectedLiveRoom({ ...room, role: 'viewer' })} className="mt-3 rounded-full border border-cyan-300/30 px-3 py-2 text-xs font-bold text-cyan-100">Entra nella sala</button>}{selectedLiveRoom?.id === room.id && <ScrollChatLiveStudio roomId={room.id} role={selectedLiveRoom.role} onClose={() => { setSelectedLiveRoom(null); loadLiveRooms(); }} />}</article>) : <p className="text-sm text-slate-400">Ancora nessuna sala. Puoi preparare la prima.</p>}</div></section>}
           {activeSection === 'notifiche' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between"><h2 className="font-extrabold">Centro notifiche</h2><button type="button" onClick={loadNotifications} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><div className="mt-3 space-y-2">{notifications.length ? notifications.map((item) => <article key={item.id} className="rounded-xl bg-black/20 p-3"><p className="text-sm font-bold">{item.kind === 'like' ? '❤️ Nuovo Mi piace' : item.kind === 'follow' ? '👥 Nuovo follower' : item.kind === 'comment' ? '💬 Nuovo commento' : 'Attività ScrollChat'}</p><p className="mt-1 text-xs text-slate-400">{formatDate(item.created_at)}</p></article>) : <p className="text-sm text-slate-400">Nessuna notifica ancora. Premi Aggiorna per controllare.</p>}</div></section>}
-          {activeSection === 'messaggi' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-extrabold">Messaggi privati</h2><button type="button" onClick={loadDirectMessages} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div><p className="mt-1 text-xs text-slate-400">Invia un messaggio a un profilo ScrollChat tramite nome utente.</p><input value={messageRecipient} onChange={(event) => setMessageRecipient(event.target.value.slice(0,25))} placeholder="Nome utente destinatario" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><textarea value={messageText} onChange={(event) => setMessageText(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Scrivi il tuo messaggio…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><button type="button" disabled={sendingDirectMessage || !messageRecipient.trim() || !messageText.trim()} onClick={sendDirectMessage} className="mt-2 w-full rounded-full bg-violet-600 px-4 py-3 text-sm font-bold disabled:opacity-40">{sendingDirectMessage ? 'Invio…' : 'Invia messaggio'}</button><div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Ultimi messaggi del tuo account</h3>{directMessages.length ? directMessages.map((item) => <article key={item.id} onClick={() => item.sender_id === currentUser?.id && !item.deleted_at && setDirectMessageActionId(current => current === item.id ? '' : item.id)} className="cursor-pointer rounded-xl bg-black/20 p-3"><p className="text-xs text-cyan-200">{item.sender_id === currentUser?.id ? 'Inviato' : 'Ricevuto'} · {formatDate(item.created_at)}</p>{directMessageEditId === item.id ? <div onClick={e => e.stopPropagation()} className="mt-2 space-y-2"><textarea value={directMessageEditDraft} onChange={e => setDirectMessageEditDraft(e.target.value.slice(0,2000))} rows={2} maxLength={2000} className="w-full rounded-lg border border-white/20 bg-black/30 p-2 text-sm text-white"/><div className="flex gap-2"><button type="button" onClick={() => saveDirectMessageEdit(item.id)} className="rounded-lg bg-violet-600 px-3 py-1 text-xs font-bold">Salva</button><button type="button" onClick={() => setDirectMessageEditId('')} className="rounded-lg border border-white/20 px-3 py-1 text-xs">Annulla</button></div></div> : <p className={'mt-1 whitespace-pre-wrap text-sm ' + (item.deleted_at ? 'italic text-slate-400' : '')}>{item.deleted_at ? 'Messaggio eliminato' : item.body}</p>}{item.edited_at && !item.deleted_at && <span className="text-[10px] text-slate-400">Modificato</span>}{directMessageActionId === item.id && item.sender_id === currentUser?.id && !item.deleted_at && <div onClick={e => e.stopPropagation()} className="mt-2 flex gap-2 border-t border-white/10 pt-2"><button type="button" onClick={() => {setDirectMessageEditId(item.id);setDirectMessageEditDraft(item.body);}} className="rounded-lg border border-white/20 px-3 py-1 text-xs font-bold">Modifica</button><button type="button" onClick={() => recallDirectMessage(item.id)} className="rounded-lg border border-rose-300/30 px-3 py-1 text-xs font-bold text-rose-200">Richiama per tutti</button></div>}</article>) : <p className="text-xs text-slate-400">Nessun messaggio caricato. Premi Aggiorna per controllare la casella.</p>}</div></section>}
-          {activeSection === 'cerca' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="font-bold">Cerca nella community</h2><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cerca persone, profili o didascalie…" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><p className="mt-2 text-xs text-slate-400">I risultati filtrano i contenuti già caricati nel feed.</p></section>}
+          {activeSection === 'messaggi' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4">
+            <div className="flex items-center justify-between gap-2"><h2 className="font-extrabold">Chat ScrollChat</h2><button type="button" onClick={loadDirectMessages} className="rounded-full border border-white/15 px-3 py-2 text-xs font-bold">Aggiorna</button></div>
+            <p className="mt-1 text-xs text-slate-400">Stesso account RiverSpend di SpaceSignals, senza doppioni di profilo. Per chiamate e chat cifrate apri <a href="https://signals.riverspend.com/riverspace-signals" className="font-bold text-cyan-200 underline">SpaceSignals</a>.</p>
+            <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+              {[...new Set(directMessages.map((item) => item.sender_id === currentUser?.id ? item.recipient_id : item.sender_id))].map((peerId) => {
+                const peer = chatProfiles[peerId] || profiles[peerId];
+                const last = [...directMessages].reverse().find((item) => item.sender_id === peerId || item.recipient_id === peerId);
+                return <button key={peerId} type="button" onClick={() => { setChatPeerId(peerId); if (peer?.handle) setMessageRecipient(peer.handle); }} className={`min-w-[130px] rounded-xl border p-3 text-left ${chatPeerId === peerId ? 'border-cyan-300 bg-cyan-400/15' : 'border-white/10 bg-black/20'}`}>
+                  <span className="block truncate text-sm font-bold">{peer?.display_name || 'Membro ScrollChat'}</span>
+                  <span className="block truncate text-[11px] text-slate-400">{peer?.handle ? '@' + peer.handle : ''}</span>
+                  <span className="mt-1 block truncate text-[11px] text-slate-300">{last?.deleted_at ? 'Messaggio eliminato' : last?.body || ''}</span>
+                </button>;
+              })}
+              {!directMessages.length && <p className="text-xs text-slate-400">Ancora nessuna conversazione: cerca un profilo e tocca Chat, oppure scrivi un nome utente qui sotto.</p>}
+            </div>
+            <input value={messageRecipient} onChange={(event) => setMessageRecipient(event.target.value.slice(0,25))} placeholder="Nome utente destinatario" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" />
+            <textarea value={messageText} onChange={(event) => setMessageText(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Scrivi il tuo messaggio…" className="mt-2 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" />
+            <button type="button" disabled={sendingDirectMessage || !messageRecipient.trim() || !messageText.trim()} onClick={sendDirectMessage} className="mt-2 w-full rounded-full bg-violet-600 px-4 py-3 text-sm font-bold disabled:opacity-40">{sendingDirectMessage ? 'Invio…' : 'Invia messaggio'}</button>
+            <div className="mt-4 space-y-2">
+              <h3 className="text-sm font-bold">{chatPeerId ? 'Conversazione con ' + (chatProfiles[chatPeerId]?.display_name || profiles[chatPeerId]?.display_name || 'questo profilo') : 'Tutte le conversazioni'}</h3>
+              {(chatPeerId ? directMessages.filter((item) => item.sender_id === chatPeerId || item.recipient_id === chatPeerId) : directMessages).map((item) => <article key={item.id} onClick={() => item.sender_id === currentUser?.id && !item.deleted_at && setDirectMessageActionId(current => current === item.id ? '' : item.id)} className={`cursor-pointer rounded-xl p-3 ${item.sender_id === currentUser?.id ? 'ml-8 bg-violet-600/25' : 'mr-8 bg-black/20'}`}>
+                <p className="text-xs text-cyan-200">{item.sender_id === currentUser?.id ? 'Tu' : (chatProfiles[item.sender_id]?.display_name || profiles[item.sender_id]?.display_name || 'Membro')} · {formatDate(item.created_at)}</p>
+                {directMessageEditId === item.id ? <div onClick={e => e.stopPropagation()} className="mt-2 space-y-2"><textarea value={directMessageEditDraft} onChange={e => setDirectMessageEditDraft(e.target.value.slice(0,2000))} rows={2} maxLength={2000} className="w-full rounded-lg border border-white/20 bg-black/30 p-2 text-sm text-white"/><div className="flex gap-2"><button type="button" onClick={() => saveDirectMessageEdit(item.id)} className="rounded-lg bg-violet-600 px-3 py-1 text-xs font-bold">Salva</button><button type="button" onClick={() => setDirectMessageEditId('')} className="rounded-lg border border-white/20 px-3 py-1 text-xs">Annulla</button></div></div> : <p className={'mt-1 whitespace-pre-wrap text-sm ' + (item.deleted_at ? 'italic text-slate-400' : '')}>{item.deleted_at ? 'Messaggio eliminato' : item.body}</p>}
+                {item.edited_at && !item.deleted_at && <span className="text-[10px] text-slate-400">Modificato</span>}
+                {directMessageActionId === item.id && item.sender_id === currentUser?.id && !item.deleted_at && <div onClick={e => e.stopPropagation()} className="mt-2 flex gap-2 border-t border-white/10 pt-2"><button type="button" onClick={() => {setDirectMessageEditId(item.id);setDirectMessageEditDraft(item.body);}} className="rounded-lg border border-white/20 px-3 py-1 text-xs font-bold">Modifica</button><button type="button" onClick={() => recallDirectMessage(item.id)} className="rounded-lg border border-rose-300/30 px-3 py-1 text-xs font-bold text-rose-200">Richiama per tutti</button></div>}
+              </article>)}
+            </div>
+          </section>}
+          {activeSection === 'utente' && selectedProfile && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4">
+            <button type="button" onClick={() => setActiveSection('feed')} className="rounded-full border border-white/15 px-3 py-1.5 text-xs font-bold">‹ Torna al feed</button>
+            <div className="mt-4 flex items-center gap-4">
+              {selectedProfile.avatar_url ? <img src={selectedProfile.avatar_url} alt="" className="h-20 w-20 rounded-full object-cover"/> : <span className="grid h-20 w-20 place-items-center rounded-full bg-slate-700 text-3xl font-black">{(selectedProfile.display_name || '?').charAt(0).toUpperCase()}</span>}
+              <div className="min-w-0"><h2 className="truncate text-xl font-extrabold">{selectedProfile.display_name}</h2><p className="text-sm text-slate-400">@{selectedProfile.handle}</p>{selectedProfile.bio && <p className="mt-1 text-sm text-slate-200">{selectedProfile.bio}</p>}</div>
+            </div>
+            <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-black/20 p-3 text-center">
+              <div><strong className="block text-lg text-cyan-200">{selectedProfileStats.posts}</strong><span className="text-[11px] text-slate-300">Post</span></div>
+              <div><strong className="block text-lg text-cyan-200">{selectedProfileStats.followers}</strong><span className="text-[11px] text-slate-300">Follower</span></div>
+              <div><strong className="block text-lg text-cyan-200">{selectedProfileStats.following}</strong><span className="text-[11px] text-slate-300">Seguiti</span></div>
+            </div>
+            {currentUser && currentUser.id !== selectedProfile.user_id && <div className="mt-4 flex gap-2">
+              <button type="button" onClick={() => toggleFollow(selectedProfile.user_id)} className="flex-1 rounded-full bg-cyan-500 px-4 py-3 text-sm font-extrabold text-slate-950">{followedIds.includes(selectedProfile.user_id) ? 'Seguito ✓' : 'Segui'}</button>
+              <button type="button" onClick={() => { setMessageRecipient(selectedProfile.handle); setChatPeerId(selectedProfile.user_id); setActiveSection('messaggi'); loadDirectMessages(); }} className="flex-1 rounded-full border border-violet-300/40 px-4 py-3 text-sm font-bold text-violet-100">✉ Messaggio</button>
+              <button type="button" onClick={() => blockProfile(selectedProfile.user_id)} className="rounded-full border border-rose-300/30 px-4 py-3 text-sm font-bold text-rose-200">Blocca</button>
+            </div>}
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {posts.filter((post) => post.user_id === selectedProfile.user_id).map((post) => <button key={post.id} type="button" onClick={() => setActiveSection('feed')} className="aspect-square overflow-hidden rounded-xl border border-white/10 bg-black/30">{post.media_type === 'video' ? <video src={post.mediaUrl} muted playsInline preload="metadata" className="h-full w-full object-cover"/> : <img src={post.mediaUrl} alt={post.caption || 'Post'} loading="lazy" className="h-full w-full object-cover"/>}</button>)}
+            </div>
+            {!posts.some((post) => post.user_id === selectedProfile.user_id) && <p className="mt-3 text-sm text-slate-400">Nessun post caricato nel feed per questo profilo.</p>}
+          </section>}
+          {activeSection === 'cerca' && <section className="mt-4 rounded-2xl border border-cyan-300/20 bg-white/[.04] p-4"><h2 className="font-bold">Cerca nella community</h2><input value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); searchUsers(event.target.value); }} placeholder="Cerca persone, profili o didascalie…" className="mt-3 w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white" /><div className="mt-3 space-y-2">{searchResults.map((item) => <article key={item.user_id} className="flex items-center gap-3 rounded-xl bg-black/20 p-3">{item.avatar_url ? <img src={item.avatar_url} alt="" className="h-10 w-10 rounded-full object-cover"/> : <span className="grid h-10 w-10 place-items-center rounded-full bg-slate-700 font-bold">{(item.display_name || '?').charAt(0).toUpperCase()}</span>}<button type="button" onClick={() => openPublicProfile(item.user_id)} className="min-w-0 flex-1 text-left"><span className="block truncate text-sm font-bold">{item.display_name}</span><span className="block truncate text-xs text-slate-400">@{item.handle}</span></button>{currentUser && currentUser.id !== item.user_id && <><button type="button" onClick={() => toggleFollow(item.user_id)} className="rounded-full border border-cyan-300/40 px-3 py-1.5 text-xs font-bold text-cyan-100">{followedIds.includes(item.user_id) ? 'Seguito ✓' : 'Segui'}</button><button type="button" onClick={() => { setMessageRecipient(item.handle); setChatPeerId(item.user_id); setActiveSection('messaggi'); loadDirectMessages(); }} className="rounded-full border border-violet-300/40 px-3 py-1.5 text-xs font-bold text-violet-100">✉ Chat</button></>}</article>)}{searchQuery.trim().length >= 2 && !searchResults.length && <p className="text-sm text-slate-400">Nessun profilo trovato con questo nome.</p>}</div><p className="mt-2 text-xs text-slate-400">La ricerca trova tutti i profili ScrollChat; il feed sotto si filtra anche per didascalia.</p></section>}
           {['sicurezza','impostazioni'].includes(activeSection) && <section className="mt-4 rounded-2xl border border-amber-300/20 bg-amber-400/[.06] p-4"><h2 className="font-extrabold text-amber-100">{{messaggi:'Messaggi privati',live:'Streaming Live',notifiche:'Centro notifiche',sicurezza:'Privacy e sicurezza',impostazioni:'Impostazioni account'}[activeSection]}</h2><p className="mt-2 text-sm leading-6 text-slate-200">{{messaggi:'La sezione è prevista per chat private, gruppi, invio di foto e gestione delle conversazioni. Il servizio messaggi deve ancora essere collegato al database.',live:'Qui troverai avvio diretta, elenco Live, spettatori, chat e moderazione. Per trasmettere davvero serve collegare un servizio streaming: non è ancora attivo.',notifiche:'Qui compariranno nuovi follower, Mi piace, commenti, menzioni e inviti alle dirette. Il centro notifiche deve ancora essere collegato.',sicurezza:'Qui saranno disponibili blocco utenti, segnalazioni, privacy del profilo e controllo dei contenuti. Le relative funzioni server devono ancora essere attivate.',impostazioni:'Qui saranno disponibili preferenze, sessioni, account e gestione della privacy. Le impostazioni avanzate sono ancora da collegare.'}[activeSection]}</p><span className="mt-3 inline-flex rounded-full border border-amber-200/20 px-3 py-1 text-[11px] font-bold text-amber-100">Sezione inserita · collegamento tecnico in lavorazione</span></section>}
           {activeSection !== 'profilo' && <nav aria-label="Navigazione ScrollChat" className="scrollchat-mobile-nav fixed inset-x-0 bottom-0 z-30 border-t border-cyan-300/20 bg-[#0b3047]/95 px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 backdrop-blur-xl">
             <div className="mx-auto grid max-w-[520px] grid-cols-5 gap-1">
               <button type="button" onClick={()=>{toggleActiveSection('feed');setTab('per-te');}} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='feed'?'text-cyan-300':'text-slate-400'}`}><span className="text-[30px] leading-none">⌂</span>Home</button>
               <button type="button" onClick={()=>toggleActiveSection('cerca')} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='cerca'?'text-cyan-300':'text-slate-400'}`}><span className="text-[30px] leading-none">⌕</span>Cerca</button>
               <button type="button" onClick={()=>{setComposerOpen((open)=>!open);if(!composerOpen)fileRef.current?.click();}} aria-label="Crea un contenuto" className="flex flex-col items-center gap-1 rounded-xl py-1 text-[10px] font-bold text-white"><span className="grid h-11 w-12 place-items-center rounded-xl bg-gradient-to-br from-cyan-400 via-sky-500 to-blue-700 text-3xl shadow-[0_0_22px_rgba(34,211,238,0.35)]">＋</span>Crea</button>
-              <button type="button" onClick={()=>toggleActiveSection('messaggi')} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='messaggi'?'text-cyan-300':'text-slate-400'}`}><span className="text-[30px] leading-none">✉</span>Chat</button>
+              <button type="button" onClick={()=>{toggleActiveSection('messaggi');loadDirectMessages();}} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold ${activeSection==='messaggi'?'text-cyan-300':'text-slate-400'}`}><span className="text-[30px] leading-none">✉</span>Chat</button>
               <button type="button" onClick={()=>toggleActiveSection('profilo')} aria-label="Apri il tuo profilo" className={`flex flex-col items-center gap-1 rounded-xl py-1 text-[10px] font-bold ${activeSection==='profilo'?'text-cyan-300':'text-slate-400'}`}><span className="grid h-11 w-11 place-items-center overflow-hidden rounded-xl border-2 border-cyan-300/70 bg-gradient-to-br from-[#0c3150] to-[#06172b] text-base shadow-[0_0_18px_rgba(34,211,238,0.22)] font-extrabold text-cyan-100">{(profile.avatar_url || currentUser?.user_metadata?.avatar_url || currentUser?.user_metadata?.picture) ? <img src={profile.avatar_url || currentUser.user_metadata.avatar_url || currentUser.user_metadata.picture} alt="La tua immagine profilo" className="h-full w-full object-cover" /> : <span>{(profile.display_name || profile.handle || currentUser?.email || "P").trim().charAt(0).toUpperCase()}</span>}</span>Profilo</button>
             </div>
           </nav>}
