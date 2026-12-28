@@ -8,7 +8,7 @@ import SignalsArea51 from '../components/SignalsArea51';
 import SignalsGroupMeeting from '../components/SignalsGroupMeeting';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
-import RiverSpendStickerPicker, { RiverSpendSticker, RiverSpendEmojiPicker } from '../components/SignalsRiverSpendStickers';
+import RiverSpendStickerPicker, { RiverSpendSticker, RiverSpendEmojiPicker, RiverSpendGift, RiverSpendGiftPicker, RIVERSPEND_GIFTS } from '../components/SignalsRiverSpendStickers';
 
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
@@ -60,6 +60,7 @@ export default function SpaceSignals() {
   const [busy, setBusy] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
+  const [giftOpen, setGiftOpen] = useState(false);
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [pwaUpdateAvailable, setPwaUpdateAvailable] = useState(false);
@@ -253,7 +254,7 @@ export default function SpaceSignals() {
   }
   function exportActiveChat() {
     if (!activeConversation) { setNotice('Apri prima una conversazione, poi esporta la tua copia personale.'); return; }
-    const lines = messages.map(m => '[' + new Date(m.created_at).toLocaleString('it-IT') + '] ' + (m.sender_id === user.id ? 'Tu' : 'Contatto') + ': ' + (m.displayBody || m.body || ('[' + (m.message_type || 'allegato') + ']')));
+    const lines = messages.map(m => '[' + new Date(m.created_at).toLocaleString('it-IT') + '] ' + (m.sender_id === user.id ? 'Tu' : 'Contatto') + ': ' + (m.message_type === 'gift' ? '[Regalo SpaceSignals by RiverSpend]' : (m.displayBody || m.body || ('[' + (m.message_type || 'allegato') + ']'))));
     const blob = new Blob(['SpaceSignals · esportazione personale\n' + lines.join('\n')], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob); const a = document.createElement('a');
     a.href = url; a.download = 'spacesignals-chat.txt'; a.click(); URL.revokeObjectURL(url);
@@ -1956,6 +1957,31 @@ export default function SpaceSignals() {
     if (e) setError(e.message); else { shouldStickToBottomRef.current = true; void dispatchSignalsPush('message', messageId); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
   }
 
+  async function sendGift(giftId) {
+    if (!active || !user || busy) return;
+    const gift = RIVERSPEND_GIFTS.find(item => item.id === giftId);
+    if (!gift) return;
+    setBusy(true); setError('');
+    // Regali del Fiume: gratis per tutti, esclusivi SpaceSignals by RiverSpend.
+    let body = 'rs-gift:' + giftId;
+    let metadata = { kind: 'river_gift', gift_id: giftId, collection: 'Regali del Fiume', brand: 'SpaceSignals by RiverSpend' };
+    if (enigmaActive) {
+      try {
+        const { data: peerKeys, error: keyError } = await supabase.from('rs_chat_device_keys').select('device_id').eq('user_id', otherId).order('updated_at', { ascending: false });
+        if (keyError) throw keyError;
+        const peerDeviceId = peerKeys?.[0]?.device_id;
+        if (!peerDeviceId) throw new Error('Chiave ENIGMA del destinatario non disponibile.');
+        // Con ENIGMA il gift viaggia cifrato: nei metadati resta solo il tipo, non quale regalo.
+        body = await encryptEnigmaText(supabase, user.id, active, otherId, peerDeviceId, body);
+        metadata = { kind: 'river_gift', enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId };
+      } catch (e) { setBusy(false); setGiftOpen(false); setError('Regalo non inviato: ' + e.message); return; }
+    }
+    const messageId = createCallId();
+    const { error: e } = await supabase.from('rs_chat_messages').insert({ id: messageId, conversation_id: active, sender_id: user.id, body, message_type: 'gift', metadata });
+    setBusy(false); setGiftOpen(false);
+    if (e) setError(e.message); else { shouldStickToBottomRef.current = true; void dispatchSignalsPush('message', messageId); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
+  }
+
   function addEmoji(emoji) { setDraft(v => v + emoji); setEmojiOpen(false); }
 
   async function sendMoneyIntent(e) {
@@ -2241,20 +2267,23 @@ export default function SpaceSignals() {
                   {m.metadata?.upload_status === 'uploading' && <div className="mb-2 text-xs opacity-80">⏳ Invio del file in corso…</div>}
                   {m.metadata?.upload_status === 'failed' && <div className="mb-2 text-xs text-red-600">⚠️ Invio del file non riuscito<div className="mt-1"><button type="button" onClick={() => removeFailedAttachmentMessage(m)} className="rounded-lg border border-red-300 px-2 py-1 text-xs font-semibold underline">Rimuovi messaggio non riuscito</button></div></div>}
                   {m.message_type === 'sticker' && <div className="flex justify-center py-2">{m.metadata?.sticker_id || String(m.displayBody || m.body || '').startsWith('rs-sticker:') ? <RiverSpendSticker id={m.metadata?.sticker_id || String(m.displayBody || m.body || '').replace(/^rs-sticker:/, '')} size={112} /> : <span className="text-7xl">{m.displayBody || m.body}</span>}</div>}
+                  {m.message_type === 'gift' && (() => { const giftId = m.metadata?.gift_id || (String(m.displayBody || '').startsWith('rs-gift:') ? String(m.displayBody).replace(/^rs-gift:/, '') : ''); const gift = RIVERSPEND_GIFTS.find(item => item.id === giftId); return gift ? <div className="flex flex-col items-center px-2 py-2 text-center"><RiverSpendGift id={gift.id} size={150} /><div className="mt-1 text-sm font-black">🎁 {gift.label}</div><div className="text-[10px] font-semibold opacity-75">{m.sender_id === user.id ? 'Regalo inviato' : 'Regalo ricevuto'} · SpaceSignals by RiverSpend</div></div> : <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || '🎁 Regalo SpaceSignals by RiverSpend'}</p>; })()}
                   {m.message_type === 'image' && mediaUrls[m.id] && (signalsPrefs.autoMedia || revealedMediaIds.includes(m.id)) && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer"><img src={mediaUrls[m.id]} alt={m.attachment_name || 'Immagine condivisa'} className="mb-2 max-h-64 max-w-full rounded-xl object-contain" /></a>}
                   {m.message_type === 'audio' && mediaUrls[m.id] && (signalsPrefs.autoMedia || revealedMediaIds.includes(m.id)) && <audio controls preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-w-full" />}
                   {m.message_type === 'video' && mediaUrls[m.id] && (signalsPrefs.autoMedia || revealedMediaIds.includes(m.id)) && <video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" />}
                   {['image','audio','video'].includes(m.message_type) && mediaUrls[m.id] && !signalsPrefs.autoMedia && !revealedMediaIds.includes(m.id) && <button type="button" onClick={() => setRevealedMediaIds(current => [...current, m.id])} className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm font-semibold underline">Mostra {m.message_type === 'image' ? 'foto' : m.message_type === 'video' ? 'video' : 'audio'}</button>}
                   {m.message_type === 'file' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm underline">📎 {m.attachment_name || 'Apri documento'}</a>}
-                  {m.message_type !== 'sticker' && <p className="whitespace-pre-wrap break-words" style={{ fontSize: signalsPrefs.textSize === 'grande' ? '1.125rem' : signalsPrefs.textSize === 'piccola' ? '0.8125rem' : '0.9375rem', lineHeight: 1.45 }}>{m.displayBody || m.body}</p>}
+                  {!['sticker', 'gift'].includes(m.message_type) && <p className="whitespace-pre-wrap break-words" style={{ fontSize: signalsPrefs.textSize === 'grande' ? '1.125rem' : signalsPrefs.textSize === 'piccola' ? '0.8125rem' : '0.9375rem', lineHeight: 1.45 }}>{m.displayBody || m.body}</p>}
                   <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
                 </div>
               </div>)}
             </div>
             <form onSubmit={sendMessage} className="relative flex shrink-0 items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
-              <button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
+              <button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); setGiftOpen(false); setStickerOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
+              <button type="button" onClick={() => { setGiftOpen(v => !v); setAttachMenuOpen(false); setEmojiOpen(false); setStickerOpen(false); }} className="rounded-xl bg-amber-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Regali del Fiume · SpaceSignals by RiverSpend" aria-label="Apri Regali del Fiume">🎁</button>
               {attachMenuOpen && <div className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
                 <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">🖼️ <span>Foto e video<input type="file" accept="image/*,video/*" className="hidden" onChange={handleChatMediaSelected} /></span></label>
+                <button type="button" onClick={() => { setAttachMenuOpen(false); setGiftOpen(true); }} className="rounded-xl p-3 text-left text-sm font-semibold hover:bg-amber-50">🎁 Regali del Fiume · gratis</button>
                 <button type="button" onClick={() => { setAttachMenuOpen(false); setStickerOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎨 Sticker RiverSpend · gratuito in prova</button>
                 {lifetimeUnlocked ? <>
                   <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">📄 <span>Documenti<input type="file" accept=".pdf,.txt,.doc,.docx,.xls,.xlsx" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
@@ -2264,6 +2293,7 @@ export default function SpaceSignals() {
                 <button type="button" onClick={() => { setAttachMenuOpen(false); setEmojiOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">😊 Emoji</button>
                 <button type="button" onClick={() => startMediaRecording("video")} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎥 Registra video</button>
               </div>}
+              {giftOpen && <div className="absolute bottom-16 left-2 z-30 flex max-h-[min(74dvh,560px)] w-[min(370px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-amber-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><div><div className="text-sm font-black text-[#073b4c]">🎁 Regali del Fiume</div><div className="text-[10px] font-semibold text-slate-500">Gift originali esclusivi · SpaceSignals by RiverSpend</div></div><button type="button" aria-label="Chiudi regali" onClick={() => setGiftOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="min-h-0 overflow-y-auto overscroll-contain"><RiverSpendGiftPicker onSelect={sendGift} /></div></div>}
               {stickerOpen && <div className="absolute bottom-16 left-2 z-30 flex max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><div><div className="text-sm font-black text-[#073b4c]">RiverSpend Exclusive</div><div className="text-[10px] text-slate-500">Sticker originali · SpaceSignals</div></div><button type="button" aria-label="Chiudi sticker" onClick={() => setStickerOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="min-h-0 overflow-y-auto overscroll-contain"><RiverSpendStickerPicker onSelect={sendSticker} /></div><div className="mt-2 shrink-0 border-t border-slate-100 pt-2 text-center text-[10px] text-slate-400">Collezione RiverSpend · {24} sticker</div></div>}
               {emojiOpen && <div className="absolute bottom-16 left-2 z-30 max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex items-center justify-between"><div><div className="text-sm font-black text-[#073b4c]">RiverSpendEmoji</div><div className="text-[10px] text-slate-500">100 emoji · Collezione RiverSpend</div></div><button type="button" aria-label="Chiudi emoji" onClick={() => setEmojiOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="max-h-[min(58dvh,440px)] overflow-y-auto overscroll-contain"><RiverSpendEmojiPicker onSelect={addEmoji} /></div></div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
