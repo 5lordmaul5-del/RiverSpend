@@ -29,18 +29,6 @@ export default function RSPC() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
           {Object.entries(data.counts).map(([k, v]) => <div key={k} style={{ background: "#0b3448", borderRadius: 14, padding: 14 }}><div>{labels[k] || k}</div><strong style={{ fontSize: 28 }}>{v === null ? "da collegare" : v}</strong></div>)}
         </div>
-        <h2>Centro comando CEO</h2>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-          {[["🛒 Shop","https://www.riverspend.com"],["🤖 River","https://www.riverspend.com/river-ai"],["💬 SpaceSignals","https://signals.riverspend.com/riverspace-signals"],["📱 ScrollChat","https://scrollchat.riverspend.com"],["🔄 Aggiorna dati",""]].map(([label,href]) => href ? <a key={label} href={href} style={{ background:"#0e4a66", color:"#fff", borderRadius:12, padding:"12px 16px", fontWeight:800, textDecoration:"none" }}>{label}</a> : <button key={label} onClick={() => load()} style={{ border:0, background:"#f5d77a", borderRadius:12, padding:"12px 16px", fontWeight:800, cursor:"pointer" }}>{label}</button>)}
-        </div>
-        <h2>Grafici ecosistema</h2>
-        <div style={{ display:"grid", gap:10 }}>
-          {Object.entries(data.counts).filter(([,v]) => typeof v === "number").map(([k,v]) => { const max = Math.max(1, ...Object.values(data.counts).filter(x => typeof x === "number")); return <div key={k}><div style={{ display:"flex", justifyContent:"space-between" }}><span>{labels[k] || k}</span><strong>{v}</strong></div><div style={{ height:14, background:"#0b3448", borderRadius:99 }}><div style={{ height:14, width: Math.max(3, Math.round(v/max*100)) + "%", background:"#38bdf8", borderRadius:99 }} /></div></div>; })}
-        </div>
-        <h2>Report e controllo</h2>
-        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))", gap:12 }}>
-          {["Incassi tempo reale","Spese","Resi","Prodotti in viaggio","Corrieri, tir e aerei","Utenti registrati e abbandoni","Uso app","Nazioni e consegne","Fornitori","Dipendenti e buste paga","Report giornaliero","Report settimanale","Report mensile","Report annuale"].map(x => <div key={x} style={{ background:"#0b3448", borderRadius:14, padding:14 }}><strong>{x}</strong><div style={{ opacity:.75 }}>da collegare alla fonte dati vera</div></div>)}
-        </div>
         <p style={{ opacity: .7, fontSize: 12 }}>Aggiornato: {new Date(data.generatedAt).toLocaleString("it-IT")} · Solo conteggi, mai contenuti messaggi.</p>
       </>}
     </main>
