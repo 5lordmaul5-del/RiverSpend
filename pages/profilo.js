@@ -9,7 +9,7 @@ export default function Profilo() {
   const [sending, setSending] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
-  const [profile, setProfile] = useState({ nome: '', cognome: '', telefono: '', indirizzo: '', tipoAccount: 'Privato', rssponsTipo: 'Privato', rssponsNome: '', rssponsDescrizione: '', rssponsSettore: '', rssponsSito: '', rssponsPiva: '' });
+  const [profile, setProfile] = useState({ nome: '', cognome: '', telefono: '', indirizzo: '', date_of_birth: '', tipoAccount: 'Privato', rssponsTipo: 'Privato', rssponsNome: '', rssponsDescrizione: '', rssponsSettore: '', rssponsSito: '', rssponsPiva: '' });
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -22,6 +22,7 @@ export default function Profilo() {
           cognome: metadata.cognome || '',
           telefono: metadata.telefono || '',
           indirizzo: metadata.indirizzo || '',
+          date_of_birth: metadata.date_of_birth || '',
           tipoAccount: metadata.tipoAccount || 'Privato',
           rssponsTipo: metadata.rssponsTipo || metadata.tipoAccount || 'Privato',
           rssponsNome: metadata.rssponsNome || '',
@@ -41,6 +42,7 @@ export default function Profilo() {
           cognome: metadata.cognome || '',
           telefono: metadata.telefono || '',
           indirizzo: metadata.indirizzo || '',
+          date_of_birth: metadata.date_of_birth || '',
           tipoAccount: metadata.tipoAccount || 'Privato',
           rssponsTipo: metadata.rssponsTipo || metadata.tipoAccount || 'Privato',
           rssponsNome: metadata.rssponsNome || '',
@@ -132,6 +134,7 @@ export default function Profilo() {
                   <label className="text-sm font-medium">Nome<input className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3" value={profile.nome} onChange={event => setProfile(value => ({ ...value, nome: event.target.value }))} autoComplete="given-name" /></label>
                   <label className="text-sm font-medium">Cognome<input className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3" value={profile.cognome} onChange={event => setProfile(value => ({ ...value, cognome: event.target.value }))} autoComplete="family-name" /></label>
                   <label className="text-sm font-medium">Telefono<input className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3" type="tel" value={profile.telefono} onChange={event => setProfile(value => ({ ...value, telefono: event.target.value }))} autoComplete="tel" /></label>
+                  <label className="text-sm font-medium">Data di nascita (facoltativa)<input className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3" type="date" value={profile.date_of_birth} onChange={event => setProfile(value => ({ ...value, date_of_birth: event.target.value }))} autoComplete="bday" /><span className="text-xs text-slate-500">Serve a mostrarti contenuti adatti alla tua età. Puoi lasciarla vuota.</span></label>
                   <label className="text-sm font-medium">Indirizzo<input className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3" value={profile.indirizzo} onChange={event => setProfile(value => ({ ...value, indirizzo: event.target.value }))} autoComplete="street-address" /></label>
                   <label className="text-sm font-medium sm:col-span-2">Tipo di account<select className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3" value={profile.tipoAccount} onChange={event => setProfile(value => ({ ...value, tipoAccount: event.target.value }))}><option>Privato</option><option>Azienda</option><option>Professionista</option><option>Venditore</option><option>Acquirente</option><option>Associazione/Ente</option><option>Negozio</option></select></label>
                   <div className="sm:col-span-2 mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-4">
