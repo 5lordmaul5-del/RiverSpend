@@ -162,6 +162,7 @@ export default function SpaceSignals() {
   const [callInfo, setCallInfo] = useState(null);
   const [callStatus, setCallStatus] = useState('');
   const [callError, setCallError] = useState('');
+  const [ringAudioBlocked, setRingAudioBlocked] = useState(false);
   const [groupMeetingOpen, setGroupMeetingOpen] = useState(false);
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
@@ -175,6 +176,7 @@ export default function SpaceSignals() {
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const remoteAudioRef = useRef(null);
+  const ringAudioRef = useRef({ context: null, master: null, timer: null, mode: '' });
 
   const activeConversation = conversations.find(c => c.id === active);
   const otherId = activeConversation && activeConversation.conversation_type !== 'group'
@@ -227,6 +229,14 @@ export default function SpaceSignals() {
   }
 
   useEffect(() => {
+    const unlock = () => { unlockSignalsAudio(); };
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    return () => { window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); stopCallRingtone(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
     if (typeof Notification !== 'undefined') setNotificationPermission(Notification.permission);
     try {
       const saved = JSON.parse(window.localStorage.getItem('spacesignals-settings-v1') || '{}');
@@ -271,12 +281,12 @@ export default function SpaceSignals() {
     updateSignalsPref('events', [...events, { id: Date.now(), title: eventTitle.trim(), date: eventDate }].sort((a,b) => a.date.localeCompare(b.date)));
     setEventTitle(''); setEventDate(''); setNotice('Evento salvato su questo telefono.');
   }
-  function playSignalsSound() {
+  function playSignalsSound(tone) {
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       if (!AudioContext) { setNotice('Questo browser non consente l’anteprima sonora.'); return; }
       const context = new AudioContext();
-      [660, 880].forEach((frequency, index) => {
+      ringToneNotes(tone || readSignalsPrefs().toneCalls).forEach((frequency, index) => {
         const oscillator = context.createOscillator();
         const gain = context.createGain();
         oscillator.type = 'sine'; oscillator.frequency.value = frequency;
@@ -289,6 +299,98 @@ export default function SpaceSignals() {
       });
       window.setTimeout(() => context.close().catch(() => {}), 800);
     } catch { setNotice('Anteprima sonora non riuscita su questo browser.'); }
+  }
+
+
+  // Squillo originale SpaceSignals by RiverSpend: onde del Fiume generate in
+  // codice con WebAudio, nessun file esterno e nessuna copia di altri suoni.
+  function readSignalsPrefs() {
+    try { return { sound: true, vibration: true, toneCalls: 'stella', ...JSON.parse(window.localStorage.getItem('spacesignals-settings-v1') || '{}') }; }
+    catch { return { sound: true, vibration: true, toneCalls: 'stella' }; }
+  }
+  function ensureRingAudioContext() {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return null;
+    const ring = ringAudioRef.current;
+    if (!ring.context || ring.context.state === 'closed') {
+      ring.context = new AudioContext();
+      ring.master = ring.context.createGain();
+      ring.master.gain.value = 0.9;
+      ring.master.connect(ring.context.destination);
+    }
+    return ring.context;
+  }
+  async function unlockSignalsAudio() {
+    try {
+      const context = ensureRingAudioContext();
+      if (!context) return false;
+      if (context.state === 'suspended') await context.resume();
+      const unlocked = context.state === 'running';
+      if (unlocked) setRingAudioBlocked(false);
+      return unlocked;
+    } catch { return false; }
+  }
+  function ringToneNotes(tone) {
+    if (tone === 'fiume') return [523.25, 659.25, 783.99, 659.25];
+    if (tone === 'orbita') return [440, 660, 550, 880];
+    return [783.99, 987.77, 1174.66, 987.77]; // Stella
+  }
+  function playRingCycle(mode) {
+    const prefs = readSignalsPrefs();
+    const ring = ringAudioRef.current;
+    if (mode === 'incoming' && prefs.vibration !== false && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try { navigator.vibrate([450, 180, 450, 180, 700]); } catch {}
+    }
+    if (prefs.sound === false) return;
+    const context = ensureRingAudioContext();
+    if (!context || context.state !== 'running') { setRingAudioBlocked(true); return; }
+    setRingAudioBlocked(false);
+    const notes = ringToneNotes(prefs.toneCalls);
+    const sequence = mode === 'incoming' ? notes : [notes[0], notes[2]];
+    const spacing = mode === 'incoming' ? 0.3 : 0.42;
+    const volume = mode === 'incoming' ? 0.22 : 0.07;
+    sequence.forEach((frequency, index) => {
+      const start = context.currentTime + 0.02 + index * spacing;
+      // Due oscillatori leggermente detunati: effetto onda/acqua originale.
+      [['sine', frequency], ['triangle', frequency * 2]].forEach(([type, freq], layer) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(freq, start);
+        oscillator.frequency.exponentialRampToValueAtTime(freq * 1.03, start + 0.22);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(layer ? volume * 0.35 : volume, start + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.34);
+        oscillator.connect(gain); gain.connect(ring.master);
+        oscillator.start(start); oscillator.stop(start + 0.38);
+      });
+    });
+  }
+  function startCallRingtone(mode) {
+    stopCallRingtone(false);
+    const ring = ringAudioRef.current;
+    ring.mode = mode;
+    // Lo squillo in arrivo deve partire anche senza tocco recente: se il
+    // browser blocca l'audio, vibrazione e schermata restano e mostriamo
+    // il pulsante per attivare il suono con un tocco.
+    const context = ensureRingAudioContext();
+    if (context && context.state === 'running') playRingCycle(mode);
+    else {
+      // Vibrazione subito, suono appena il browser sblocca l'audio.
+      if (mode === 'incoming') playRingCycle(mode);
+      unlockSignalsAudio().then(ok => { if (ok && ringAudioRef.current.mode === mode) playRingCycle(mode); });
+    }
+    ring.timer = window.setInterval(() => {
+      if (ringAudioRef.current.mode === mode) playRingCycle(mode);
+    }, mode === 'incoming' ? 2600 : 3400);
+  }
+  function stopCallRingtone(clearBlocked = true) {
+    const ring = ringAudioRef.current;
+    if (ring.timer) window.clearInterval(ring.timer);
+    ring.timer = null;
+    ring.mode = '';
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') { try { navigator.vibrate(0); } catch {} }
+    if (clearBlocked) setRingAudioBlocked(false);
   }
 
   function testSignalsVibration() {
@@ -559,6 +661,7 @@ export default function SpaceSignals() {
 
 
   function stopActiveCall(notify = false) {
+    stopCallRingtone();
     const call = callRef.current;
     if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
     if (incomingTimeoutRef.current) clearTimeout(incomingTimeoutRef.current);
@@ -623,7 +726,19 @@ export default function SpaceSignals() {
     }
     const pc = new RTCPeerConnection({ iceServers });
     call.pc = pc;
-    call.localStream.getTracks().forEach(track => pc.addTrack(track, call.localStream));
+    call.localStream.getTracks().forEach(track => {
+      const sender = pc.addTrack(track, call.localStream);
+      if (track.kind === 'video') {
+        try { track.contentHint = 'motion'; } catch {}
+        // Linea lenta: tetto bitrate/framerate, WebRTC adatta sotto il tetto.
+        try {
+          const params = sender.getParameters();
+          params.encodings = [{ ...(params.encodings?.[0] || {}), maxBitrate: 600000, maxFramerate: 24 }];
+          params.degradationPreference = 'maintain-framerate';
+          sender.setParameters(params).catch(() => {});
+        } catch {}
+      }
+    });
     pc.onicecandidate = event => {
       if (event.candidate && callRef.current === call) {
         sendCallSignal(call, 'ice', { candidate: event.candidate.toJSON() })
@@ -640,6 +755,7 @@ export default function SpaceSignals() {
     pc.onconnectionstatechange = () => {
       if (callRef.current !== call) return;
       if (pc.connectionState === 'connected') {
+        stopCallRingtone();
         if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
         callTimeoutRef.current = null;
         setCallStatus('connected');
@@ -692,6 +808,7 @@ export default function SpaceSignals() {
       return;
     }
     setError(''); setCallError('');
+    unlockSignalsAudio();
     const call = {
       callId: createCallId(),
       conversationId: active,
@@ -709,12 +826,13 @@ export default function SpaceSignals() {
     try {
       call.localStream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
-        video: kind === 'video' ? { facingMode: 'user' } : false
+        video: kind === 'video' ? { facingMode: 'user', width: { ideal: 640, max: 854 }, height: { ideal: 360, max: 480 }, frameRate: { ideal: 24, max: 30 } } : false
       });
       if (callRef.current !== call) { call.localStream.getTracks().forEach(track => track.stop()); return; }
       setLocalStream(call.localStream);
       await createCallPeerConnection(call);
       await sendCallSignal(call, 'invite', { kind });
+      startCallRingtone('outgoing');
       callTimeoutRef.current = setTimeout(() => {
         if (callRef.current === call) {
           setCallError('Nessuna risposta. La chiamata è terminata.');
@@ -730,6 +848,8 @@ export default function SpaceSignals() {
   async function acceptIncomingCall() {
     const incoming = incomingCallRef.current;
     if (!incoming || callRef.current) return;
+    stopCallRingtone();
+    unlockSignalsAudio();
     incomingCallRef.current = null;
     if (incomingTimeoutRef.current) clearTimeout(incomingTimeoutRef.current);
     incomingTimeoutRef.current = null;
@@ -754,7 +874,7 @@ export default function SpaceSignals() {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microfono e fotocamera richiedono un browser compatibile e HTTPS.');
       call.localStream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
-        video: call.kind === 'video' ? { facingMode: 'user' } : false
+        video: call.kind === 'video' ? { facingMode: 'user', width: { ideal: 640, max: 854 }, height: { ideal: 360, max: 480 }, frameRate: { ideal: 24, max: 30 } } : false
       });
       if (callRef.current !== call) { call.localStream.getTracks().forEach(track => track.stop()); return; }
       setLocalStream(call.localStream);
@@ -769,6 +889,7 @@ export default function SpaceSignals() {
   }
 
   async function rejectIncomingCall() {
+    stopCallRingtone();
     const incoming = incomingCallRef.current;
     incomingCallRef.current = null;
     if (incomingTimeoutRef.current) clearTimeout(incomingTimeoutRef.current);
@@ -810,7 +931,7 @@ export default function SpaceSignals() {
         };
         incomingCallRef.current = incoming;
         setIncomingCall(incoming);
-        try { const prefs = JSON.parse(window.localStorage.getItem('spacesignals-settings-v1') || '{}'); if (prefs.vibration !== false && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate([450, 180, 450, 180, 700]); } catch {}
+        startCallRingtone('incoming');
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           navigator.serviceWorker?.ready.then(registration => registration.showNotification(
             incoming.kind === 'video' ? 'Videochiamata SpaceSignals' : 'Chiamata SpaceSignals',
@@ -841,6 +962,7 @@ export default function SpaceSignals() {
         return;
       }
       if (signal.event_type === 'accept' && call.role === 'caller') {
+        stopCallRingtone();
         if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
         callTimeoutRef.current = null;
         setCallStatus('connecting');
@@ -2357,10 +2479,10 @@ export default function SpaceSignals() {
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <button type="button" aria-pressed={signalsPrefs.vibration} onClick={() => updateSignalsPref('vibration', !signalsPrefs.vibration)} className="rounded-xl border border-amber-300 bg-white px-3 py-3 text-left text-sm font-bold">📳 Vibrazione in app<br /><span className="text-xs font-semibold text-slate-500">{signalsPrefs.vibration ? 'Accesa' : 'Spenta'} su questo telefono</span></button>
                 <button type="button" onClick={testSignalsVibration} className="rounded-xl border border-amber-300 bg-white px-3 py-3 text-left text-sm font-bold">Prova vibrazione<br /><span className="text-xs font-semibold text-slate-500">Se il browser la consente</span></button>
-                <button type="button" aria-pressed={signalsPrefs.sound} onClick={() => updateSignalsPref('sound', !signalsPrefs.sound)} className="rounded-xl border border-amber-300 bg-white px-3 py-3 text-left text-sm font-bold">🎵 Suono avvisi<br /><span className="text-xs font-semibold text-slate-500">{signalsPrefs.sound ? 'Acceso' : 'Spento'} per le anteprime in app</span></button>
-                <button type="button" onClick={playSignalsSound} className="rounded-xl border border-amber-300 bg-white px-3 py-3 text-left text-sm font-bold">▶️ Anteprima suono<br /><span className="text-xs font-semibold text-slate-500">Due note del Fiume</span></button>
+                <button type="button" aria-pressed={signalsPrefs.sound} onClick={() => updateSignalsPref('sound', !signalsPrefs.sound)} className="rounded-xl border border-amber-300 bg-white px-3 py-3 text-left text-sm font-bold">🎵 Suono avvisi<br /><span className="text-xs font-semibold text-slate-500">{signalsPrefs.sound ? 'Acceso' : 'Spento'} per squillo e avvisi</span></button>
+                <button type="button" onClick={playSignalsSound} className="rounded-xl border border-amber-300 bg-white px-3 py-3 text-left text-sm font-bold">▶️ Prova squillo<br /><span className="text-xs font-semibold text-slate-500">Tono chiamate scelto sotto</span></button>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-amber-950/80">A telefono bloccato, suono e vibrazione dipendono anche dalle impostazioni Android/iPhone e del browser.</p>
+              <p className="mt-2 text-xs leading-relaxed text-amber-950/80">Lo squillo SpaceSignals suona in app finché rispondi o rifiuti. A telefono bloccato o in silenzioso, suono e vibrazione dipendono anche da Android/iPhone e dal browser: attiva le notifiche e tocca una volta SpaceSignals per sbloccare l’audio.</p>
             </section>
 
             <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
@@ -2481,7 +2603,7 @@ export default function SpaceSignals() {
 
             <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
               <h3 className="font-black text-[#073b4c]">🎼 Toni separati</h3>
-              {[['toneMessages','Messaggi'],['toneGroups','Gruppi'],['toneCalls','Chiamate']].map(([key,label]) => <div key={key} className="mt-3"><div className="text-xs font-bold uppercase tracking-wider text-slate-400">{label}</div><div className="mt-1 grid grid-cols-3 gap-2">{[['fiume','🌊 Fiume'],['orbita','🛰️ Orbita'],['stella','⭐ Stella']].map(([v,l]) => <button key={v} type="button" onClick={() => { updateSignalsPref(key, v); playSignalsSound(); }} className={'rounded-xl border px-2 py-2 text-xs font-bold ' + (signalsPrefs[key] === v ? 'border-amber-400 bg-amber-100' : 'border-slate-200')}>{l}</button>)}</div></div>)}
+              {[['toneMessages','Messaggi'],['toneGroups','Gruppi'],['toneCalls','Chiamate']].map(([key,label]) => <div key={key} className="mt-3"><div className="text-xs font-bold uppercase tracking-wider text-slate-400">{label}</div><div className="mt-1 grid grid-cols-3 gap-2">{[['fiume','🌊 Fiume'],['orbita','🛰️ Orbita'],['stella','⭐ Stella']].map(([v,l]) => <button key={v} type="button" onClick={() => { updateSignalsPref(key, v); playSignalsSound(v); }} className={'rounded-xl border px-2 py-2 text-xs font-bold ' + (signalsPrefs[key] === v ? 'border-amber-400 bg-amber-100' : 'border-slate-200')}>{l}</button>)}</div></div>)}
               <p className="mt-2 text-xs text-slate-500">Toni in app su questo telefono; a schermo bloccato decide anche il sistema del telefono.</p>
             </section>
 
@@ -2532,14 +2654,20 @@ export default function SpaceSignals() {
           </div>
         </section>
       </div>}
-      {incomingCall && <div className="fixed inset-0 z-[130] grid place-items-center bg-slate-950/80 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-incoming-call-title">
-        <section className="w-full max-w-sm rounded-3xl border border-teal-200 bg-white p-6 text-center shadow-2xl">
-          <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-teal-50 text-4xl">{incomingCall.kind === 'video' ? '🎥' : '📞'}</div>
-          <h2 id="signals-incoming-call-title" className="mt-4 text-xl font-black text-[#073b4c]">Chiamata in arrivo</h2>
-          <p className="mt-1 text-sm text-slate-600">{incomingCall.callerName} · {incomingCall.kind === 'video' ? 'Videochiamata' : 'Chiamata audio'}</p>
+      {incomingCall && <div className="fixed inset-0 z-[130] grid place-items-center bg-gradient-to-b from-[#041d28] via-[#073b4c] to-[#087e8b] p-4" role="dialog" aria-modal="true" aria-labelledby="signals-incoming-call-title">
+        <section className="w-full max-w-sm rounded-3xl border border-teal-200/60 bg-white/95 p-6 text-center shadow-2xl">
+          <div className="relative mx-auto grid h-28 w-28 place-items-center">
+            <span className="absolute inset-0 animate-ping rounded-full bg-teal-300/50" aria-hidden="true" />
+            <span className="absolute inset-3 animate-pulse rounded-full bg-cyan-200/70" aria-hidden="true" />
+            <span className="relative grid h-24 w-24 place-items-center rounded-full bg-gradient-to-br from-cyan-300 via-emerald-300 to-amber-300 text-4xl font-black text-[#073b4c] shadow">{(incomingCall.callerName || 'R').trim().charAt(0).toUpperCase()}</span>
+          </div>
+          <h2 id="signals-incoming-call-title" className="mt-4 text-2xl font-black text-[#073b4c]">{incomingCall.callerName}</h2>
+          <p className="mt-1 text-base font-semibold text-slate-600">{incomingCall.kind === 'video' ? '🎥 Videochiamata SpaceSignals' : '📞 Chiamata SpaceSignals'} in arrivo…</p>
+          <p className="mt-1 text-xs text-slate-500">Squillo originale SpaceSignals by RiverSpend</p>
+          {ringAudioBlocked && <button type="button" onClick={() => { unlockSignalsAudio().then(ok => { if (ok) startCallRingtone('incoming'); }); }} className="mt-4 w-full rounded-xl bg-amber-300 px-4 py-3 font-black text-slate-950">🔔 Tocca per attivare il suono dello squillo</button>}
           <div className="mt-6 grid grid-cols-2 gap-3">
-            <button type="button" onClick={rejectIncomingCall} className="rounded-xl bg-red-600 px-4 py-3 font-bold text-white">Rifiuta</button>
-            <button type="button" onClick={acceptIncomingCall} className="rounded-xl bg-emerald-600 px-4 py-3 font-bold text-white">Rispondi</button>
+            <button type="button" onClick={rejectIncomingCall} className="rounded-2xl bg-red-600 px-4 py-4 text-lg font-black text-white shadow">✕ Rifiuta</button>
+            <button type="button" onClick={acceptIncomingCall} className="rounded-2xl bg-emerald-600 px-4 py-4 text-lg font-black text-white shadow">✓ Rispondi</button>
           </div>
         </section>
       </div>}
