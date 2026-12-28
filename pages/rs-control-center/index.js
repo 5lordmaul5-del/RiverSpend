@@ -10,6 +10,14 @@ export default function RSPC() {
   const [selRole, setSelRole] = useState("collaborator");
   const [selCat, setSelCat] = useState("general");
   const [roleMsg, setRoleMsg] = useState("");
+  const [form, setForm] = useState({ type: "expense", name: "", amount: "", extra: "", note: "", start: "", end: "" });
+  const [formMsg, setFormMsg] = useState("");
+  async function submitForm() {
+    const r = await fetch("/api/rspc/manage", { method: "POST", headers: await authHeaders(), body: JSON.stringify(form) });
+    const body = await r.json().catch(() => ({}));
+    setFormMsg(r.ok ? "✅ Salvato. Aggiorno i dati…" : (body.error || "Non riuscito."));
+    if (r.ok) { setForm({ ...form, name: "", amount: "", extra: "", note: "", start: "", end: "" }); load(); }
+  }
   async function authHeaders() {
     const { data: { session } } = await supabase.auth.getSession();
     return { Authorization: "Bearer " + (session?.access_token || ""), "x-ceo-code": sessionStorage.getItem("riverssai-ceo-code") || "", "Content-Type": "application/json" };
@@ -143,6 +151,31 @@ export default function RSPC() {
           <strong>⚠️ Prodotti quasi finiti (scorta ≤ 2)</strong>
           {(data.lowStock || []).length === 0 && <span>Nessun prodotto quasi finito.</span>}
           {(data.lowStock || []).map(p => <div key={p.id}><strong>{p.name}</strong> · scorta {p.stock} · {money(p.price)}</div>)}
+        </div>
+        <h2>➕ Inserisci dati (solo CEO)</h2>
+        <div style={{ background: "#0b3448", borderRadius: 14, padding: 16, display: "grid", gap: 10 }}>
+          <select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} style={{ padding: 12, borderRadius: 10, fontSize: 16 }}>
+            <option value="expense">💸 Spesa / perdita</option>
+            <option value="supplier">🏭 Fornitore</option>
+            <option value="employee">🧑‍💼 Dipendente</option>
+            <option value="warehouse">🏬 Scorta magazzino</option>
+            <option value="eventday">🎉 EventDay / promozione</option>
+            <option value="payroll">🧾 Busta paga</option>
+            <option value="return">↩️ Reso</option>
+            <option value="shipment">🚚 Spedizione</option>
+          </select>
+          <input placeholder="Nome / titolo / descrizione" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} style={{ padding: 12, borderRadius: 10, fontSize: 16 }} />
+          <input placeholder="Importo € / quantità" inputMode="decimal" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} style={{ padding: 12, borderRadius: 10, fontSize: 16 }} />
+          <input placeholder="Categoria / paese / ruolo / periodo / mezzo (courier, truck, plane, ship)" value={form.extra} onChange={e => setForm({ ...form, extra: e.target.value })} style={{ padding: 12, borderRadius: 10, fontSize: 16 }} />
+          <input placeholder="Note / contatto / reparto / lordo busta paga / nazione partenza" value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} style={{ padding: 12, borderRadius: 10, fontSize: 16 }} />
+          <label style={{ fontSize: 14 }}>Inizio EventDay / codice tracking spedizione
+            <input type="datetime-local" value={form.start} onChange={e => setForm({ ...form, start: e.target.value })} style={{ display: "block", width: "100%", padding: 12, borderRadius: 10, fontSize: 16, marginTop: 6 }} />
+          </label>
+          <label style={{ fontSize: 14 }}>Fine EventDay
+            <input type="datetime-local" value={form.end} onChange={e => setForm({ ...form, end: e.target.value })} style={{ display: "block", width: "100%", padding: 12, borderRadius: 10, fontSize: 16, marginTop: 6 }} />
+          </label>
+          <button onClick={submitForm} style={{ border: 0, background: "#f5d77a", borderRadius: 12, padding: "14px 16px", fontWeight: 800, cursor: "pointer", fontSize: 16 }}>Salva in RSPC</button>
+          {formMsg && <p style={{ margin: 0 }}>{formMsg}</p>}
         </div>
         <h2>👑 Nomine e collaboratori</h2>
         <div style={{ background: "#0b3448", borderRadius: 14, padding: 16, display: "grid", gap: 10 }}>
