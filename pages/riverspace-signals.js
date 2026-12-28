@@ -36,7 +36,10 @@ export default function SpaceSignals() {
   const [revealedMediaIds, setRevealedMediaIds] = useState([]);
   const [storageInfo, setStorageInfo] = useState('');
   const [deviceTestInfo, setDeviceTestInfo] = useState('');
-  const [signalsPrefs, setSignalsPrefs] = useState({ vibration: true, sound: true, chatTheme: 'fiume-chiaro', textSize: 'normale', autoMedia: true });
+  const [signalsPrefs, setSignalsPrefs] = useState({ vibration: true, sound: true, chatTheme: 'fiume-chiaro', textSize: 'normale', autoMedia: true, toneMessages: 'fiume', toneGroups: 'orbita', toneCalls: 'stella', downloadPhotos: true, downloadVideos: false, highContrast: false, largeText: false, reduceMotion: false, language: 'it', favorites: [], archived: [], muted: [], blocked: [], events: [] });
+  const [eventTitle, setEventTitle] = useState('');
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [eventDate, setEventDate] = useState('');
   const [incomingToast, setIncomingToast] = useState('');
   const [messages, setMessages] = useState([]);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
@@ -235,6 +238,33 @@ export default function SpaceSignals() {
     });
   }
 
+  const profileHandle = user?.user_metadata?.display_name || user?.user_metadata?.full_name || (user?.email ? user.email.split('@')[0] : 'ospite-riverspend');
+  const profileLink = typeof window !== 'undefined' ? window.location.origin + '/riverspace-signals?contatto=' + encodeURIComponent(profileHandle) : 'https://signals.riverspend.com/riverspace-signals?contatto=' + encodeURIComponent(profileHandle);
+  async function shareText(title, text, url) {
+    try {
+      if (navigator.share) { await navigator.share({ title, text, url }); return; }
+      await navigator.clipboard.writeText(url || text);
+      setNotice('Link copiato: incollalo dove vuoi per invitare o farti aggiungere.');
+    } catch { setNotice('Condivisione non riuscita su questo telefono: copia il link mostrato nelle impostazioni.'); }
+  }
+  function togglePrefList(key, value) {
+    const list = Array.isArray(signalsPrefs[key]) ? signalsPrefs[key] : [];
+    updateSignalsPref(key, list.includes(value) ? list.filter(item => item !== value) : [...list, value]);
+  }
+  function exportActiveChat() {
+    if (!activeConversation) { setNotice('Apri prima una conversazione, poi esporta la tua copia personale.'); return; }
+    const lines = messages.map(m => '[' + new Date(m.created_at).toLocaleString('it-IT') + '] ' + (m.sender_id === user.id ? 'Tu' : 'Contatto') + ': ' + (m.displayBody || m.body || ('[' + (m.message_type || 'allegato') + ']')));
+    const blob = new Blob(['SpaceSignals · esportazione personale\n' + lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = 'spacesignals-chat.txt'; a.click(); URL.revokeObjectURL(url);
+    setNotice('Copia personale della chat scaricata su questo telefono.');
+  }
+  function addLocalEvent() {
+    if (!eventTitle.trim() || !eventDate) { setNotice('Scrivi titolo e data dell’evento.'); return; }
+    const events = Array.isArray(signalsPrefs.events) ? signalsPrefs.events : [];
+    updateSignalsPref('events', [...events, { id: Date.now(), title: eventTitle.trim(), date: eventDate }].sort((a,b) => a.date.localeCompare(b.date)));
+    setEventTitle(''); setEventDate(''); setNotice('Evento salvato su questo telefono.');
+  }
   function playSignalsSound() {
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -1724,14 +1754,70 @@ export default function SpaceSignals() {
     }
   }
 
+  async function uploadSignalsLargeFile(file, objectPath, onProgress) {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) throw new Error('Sessione scaduta: rientra in SpaceSignals e riprova.');
+    const origin = new URL(supabase.supabaseUrl);
+    if (origin.hostname.endsWith('.supabase.co')) origin.hostname = origin.hostname.replace(/\.supabase\.co$/, '.storage.supabase.co');
+    const endpoint = origin.origin + '/storage/v1/upload/resumable';
+    const headers = { apikey: supabase.supabaseKey, Authorization: 'Bearer ' + token, 'Tus-Resumable': '1.0.0' };
+    const fingerprint = 'signals-tus:' + objectPath + ':' + file.size + ':' + file.lastModified;
+    const encodeMeta = value => btoa(unescape(encodeURIComponent(String(value))));
+    let uploadUrl = window.localStorage.getItem(fingerprint) || '';
+    if (uploadUrl && !uploadUrl.startsWith(endpoint)) { window.localStorage.removeItem(fingerprint); uploadUrl = ''; }
+    async function createSession() {
+      const metadata = ['bucketName ' + encodeMeta('signals-private-media'), 'objectName ' + encodeMeta(objectPath), 'contentType ' + encodeMeta(file.type || 'application/octet-stream'), 'cacheControl ' + encodeMeta('3600')].join(',');
+      const created = await fetch(endpoint, { method: 'POST', headers: { ...headers, 'Upload-Length': String(file.size), 'Upload-Metadata': metadata, 'x-upsert': 'false' } });
+      if (!created.ok) throw new Error('Avvio caricamento grande non riuscito (' + created.status + '). Il piano gratuito può limitare i file grandi: riprova in Wi-Fi o con un file più piccolo.');
+      const location = created.headers.get('Location');
+      if (!location) throw new Error('Storage non ha restituito la sessione di caricamento.');
+      const url = new URL(location, endpoint).toString();
+      window.localStorage.setItem(fingerprint, url);
+      return url;
+    }
+    if (!uploadUrl) uploadUrl = await createSession();
+    let retries = 0;
+    while (true) {
+      const head = await fetch(uploadUrl, { method: 'HEAD', headers });
+      if (!head.ok) {
+        if ((head.status === 404 || head.status === 410) && retries < 1) { window.localStorage.removeItem(fingerprint); uploadUrl = await createSession(); retries += 1; continue; }
+        throw new Error('Ripresa caricamento non riuscita (' + head.status + '). Seleziona di nuovo lo stesso file per riprendere.');
+      }
+      const offset = Number(head.headers.get('Upload-Offset') || 0);
+      if (!Number.isSafeInteger(offset) || offset < 0 || offset > file.size) throw new Error('Sessione di caricamento non valida: seleziona di nuovo il file.');
+      onProgress(Math.round((offset / file.size) * 100));
+      if (offset >= file.size) break;
+      const chunk = file.slice(offset, Math.min(offset + 6 * 1024 * 1024, file.size));
+      try {
+        await new Promise((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('PATCH', uploadUrl);
+          Object.entries({ ...headers, 'Upload-Offset': String(offset), 'Content-Type': 'application/offset+octet-stream' }).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+          xhr.upload.onprogress = event => { if (event.lengthComputable) onProgress(Math.min(99, Math.round(((offset + event.loaded) / file.size) * 100))); };
+          xhr.onload = () => xhr.status === 204 ? resolve() : reject(new Error('Blocco file rifiutato (' + xhr.status + ').'));
+          xhr.onerror = () => reject(new Error('Connessione interrotta: riseleziona lo stesso file per riprendere da dove eri.'));
+          xhr.send(chunk);
+        });
+        retries = 0;
+      } catch (error) {
+        retries += 1;
+        if (retries > 5) throw error;
+        await new Promise(resolve => setTimeout(resolve, Math.min(1000 * (2 ** retries), 15000)));
+      }
+    }
+    window.localStorage.removeItem(fingerprint);
+    onProgress(100);
+  }
+
   async function sendMessage(e, selectedFile = null) {
     e?.preventDefault();
     const body = draft.trim(), file = selectedFile || attachment, conversationId = active, conversation = activeConversation;
     if ((!body && !file) || !conversationId || !user || busy) return;
     const messageType = !file ? 'text' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'file';
-    if (file && ((messageType === 'image' && file.size > 10 * 1024 * 1024) || (messageType === 'video' && file.size > 50 * 1024 * 1024))) {
-      setError(messageType === 'image' ? 'Foto troppo grande: limite Signals 10 MB per immagine.' : 'Video troppo grande: limite Signals 50 MB per video.'); return;
-    }
+    if (file && messageType === 'image' && file.size > 10 * 1024 * 1024) { setError('Foto troppo grande: limite Signals 10 MB per immagine.'); return; }
+    if (file && file.size > 2 * 1024 * 1024 * 1024) { setError('File troppo grande: limite SpaceSignals 2 GB per video e file in chat privata.'); return; }
+    if (file && enigmaActive && file.size > 50 * 1024 * 1024) { setError('Con ENIGMA attivo il limite resta 50 MB per proteggere la cifratura sul telefono. Per file grandi disattiva ENIGMA.'); return; }
     if (file && !['image','video'].includes(messageType) && !lifetimeUnlocked) { setError('Nel piano gratuito sono consentite solo foto e video.'); openLifetimeUpgrade('Allegati avanzati'); return; }
     if (!lifetimeUnlocked && !isFreeSignalsMessage({ conversationType: conversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) { setError('Questa funzione è riservata a Signals Premium.'); openLifetimeUpgrade('Questo tipo di messaggio'); return; }
     setBusy(true); setUploading(Boolean(file)); setError('');
@@ -1757,8 +1843,13 @@ export default function SpaceSignals() {
       }
       // Upload first: never create a visible message pointing to a missing object.
       if (file) {
-        const { error: uploadError } = await supabase.storage.from('signals-private-media').upload(attachmentPath, uploadFile, { contentType: uploadFile.type || 'application/octet-stream', upsert: false });
-        if (uploadError) throw uploadError;
+        if (uploadFile.size > 50 * 1024 * 1024) {
+          setUploadProgress(0);
+          await uploadSignalsLargeFile(uploadFile, attachmentPath, setUploadProgress);
+        } else {
+          const { error: uploadError } = await supabase.storage.from('signals-private-media').upload(attachmentPath, uploadFile, { contentType: uploadFile.type || 'application/octet-stream', upsert: false });
+          if (uploadError) throw uploadError;
+        }
         uploadedPath = attachmentPath;
       }
       const messageId = createCallId();
@@ -1781,7 +1872,7 @@ export default function SpaceSignals() {
         if (cleanupError) console.warn('Signals orphan media cleanup:', cleanupError.message);
       }
       setError('Invio non riuscito. Testo e allegato restano nel composer: ' + (sendError?.message || 'errore'));
-    } finally { setBusy(false); setUploading(false); }
+    } finally { setBusy(false); setUploading(false); setUploadProgress(0); }
   }
 
   async function removeFailedAttachmentMessage(message) {
@@ -2178,7 +2269,7 @@ export default function SpaceSignals() {
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
               <textarea value={draft} onChange={e => handleDraftChange(e.target.value)} rows={1} placeholder="Scrivi un messaggio…" className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
-              <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{uploading ? 'Carico…' : busy ? '…' : 'Invia'}</button>
+              <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{uploading ? (uploadProgress ? 'Carico ' + uploadProgress + '%' : 'Carico…') : busy ? '…' : 'Invia'}</button>
             </form>
           </> : <div className="grid flex-1 place-items-center p-8 text-center">
             <div><div className="text-6xl">🌊</div><h2 className="mt-4 text-2xl font-bold text-[#073b4c]">Il tuo spazio, i tuoi segnali</h2><p className="mt-2 max-w-sm text-sm text-slate-500">Scegli una conversazione oppure trova un membro RiverSpend per iniziare a scrivere.</p><Link href="/karma-zen-relax.html" className="mt-5 inline-block rounded-full border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800">🪷 Apri Karma Zen Relax</Link></div>
@@ -2194,10 +2285,13 @@ export default function SpaceSignals() {
               <button type="button" onClick={() => setSettingsOpen(false)} aria-label="Chiudi impostazioni" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/15 text-2xl font-bold">×</button>
             </div>
           </header>
-          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-y-contain touch-pan-y p-4">
+          <div className={"min-h-0 space-y-4 overflow-y-auto overscroll-y-contain touch-pan-y p-4 " + (signalsPrefs.highContrast ? "contrast-125 " : "") + (signalsPrefs.largeText ? "text-lg " : "") + (signalsPrefs.reduceMotion ? "[&_*]:!transition-none [&_*]:!animate-none" : "")}>
             <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
               <h3 className="font-black text-[#073b4c]">👤 Profilo e account attivo</h3>
-              <p className="mt-1 break-words text-sm font-semibold">{activeAccountLabel}</p>
+              <div className="mt-2 flex items-center gap-3"><span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-gradient-to-br from-cyan-300 via-emerald-300 to-amber-300 text-3xl shadow">{myAppearance.avatar_preset || '🌊'}</span><span className="min-w-0"><span className="block truncate text-lg font-black">{profileHandle}</span><span className="block break-words text-sm font-semibold text-slate-500">{activeAccountLabel}</span><span className="text-xs text-slate-400">@{profileHandle} · segnale personale nel Fiume</span></span></div>
+              <img src={'https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=8&data=' + encodeURIComponent(profileLink)} alt="Codice QR del tuo profilo SpaceSignals" className="mx-auto mt-3 h-40 w-40 rounded-2xl border border-cyan-100 bg-white p-2" />
+              <p className="mt-2 break-all text-center text-xs text-slate-500">{profileLink}</p>
+              <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" onClick={() => shareText('Il mio profilo SpaceSignals', 'Aggiungimi su SpaceSignals: ' + profileHandle, profileLink)} className="rounded-xl bg-amber-300 px-3 py-3 font-black text-slate-950">↗ Condividi profilo</button><button type="button" onClick={() => shareText('SpaceSignals', profileLink, profileLink)} className="rounded-xl border border-cyan-200 px-3 py-3 font-bold text-[#073b4c]">Copia link QR</button></div>
               <p className="mt-1 text-xs leading-relaxed text-slate-500">{user.email ? 'Questo è l’account che riceve messaggi e chiamate su questo telefono.' : 'Account ospite: messaggi e chiamate arrivano solo a questo account su questo telefono. Controlla sempre il nome esatto dei contatti.'}</p>
               <button type="button" onClick={() => { setSettingsOpen(false); setAvatarDialogOpen(true); }} className="mt-3 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-bold text-white">🎭 Aspetto, avatar e foto profilo</button>
             </section>
@@ -2249,6 +2343,17 @@ export default function SpaceSignals() {
               {deviceTestInfo && <p role="status" className="mt-3 rounded-xl bg-cyan-50 p-3 text-sm leading-relaxed text-[#073b4c]">{deviceTestInfo}</p>}
             </section>
 
+
+            <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm">
+              <h3 className="font-black text-emerald-950">🎬 File grandi fino a 2 GB</h3>
+              <p className="mt-1 text-sm leading-relaxed">In chat privata puoi inviare video e file fino a <strong>2 GB</strong> con caricamento a pezzi, progresso e ripresa se la connessione cade: riseleziona lo stesso file e riparte da dove eri.</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-emerald-950/90">
+                <li>Foto: limite 10 MB. Con ENIGMA attivo: limite 50 MB per la cifratura sul telefono.</li>
+                <li>Consigliato Wi-Fi: un filmato da 2 GB consuma banda e spazio veri.</li>
+                <li>Stato onesto: da provare sul telefono; il piano gratuito dello storage può ancora rifiutare file molto grandi finché non passiamo a spazio dedicato.</li>
+              </ul>
+            </section>
+
             <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
               <h3 className="font-black text-[#073b4c]">💾 Dati e spazio</h3>
               <p className="mt-1 text-sm leading-relaxed">{storageInfo || 'Tocca Aggiorna per vedere lo spazio usato su questo telefono.'}</p>
@@ -2256,7 +2361,11 @@ export default function SpaceSignals() {
                 <button type="button" onClick={refreshStorageInfo} className="rounded-xl border border-cyan-200 px-3 py-3 font-bold text-[#073b4c]">Aggiorna spazio</button>
                 <button type="button" onClick={clearSignalsCache} className="rounded-xl border border-red-200 bg-red-50 px-3 py-3 font-bold text-red-800">Svuota cache</button>
               </div>
-              <p className="mt-2 text-xs text-slate-500">Svuotare la cache non cancella messaggi, foto sul server o account.</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button type="button" aria-pressed={signalsPrefs.downloadPhotos} onClick={() => updateSignalsPref('downloadPhotos', !signalsPrefs.downloadPhotos)} className="rounded-xl border border-slate-200 px-3 py-3 text-left text-sm font-bold">Foto automatiche<span className="block text-xs text-slate-500">{signalsPrefs.downloadPhotos ? 'Accese' : 'Spente, risparmi dati'}</span></button>
+                <button type="button" aria-pressed={signalsPrefs.downloadVideos} onClick={() => updateSignalsPref('downloadVideos', !signalsPrefs.downloadVideos)} className="rounded-xl border border-slate-200 px-3 py-3 text-left text-sm font-bold">Video automatici<span className="block text-xs text-slate-500">{signalsPrefs.downloadVideos ? 'Accesi' : 'Spenti, risparmi dati'}</span></button>
+              </div>
+              <p className="mt-2 text-xs text-slate-500">Uso rete: stimato dallo spazio sul telefono qui sopra. Svuotare la cache non cancella messaggi, foto sul server o account.</p>
             </section>
 
             <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
@@ -2271,7 +2380,74 @@ export default function SpaceSignals() {
 
             <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
               <h3 className="font-black text-[#073b4c]">🌍 Lingua</h3>
-              <p className="mt-1 text-sm">Italiano · lingua attuale di SpaceSignals. Altre lingue arriveranno più avanti; per ora non fingiamo traduzioni incomplete.</p>
+              <div className="mt-3 grid grid-cols-3 gap-2">{[['it','🇮🇹 Italiano'],['en','English · in arrivo'],['es','Español · in arrivo']].map(([v,l]) => <button key={v} type="button" onClick={() => { updateSignalsPref('language', v); if (v !== 'it') setNotice('Lingua salvata come preferenza: traduzione completa in arrivo, per ora SpaceSignals resta in italiano.'); }} className={'rounded-xl border px-2 py-3 text-xs font-bold ' + (signalsPrefs.language === v ? 'border-cyan-500 bg-cyan-100' : 'border-slate-200')}>{l}</button>)}</div>
+            </section>
+
+
+            <section className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-cyan-50 p-4 shadow-sm">
+              <h3 className="font-black text-[#073b4c]">💎 Abbonamenti River</h3>
+              <p className="mt-1 text-xs text-slate-600">Stato attuale onesto: piano gratuito attivo. Prezzi Argento, Oro e Diamante non ancora decisi: in arrivo, nessun pagamento finto.</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">{[['🥉 Bronzo','Gratis · attivo'],['🥈 Argento','In arrivo'],['🥇 Oro','In arrivo'],['💎 Diamante','In arrivo']].map(([n,v]) => <div key={n} className="rounded-xl bg-white/80 p-3 text-sm font-bold">{n}<span className="block text-xs font-semibold text-slate-500">{v}</span></div>)}</div>
+              <Link href="/river-ai" className="mt-3 block rounded-xl bg-[#073b4c] px-4 py-3 text-center font-bold text-white">Apri River e i suoi piani</Link>
+            </section>
+
+            <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
+              <h3 className="font-black text-[#073b4c]">🔐 Account e sicurezza</h3>
+              <ul className="mt-2 space-y-2 text-sm leading-relaxed">
+                <li><strong>Account attivo:</strong> {activeAccountLabel}</li>
+                <li><strong>Email:</strong> {user.email || 'nessuna, account ospite su questo telefono'}</li>
+                <li><strong>Avvisi di sicurezza:</strong> controlla sempre nome esatto e account attivo; nomi simili sono persone diverse.</li>
+                <li><strong>Sessione:</strong> questo telefono · notifiche {pushSubscriptionReady ? 'attive' : 'da completare'} · {isInstalled ? 'app installata' : 'browser'}.</li>
+                <li><strong>Cambio numero:</strong> non applicabile, SpaceSignals non usa il numero di telefono. Login unico RiverSpend in arrivo per unire gli account.</li>
+              </ul>
+            </section>
+
+            <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
+              <h3 className="font-black text-[#073b4c]">🛰️ Liste del Fiume</h3>
+              <p className="mt-1 text-xs text-slate-500">Preferiti, archiviati, silenziati e bloccati locali su questo telefono. Il blocco locale nasconde il contatto dalle tue liste; il blocco server completo è in arrivo.</p>
+              <div className="mt-3 space-y-2">{profiles.slice(0,12).map(person => <div key={person.id} className="rounded-xl border border-slate-100 p-3"><div className="truncate text-sm font-bold">{person.display_name || 'Membro RiverSpend'}</div><div className="mt-2 grid grid-cols-4 gap-1">{[['favorites','⭐'],['archived','🗄️'],['muted','🔕'],['blocked','🚫']].map(([key,icon]) => <button key={key} type="button" aria-pressed={(signalsPrefs[key] || []).includes(person.id)} onClick={() => togglePrefList(key, person.id)} className={'rounded-lg border px-1 py-2 text-sm ' + ((signalsPrefs[key] || []).includes(person.id) ? 'border-cyan-400 bg-cyan-100' : 'border-slate-200')}>{icon}</button>)}</div></div>)}{!profiles.length && <p className="text-sm text-slate-500">Nessun contatto caricato ancora.</p>}</div>
+              <p className="mt-2 text-xs text-slate-500">⭐ preferiti · 🗄️ archiviati · 🔕 silenziati · 🚫 bloccati locali. Messaggi effimeri: in arrivo, non ancora attivi.</p>
+            </section>
+
+            <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
+              <h3 className="font-black text-[#073b4c]">🎨 Aspetto spaziale River</h3>
+              <p className="mt-1 text-xs text-slate-500">Tema chat e colori si scelgono in Chat qui sopra. Icona app: installa SpaceSignals dal pulsante Dispositivi; l’icona è quella ufficiale RiverSpend.</p>
+              <div className="mt-3 grid grid-cols-3 gap-2">{[['fiume-chiaro','🌊 Fiume'],['laguna','🪐 Laguna'],['notte','🌌 Notte']].map(([v,l]) => <button key={v} type="button" onClick={() => updateSignalsPref('chatTheme', v)} className={'rounded-xl border px-2 py-3 text-xs font-bold ' + (signalsPrefs.chatTheme === v ? 'border-cyan-500 bg-cyan-100' : 'border-slate-200')}>{l}</button>)}</div>
+              <button type="button" onClick={exportActiveChat} className="mt-3 w-full rounded-xl border border-cyan-200 px-4 py-3 font-bold text-[#073b4c]">⬇️ Esporta copia personale della chat aperta</button>
+            </section>
+
+            <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
+              <h3 className="font-black text-[#073b4c]">📅 Eventi nel Fiume</h3>
+              <p className="mt-1 text-xs text-slate-500">Eventi personali salvati su questo telefono. Gli EventDay RiverSpend si vedono in RSPC e nello Shop quando sono pubblicati.</p>
+              <input value={eventTitle} onChange={e => setEventTitle(e.target.value)} placeholder="Titolo evento" className="mt-3 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm" />
+              <input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm" />
+              <button type="button" onClick={addLocalEvent} className="mt-2 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-bold text-white">Aggiungi evento</button>
+              <div className="mt-3 space-y-2">{(signalsPrefs.events || []).map(ev => <div key={ev.id} className="flex items-center gap-2 rounded-xl bg-cyan-50 p-3 text-sm"><span className="min-w-0 flex-1"><strong className="block truncate">{ev.title}</strong><span className="text-xs text-slate-500">{ev.date}</span></span><button type="button" onClick={() => updateSignalsPref('events', (signalsPrefs.events || []).filter(item => item.id !== ev.id))} className="rounded-lg border border-red-200 bg-white px-2 py-1 text-xs font-bold text-red-700">Elimina</button></div>)}</div>
+            </section>
+
+            <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
+              <h3 className="font-black text-[#073b4c]">🎼 Toni separati</h3>
+              {[['toneMessages','Messaggi'],['toneGroups','Gruppi'],['toneCalls','Chiamate']].map(([key,label]) => <div key={key} className="mt-3"><div className="text-xs font-bold uppercase tracking-wider text-slate-400">{label}</div><div className="mt-1 grid grid-cols-3 gap-2">{[['fiume','🌊 Fiume'],['orbita','🛰️ Orbita'],['stella','⭐ Stella']].map(([v,l]) => <button key={v} type="button" onClick={() => { updateSignalsPref(key, v); playSignalsSound(); }} className={'rounded-xl border px-2 py-2 text-xs font-bold ' + (signalsPrefs[key] === v ? 'border-amber-400 bg-amber-100' : 'border-slate-200')}>{l}</button>)}</div></div>)}
+              <p className="mt-2 text-xs text-slate-500">Toni in app su questo telefono; a schermo bloccato decide anche il sistema del telefono.</p>
+            </section>
+
+            <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
+              <h3 className="font-black text-[#073b4c]">🌐 Ecosistema RiverSpend</h3>
+              <p className="mt-1 text-xs text-slate-500">Le nostre app, un unico Fiume: niente Facebook o Instagram collegati.</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <a href="https://scrollchat.riverspend.com" className="rounded-xl bg-cyan-50 px-3 py-3 text-center font-bold text-[#073b4c]">📱 ScrollChat</a>
+                <Link href="/river-ai" className="rounded-xl bg-cyan-50 px-3 py-3 text-center font-bold text-[#073b4c]">🤖 River</Link>
+                <Link href="/" className="rounded-xl bg-cyan-50 px-3 py-3 text-center font-bold text-[#073b4c]">🛍️ RiverSpendShop</Link>
+                <button type="button" onClick={() => shareText('SpaceSignals RiverSpend', 'Entra in SpaceSignals, il messaggero di RiverSpend', 'https://signals.riverspend.com')} className="rounded-xl bg-amber-300 px-3 py-3 font-black text-slate-950">✉️ Invita un contatto</button>
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
+              <h3 className="font-black text-[#073b4c]">♿ Accessibilità</h3>
+              <div className="mt-3 grid grid-cols-1 gap-2">
+                {[['highContrast','Contrasto alto'],['largeText','Testo grande nelle impostazioni'],['reduceMotion','Animazioni ridotte']].map(([key,label]) => <button key={key} type="button" aria-pressed={!!signalsPrefs[key]} onClick={() => updateSignalsPref(key, !signalsPrefs[key])} className="rounded-xl border border-slate-200 px-4 py-3 text-left text-sm font-bold">{label}<span className="block text-xs font-semibold text-slate-500">{signalsPrefs[key] ? 'Acceso' : 'Spento'} su questo telefono</span></button>)}
+              </div>
+              <p className="mt-2 text-xs text-slate-500">Per il testo dei messaggi usa anche Dimensione testo in Chat.</p>
             </section>
 
             <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
@@ -2279,6 +2455,8 @@ export default function SpaceSignals() {
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <Link href="/tutela" className="rounded-xl border border-cyan-200 px-3 py-3 text-center font-bold text-[#073b4c]">Aiuto e assistenza</Link>
                 <button type="button" onClick={() => setNotice('SpaceSignals by RiverSpend: messaggi, chiamate, foto e gruppi nel tuo Fiume. Versione web installabile.')} className="rounded-xl border border-cyan-200 px-3 py-3 font-bold text-[#073b4c]">Info su SpaceSignals</button>
+                <button type="button" onClick={() => shareText('Feedback SpaceSignals', 'Feedback per SpaceSignals RiverSpend: ', 'https://signals.riverspend.com')} className="rounded-xl border border-cyan-200 px-3 py-3 font-bold text-[#073b4c]">Invia feedback</button>
+                <button type="button" onClick={() => shareText('SpaceSignals RiverSpend', 'Entra in SpaceSignals, il messaggero di RiverSpend', 'https://signals.riverspend.com')} className="rounded-xl bg-amber-300 px-3 py-3 font-black text-slate-950">Invita un contatto</button>
               </div>
             </section>
 
