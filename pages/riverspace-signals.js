@@ -331,11 +331,12 @@ export default function SpaceSignals() {
         body: JSON.stringify({ kind, id })
       });
       const result = await response.json().catch(() => ({}));
+      // Push is best-effort: a failed or undelivered notification must never
+      // surface as an error in chat; the sent message stays a success.
       if (!response.ok) {
         console.warn('Signals push dispatch unavailable:', result.error || response.status);
-        if (kind === 'message') setNotice('Invio notifica push non riuscito: ' + (result.error || 'servizio non disponibile.'));
-      } else if (kind === 'message' && Number(result.sent || 0) === 0) {
-        setNotice('Messaggio inviato, ma nessuna notifica push è stata recapitata: il telefono destinatario potrebbe non avere gli avvisi attivati.');
+      } else if (Number(result.sent || 0) === 0) {
+        console.warn('Signals push dispatch: no notification delivered for', kind);
       }
     } catch (error) {
       console.warn('Signals push dispatch unavailable:', error?.message || error);

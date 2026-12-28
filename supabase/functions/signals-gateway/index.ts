@@ -86,7 +86,14 @@ Deno.serve(async (req: Request) => {
   const action = typeof body?.action === "string" ? body.action : "";
   const vapidPublic = Deno.env.get("WEB_PUSH_VAPID_PUBLIC_KEY") || "";
   const vapidPrivate = Deno.env.get("WEB_PUSH_VAPID_PRIVATE_KEY") || "";
-  const vapidContact = Deno.env.get("WEB_PUSH_CONTACT") || "mailto:assistenza@riverspend.com";
+  // web-push requires the VAPID subject to be a valid URL: accept a bare
+  // email in the secret by prefixing mailto:, fall back to a safe contact.
+  const rawVapidContact = (Deno.env.get("WEB_PUSH_CONTACT") || "").trim();
+  const vapidContact = /^mailto:[^@\s]+@[^@\s]+$/.test(rawVapidContact) || /^https:\/\//.test(rawVapidContact)
+    ? rawVapidContact
+    : /^[^@\s]+@[^@\s]+$/.test(rawVapidContact)
+      ? "mailto:" + rawVapidContact
+      : "mailto:assistenza@riverspend.com";
 
   if (action === "push-key") {
     if (!vapidPublic) return json({ error: "Chiave pubblica VAPID non configurata." }, 503);
