@@ -1892,6 +1892,7 @@ export default function SpaceSignals() {
       {installMessage && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-amber-100 px-4 py-3 text-sm text-amber-900">{installMessage}</div>}
       {error && <div role="alert" className="mx-auto mt-3 max-w-6xl rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
       {notice && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
+      {user && <div className="mx-auto mt-3 max-w-6xl rounded-xl bg-sky-50 px-4 py-2 text-sm text-sky-900">{user.is_anonymous || !user.email ? '⚠️ Stai usando un account ospite su questo telefono: messaggi e chiamate arrivano solo a questo account ospite, non al tuo account email. Controlla sempre il nome esatto della persona con cui parli: account simili sono persone diverse.' : 'Account attivo: ' + user.email}</div>}
 
       {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center shadow-lg">
         <div className="mb-4 text-5xl">💬</div>
