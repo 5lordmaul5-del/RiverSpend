@@ -109,6 +109,17 @@ export default async function handler(req, res) {
     sum("rs_returns", "amount"),
     sum("products", "stock", q => q.in("status", ["published", "sold"])),
   ]);
+  const period = async days => {
+    const [rev, ord, prof, msg, exp] = await Promise.all([
+      sum("payment_orders", "amount", q => q.eq("status", "paid").not("metadata", "cs", JSON.stringify({ test_mode: true })).gte("created_at", since(days))),
+      count("payment_orders", q => q.gte("created_at", since(days))),
+      count("profiles", q => q.gte("created_at", since(days))),
+      count("rs_chat_messages", q => q.gte("created_at", since(days))),
+      sum("rs_expenses", "amount", q => q.gte("created_at", since(days))),
+    ]);
+    return { days, revenue: rev, orders: ord, newProfiles: prof, messages: msg, expenses: exp };
+  };
+  const periods = { daily: await period(1), weekly: await period(7), monthly: await period(30), yearly: await period(365) };
   const finance = {
     revenue, expenses, returnsAmount, payrollNet: payroll, payrollGross, payrollNetItems,
     balance: [revenue, expenses, returnsAmount, payroll].every(v => v != null) ? revenue - expenses - returnsAmount - payroll : null,
@@ -119,7 +130,7 @@ export default async function handler(req, res) {
     metrics: { revenue, paidOrders, shopOrders, profiles7d, profiles30d, orders7d, orders30d, expenses, returnsCount, shipments, suppliers, employees, payroll },
     services,
     users, customers, delivery, eventdays, campaigns,
-    supplierRows, hrRows, warehouseRows, lowStock, finance,
+    supplierRows, hrRows, warehouseRows, lowStock, finance, periods,
     apps: {
       spacesignals: { conversations, messages, statuses, messages7d: msg7d },
       scrollchat: { posts: scrollPosts, likes: scrollLikes, comments: scrollComments },

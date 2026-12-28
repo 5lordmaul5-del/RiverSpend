@@ -99,6 +99,17 @@ export default function RSPC() {
           <strong>{detail.title}: {detail.value}</strong>
           <p style={{ margin: "8px 0 0" }}>{detail.info}</p>
         </div>}
+        <h2>⬇️ Report scaricabili</h2>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+          {[["daily", "📅 Giornaliero"], ["weekly", "🗓️ Settimanale"], ["monthly", "📆 Mensile"], ["yearly", "🏆 Annuale"]].map(([key, label]) => (
+            <button key={key} onClick={() => {
+              const p = data.periods?.[key] || {};
+              const lines = ["Report RSPC " + label, "Generato;" + new Date().toLocaleString("it-IT"), "Periodo giorni;" + (p.days ?? ""), "Incassi veri EUR;" + (p.revenue ?? "da collegare"), "Ordini;" + (p.orders ?? "da collegare"), "Nuovi profili;" + (p.newProfiles ?? "da collegare"), "Messaggi SpaceSignals (conteggio);" + (p.messages ?? "da collegare"), "Spese EUR;" + (p.expenses ?? "da collegare"), "Utenti registrati;" + (data.users || []).length, "Utenti attivi 7 giorni;" + (data.users || []).filter(u => u.active7d).length, "Consegne effettuate;" + (data.delivery?.delivered ?? 0), "Ordini totali;" + (data.delivery?.total ?? 0)];
+              const blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+              const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "rspc-report-" + key + ".csv"; a.click(); URL.revokeObjectURL(a.href);
+            }} style={{ border: 0, background: "#0e4a66", color: "#fff", borderRadius: 12, padding: "12px 16px", fontWeight: 800, cursor: "pointer" }}>{label}</button>
+          ))}
+        </div>
         <h2>📊 Statistiche e utenti</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
           {[["👥 Utenti registrati", (data.users || []).length], ["🟢 Attivi 7 giorni", (data.users || []).filter(u => u.active7d).length], ["🟢 Attivi 30 giorni", (data.users || []).filter(u => u.active30d).length], ["🌐 Sessioni sito 24h", data.apps?.sessions24h ?? "da collegare"], ["💬 SpaceSignals messaggi 7g", data.apps?.spacesignals?.messages7d ?? "da collegare"], ["📱 ScrollChat post", data.apps?.scrollchat?.posts ?? "da collegare"], ["❤️ ScrollChat like", data.apps?.scrollchat?.likes ?? "da collegare"], ["🌊 RiverSpendSocialNetwork post", data.apps?.socialNetwork?.posts ?? "da collegare"], ["🤖 River esecuzioni", data.apps?.river?.runs ?? "da collegare"]].map(([t, v]) => <div key={t} style={{ background: "#0b3448", borderRadius: 14, padding: 14 }}><div>{t}</div><strong style={{ fontSize: 26 }}>{v}</strong></div>)}
