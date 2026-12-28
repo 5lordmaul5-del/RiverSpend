@@ -158,56 +158,89 @@ export default function Home() {
     };
   }, []);
 
-  // Carosello RiverSpend: sospende solo mentre la pagina è nascosta o l'utente interagisce.
-  // Al ritorno dal dettaglio riaggancia il frame loop senza lasciare il carosello congelato.
+  // Carosello banner grandi (RS FORCE ecc.): avanzamento a schede, mai continuo.
+  // Prima un rAF incrementava scrollLeft di continuo mentre lo scroll-snap
+  // obbligatorio lo richiamava indietro: i banner tremavano e il dito lottava
+  // con l'autoplay. Ora: una scheda ogni 4,5s con scorrimento morbido,
+  // pausa immediata al tocco e ripresa solo dopo 5s di quiete.
   useEffect(() => {
-    const track = document.querySelector('.rs-apps-grid');
-    if (!track || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    let frame = 0;
-    let previous = 0;
-    let paused = document.hidden;
-    const speed = 34;
-    const stop = () => { if (frame) window.cancelAnimationFrame(frame); frame = 0; previous = 0; };
-    const tick = (now) => {
-      if (paused || document.hidden) { stop(); return; }
-      if (previous) {
-        const maxScroll = track.scrollWidth - track.clientWidth;
-        if (maxScroll > 2) {
-          const delta = Math.min(50, now - previous);
-          track.scrollLeft += (delta / 1000) * speed;
-          if (track.scrollLeft >= maxScroll - 1) track.scrollLeft = 0;
-        }
-      }
-      previous = now;
-      frame = window.requestAnimationFrame(tick);
+    const track = document.getElementById('rs-promo-carousel');
+    if (!track) return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let timer = 0;
+    let resumeTimer = 0;
+    let interacting = false;
+    let programmaticUntil = 0;
+    const cards = () => Array.from(track.children).filter((el) => el.offsetWidth > 0);
+    const currentIndex = () => {
+      const list = cards();
+      if (!list.length) return 0;
+      const center = track.scrollLeft + track.clientWidth / 2;
+      let best = 0; let bestDist = Infinity;
+      list.forEach((card, i) => {
+        const cardCenter = card.offsetLeft + card.offsetWidth / 2;
+        const dist = Math.abs(cardCenter - center);
+        if (dist < bestDist) { bestDist = dist; best = i; }
+      });
+      return best;
     };
-    const start = () => { paused = false; if (!frame && !document.hidden) frame = window.requestAnimationFrame(tick); };
-    const onVisibility = () => { if (document.hidden) { paused = true; stop(); } else start(); };
-    const onPageShow = () => start();
-    const onPageHide = () => { paused = true; stop(); };
-    const onInteractionStart = () => { paused = true; stop(); };
-    const onInteractionEnd = () => start();
+    const goTo = (index) => {
+      const list = cards();
+      if (!list.length) return;
+      const card = list[((index % list.length) + list.length) % list.length];
+      const left = card.offsetLeft - (track.clientWidth - card.offsetWidth) / 2;
+      programmaticUntil = Date.now() + 900;
+      track.scrollTo({ left: Math.max(0, left), behavior: reduced ? 'auto' : 'smooth' });
+    };
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (reduced || interacting || document.hidden) return;
+      timer = window.setTimeout(() => { goTo(currentIndex() + 1); schedule(); }, 4500);
+    };
+    const pause = () => {
+      interacting = true;
+      window.clearTimeout(timer);
+      window.clearTimeout(resumeTimer);
+    };
+    const resumeLater = () => {
+      window.clearTimeout(resumeTimer);
+      resumeTimer = window.setTimeout(() => { interacting = false; schedule(); }, 5000);
+    };
+    const onVisibility = () => { if (document.hidden) { window.clearTimeout(timer); } else if (!interacting) schedule(); };
+    const onPageShow = () => { if (!interacting) schedule(); };
+    const onScroll = () => {
+      // Scorrimento manuale (non nostro): rimanda la ripresa finché il dito
+      // e l'inerzia non si fermano, così autoplay e gesto non si scontrano.
+      if (Date.now() < programmaticUntil) return;
+      if (interacting) resumeLater();
+    };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pageshow', onPageShow);
-    window.addEventListener('pagehide', onPageHide);
-    track.addEventListener('pointerdown', onInteractionStart, { passive: true });
-    track.addEventListener('pointerup', onInteractionEnd, { passive: true });
-    track.addEventListener('pointercancel', onInteractionEnd, { passive: true });
-    track.addEventListener('touchstart', onInteractionStart, { passive: true });
-    track.addEventListener('touchend', onInteractionEnd, { passive: true });
-    track.addEventListener('touchcancel', onInteractionEnd, { passive: true });
-    start();
+    track.addEventListener('pointerdown', pause, { passive: true });
+    track.addEventListener('pointerup', resumeLater, { passive: true });
+    track.addEventListener('pointercancel', resumeLater, { passive: true });
+    track.addEventListener('touchstart', pause, { passive: true });
+    track.addEventListener('touchend', resumeLater, { passive: true });
+    track.addEventListener('touchcancel', resumeLater, { passive: true });
+    track.addEventListener('wheel', () => { pause(); resumeLater(); }, { passive: true });
+    track.addEventListener('focusin', pause);
+    track.addEventListener('focusout', resumeLater);
+    track.addEventListener('scroll', onScroll, { passive: true });
+    schedule();
     return () => {
-      stop();
+      window.clearTimeout(timer);
+      window.clearTimeout(resumeTimer);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pageshow', onPageShow);
-      window.removeEventListener('pagehide', onPageHide);
-      track.removeEventListener('pointerdown', onInteractionStart);
-      track.removeEventListener('pointerup', onInteractionEnd);
-      track.removeEventListener('pointercancel', onInteractionEnd);
-      track.removeEventListener('touchstart', onInteractionStart);
-      track.removeEventListener('touchend', onInteractionEnd);
-      track.removeEventListener('touchcancel', onInteractionEnd);
+      track.removeEventListener('pointerdown', pause);
+      track.removeEventListener('pointerup', resumeLater);
+      track.removeEventListener('pointercancel', resumeLater);
+      track.removeEventListener('touchstart', pause);
+      track.removeEventListener('touchend', resumeLater);
+      track.removeEventListener('touchcancel', resumeLater);
+      track.removeEventListener('focusin', pause);
+      track.removeEventListener('focusout', resumeLater);
+      track.removeEventListener('scroll', onScroll);
     };
   }, []);
 
@@ -1424,7 +1457,7 @@ export default function Home() {
             </div>
           </a>
           <a href="/rsfv#concept" aria-label="Scopri RS Unità Sicura" className="rs-banner-slide rs-unita-sicura-banner group relative h-[300px] shrink-0 snap-start overflow-hidden rounded-3xl border border-cyan-300/60 bg-slate-950 text-white shadow-xl shadow-cyan-950/20 transition hover:-translate-y-0.5 focus:outline-none focus:ring-4 focus:ring-cyan-300/70 sm:h-[390px]">
-            <img src="/Screenshot_2026-10-26-16-10-16-325_com.openai.chatgpt.jpg" alt="Scudo dorato e blu RS Unità Sicura con folgore e sigla U.S." className="absolute inset-0 h-full w-full object-cover object-center scale-[1.35]" loading="eager" decoding="async" />
+            <img src="/Screenshot_2026-10-26-16-10-16-325_com.openai.chatgpt.jpg" alt="Scudo dorato e blu RS Unità Sicura con folgore e sigla U.S." className="absolute inset-0 h-full w-full object-cover object-center scale-[1.35]" loading="lazy" decoding="async" />
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/95 via-slate-950/35 to-transparent p-3 pt-5 sm:p-4 sm:pt-8">
               <p className="text-[8px] font-extrabold uppercase tracking-[.12em] text-cyan-200 sm:text-[10px] sm:tracking-[.18em]">PROTEZIONE • TECNOLOGIA • PERSONE</p>
               <h2 className="mt-1 text-base font-black leading-tight text-white drop-shadow sm:text-2xl">RS UNITÀ SICURA</h2>
@@ -1452,7 +1485,7 @@ export default function Home() {
             <a href="/gift-card" aria-label="Scopri RiverSpendShop Gift Card" className="rs-banner-slide rs-world-card rs-campaign-compact border-amber-300 bg-gradient-to-br from-slate-950 via-blue-950 to-cyan-950 text-white"><span className="text-3xl text-amber-300">🎁</span><h2 className="mt-2 text-xl font-extrabold text-white">RiverSpendShop Gift Card</h2><p className="mt-2 text-sm leading-5 text-cyan-50">Regala credito da utilizzare sul RiverSpendShop, anche con saldo residuo.</p><span className="mt-auto inline-flex rounded-full bg-gradient-to-r from-amber-200 to-yellow-500 px-4 py-2 text-sm font-bold text-slate-950">SCOPRI LE GIFT CARD →</span><small className="mt-2 text-xs font-semibold text-amber-200">In preparazione · Acquisto e riscatto non ancora attivi</small></a>
           <a href="/riverspend-social-network" aria-label="Apri RiverSpend Social: foto, video e community" className="rs-banner-slide rs-social-banner group shrink-0 snap-start overflow-hidden rounded-2xl border border-cyan-300/80 bg-gradient-to-br from-[#061b36] via-[#075985] to-[#0b4263] text-white shadow-lg shadow-cyan-950/30 transition hover:-translate-y-1 focus:outline-none focus:ring-4 focus:ring-cyan-300/70">
             <div className="rs-social-banner-media relative w-full shrink-0 overflow-hidden bg-slate-950">
-              <img src="/riverspend-social-banner.svg" alt="RiverSpend Social: uno spazio per condividere foto, video e scoprire la community" className="block h-full w-full object-cover object-center" loading="eager" />
+              <img src="/riverspend-social-banner.svg" alt="RiverSpend Social: uno spazio per condividere foto, video e scoprire la community" className="block h-full w-full object-cover object-center" loading="lazy" decoding="async" />
               <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-slate-950/80 to-transparent" aria-hidden="true"></div>
             </div>
             <div className="flex min-h-0 flex-1 flex-col items-start p-3 text-left">
@@ -1463,7 +1496,7 @@ export default function Home() {
           </a>
 
           <section className="rs-hero rs-banner-slide shrink-0 snap-start overflow-hidden rounded-2xl border border-teal-200 bg-white text-slate-800 shadow-sm">
-            <img src="/riverspend-river-market.svg?v=3" alt="Il mercato RiverSpend sul fiume, con negozi, barca e pacchi in acqua turchese" className="block aspect-[16/7] w-full object-cover sm:aspect-[16/5]" loading="eager" />
+            <img src="/riverspend-river-market.svg?v=3" alt="Il mercato RiverSpend sul fiume, con negozi, barca e pacchi in acqua turchese" className="block aspect-[16/7] w-full object-cover sm:aspect-[16/5]" loading="lazy" decoding="async" />
             <div className="relative bg-white px-5 py-4 sm:px-7 sm:py-5">
               <span className="rs-gold-pebble one" aria-hidden="true" />
               <span className="rs-gold-pebble two" aria-hidden="true" />
@@ -2744,6 +2777,27 @@ export default function Home() {
         }
         @media (max-width: 639px) and (prefers-reduced-motion: reduce) {
           #rs-promo-carousel { scroll-snap-type:x mandatory !important; }
+        }
+        /* Banner grandi fluidi: snap morbido (proximity, non mandatory che
+           richiamava indietro l'autoplay causando tremolio), gesto dito libero,
+           niente sollevamento hover su touch, immagini non trascinabili. */
+        #rs-promo-carousel {
+          scroll-snap-type:x proximity !important;
+          scroll-behavior:smooth;
+          overscroll-behavior-x:contain;
+          touch-action:pan-x pan-y;
+          -webkit-overflow-scrolling:touch;
+          scrollbar-width:none;
+        }
+        #rs-promo-carousel::-webkit-scrollbar { display:none; }
+        #rs-promo-carousel > * { scroll-snap-align:center; scroll-snap-stop:normal; }
+        #rs-promo-carousel img { -webkit-user-drag:none; user-select:none; }
+        @media (hover:none) {
+          #rs-promo-carousel > *:hover { transform:none !important; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          #rs-promo-carousel { scroll-behavior:auto !important; scroll-snap-type:x proximity !important; }
+          #rs-promo-carousel .rs-force-orbit { animation:none !important; }
         }
       `}</style>
     </main>
