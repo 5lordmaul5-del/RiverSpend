@@ -29,17 +29,18 @@ test('WebRTC signaling migration restricts calls to active direct-conversation m
   assert.match(sql, /pg_column_size\(payload\) <= 65536/);
 });
 
-test('TURN credentials are generated inside the authenticated Supabase Edge gateway', () => {
+test('TURN credentials are served by the session-validated server route', () => {
   const api = fs.readFileSync(path.join(__dirname, '..', 'pages', 'api', 'signals', 'ice.js'), 'utf8');
-  const gateway = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'signals-gateway', 'index.ts'), 'utf8');
-  assert.match(api, /callSignalsGateway\(req, 'turn-credentials'\)/);
-  assert.match(gateway, /authClient\.auth\.getUser\(token\)/);
-  assert.match(gateway, /action === "turn-credentials"/);
-  assert.match(gateway, /createHmac\("sha1", secret\)/);
-  assert.match(gateway, /SIGNALS_TURN_SHARED_SECRET/);
-  assert.doesNotMatch(gateway, /NEXT_PUBLIC_.*TURN.*SECRET/);
+  const route = fs.readFileSync(path.join(__dirname, '..', 'pages', 'api', 'signals', 'turn-credentials.js'), 'utf8');
+  assert.match(api, /import turnCredentialsHandler from '\.\/turn-credentials'/);
+  assert.match(api, /return turnCredentialsHandler\(req, res\)/);
+  assert.match(route, /getSignalsUser\(supabase, req\)/);
+  assert.match(route, /createSignalsPublicClient/);
+  assert.match(route, /SIGNALS_TURN_KEY_ID/);
+  assert.match(route, /SIGNALS_TURN_API_TOKEN/);
+  assert.match(route, /SIGNALS_TURN_SHARED_SECRET/);
+  assert.doesNotMatch(route, /SUPABASE_SERVICE_ROLE_KEY/);
 });
-
 test('pending call signaling events are rehydrated after realtime reconnect', () => {
   const page = fs.readFileSync(path.join(__dirname, '..', 'pages', 'riverspace-signals.js'), 'utf8');
   assert.match(page, /Rehydrate short-lived signaling events after a temporary offline period/);
