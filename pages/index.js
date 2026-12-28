@@ -1172,9 +1172,9 @@ export default function Home() {
           <section aria-label="Reparto app RiverSpend da scaricare" className="mb-4 rounded-2xl border-2 border-cyan-300/80 bg-gradient-to-r from-white via-cyan-50 to-white px-3 py-3 shadow-lg">
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="text-[11px] font-extrabold uppercase tracking-[.16em] text-slate-800">📲 Le app RiverSpend · scorri e installa</div>
-              <span className="shrink-0 text-[10px] font-bold text-cyan-800">← SCORRI →</span>
+              <span className="shrink-0 text-[10px] font-bold text-cyan-800">TOCCA UN’APP</span>
             </div>
-            <div className="rs-apps-download-strip flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-3">
+            <div className="rs-apps-download-strip grid grid-cols-3 gap-3 pb-3">
               <a href="/river-ai" className="flex w-[136px] shrink-0 snap-start flex-col items-center gap-1 text-center" aria-label="RiverSSAI 10.0">
                 <img src="/icons/river-ssai-card.jpg" alt="RiverSSAI 10.0" className="h-24 w-24 rounded-2xl object-contain shadow-md ring-2 ring-amber-300 sm:h-28 sm:w-28" loading="lazy" />
                 <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">RiverSSAI 10.0</span>
