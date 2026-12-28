@@ -99,6 +99,25 @@ export default function RSPC() {
           <strong>{detail.title}: {detail.value}</strong>
           <p style={{ margin: "8px 0 0" }}>{detail.info}</p>
         </div>}
+        <h2>📜 Registro totale RiverSpend</h2>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 12 }}>
+          <div style={{ background: "#0b3448", borderRadius: 14, padding: 14 }}>
+            <strong>Pagine più viste (7 giorni, con consenso)</strong>
+            {(data.topPagesList || []).map(p => <div key={p.path} style={{ display: "flex", justifyContent: "space-between" }}><span>{p.path}</span><b>{p.views}</b></div>)}
+            {!(data.topPagesList || []).length && <div>Da collegare</div>}
+          </div>
+          <div style={{ background: "#0b3448", borderRadius: 14, padding: 14, maxHeight: 320, overflowY: "auto" }}>
+            <strong>Ultimi eventi registrati</strong>
+            {(data.recentEvents || []).map((e, i) => <div key={i} style={{ fontSize: 13, opacity: .9 }}>{new Date(e.created_at).toLocaleString("it-IT")} · {e.event_type} · {e.page_path} · {e.device_type || ""}</div>)}
+            {!(data.recentEvents || []).length && <div>Da collegare</div>}
+          </div>
+          <div style={{ background: "#0b3448", borderRadius: 14, padding: 14, maxHeight: 320, overflowY: "auto" }}>
+            <strong>Azioni su ruoli e collaboratori</strong>
+            {(data.roleAudit || []).map((a, i) => <div key={i} style={{ fontSize: 13, opacity: .9 }}>{new Date(a.created_at).toLocaleString("it-IT")} · {a.action || "azione"} · {a.target_role || a.role || ""}</div>)}
+            {!(data.roleAudit || []).length && <div>Nessuna azione registrata finora</div>}
+          </div>
+        </div>
+        <p style={{ opacity: .8, fontSize: 13 }}>Registro lecito: eventi con consenso, azioni collaboratori, vendite e statistiche. Mai contenuti chat private, chiavi E2EE o password.</p>
         <h2>🕵️ Concorrenti sotto osservazione (fonti pubbliche)</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
           {["Meta", "SpaceX", "Anthropic", "Google", "Amazon", "OpenAI", "TikTok", "Telegram", "Apple", "Microsoft"].map(name => (
