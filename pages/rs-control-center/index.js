@@ -4,6 +4,7 @@ import { supabase } from "../../lib/supabase";
 export default function RSPC() {
   const [state, setState] = useState("Verifica accesso CEO…");
   const [data, setData] = useState(null);
+  const [detail, setDetail] = useState(null);
   async function load(code) {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) { setState("Ospite su questo dominio: accedi prima su RiverSpend con il tuo account CEO, poi torna qui e ricarica."); return; }
@@ -14,6 +15,29 @@ export default function RSPC() {
   }
   useEffect(() => { load(); }, []);
   const labels = { products: "🛒 Prodotti Shop", profiles: "👥 Profili", orders: "🧾 Ordini", scrollPosts: "📱 Post ScrollChat", conversations: "💬 Conversazioni SpaceSignals", messages: "✉️ Messaggi (solo conteggio)", statuses: "⭕ Stati", roles: "👑 Ruoli assegnati" };
+  const money = v => v == null ? "da collegare" : "€ " + Number(v).toFixed(2);
+  const num = v => v == null ? "da collegare" : v;
+  const m = data?.metrics || {};
+  const missing = "Fonte non ancora attiva: la tabella va creata in Supabase con la migration già pronta. Finché non è applicata, qui resta “da collegare”, nessun numero inventato.";
+  const reports = [
+    ["💶 Incassi pagati", money(m.revenue), "Solo pagamenti veri con stato “paid”: i pagamenti di prova (test_mode) sono esclusi. Fonte: payment_orders."],
+    ["🧾 Ordini pagati", num(m.paidOrders), "Ordini pagati veri, prove escluse. Fonte: payment_orders."],
+    ["🛒 Ordini Shop", num(m.shopOrders), "Tutti gli ordini Shop registrati. Fonte: orders."],
+    ["👥 Nuovi profili 7 giorni", num(m.profiles7d), "Profili creati negli ultimi 7 giorni. Fonte: profiles."],
+    ["👥 Nuovi profili 30 giorni", num(m.profiles30d), "Profili creati negli ultimi 30 giorni. Fonte: profiles."],
+    ["📈 Ordini 7 giorni", num(m.orders7d), "Ordini di pagamento creati negli ultimi 7 giorni. Fonte: payment_orders."],
+    ["📈 Ordini 30 giorni", num(m.orders30d), "Ordini di pagamento creati negli ultimi 30 giorni. Fonte: payment_orders."],
+    ["💸 Spese", money(m.expenses), m.expenses == null ? missing : "Totale spese registrate. Fonte: rs_expenses."],
+    ["↩️ Resi", num(m.returnsCount), m.returnsCount == null ? missing : "Resi registrati. Fonte: rs_returns."],
+    ["🚚 Prodotti in viaggio", num(m.shipments), m.shipments == null ? missing : "Spedizioni registrate con corriere, mezzo (tir/aereo/nave) e nazioni. Fonte: rs_shipments."],
+    ["🏭 Fornitori", num(m.suppliers), m.suppliers == null ? missing : "Fornitori registrati. Fonte: rs_suppliers."],
+    ["🧑‍💼 Dipendenti", num(m.employees), m.employees == null ? missing : "Dipendenti registrati. Fonte: rs_employees."],
+    ["🧾 Buste paga (netto)", money(m.payroll), m.payroll == null ? missing : "Totale netto buste paga registrate. Fonte: rs_payroll."],
+    ["🚛 Corrieri, tir e aerei", m.shipments == null ? "da collegare" : "nelle spedizioni", m.shipments == null ? missing : "Mezzo di trasporto registrato su ogni spedizione: corriere, tir, aereo o nave."],
+    ["🌍 Nazioni e consegne", m.shipments == null ? "da collegare" : "nelle spedizioni", m.shipments == null ? missing : "Nazione di partenza e di consegna registrate su ogni spedizione."],
+    ["🚪 Abbandoni utenti", "da collegare", "Serve il registro eventi (rs_analytics_events) attivo nelle app: finché non raccoglie dati veri, nessun numero inventato."],
+  ];
+  const card = { background: "#0b3448", borderRadius: 14, padding: 14, color: "#e8f7ff", border: 0, textAlign: "left", cursor: "pointer", font: "inherit" };
   return (
     <main style={{ minHeight: "100vh", background: "#06202e", color: "#e8f7ff", fontFamily: "system-ui", padding: 20 }}>
       <h1 style={{ margin: "4px 0" }}>👑 RSPC · RiverSpend Panel Control</h1>
@@ -29,6 +53,23 @@ export default function RSPC() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
           {Object.entries(data.counts).map(([k, v]) => <div key={k} style={{ background: "#0b3448", borderRadius: 14, padding: 14 }}><div>{labels[k] || k}</div><strong style={{ fontSize: 28 }}>{v === null ? "da collegare" : v}</strong></div>)}
         </div>
+        <h2>Centro comando CEO</h2>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+          {[["🛒 Shop", "https://www.riverspend.com"], ["🤖 River", "https://www.riverspend.com/river-ai"], ["💬 SpaceSignals", "https://signals.riverspend.com/riverspace-signals"], ["📱 ScrollChat", "https://scrollchat.riverspend.com"]].map(([label, href]) => <a key={label} href={href} style={{ background: "#0e4a66", color: "#fff", borderRadius: 12, padding: "12px 16px", fontWeight: 800, textDecoration: "none" }}>{label}</a>)}
+          <button onClick={() => load()} style={{ border: 0, background: "#f5d77a", borderRadius: 12, padding: "12px 16px", fontWeight: 800, cursor: "pointer" }}>🔄 Aggiorna dati</button>
+        </div>
+        <h2>Grafici ecosistema</h2>
+        <div style={{ display: "grid", gap: 10 }}>
+          {Object.entries(data.counts).filter(([, v]) => typeof v === "number").map(([k, v]) => { const max = Math.max(1, ...Object.values(data.counts).filter(x => typeof x === "number")); return <div key={k}><div style={{ display: "flex", justifyContent: "space-between" }}><span>{labels[k] || k}</span><strong>{v}</strong></div><div style={{ height: 14, background: "#0b3448", borderRadius: 99 }}><div style={{ height: 14, width: Math.max(3, Math.round(v / max * 100)) + "%", background: "#38bdf8", borderRadius: 99 }} /></div></div>; })}
+        </div>
+        <h2>Report e controllo (tocca una scheda)</h2>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
+          {reports.map(([title, value, info]) => <button key={title} onClick={() => setDetail(detail?.title === title ? null : { title, value, info })} style={card}><strong>{title}</strong><div style={{ fontSize: 22, fontWeight: 800 }}>{value}</div></button>)}
+        </div>
+        {detail && <div style={{ background: "#0e4a66", borderRadius: 14, padding: 16, marginTop: 12 }}>
+          <strong>{detail.title}: {detail.value}</strong>
+          <p style={{ margin: "8px 0 0" }}>{detail.info}</p>
+        </div>}
         <p style={{ opacity: .7, fontSize: 12 }}>Aggiornato: {new Date(data.generatedAt).toLocaleString("it-IT")} · Solo conteggi, mai contenuti messaggi.</p>
       </>}
     </main>
