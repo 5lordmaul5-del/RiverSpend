@@ -40,7 +40,7 @@ export default function RSPC() {
     const r = await fetch("/api/rspc/overview", { headers: { Authorization: "Bearer " + session.access_token, "x-ceo-code": code || sessionStorage.getItem("riverssai-ceo-code") || "" } });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) { setState(body.error || "Accesso negato."); return; }
-    setData(body); setState("CEO verificato: " + body.ceo); loadRoles();
+    setData(body); setState(body.viewerRole === "ceo" ? "CEO verificato: " + body.ceo : body.viewerRole === "vice_ceo" ? "Vice CEO: vedi tutto tranne contatti utenti e nomine" : "Collaboratore " + (body.viewerCategory || "") + ": vedi solo la tua sezione"); if (body.viewerRole === "ceo") loadRoles();
   }
   useEffect(() => { load(); }, []);
   const labels = { products: "🛒 Prodotti Shop", profiles: "👥 Profili", orders: "🧾 Ordini", scrollPosts: "📱 Post ScrollChat", conversations: "💬 Conversazioni SpaceSignals", messages: "✉️ Messaggi (solo conteggio)", statuses: "⭕ Stati", roles: "👑 Ruoli assegnati" };
