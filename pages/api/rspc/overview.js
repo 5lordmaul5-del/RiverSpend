@@ -44,14 +44,15 @@ export default async function handler(req, res) {
   }
   const sum = async (table, column, filter) => { try { let q = db.from(table).select(column).limit(10000); if (filter) q = filter(q); const { data: rows, error: e } = await q; return e ? null : (rows || []).reduce((a, r) => a + (Number(r[column]) || 0), 0); } catch { return null; } };
   const since = days => new Date(Date.now() - days * 86400000).toISOString();
-  const [revenue, paidOrders, shopOrders, profiles7d, profiles30d, orders7d, orders30d] = await Promise.all([
-    sum("payment_orders", "amount", q => q.eq("status", "paid").not("metadata", "cs", JSON.stringify({ test_mode: true }))),
+  const [revenue, paidOrders, shopOrders, profiles7d, profiles30d, orders7d, orders30d, expenses, returnsCount, shipments, suppliers, employees, payroll] = await Promise.all([
+    sum("payment_orders", "amount", q => q.eq("status", "paid")),
     count("payment_orders", q => q.eq("status", "paid")),
     count("orders"),
     count("profiles", q => q.gte("created_at", since(7))),
     count("profiles", q => q.gte("created_at", since(30))),
     count("payment_orders", q => q.gte("created_at", since(7))),
     count("payment_orders", q => q.gte("created_at", since(30))),
+    sum("rs_expenses", "amount"), count("rs_returns"), count("rs_shipments"), count("rs_suppliers"), count("rs_employees"), sum("rs_payroll", "net"),
   ]);
-  return res.status(200).json({ ceo: "Maurizio Lella", generatedAt: new Date().toISOString(), counts: { products, profiles, orders, scrollPosts, conversations, messages, statuses, roles }, metrics: { revenue, paidOrders, shopOrders, profiles7d, profiles30d, orders7d, orders30d }, services });
+  return res.status(200).json({ ceo: "Maurizio Lella", generatedAt: new Date().toISOString(), counts: { products, profiles, orders, scrollPosts, conversations, messages, statuses, roles }, metrics: { revenue, paidOrders, shopOrders, profiles7d, profiles30d, orders7d, orders30d, expenses, returnsCount, shipments, suppliers, employees, payroll }, services });
 }
