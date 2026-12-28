@@ -45,7 +45,7 @@ export default async function handler(req, res) {
   const sum = async (table, column, filter) => { try { let q = db.from(table).select(column).limit(10000); if (filter) q = filter(q); const { data: rows, error: e } = await q; return e ? null : (rows || []).reduce((a, r) => a + (Number(r[column]) || 0), 0); } catch { return null; } };
   const since = days => new Date(Date.now() - days * 86400000).toISOString();
   const [revenue, paidOrders, shopOrders, profiles7d, profiles30d, orders7d, orders30d] = await Promise.all([
-    sum("payment_orders", "amount", q => q.eq("status", "paid")),
+    sum("payment_orders", "amount", q => q.eq("status", "paid").not("metadata", "cs", JSON.stringify({ test_mode: true }))),
     count("payment_orders", q => q.eq("status", "paid")),
     count("orders"),
     count("profiles", q => q.gte("created_at", since(7))),
