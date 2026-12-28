@@ -31,6 +31,12 @@ export default function SpaceSignals() {
   const [unreadBadgeCount, setUnreadBadgeCount] = useState(0);
   const [notificationPermission, setNotificationPermission] = useState('default');
   const [pushSubscriptionReady, setPushSubscriptionReady] = useState(false);
+  const [notificationBusy, setNotificationBusy] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [revealedMediaIds, setRevealedMediaIds] = useState([]);
+  const [storageInfo, setStorageInfo] = useState('');
+  const [deviceTestInfo, setDeviceTestInfo] = useState('');
+  const [signalsPrefs, setSignalsPrefs] = useState({ vibration: true, sound: true, chatTheme: 'fiume-chiaro', textSize: 'normale', autoMedia: true });
   const [incomingToast, setIncomingToast] = useState('');
   const [messages, setMessages] = useState([]);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
@@ -215,7 +221,93 @@ export default function SpaceSignals() {
 
   useEffect(() => {
     if (typeof Notification !== 'undefined') setNotificationPermission(Notification.permission);
+    try {
+      const saved = JSON.parse(window.localStorage.getItem('spacesignals-settings-v1') || '{}');
+      setSignalsPrefs(current => ({ ...current, ...saved }));
+    } catch {}
   }, []);
+
+  function updateSignalsPref(key, value) {
+    setSignalsPrefs(current => {
+      const next = { ...current, [key]: value };
+      try { window.localStorage.setItem('spacesignals-settings-v1', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  }
+
+  function playSignalsSound() {
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) { setNotice('Questo browser non consente l’anteprima sonora.'); return; }
+      const context = new AudioContext();
+      [660, 880].forEach((frequency, index) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = 'sine'; oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, context.currentTime + index * 0.16);
+        gain.gain.exponentialRampToValueAtTime(0.12, context.currentTime + index * 0.16 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + index * 0.16 + 0.28);
+        oscillator.connect(gain); gain.connect(context.destination);
+        oscillator.start(context.currentTime + index * 0.16);
+        oscillator.stop(context.currentTime + index * 0.16 + 0.3);
+      });
+      window.setTimeout(() => context.close().catch(() => {}), 800);
+    } catch { setNotice('Anteprima sonora non riuscita su questo browser.'); }
+  }
+
+  function testSignalsVibration() {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && navigator.vibrate([180, 90, 180])) {
+      setNotice('Prova vibrazione inviata a questo telefono.');
+    } else setNotice('La vibrazione dal browser non è disponibile su questo telefono: controlla anche la vibrazione nelle impostazioni del dispositivo.');
+  }
+
+  async function testCallDevices(kind) {
+    if (!navigator.mediaDevices?.getUserMedia) { setDeviceTestInfo('Questo browser non consente la prova di microfono e fotocamera. Apri SpaceSignals tramite HTTPS.'); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia(kind === 'video' ? { audio: true, video: { facingMode: 'user' } } : { audio: true });
+      const tracks = stream.getTracks().map(track => track.kind === 'audio' ? 'microfono' : 'fotocamera').join(' e ');
+      stream.getTracks().forEach(track => track.stop());
+      setDeviceTestInfo('Prova riuscita: ' + tracks + ' accessibili su questo telefono.');
+    } catch {
+      setDeviceTestInfo('Permesso non concesso. Tocca il lucchetto o le impostazioni del sito nel browser e consenti microfono' + (kind === 'video' ? ' e fotocamera' : '') + ', poi riprova.');
+    }
+  }
+
+  async function refreshStorageInfo() {
+    try {
+      if (!navigator.storage?.estimate) { setStorageInfo('Questo browser non mostra lo spazio usato da SpaceSignals.'); return; }
+      const estimate = await navigator.storage.estimate();
+      const used = ((estimate.usage || 0) / 1048576).toFixed(1).replace('.', ',');
+      const quota = estimate.quota ? ' su circa ' + Math.round(estimate.quota / 1048576) + ' MB disponibili per il sito' : '';
+      setStorageInfo('SpaceSignals usa circa ' + used + ' MB su questo telefono' + quota + '.');
+    } catch { setStorageInfo('Spazio usato non leggibile su questo browser.'); }
+  }
+
+  async function clearSignalsCache() {
+    if (!window.confirm('Svuotare la cache di SpaceSignals su questo telefono? Messaggi e account non vengono cancellati; la pagina potrebbe ricaricarsi più lentamente la prima volta.')) return;
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(key => caches.delete(key)));
+      }
+      Object.values(mediaUrlsRef.current).forEach(url => { if (typeof url === 'string' && url.startsWith('blob:')) URL.revokeObjectURL(url); });
+      mediaUrlsRef.current = {}; setMediaUrls({}); setRevealedMediaIds([]);
+      setStorageInfo('Cache svuotata su questo telefono. Messaggi e account sono rimasti intatti.');
+      refreshStorageInfo();
+    } catch { setStorageInfo('Cache non svuotata: il browser ha rifiutato l’operazione.'); }
+  }
+
+  async function signOutSignals() {
+    const guest = !user?.email || user?.is_anonymous;
+    const warning = guest
+      ? 'Stai usando un account ospite: uscendo potresti non riuscire più a rientrare nelle chat di questo account ospite. Vuoi uscire davvero?'
+      : 'Vuoi uscire da SpaceSignals su questo telefono? Potrai rientrare con il tuo account email.';
+    if (!window.confirm(warning)) return;
+    const { error: signOutError } = await supabase.auth.signOut();
+    if (signOutError) { setNotice('Uscita non riuscita: ' + signOutError.message); return; }
+    setSettingsOpen(false);
+    setNotice('Sei uscito da SpaceSignals su questo telefono.');
+  }
 
   function decodeVapidPublicKey(value) {
     const padding = '='.repeat((4 - value.length % 4) % 4);
@@ -262,15 +354,17 @@ export default function SpaceSignals() {
   }
 
   async function enableSignalsNotifications() {
+    if (notificationBusy) return;
     if (typeof Notification === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
-      setNotice('Questo browser non supporta le notifiche push Signals.');
+      setNotice('Questo browser non supporta le notifiche di SpaceSignals. Prova ad aprire signals.riverspend.com con Chrome aggiornato o installa l’app dalla sua icona.');
       return;
     }
+    setNotificationBusy(true);
     try {
       const permission = await Notification.requestPermission();
       setNotificationPermission(permission);
       if (permission !== 'granted') {
-        setNotice('Le notifiche sono bloccate. Puoi abilitarle dalle impostazioni del browser o del dispositivo.');
+        setNotice('Notifiche bloccate per SpaceSignals. Per sbloccarle: tocca il lucchetto o i tre puntini del browser, apri Impostazioni sito, scegli Notifiche e poi Consenti. Torna qui e tocca di nuovo Attiva avvisi.');
         return;
       }
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -283,16 +377,47 @@ export default function SpaceSignals() {
       const registration = await navigator.serviceWorker.ready;
       const subscription = await ensureSignalsPushSubscription(registration, keyResult.publicKey, token);
       setPushSubscriptionReady(true);
-      setNotice('Notifiche push Signals attivate su questo dispositivo.');
+      setNotice('Notifiche attivate su questo telefono. Ti abbiamo mandato una notifica di prova.');
       await registration.showNotification('SpaceSignals', {
-        body: 'Questo dispositivo è pronto a ricevere messaggi e chiamate.',
+        body: 'Prova riuscita: questo telefono è pronto a ricevere messaggi e chiamate SpaceSignals.',
         icon: '/icons/space-signals-official.svg?v=20261217',
         badge: '/icons/space-signals-official.svg?v=20261217',
         tag: 'signals-notifications-enabled'
       });
     } catch (error) {
-      setNotice(error?.message || 'Non è stato possibile attivare le notifiche push.');
+      setPushSubscriptionReady(false);
+      setNotice(error?.message || 'Non è stato possibile attivare le notifiche su questo telefono. Riprova tra poco.');
+    } finally {
+      setNotificationBusy(false);
+      if (typeof Notification !== 'undefined') setNotificationPermission(Notification.permission);
     }
+  }
+
+  const notificationActionLabel = notificationBusy
+    ? 'Attivazione in corso…'
+    : notificationPermission === 'denied'
+      ? 'Notifiche bloccate'
+      : pushSubscriptionReady
+        ? 'Avvisi attivi · Prova di nuovo'
+        : notificationPermission === 'granted'
+          ? 'Completa gli avvisi'
+          : 'Attiva avvisi';
+  const notificationStatusLabel = notificationPermission === 'denied'
+    ? 'Bloccate dal browser: tocca per la guida allo sblocco'
+    : pushSubscriptionReady
+      ? 'Attive su questo telefono per l’account attivo'
+      : notificationPermission === 'granted'
+        ? 'Permesso dato, collegamento da completare su questo telefono'
+        : 'Da attivare su questo telefono';
+  const activeAccountLabel = user?.email || 'Account ospite su questo telefono';
+  function openNotificationsFromMenu() {
+    setMoreMenuOpen(false); setSignalsMenuOpen(false);
+    enableSignalsNotifications();
+  }
+  function openSignalsSettings() {
+    setMoreMenuOpen(false); setSignalsMenuOpen(false); setSettingsOpen(true);
+    refreshStorageInfo();
+    if (typeof Notification !== 'undefined') setNotificationPermission(Notification.permission);
   }
 
   useEffect(() => {
@@ -314,6 +439,7 @@ export default function SpaceSignals() {
         await ensureSignalsPushSubscription(registration, keyResult.publicKey, token);
         if (alive) setPushSubscriptionReady(true);
       } catch (error) {
+        if (alive) setPushSubscriptionReady(false);
         console.warn('Signals push subscription restore:', error?.message || error);
       }
     })();
@@ -637,7 +763,7 @@ export default function SpaceSignals() {
         };
         incomingCallRef.current = incoming;
         setIncomingCall(incoming);
-        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate([450, 180, 450, 180, 700]);
+        try { const prefs = JSON.parse(window.localStorage.getItem('spacesignals-settings-v1') || '{}'); if (prefs.vibration !== false && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate([450, 180, 450, 180, 700]); } catch {}
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           navigator.serviceWorker?.ready.then(registration => registration.showNotification(
             incoming.kind === 'video' ? 'Videochiamata SpaceSignals' : 'Chiamata SpaceSignals',
@@ -1382,6 +1508,7 @@ export default function SpaceSignals() {
         if (msg.conversation_id === active) return;
         refreshUnreadCounts(user.id);
         setIncomingToast('Nuovo messaggio ricevuto');
+        try { const prefs = JSON.parse(window.localStorage.getItem('spacesignals-settings-v1') || '{}'); if (prefs.vibration !== false && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate([160, 80, 160]); } catch {}
         if (typeof document !== 'undefined' && document.visibilityState !== 'visible' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           navigator.serviceWorker?.ready.then(registration => registration.showNotification('SpaceSignals', {
             body: 'Hai ricevuto un nuovo messaggio',
@@ -1845,21 +1972,33 @@ export default function SpaceSignals() {
           <div className="min-w-0 flex-1"><div className="truncate text-2xl font-bold tracking-tight text-[#f1f3f4]">SpaceSignals</div></div>
           <button type="button" onClick={shareSignalsApp} aria-label="Condividi app SpaceSignals" title="Condividi app SpaceSignals" className="flex h-11 shrink-0 items-center gap-1 rounded-xl border border-amber-300/60 bg-amber-300 px-2.5 text-xs font-extrabold text-slate-950 shadow-sm hover:bg-amber-200">↗ <span>Condividi</span></button>
           <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
-          {moreMenuOpen && <nav aria-label="Opzioni SpaceSignals" className="absolute right-12 top-12 z-[60] max-h-[75dvh] w-[min(88vw,320px)] overflow-y-auto rounded-2xl border border-slate-200 bg-white py-1 text-sm text-slate-800 shadow-2xl">
-            {activeConversation?.conversation_type === 'group' && <button type="button" onClick={() => { setMoreMenuOpen(false); openGroupManagement(); }} className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left font-semibold hover:bg-teal-50"><span className="text-lg">⚙️</span><span>Gestisci gruppo</span></button>}
-            {[
-              ['🎭','Aspetto e avatar','__APPEARANCE__'],['👥','Crea gruppo','__CREATE_GROUP__'],['📱','Collega un dispositivo','Apri Signals sul secondo dispositivo e completa il collegamento ENIGMA.'],['🛟','Centro assistenza','Centro assistenza SpaceSignals in preparazione.'],['✉️','Invia un feedback','Feedback SpaceSignals: funzione di invio da collegare.'],['🛡️','Info sulla privacy','ENIGMA è beta e richiede il consenso di entrambi.'],['🚩','Segnalazioni persone e canali','Le segnalazioni richiedono ancora un flusso dedicato.'],['ℹ️','Info App','SpaceSignals · RiverSpend']
-            ].map(([icon,label,detail]) => <button key={label} type="button" onClick={async () => { setMoreMenuOpen(false); if (label === 'Aspetto e avatar') setAvatarDialogOpen(true); else if (label === 'Crea gruppo') { if (!requireLifetimeUnlock('Chat di gruppo')) return; setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); } else if (label === 'Collega un dispositivo') { if (!requireLifetimeUnlock('Collegamento dispositivi ENIGMA')) return; setNotice(detail); } else setNotice(detail); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50"><span className="text-lg">{icon}</span><span>{label}{['Crea gruppo','Collega un dispositivo'].includes(label) && !lifetimeUnlocked ? ' 🔒' : ''}</span></button>)}
-            <button type="button" onClick={() => { setMoreMenuOpen(false); setMoneyAction('send'); if (!active) setNotice('Apri una conversazione per inviare o richiedere denaro.'); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50">💸 Invia / richiedi denaro</button>
-            <button type="button" onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50">🚨 AREA51 · TOP SECRET{lifetimeUnlocked ? '' : ' 🔒'}</button>
+          {moreMenuOpen && <nav aria-label="Opzioni SpaceSignals" className="absolute right-12 top-12 z-[60] max-h-[78dvh] w-[min(90vw,330px)] overflow-y-auto rounded-3xl border border-cyan-100 bg-[#f4fbfb] py-2 text-sm text-slate-800 shadow-2xl">
+            <div className="border-b border-cyan-100 bg-gradient-to-r from-[#073b4c] to-[#087e8b] px-4 py-3 text-white">
+              <div className="text-xs font-semibold uppercase tracking-wider text-cyan-100">Il tuo profilo nel Fiume</div>
+              <div className="mt-0.5 truncate font-bold">{activeAccountLabel}</div>
+              <div className="text-xs text-cyan-50/90">{user?.email ? 'Account attivo su questo telefono' : 'Messaggi e chiamate arrivano solo a questo account ospite'}</div>
+            </div>
+            <button type="button" disabled={notificationBusy} onClick={openNotificationsFromMenu} className="flex w-full items-center gap-3 bg-amber-50 px-4 py-3 text-left font-bold text-amber-950 hover:bg-amber-100 disabled:opacity-60"><span className="text-xl">🔔</span><span className="min-w-0"><span className="block">Notifiche · {notificationActionLabel}</span><span className="block text-xs font-medium text-amber-900/80">{notificationStatusLabel}</span></span></button>
+            <button type="button" onClick={openSignalsSettings} className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold hover:bg-cyan-50"><span className="text-lg">🌊</span><span>Impostazioni SpaceSignals</span></button>
+            {activeConversation?.conversation_type === 'group' && <button type="button" onClick={() => { setMoreMenuOpen(false); openGroupManagement(); }} className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold hover:bg-cyan-50"><span className="text-lg">⚙️</span><span>Gestisci questo gruppo</span></button>}
+            <button type="button" onClick={() => { setMoreMenuOpen(false); setAvatarDialogOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">🎭</span><span>Aspetto e avatar</span></button>
+            <button type="button" onClick={() => { setMoreMenuOpen(false); setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">👥</span><span>Crea un gruppo</span></button>
+            <button type="button" onClick={() => { setMoreMenuOpen(false); setNotice('Per usare SpaceSignals su un altro telefono apri signals.riverspend.com ed entra con lo stesso account. Le notifiche vanno attivate su ogni telefono da Opzioni → Notifiche.'); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">📱</span><span>Usa su un altro telefono</span></button>
+            <Link href="/tutela#privacy" onClick={() => setMoreMenuOpen(false)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">🛡️</span><span>Privacy e tutela</span></Link>
+            <Link href="/tutela" onClick={() => setMoreMenuOpen(false)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">🛟</span><span>Aiuto e assistenza</span></Link>
+            <button type="button" onClick={() => { setMoreMenuOpen(false); setNotice('SpaceSignals by RiverSpend: messaggi, chiamate, foto e gruppi nel tuo Fiume. Versione web installabile.'); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">ℹ️</span><span>Info su SpaceSignals</span></button>
+            <button type="button" onClick={() => { setMoreMenuOpen(false); setMoneyAction('send'); if (!active) setNotice('Apri una conversazione per preparare una richiesta di denaro in chat. Nessun pagamento viene eseguito da SpaceSignals.'); }} className="flex w-full items-center gap-3 border-t border-cyan-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50"><span className="text-lg">💸</span><span>Richiedi denaro in chat<span className="block text-xs font-medium text-emerald-900/70">Solo richiesta in chat, nessun pagamento eseguito</span></span></button>
+            <button type="button" onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-cyan-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50"><span className="text-lg">🚨</span><span>AREA51 · TOP SECRET{lifetimeUnlocked ? '' : ' 🔒'}</span></button>
           </nav>}
 
           <button type="button" onClick={() => setSignalsMenuOpen(v => !v)} aria-label="Apri il menu SpaceSignals" aria-expanded={signalsMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">☰</button>
           {signalsMenuOpen && <nav aria-label="Menu SpaceSignals" className="absolute right-0 top-12 z-50 grid w-[min(88vw,340px)] grid-cols-2 gap-2 rounded-2xl border border-cyan-200/30 bg-[#06283b] p-3 text-sm text-white shadow-2xl">
-            {user && !pushSubscriptionReady && <button type="button" onClick={() => { enableSignalsNotifications(); setSignalsMenuOpen(false); }} className="col-span-2 rounded-xl border border-red-200/40 bg-red-950/40 px-3 py-3 text-left font-semibold">🔔 {notificationPermission === 'granted' ? 'Completa gli avvisi' : 'Attiva avvisi'}</button>}
+            <div className="col-span-2 rounded-xl bg-white/10 px-3 py-2"><div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-100">Il tuo profilo nel Fiume</div><div className="truncate font-bold">{activeAccountLabel}</div></div>
+            <button type="button" disabled={notificationBusy} onClick={openNotificationsFromMenu} className="col-span-2 rounded-xl border border-amber-200/60 bg-amber-300 px-3 py-3 text-left font-bold text-slate-950 disabled:opacity-60">🔔 Notifiche · {notificationActionLabel}<span className="block text-xs font-semibold text-slate-800">{notificationStatusLabel}</span></button>
+            <button type="button" onClick={openSignalsSettings} className="col-span-2 rounded-xl border border-cyan-200/50 bg-cyan-300/15 px-3 py-3 text-left font-bold text-cyan-50">🌊 Impostazioni SpaceSignals<span className="block text-xs font-medium text-cyan-100">Profilo, suoni, privacy, chat, chiamate e spazio</span></button>
             <button type="button" onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setArea51Open(true); }} className="rounded-xl border border-amber-300/50 bg-[#263b2a] px-3 py-3 text-left font-bold text-amber-100">🚨 AREA51 · TOP SECRET {lifetimeUnlocked ? '' : '🔒'}</button>
               <button type="button" onClick={() => { if (activeConversation?.conversation_type === 'group') setNotice('ENIGMA è disponibile solo nelle chat private.'); else if (lifetimeUnlocked && active) (enigmaActive ? disableEnigma() : enableEnigma()); else if (!active) setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); else enableEnigma(); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-amber-50/10 px-3 py-3 text-left font-semibold text-amber-100">🔐 ENIGMA · {enigmaActive ? 'Disattiva' : lifetimeUnlocked ? 'Attiva' : 'Sblocca'}</button>
-            <button type="button" onClick={() => { setMoneyAction('send'); setMoreMenuOpen(false); setSignalsMenuOpen(false); if (!active) setNotice('Apri una conversazione per inviare o richiedere denaro. Le opzioni sono disponibili senza Premium.'); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">💸 Invia / richiedi denaro</button>
+            <button type="button" onClick={() => { setMoneyAction('send'); setMoreMenuOpen(false); setSignalsMenuOpen(false); if (!active) setNotice('Apri una conversazione per inviare o richiedere denaro. Le opzioni sono disponibili senza Premium.'); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">💸 Richiedi denaro in chat</button>
             <button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('nato'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">🔠 Morse · Walkie</button>
             <button type="button" onClick={() => { if (requireLifetimeUnlock('Morse e Walkie')) { setFieldToolsTab('morse'); setFieldToolsOpen(true); } setSignalsMenuOpen(false); }} className="rounded-xl bg-white/10 px-3 py-3 text-left font-semibold">📡 Alfabeto Morse</button>
             <Link href="/scrollchat" onClick={() => setSignalsMenuOpen(false)} className="col-span-2 rounded-xl border border-violet-300/50 bg-gradient-to-r from-violet-700 to-fuchsia-700 px-3 py-3 font-bold text-white">🎬 ScrollChat by RiverSpend · Video e storie</Link>
@@ -2002,7 +2141,7 @@ export default function SpaceSignals() {
               const element = event.currentTarget;
               shouldStickToBottomRef.current = element.scrollHeight - element.scrollTop - element.clientHeight < 100;
               if (element.scrollTop < 80) void loadOlderMessages();
-            }} className="h-0 min-h-0 flex-1 touch-pan-y space-y-3 overflow-y-auto overscroll-y-contain bg-[#f4fafa] p-3 md:p-4">
+            }} className={'h-0 min-h-0 flex-1 touch-pan-y space-y-3 overflow-y-auto overscroll-y-contain p-3 md:p-4 ' + (signalsPrefs.chatTheme === 'notte' ? 'bg-[#0b2233]' : signalsPrefs.chatTheme === 'laguna' ? 'bg-[#dff5ec]' : 'bg-[#f4fafa]')}>
               {loadingOlderMessages && <div role="status" className="py-2 text-center text-xs text-slate-500">Caricamento messaggi precedenti…</div>}
               {!hasOlderMessages && messages.length > 0 && <div className="py-2 text-center text-[10px] text-slate-400">Inizio della conversazione</div>}
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
@@ -2011,11 +2150,12 @@ export default function SpaceSignals() {
                   {m.metadata?.upload_status === 'uploading' && <div className="mb-2 text-xs opacity-80">⏳ Invio del file in corso…</div>}
                   {m.metadata?.upload_status === 'failed' && <div className="mb-2 text-xs text-red-600">⚠️ Invio del file non riuscito<div className="mt-1"><button type="button" onClick={() => removeFailedAttachmentMessage(m)} className="rounded-lg border border-red-300 px-2 py-1 text-xs font-semibold underline">Rimuovi messaggio non riuscito</button></div></div>}
                   {m.message_type === 'sticker' && <div className="flex justify-center py-2">{m.metadata?.sticker_id || String(m.displayBody || m.body || '').startsWith('rs-sticker:') ? <RiverSpendSticker id={m.metadata?.sticker_id || String(m.displayBody || m.body || '').replace(/^rs-sticker:/, '')} size={112} /> : <span className="text-7xl">{m.displayBody || m.body}</span>}</div>}
-                  {m.message_type === 'image' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer"><img src={mediaUrls[m.id]} alt={m.attachment_name || 'Immagine condivisa'} className="mb-2 max-h-64 max-w-full rounded-xl object-contain" /></a>}
-                  {m.message_type === 'audio' && mediaUrls[m.id] && <audio controls preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-w-full" />}
-                  {m.message_type === 'video' && mediaUrls[m.id] && <video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" />}
+                  {m.message_type === 'image' && mediaUrls[m.id] && (signalsPrefs.autoMedia || revealedMediaIds.includes(m.id)) && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer"><img src={mediaUrls[m.id]} alt={m.attachment_name || 'Immagine condivisa'} className="mb-2 max-h-64 max-w-full rounded-xl object-contain" /></a>}
+                  {m.message_type === 'audio' && mediaUrls[m.id] && (signalsPrefs.autoMedia || revealedMediaIds.includes(m.id)) && <audio controls preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-w-full" />}
+                  {m.message_type === 'video' && mediaUrls[m.id] && (signalsPrefs.autoMedia || revealedMediaIds.includes(m.id)) && <video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" />}
+                  {['image','audio','video'].includes(m.message_type) && mediaUrls[m.id] && !signalsPrefs.autoMedia && !revealedMediaIds.includes(m.id) && <button type="button" onClick={() => setRevealedMediaIds(current => [...current, m.id])} className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm font-semibold underline">Mostra {m.message_type === 'image' ? 'foto' : m.message_type === 'video' ? 'video' : 'audio'}</button>}
                   {m.message_type === 'file' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm underline">📎 {m.attachment_name || 'Apri documento'}</a>}
-                  {m.message_type !== 'sticker' && <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || m.body}</p>}
+                  {m.message_type !== 'sticker' && <p className="whitespace-pre-wrap break-words" style={{ fontSize: signalsPrefs.textSize === 'grande' ? '1.125rem' : signalsPrefs.textSize === 'piccola' ? '0.8125rem' : '0.9375rem', lineHeight: 1.45 }}>{m.displayBody || m.body}</p>}
                   <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
                 </div>
               </div>)}
@@ -2045,6 +2185,108 @@ export default function SpaceSignals() {
           </div>}
         </div>
       </section>}
+
+      {settingsOpen && user && <div className="fixed inset-0 z-[145] grid place-items-center bg-slate-950/75 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-settings-title">
+        <section className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-cyan-200/70 bg-[#f4fbfb] text-slate-800 shadow-2xl">
+          <header className="shrink-0 bg-gradient-to-r from-[#073b4c] via-[#087e8b] to-[#35b779] px-5 py-4 text-white">
+            <div className="flex items-start justify-between gap-3">
+              <div><h2 id="signals-settings-title" className="text-xl font-black">🌊 Impostazioni SpaceSignals</h2><p className="mt-1 text-xs text-cyan-50">Il tuo angolo nel Fiume: profilo, avvisi, chat e chiamate.</p></div>
+              <button type="button" onClick={() => setSettingsOpen(false)} aria-label="Chiudi impostazioni" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/15 text-2xl font-bold">×</button>
+            </div>
+          </header>
+          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-y-contain touch-pan-y p-4">
+            <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
+              <h3 className="font-black text-[#073b4c]">👤 Profilo e account attivo</h3>
+              <p className="mt-1 break-words text-sm font-semibold">{activeAccountLabel}</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">{user.email ? 'Questo è l’account che riceve messaggi e chiamate su questo telefono.' : 'Account ospite: messaggi e chiamate arrivano solo a questo account su questo telefono. Controlla sempre il nome esatto dei contatti.'}</p>
+              <button type="button" onClick={() => { setSettingsOpen(false); setAvatarDialogOpen(true); }} className="mt-3 w-full rounded-xl bg-[#087e8b] px-4 py-3 font-bold text-white">🎭 Aspetto, avatar e foto profilo</button>
+            </section>
+
+            <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm">
+              <h3 className="font-black text-amber-950">🔔 Notifiche e suoni</h3>
+              <p className="mt-1 text-sm font-semibold">{notificationStatusLabel}</p>
+              <button type="button" disabled={notificationBusy} onClick={enableSignalsNotifications} className="mt-3 w-full rounded-xl bg-amber-300 px-4 py-3 font-black text-slate-950 disabled:opacity-60">{notificationActionLabel}</button>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button type="button" aria-pressed={signalsPrefs.vibration} onClick={() => updateSignalsPref('vibration', !signalsPrefs.vibration)} className="rounded-xl border border-amber-300 bg-white px-3 py-3 text-left text-sm font-bold">📳 Vibrazione in app<br /><span className="text-xs font-semibold text-slate-500">{signalsPrefs.vibration ? 'Accesa' : 'Spenta'} su questo telefono</span></button>
+                <button type="button" onClick={testSignalsVibration} className="rounded-xl border border-amber-300 bg-white px-3 py-3 text-left text-sm font-bold">Prova vibrazione<br /><span className="text-xs font-semibold text-slate-500">Se il browser la consente</span></button>
+                <button type="button" aria-pressed={signalsPrefs.sound} onClick={() => updateSignalsPref('sound', !signalsPrefs.sound)} className="rounded-xl border border-amber-300 bg-white px-3 py-3 text-left text-sm font-bold">🎵 Suono avvisi<br /><span className="text-xs font-semibold text-slate-500">{signalsPrefs.sound ? 'Acceso' : 'Spento'} per le anteprime in app</span></button>
+                <button type="button" onClick={playSignalsSound} className="rounded-xl border border-amber-300 bg-white px-3 py-3 text-left text-sm font-bold">▶️ Anteprima suono<br /><span className="text-xs font-semibold text-slate-500">Due note del Fiume</span></button>
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-amber-950/80">A telefono bloccato, suono e vibrazione dipendono anche dalle impostazioni Android/iPhone e del browser.</p>
+            </section>
+
+            <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
+              <h3 className="font-black text-[#073b4c]">🛡️ Privacy</h3>
+              <ul className="mt-2 space-y-2 text-sm leading-relaxed">
+                <li><strong>Ultimo accesso:</strong> SpaceSignals non lo mostra agli altri.</li>
+                <li><strong>Foto e avatar:</strong> visibili ai membri RiverSpend nelle conversazioni; puoi cambiarli da Aspetto e avatar.</li>
+                <li><strong>Info account:</strong> {user.email ? 'email attiva solo per il tuo accesso, non mostrata nelle chat.' : 'account ospite senza email su questo telefono.'}</li>
+                <li><strong>Blocchi:</strong> il blocco contatti non è ancora disponibile; per ora non aprire chat da nomi simili e segnala il problema in Assistenza.</li>
+              </ul>
+              <Link href="/tutela#privacy" className="mt-3 block rounded-xl border border-cyan-200 px-4 py-3 text-center font-bold text-[#073b4c]">Leggi Privacy e tutela</Link>
+            </section>
+
+            <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
+              <h3 className="font-black text-[#073b4c]">💬 Chat</h3>
+              <div className="mt-2 text-xs font-bold uppercase tracking-wider text-slate-400">Sfondo conversazione</div>
+              <div className="mt-1 grid grid-cols-3 gap-2">
+                {[['fiume-chiaro','Fiume chiaro'],['laguna','Laguna'],['notte','Notte sul Fiume']].map(([value,label]) => <button key={value} type="button" aria-pressed={signalsPrefs.chatTheme === value} onClick={() => updateSignalsPref('chatTheme', value)} className={'rounded-xl border px-2 py-3 text-xs font-bold ' + (signalsPrefs.chatTheme === value ? 'border-[#087e8b] bg-cyan-100 text-[#073b4c]' : 'border-slate-200 bg-white text-slate-600')}>{label}</button>)}
+              </div>
+              <div className="mt-3 text-xs font-bold uppercase tracking-wider text-slate-400">Dimensione testo messaggi</div>
+              <div className="mt-1 grid grid-cols-3 gap-2">
+                {[['piccola','Piccola'],['normale','Normale'],['grande','Grande']].map(([value,label]) => <button key={value} type="button" aria-pressed={signalsPrefs.textSize === value} onClick={() => updateSignalsPref('textSize', value)} className={'rounded-xl border px-2 py-3 text-xs font-bold ' + (signalsPrefs.textSize === value ? 'border-[#087e8b] bg-cyan-100 text-[#073b4c]' : 'border-slate-200 bg-white text-slate-600')}>{label}</button>)}
+              </div>
+              <button type="button" aria-pressed={signalsPrefs.autoMedia} onClick={() => updateSignalsPref('autoMedia', !signalsPrefs.autoMedia)} className="mt-3 w-full rounded-xl border border-slate-200 px-4 py-3 text-left text-sm font-bold">🖼️ Anteprima foto e video automatica<br /><span className="text-xs font-semibold text-slate-500">{signalsPrefs.autoMedia ? 'Accesa: foto e video si mostrano subito' : 'Spenta: tocchi tu per mostrarli e risparmi dati'}</span></button>
+            </section>
+
+            <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
+              <h3 className="font-black text-[#073b4c]">📞 Chiamate</h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">Prova microfono e fotocamera prima di chiamare. La prova si ferma subito e non registra nulla.</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => testCallDevices('audio')} className="rounded-xl bg-[#073b4c] px-3 py-3 font-bold text-white">🎙️ Prova microfono</button>
+                <button type="button" onClick={() => testCallDevices('video')} className="rounded-xl bg-[#087e8b] px-3 py-3 font-bold text-white">📷 Prova video</button>
+              </div>
+              {deviceTestInfo && <p role="status" className="mt-3 rounded-xl bg-cyan-50 p-3 text-sm leading-relaxed text-[#073b4c]">{deviceTestInfo}</p>}
+            </section>
+
+            <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
+              <h3 className="font-black text-[#073b4c]">💾 Dati e spazio</h3>
+              <p className="mt-1 text-sm leading-relaxed">{storageInfo || 'Tocca Aggiorna per vedere lo spazio usato su questo telefono.'}</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button type="button" onClick={refreshStorageInfo} className="rounded-xl border border-cyan-200 px-3 py-3 font-bold text-[#073b4c]">Aggiorna spazio</button>
+                <button type="button" onClick={clearSignalsCache} className="rounded-xl border border-red-200 bg-red-50 px-3 py-3 font-bold text-red-800">Svuota cache</button>
+              </div>
+              <p className="mt-2 text-xs text-slate-500">Svuotare la cache non cancella messaggi, foto sul server o account.</p>
+            </section>
+
+            <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
+              <h3 className="font-black text-[#073b4c]">📱 Dispositivi collegati</h3>
+              <p className="mt-1 text-sm leading-relaxed">Questo telefono: {isInstalled ? 'app installata' : 'browser'} · notifiche {pushSubscriptionReady ? 'attive' : 'da completare'}.</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">Su un altro telefono apri signals.riverspend.com ed entra con lo stesso account; poi attiva le notifiche anche lì. Gli account ospite non si trasferiscono da soli.</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button type="button" onClick={installApp} className="rounded-xl bg-amber-300 px-3 py-3 font-bold text-slate-950">📲 Installa app</button>
+                <button type="button" onClick={shareSignalsApp} className="rounded-xl border border-cyan-200 px-3 py-3 font-bold text-[#073b4c]">↗ Condividi app</button>
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
+              <h3 className="font-black text-[#073b4c]">🌍 Lingua</h3>
+              <p className="mt-1 text-sm">Italiano · lingua attuale di SpaceSignals. Altre lingue arriveranno più avanti; per ora non fingiamo traduzioni incomplete.</p>
+            </section>
+
+            <section className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
+              <h3 className="font-black text-[#073b4c]">🛟 Assistenza e informazioni</h3>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Link href="/tutela" className="rounded-xl border border-cyan-200 px-3 py-3 text-center font-bold text-[#073b4c]">Aiuto e assistenza</Link>
+                <button type="button" onClick={() => setNotice('SpaceSignals by RiverSpend: messaggi, chiamate, foto e gruppi nel tuo Fiume. Versione web installabile.')} className="rounded-xl border border-cyan-200 px-3 py-3 font-bold text-[#073b4c]">Info su SpaceSignals</button>
+              </div>
+            </section>
+
+            <button type="button" onClick={signOutSignals} className="w-full rounded-2xl border border-red-300 bg-red-50 px-4 py-4 font-black text-red-800">🚪 Esci da SpaceSignals su questo telefono</button>
+            <p className="pb-2 text-center text-xs text-slate-400">SpaceSignals by RiverSpend · il tuo Fiume, le tue conversazioni</p>
+          </div>
+        </section>
+      </div>}
 
       {avatarDialogOpen && user && <div className="fixed inset-0 z-[140] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-avatar-title">
         <section className="flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-cyan-300/60 bg-[#071f31] text-white shadow-2xl">
