@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import Head from 'next/head';
 import '../styles/globals.css';
 import CookieConsent from '../components/CookieConsent';
+import AppLockGate from '../components/AppLockGate';
 import AnalyticsTracker from '../components/AnalyticsTracker';
 
 const APP_MANIFESTS = [
@@ -125,6 +126,7 @@ export default function App({ Component, pageProps }) {
       <Component {...pageProps} />
       <AnalyticsTracker />
       <CookieConsent />
+      <AppLockGate />
     </>
   );
 }
