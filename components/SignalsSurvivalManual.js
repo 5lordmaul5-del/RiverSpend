@@ -23,7 +23,12 @@ const SECTION_TITLES = {
   firstaid: { it: "Primo soccorso", en: "First aid", es: "Primeros auxilios", fr: "Premiers secours", de: "Erste Hilfe", pt: "Primeiros socorros" },
   signals: { it: "Segnali di soccorso", en: "Rescue signals", es: "Señales de socorro", fr: "Signaux de secours", de: "Notsignale", pt: "Sinais de socorro" },
   food: { it: "Cibo, freddo e caldo", en: "Food, cold and heat", es: "Comida, frío y calor", fr: "Nourriture, froid et chaleur", de: "Essen, Kälte und Hitze", pt: "Comida, frio e calor" },
-  knots: { it: "Corde e nodi", en: "Ropes and knots", es: "Cuerdas y nudos", fr: "Cordes et nœuds", de: "Seile und Knoten", pt: "Cordas e nós" }
+  knots: { it: "Corde e 20 nodi", en: "Ropes and 20 knots", es: "Cuerdas y 20 nudos", fr: "Cordes et 20 nœuds", de: "Seile und 20 Knoten", pt: "Cordas e 20 nós" },
+  harness: { it: "Imbrago con corda", en: "Rope harness", es: "Arnés con cuerda", fr: "Harnais en corde", de: "Seilgurt", pt: "Arnês com corda" },
+  raft: { it: "Zattera di emergenza", en: "Emergency raft", es: "Balsa de emergencia", fr: "Radeau d'urgence", de: "Notfallfloß", pt: "Jangada de emergência" },
+  animals: { it: "Animali selvatici", en: "Wild animals", es: "Animales salvajes", fr: "Animaux sauvages", de: "Wildtiere", pt: "Animais selvagens" },
+  defense: { it: "Difesa personale base", en: "Basic personal safety", es: "Seguridad personal básica", fr: "Sécurité personnelle de base", de: "Persönliche Sicherheit", pt: "Segurança pessoal básica" },
+  tools2: { it: "Attrezzi di sopravvivenza", en: "Survival tools", es: "Herramientas de supervivencia", fr: "Outils de survie", de: "Überlebenswerkzeuge", pt: "Ferramentas de sobrevivência" }
 };
 
 const CHECKLIST = [
@@ -36,7 +41,9 @@ const CHECKLIST = [
   "Bussola vera + mappa cartacea", "Fischietto", "Power bank + cavo",
   "Calze e maglia di ricambio asciutte", "Cappello, guanti e strato antipioggia",
   "Cibo confezionato energetico", "Sacchi impermeabili per documenti e telefono",
-  "Nastro telato", "Guanti da lavoro", "Documento e contatti emergenza su carta"
+  "Nastro telato", "Guanti da lavoro", "Documento e contatti emergenza su carta",
+  "Corda robusta 20 metri per nodi e riparo", "Giubbotto di salvataggio se vai in acqua",
+  "Casco/protezioni certificate se attività in quota", "Fischietto e luce per segnalazione"
 ];
 
 const sections = [
@@ -147,11 +154,80 @@ const sections = [
       "Riporta a valle tutti i rifiuti in un sacchetto, compresi avanzi e fazzoletti."] }
   ]},
   { id: "knots", icon: "🪢", entries: [
-    { title: "Nodi utili e loro limiti", art: "knot", warn: "Nessun nodo improvvisato per sostenere persone, calarsi o sollevare carichi: servono formazione e attrezzatura certificata.", steps: [
-      "Nodo semplice: giro dell'estremità attorno a sé stessa e passaggio nel cappio; nodo di arresto, può stringersi molto.",
-      "Nodo barcaiolo: due mezzi colli attorno a un palo per fissare una cima; controlla che non scorra se il carico cambia.",
-      "Gassa d'amante: asola fissa che non si stringe; verifica il nodo e lascia una coda adeguata.",
-      "Per telo e riparo bastano nodi semplici ben controllati: prova la tenuta tirando prima di fidarti."] }
+    { title: "Prima regola dei nodi: uso, controllo e limiti", art: "knot", warn: "Elenco ispirato ai nodi di uso comune in nautica e soccorso, da imparare con pratica guidata. Nessun nodo improvvisato per sostenere persone, calarsi, arrampicare o sollevare carichi pericolosi: servono formazione e attrezzatura certificata. Controlla sempre nodo, code e tenuta tirando gradualmente prima dell'uso.", steps: [
+      "Usa corda integra, senza tagli, nodi vecchi o parti schiacciate; se è rovinata, non fidarti.",
+      "Lascia code sufficienti, stringi il nodo in modo ordinato e fai un nodo di arresto se serve.",
+      "Prova con carico leggero e crescente, mai con una persona come prima prova.",
+      "Se un nodo scorre, si deforma o non lo riconosci, scioglilo e rifallo: un nodo sbagliato è peggio di nessun nodo."] },
+    { title: "1. Nodo semplice (di arresto)", art: "knot", steps: ["Forma un cappio con l'estremità della corda.", "Passa l'estremità dentro il cappio.", "Stringi tirando entrambi i lati.", "Uso: fermare la corda o evitare che sfili. Controllo: può stringersi molto e diventare difficile da sciogliere."] },
+    { title: "2. Nodo a otto (Savoia)", art: "knot", steps: ["Forma un cappio.", "Gira l'estremità dietro la corda principale.", "Ripassala nel cappio dall'alto, disegnando un 8.", "Stringi in ordine. Uso: nodo di arresto più voluminoso e riconoscibile del semplice."] },
+    { title: "3. Otto ripassato (asola di sicurezza)", art: "knot", warn: "Solo per usi leggeri e didattici in questa guida: per persone e arrampicata serve formazione certificata.", steps: ["Fai un otto lasco sulla corda.", "Passa l'estremità attorno al punto di attacco.", "Ripassa l'estremità seguendo esattamente il percorso dell'otto al contrario.", "Stringi e controlla che i due tratti siano paralleli. Uso: asola fissa robusta."] },
+    { title: "4. Nodo barcaiolo (parlato)", art: "knot", steps: ["Passa la corda attorno al palo o anello.", "Incrocia l'estremità sopra la corda principale e ripassala sotto il palo.", "Ripeti un secondo giro uguale, creando due mezzi colli.", "Stringi. Uso: fissare una cima a un palo. Controllo: se il tiro cambia direzione può scorrere."] },
+    { title: "5. Mezzo collo", art: "knot", steps: ["Gira l'estremità attorno alla corda principale.", "Passala nel cappio formato.", "Stringi. Uso: blocco temporaneo o parte di altri nodi. Da solo non è un fissaggio sicuro."] },
+    { title: "6. Gassa d'amante (asola a una via)", art: "knot", steps: ["Forma un piccolo cappio sulla corda principale.", "Passa l'estremità dal basso nel cappio, gira dietro la corda principale e rientra nel cappio dall'alto.", "Tieni l'asola e stringi tirando la corda principale.", "Uso: asola fissa che non si stringe. Controllo: lascia coda sufficiente e verifica forma e tenuta."] },
+    { title: "7. Gassa a due asole (doppia gassa)", art: "knot", warn: "Non usarla per sollevare o sostenere persone senza soccorritori e attrezzatura certificata.", steps: ["Prepara una doppia asola con corda raddoppiata seguendo il principio della gassa.", "Forma due anelli separati e regolali prima di stringere.", "Stringi in modo simmetrico e controlla che nessun anello scorra.", "Uso didattico/soccorso: due asole nella stessa corda. In emergenza vera chiama il 112."] },
+    { title: "8. Nodo piano (di terzaruolo)", art: "knot", steps: ["Incrocia le due estremità e gira una volta.", "Incrociale di nuovo nel verso opposto.", "Stringi: le code devono uscire dallo stesso lato di ciascun cappio.", "Uso: unire due corde simili per legature leggere. Non è sicuro per carichi importanti o corde molto diverse."] },
+    { title: "9. Nodo bandiera (scotta)", art: "knot", steps: ["Forma una U con la corda più grossa.", "Passa l'altra estremità nella U, attorno ai due tratti e sotto se stessa.", "Stringi. Uso: unire corde di diametro diverso per legature leggere.", "Per maggiore tenuta si usa la versione doppia, sempre con controllo."] },
+    { title: "10. Nodo pescatore doppio", art: "knot", steps: ["Metti le due estremità parallele e opposte.", "Con la prima fai due giri attorno alla seconda e passa nel cappio.", "Ripeti con la seconda attorno alla prima.", "Tira le corde principali finché i nodi si incontrano. Uso: unire cordini."] },
+    { title: "11. Nodo inglese (doppio pescatore scorrevole)", art: "knot", steps: ["Forma un anello con le estremità sovrapposte.", "Annoda ciascuna estremità attorno all'altro tratto con nodo semplice.", "Stringi e fai scorrere i nodi uno verso l'altro per regolare.", "Uso: cordino regolabile leggero, per esempio braccialetti o legature non critiche."] },
+    { title: "12. Nodo ancorotto (ancora)", art: "knot", steps: ["Passa due giri attorno all'anello o palo.", "Passa l'estremità dentro i giri e poi attorno alla corda principale.", "Stringi in ordine.", "Uso: fissare una corda a un anello con maggiore attrito. Controlla che non si allenti a vuoto."] },
+    { title: "13. Nodo parlato doppio (barcaiolo rinforzato)", art: "knot", steps: ["Fai il nodo barcaiolo con due mezzi colli.", "Aggiungi un mezzo collo supplementare attorno alla corda principale.", "Stringi tutti i giri senza accavallarli.", "Uso: fissaggio a palo più stabile per legature e riparo."] },
+    { title: "14. Bocca di lupo", art: "knot", steps: ["Forma un'asola e appoggiala contro palo o anello.", "Passa l'asola dietro e poi sopra il palo, facendo entrare il palo nei due cappi.", "Stringi tirando la corda principale.", "Uso: fissaggio rapido a palo/anello per carichi leggeri e simmetrici."] },
+    { title: "15. Prusik (autobloccante didattico)", art: "knot", warn: "Nodo tecnico: non usarlo per salire, calarsi o sostenere persone senza formazione certificata.", steps: ["Usa un cordino più sottile ad anello attorno alla corda principale.", "Avvolgilo più volte in modo ordinato attorno alla corda.", "Passa l'anello dentro se stesso e stringi i giri.", "Uso didattico: attrito che blocca sotto carico e scorre se scarico. In questa guida è solo conoscenza, non autorizzazione all'uso su persona."] },
+    { title: "16. Nodo farfalla alpina (asola centrale)", art: "knot", steps: ["Forma un cappio e ruotalo due volte.", "Prendi il tratto superiore e passalo sopra e dentro l'apertura inferiore.", "Stringi tirando asola e due tratti principali.", "Uso: asola nel mezzo di una corda per legature e traino leggero controllato."] },
+    { title: "17. Nodo da traino (rimorchio leggero)", art: "knot", warn: "Mai trainare persone. Per veicoli usa solo punti e attrezzatura omologati e segui il codice della strada.", steps: ["Fissa la corda al punto di traino previsto con gassa o ancorotto controllato.", "Proteggi la corda dagli spigoli con panno o guaina.", "Tendi gradualmente, senza strappi, e mantieni tutti lontani dalla linea della corda.", "Uso: spostare oggetti leggeri in sicurezza. Se la corda si sfilaccia o il carico è incerto, fermati."] },
+    { title: "18. Nodo di salvataggio (asola di soccorso didattica)", art: "knot", warn: "In emergenza chiama il 112. Non sollevare persone con corde improvvisate: attendi soccorritori e attrezzatura certificata.", steps: ["Prepara una grande asola fissa con gassa controllata o doppia asola.", "Verifica che l'asola non si stringa e che la corda sia integra.", "Usala solo come aiuto temporaneo sotto direzione dei soccorsi, per esempio per far arrivare un oggetto o una linea guida.", "Controlla continuamente la persona e non lasciarla mai da sola."] },
+    { title: "19. Nodo margherita (accorciare una corda)", art: "knot", steps: ["Forma due cappi lungo la corda.", "Passa ciascun cappio attorno alla corda principale creando una catena ordinata.", "Stringi tirando i tratti principali.", "Uso: accorciare temporaneamente una corda senza tagliarla. Non usarlo per carichi critici."] },
+    { title: "20. Nodo di arresto a otto su cordino", art: "knot", steps: ["Ripeti il nodo a otto vicino all'estremità del cordino.", "Lascia una coda visibile e stringi in ordine.", "Controlla che il nodo sia più largo del foro o passante che deve bloccare.", "Uso: impedire a un cordino di sfilarsi da telo, zaino o attrezzatura leggera."] }
+  ]},
+  { id: "harness", icon: "🧗", entries: [
+    { title: "Imbrago di emergenza con corda: limiti e sicurezza", art: "harness", warn: "Un imbrago fatto con corda NON sostituisce imbrago, casco, corde e moschettoni certificati per arrampicata o soccorso. Non usarlo per calarti, arrampicare, lavorare in quota o sostenere una persona. In pericolo chiama il 112 e attendi i soccorritori.", steps: [
+      "Usalo solo come conoscenza di emergenza e per legature leggere a terra, mai come sistema anticaduta.",
+      "Se i soccorritori lo chiedono, segui le loro istruzioni precise e usa solo materiale integro che indicano loro.",
+      "Evita corde sottili sul corpo: tagliano e stringono. Proteggi vita e cosce con vestiti imbottiti se devi restare fermo in attesa.",
+      "Non legarti mai al collo, non fare nodi che si stringono da soli e tieni sempre una via di sblocco rapido.",
+      "La scelta sicura è attrezzatura certificata, controllo reciproco e formazione pratica prima di qualsiasi attività in quota."] }
+  ]},
+  { id: "raft", icon: "🛶", entries: [
+    { title: "Zattera di emergenza con tronchi, telo e remi", art: "raft", warn: "Solo emergenza e acque calme: indossa giubbotto di salvataggio, chiama il 112 e non entrare in fiumi in piena, rapide, mare agitato o acqua fredda. Una zattera improvvisata può ribaltarsi o disfarsi.", steps: [
+      "Prima valuta se restare a terra e segnalare è più sicuro: spesso è la scelta migliore.",
+      "Raccogli tronchi già caduti, leggeri e simili, senza tagliare alberi vivi e senza entrare in acqua pericolosa.",
+      "Allinea i tronchi e legali con corde in più punti incrociati, stringendo e controllando ogni legatura tirando.",
+      "Copri con telo per distribuire il peso, lascia bordi liberi e fissa un cordino di sicurezza senza legarti alla zattera.",
+      "Remi improvvisati: rami diritti con tavoletta o pala legata all'estremità; rema piano e resta basso e centrale.",
+      "Prova galleggiamento vicino a riva in acqua bassa e calma, con giubbotto e altra persona a terra; se affonda o si muove, non partire."] }
+  ]},
+  { id: "animals", icon: "🐺", entries: [
+    { title: "Difendersi da animali selvatici: prevenzione e distanza", art: "animal", warn: "Non avvicinarti, non nutrire e non toccare animali selvatici o cuccioli. Se sei ferito o l'animale è aggressivo chiama il 112. Specie protette non vanno mai cacciate o ferite.", steps: [
+      "Fai rumore normale camminando in zone di bosco, tieni cibo chiuso e cane al guinzaglio dove richiesto.",
+      "Se vedi un animale grande: fermati, parla con voce calma, renditi visibile e arretra piano lasciandogli una via di fuga.",
+      "Non correre e non voltare le spalle di scatto; non metterti tra madre e cuccioli.",
+      "Cani aggressivi: fermati di lato, evita lo sguardo fisso, metti zaino o giacca tra te e il cane e allontanati piano verso un luogo sicuro.",
+      "Serpenti: guarda dove metti mani e piedi, non infilare mani in buchi; se morso chiama 112, immobilizza la parte e non succhiare né stringere con laccio.",
+      "Dopo un morso o graffio lava con acqua e sapone e cerca assistenza medica per infezioni e rabbia."] }
+  ]},
+  { id: "defense", icon: "🛡️", entries: [
+    { title: "Difesa personale base: fuga, distanza, voce e aiuto", art: "defense", warn: "Obiettivo: metterti in salvo, non combattere. Niente tecniche per ferire: distanza, fuga, ostacoli, voce e 112 sono la difesa più sicura.", steps: [
+      "Osserva uscite e luoghi illuminati; se una situazione ti mette a disagio, cambia strada prima che peggiori.",
+      "Mantieni distanza, mani visibili e voce ferma: «Stai indietro, chiamo aiuto». Attira attenzione di altre persone.",
+      "Metti tra te e il pericolo zaino, tavolo, auto parcheggiata o porta; muoviti verso gente, negozi o luce.",
+      "Se qualcuno ti afferra, grida, fai rumore, lascia andare borsa o oggetti: gli oggetti si ricomprano, tu no.",
+      "Appena sei al sicuro chiama il 112, descrivi luogo e persona e conserva messaggi o prove senza esporti di nuovo.",
+      "Per imparare davvero frequenta un corso riconosciuto di difesa personale e sicurezza, con istruttori qualificati."] }
+  ]},
+  { id: "tools2", icon: "🏹", entries: [
+    { title: "Lancia di legno senza coltelli: attrezzo, non arma", art: "spear", warn: "Solo attrezzo di sopravvivenza civile, per esempio bastone da cammino, sostegno per telo o aiuto a spostare oggetti. Vietato usarla contro persone o animali protetti e controlla le leggi locali. Non trasportarla in luoghi pubblici se può essere scambiata per un'arma.", steps: [
+      "Scegli un ramo caduto diritto e robusto, lungo circa quanto la tua altezza per camminare e sostenere un telo.",
+      "Senza coltello, rompi i rametti laterali piegandoli e sfrega le irregolarità su una pietra ruvida.",
+      "Arrotonda l'estremità a terra per non ferire e non danneggiare sentieri; niente punte metalliche o avvelenate.",
+      "Usala come bastone, puntello del riparo o per raggiungere oggetti leggeri senza entrare in acqua.",
+      "Quando non serve, lasciala nel bosco o smontala: riporta a casa solo rifiuti e attrezzatura legale."] },
+    { title: "Arco e frecce di sopravvivenza: sicurezza e legge", art: "bow", warn: "Arco e frecce sono armi sportive regolamentate in molti luoghi. Questa scheda è solo culturale e di sicurezza: niente uso contro persone o animali, niente caccia senza licenze e stagioni, niente tiro in luoghi pubblici. Per imparare vai in un campo di tiro con istruttori.", steps: [
+      "Prima informati su leggi locali, età, trasporto e luoghi consentiti; se non è chiaro, non costruirlo e non portarlo in giro.",
+      "In un corso riconosciuto si usano arco, frecce con punte da tiro, bersagli e protezioni adeguate, mai frecce improvvisate pericolose.",
+      "Regole di sicurezza: punta sempre in direzione sicura, incocca solo sulla linea di tiro, nessuno davanti al bersaglio, stop immediato se entra una persona o un animale.",
+      "Conserva arco scarico e frecce separate, lontano da bambini; controlla crepe e corda prima di ogni uso in campo autorizzato.",
+      "In sopravvivenza vera priorità sono acqua, riparo, segnali e soccorsi: l'arco non sostituisce cibo portato, pesca legale o aiuto del 112."] }
   ]}
 ];
 
@@ -173,7 +249,13 @@ function Art({ kind }) {
     firstaid: <g><rect x="42" y="42" width="116" height="84" rx="14" fill="#f8fafc" stroke="#ef4444" strokeWidth="5"/><path d="M88 62 h24 v18 h18 v24 h-18 v18 h-24 v-18 h-18 v-24 h18Z" fill="#dc2626"/><path d="M76 42 q24 -22 48 0" fill="none" stroke="#f4d36d" strokeWidth="7"/></g>,
     signal: <g><circle cx="100" cy="72" r="20" fill="#f4d36d"/><path d="M100 24 v-12 M58 42 L48 30 M142 42 l10 -12 M44 78 H28 M172 78 h-16" stroke="#fde68a" strokeWidth="6" strokeLinecap="round"/><path d="M54 132 L100 92 L146 132Z" fill="#dc2626"/><text x="82" y="126" fill="#fff" fontSize="18" fontWeight="900">SOS</text></g>,
     food: <g><path d="M42 82 q0 -34 58 -34 q58 0 58 34 q0 18 -24 22 v24 h-68 v-24 q-24 -4 -24 -22Z" fill="#d97706" stroke="#fde68a" strokeWidth="4"/><path d="M70 62 q10 10 0 20 M100 58 q10 10 0 20 M130 62 q10 10 0 20" stroke="#92400e" strokeWidth="5" fill="none" strokeLinecap="round"/></g>,
-    knot: <g><path d="M34 96 C70 30 130 132 166 56" fill="none" stroke="#d4b34f" strokeWidth="10" strokeLinecap="round"/><circle cx="100" cy="82" r="26" fill="none" stroke="#f4d36d" strokeWidth="8"/><path d="M82 64 L122 104" stroke="#a16207" strokeWidth="8" strokeLinecap="round"/></g>
+    knot: <g><path d="M34 96 C70 30 130 132 166 56" fill="none" stroke="#d4b34f" strokeWidth="10" strokeLinecap="round"/><circle cx="100" cy="82" r="26" fill="none" stroke="#f4d36d" strokeWidth="8"/><path d="M82 64 L122 104" stroke="#a16207" strokeWidth="8" strokeLinecap="round"/></g>,
+    harness: <g><circle cx="100" cy="34" r="16" fill="#f4d36d"/><path d="M100 50 v42 M100 66 L64 92 M100 66 L136 92 M100 92 L74 130 M100 92 L126 130" stroke="#e5e7eb" strokeWidth="9" strokeLinecap="round"/><path d="M72 82 h56 M78 108 h44" stroke="#d4b34f" strokeWidth="8" strokeLinecap="round"/><text x="42" y="24" fill="#fecaca" fontSize="13" fontWeight="900">solo emergenza</text></g>,
+    raft: <g><path d="M24 104 h152 M34 122 h132" stroke="#a16207" strokeWidth="14" strokeLinecap="round"/><path d="M52 88 v48 M100 84 v52 M148 88 v48" stroke="#d4b34f" strokeWidth="7"/><path d="M62 84 L128 30 M128 30 l22 8 -14 18Z" fill="#315b7a" stroke="#bae6fd" strokeWidth="4"/><path d="M20 138 q20 -12 40 0 q20 12 40 0 q20 -12 40 0 q20 12 40 0" fill="none" stroke="#38bdf8" strokeWidth="5"/></g>,
+    animal: <g><ellipse cx="96" cy="88" rx="52" ry="30" fill="#57534e"/><circle cx="150" cy="66" r="24" fill="#78716c"/><path d="M138 48 L130 24 M160 48 L170 26" stroke="#78716c" strokeWidth="9" strokeLinecap="round"/><circle cx="158" cy="62" r="4" fill="#111"/><path d="M66 112 v24 M122 112 v24" stroke="#57534e" strokeWidth="10" strokeLinecap="round"/><path d="M28 34 h54 M28 34 l14 -10 M28 34 l14 10" stroke="#f4d36d" strokeWidth="5" fill="none"/></g>,
+    defense: <g><circle cx="72" cy="38" r="16" fill="#f4d36d"/><path d="M72 54 v42 M72 70 L42 92 M72 70 L104 88 M72 96 L48 132 M72 96 L98 130" stroke="#e5e7eb" strokeWidth="9" strokeLinecap="round"/><path d="M122 28 h58 v58 h-58Z" fill="none" stroke="#38bdf8" strokeWidth="6"/><path d="M136 58 h30 M151 43 v30" stroke="#38bdf8" strokeWidth="6"/><text x="118" y="116" fill="#bae6fd" fontSize="20" fontWeight="900">112</text></g>,
+    spear: <g><path d="M42 132 L150 24" stroke="#a16207" strokeWidth="10" strokeLinecap="round"/><path d="M150 24 l18 -8 -6 20Z" fill="#d6d3d1"/><path d="M58 112 q22 8 34 -6" stroke="#84cc16" strokeWidth="6" fill="none"/><text x="26" y="28" fill="#fecaca" fontSize="13" fontWeight="900">attrezzo civile</text></g>,
+    bow: <g><path d="M62 16 Q132 72 62 130" fill="none" stroke="#a16207" strokeWidth="9" strokeLinecap="round"/><path d="M62 16 L62 130" stroke="#e5e7eb" strokeWidth="3"/><path d="M42 73 H156 M156 73 l-18 -10 M156 73 l-18 10" stroke="#f4d36d" strokeWidth="6" fill="none" strokeLinecap="round"/><circle cx="172" cy="73" r="18" fill="none" stroke="#ef4444" strokeWidth="5"/><circle cx="172" cy="73" r="6" fill="#f8fafc"/></g>
   };
   return <svg viewBox="0 0 200 144" role="img" aria-label="Disegno originale SpaceSignals" className={common}>{drawings[kind] || drawings.backpack}</svg>;
 }
