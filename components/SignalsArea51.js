@@ -6,7 +6,7 @@ const modules = [
   { id: "compass", title: "Bussola & punti cardinali", tag: "ORIENTAMENTO", icon: "🧭", art: "from-emerald-950 via-[#536b42] to-slate-950", desc: "Nord, Sud, Est, Ovest e direzione in gradi." },
   { id: "gps", title: "GPS & posizione", tag: "LOCALIZZAZIONE", icon: "🛰️", art: "from-slate-950 via-blue-950 to-emerald-950", desc: "Coordinate e posizione solo quando scegli di condividerle." },
   { id: "maps", title: "Carte topografiche", tag: "CARTOGRAFIA", icon: "🗺️", art: "from-[#526b3d] via-[#9a9b63] to-[#263b2a]", desc: "Esplora il territorio, rilievi e mappe di base." },
-  { id: "survival", title: "Manuale di sopravvivenza", tag: "PREPARAZIONE & PRIMO SOCCORSO", icon: "🎒", art: "from-[#263b2a] via-[#8a7540] to-[#101810]", desc: "Zaino, fuoco, nodi, riparo, acqua e primo soccorso." },
+  { id: "survival", title: "Pacchetto Sopravvivenza", tag: "ZAINO · ACQUA · RIPARO · FUOCO", icon: "🎒", art: "from-[#263b2a] via-[#8a7540] to-[#101810]", desc: "Checklist zaino, acqua potabile, nord con spillo e foglia, riparo con legna, fuoco sicuro e primo soccorso, con disegni originali." },
   { id: "recon", title: "Ricognizione civile", tag: "OSSERVAZIONE", icon: "🔭", art: "from-[#263b2a] via-[#69764a] to-[#111c16]", desc: "Annotazioni e segnalazioni ambientali geolocalizzate." },
   { id: "nbcr", title: "Allerta NBCR", tag: "SICUREZZA CIVILE", icon: "☢️", art: "from-red-950 via-[#5a2020] to-slate-950", desc: "Nucleare, biologico, chimico e radiologico: segnalazioni e indicazioni di sicurezza." },
   { id: "alerts", title: "Centro allarmi", tag: "EMERGENZE", icon: "🚨", art: "from-[#450b0b] via-red-800 to-[#160b0b]", desc: "Contatti, checklist e avvisi con stato di verifica." },
