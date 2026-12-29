@@ -114,7 +114,7 @@ const apps = [
     name: 'RiverSpend Music',
     subtitle: 'Musica',
     description: 'Apri l’area musicale RiverSpend.',
-    logo: '/icons/music.svg',
+    logo: '/icons/music.svg?v=20261229',
     href: '/servizi/music',
     color: '#a21caf',
     action: 'Apri RiverSpend Music'
