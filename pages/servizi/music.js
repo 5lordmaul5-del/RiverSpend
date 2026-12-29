@@ -51,7 +51,7 @@ export default function RiverSpendMusic() {
       <div style={{maxWidth:1050,margin:'0 auto'}}>
         <a href="/" style={{color:'#0f766e',fontWeight:800}}>← RiverSpendShop</a>
         <div style={{marginTop:24,borderRadius:28,padding:28,background:'#083344',color:'white'}}>
-          <div style={{fontSize:14,letterSpacing:2,color:'#67e8f9',fontWeight:800}}>RIVERSPEND MUSIC</div>
+          <img src="/icons/music.svg?v=20261229" alt="Logo RiverSpendMusic" style={{display:'block',width:160,height:160,objectFit:'contain',margin:'0 auto 12px'}} /><div style={{fontSize:14,letterSpacing:2,color:'#67e8f9',fontWeight:800}}>RIVERSPEND MUSIC</div>
           <h1 style={{fontSize:40,margin:'8px 0'}}>🎵 La musica del Fiume</h1>
           <p style={{fontSize:18,lineHeight:1.6,color:'#cffafe'}}>Ogni opera originale RiverSpend nasce con una scheda diritti strutturata e con Maurizio Lella preimpostato come autore/titolare secondo la configurazione del catalogo.</p>
         </div>
