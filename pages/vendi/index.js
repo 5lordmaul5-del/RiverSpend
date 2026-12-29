@@ -765,6 +765,7 @@ export default function Vendi() {
               <p className="text-sm text-slate-500 mb-3">
                 Fino a 20 foto/video per annuncio · foto max 10 MB · video max 100 MB.
               </p>
+              <p className="text-sm mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-900">©️ Usa solo foto e video tuoi o con permesso: niente immagini copiate da altri negozi o marchi senza licenza. <a href="/diritti-autore" target="_blank" rel="noreferrer" className="font-extrabold underline">Regole diritti d’autore e guadagni</a></p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
                 <label className="flex cursor-pointer items-center justify-center rounded-xl bg-teal-600 px-4 py-3 text-center font-bold text-white shadow-sm hover:bg-teal-700">

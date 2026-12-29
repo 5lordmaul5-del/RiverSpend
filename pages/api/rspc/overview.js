@@ -168,13 +168,21 @@ export default async function handler(req, res) {
     revenue, expenses, returnsAmount, payrollNet: payroll, payrollGross, payrollNetItems,
     balance: [revenue, expenses, returnsAmount, payroll].every(v => v != null) ? revenue - expenses - returnsAmount - payroll : null,
   };
+  let copyrightReports = [];
+  try {
+    const { data: crRows, error: crErr } = await db.from("rs_copyright_reports")
+      .select("id, reporter_name, reporter_email, app_area, content_url, work_description, status, created_at")
+      .order("created_at", { ascending: false }).limit(20);
+    if (!crErr) copyrightReports = crRows || [];
+  } catch { copyrightReports = []; }
+
   const payload = {
     ceo: "Maurizio Lella", viewerRole, viewerCategory, generatedAt: new Date().toISOString(),
     counts: { products, profiles, orders, scrollPosts, conversations, messages, statuses, roles },
     metrics: { revenue, paidOrders, shopOrders, profiles7d, profiles30d, orders7d, orders30d, expenses, returnsCount, shipments, suppliers, employees, payroll },
     services,
     users, customers, delivery, eventdays, campaigns,
-    supplierRows, hrRows, warehouseRows, lowStock, finance, periods, recentEvents, roleAudit, topPagesList, geo, trend30,
+    supplierRows, hrRows, warehouseRows, lowStock, finance, periods, recentEvents, roleAudit, topPagesList, geo, trend30, copyrightReports,
     apps: {
       spacesignals: { conversations, messages, statuses, messages7d: msg7d },
       scrollchat: { posts: scrollPosts, likes: scrollLikes, comments: scrollComments },
@@ -187,7 +195,7 @@ export default async function handler(req, res) {
   if (viewerRole === "collaborator") {
     // Collaborators see only their category aggregates: no user contacts,
     // no payroll/finance detail, no role audit, no raw event log.
-    payload.users = []; payload.customers = []; payload.hrRows = [];
+    payload.users = []; payload.customers = []; payload.hrRows = []; payload.copyrightReports = [];
     payload.finance = null; payload.roleAudit = []; payload.recentEvents = [];
     payload.metrics = { ...payload.metrics, revenue: null, expenses: null, payroll: null };
     const appKey = { shop: "shop", scrollchat: "scrollchat", spacesignals: "spacesignals" }[viewerCategory];
