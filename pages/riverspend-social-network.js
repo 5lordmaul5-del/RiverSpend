@@ -199,7 +199,7 @@ export default function RiverSpendSocialNetwork() {
     <Head>
       <title>RiverSpend Social Network</title>
       <meta name="theme-color" content="#061b36" />
-      <link rel="icon" href="/icons/riverspend-social-rssn.jpg" type="image/svg+xml" />
+      <link rel="icon" href="/icons/riverspend-social-rssn.jpg?v=20261229" type="image/svg+xml" />
       <link rel="apple-touch-icon" href="/icons/riverspend-social-rssn.jpg" />
     </Head>
     <main className="min-h-screen bg-[#eaf7ff] text-slate-900">
@@ -218,7 +218,7 @@ export default function RiverSpendSocialNetwork() {
         <section className="min-w-0">
           <div className="mb-5 overflow-hidden rounded-3xl bg-gradient-to-br from-[#061b36] via-[#075985] to-[#0b4263] p-6 text-white shadow-lg sm:p-8">
             <p className="text-xs font-extrabold uppercase tracking-[.24em] text-cyan-200">YOUR SHOP • YOUR FLOW</p>
-            <h1 className="mt-2 text-3xl font-black sm:text-5xl">RiverSpend Social Network</h1>
+            <div className="mt-3 flex items-center gap-4"><img src="/icons/riverspend-social-rssn.jpg?v=20261229" alt="Logo RSSN RiverSpend Social Network" className="h-20 w-20 shrink-0 rounded-2xl object-cover ring-2 ring-amber-300 shadow-lg sm:h-24 sm:w-24" /><h1 className="text-3xl font-black sm:text-5xl">RiverSpend Social Network</h1></div>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-cyan-50 sm:text-base">{t('community')} · RiverSpend</p>
             <div className="mt-5 flex flex-wrap gap-2 text-xs font-bold"><span className="rounded-full bg-white/10 px-3 py-2">🌍 Community aperta</span><span className="rounded-full bg-white/10 px-3 py-2">📰 Notizie e link</span><span className="rounded-full bg-white/10 px-3 py-2">▶️ Video esterni</span><span className="rounded-full bg-white/10 px-3 py-2">💬 Commenti e Mi piace</span></div>
             <div className="mt-5 rounded-2xl border border-amber-200/40 bg-[#061d31]/70 p-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
