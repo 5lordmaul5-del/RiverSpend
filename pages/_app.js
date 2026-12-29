@@ -3,20 +3,19 @@ import { useRouter } from 'next/router';
 import Head from 'next/head';
 import '../styles/globals.css';
 import CookieConsent from '../components/CookieConsent';
-import AppLockGate from '../components/AppLockGate';
 import AnalyticsTracker from '../components/AnalyticsTracker';
 
 const APP_MANIFESTS = [
-  { match: '/scrollchat', href: '/manifest-scrollchat.json?v=20261217', color: '#090d24' },
-  { match: '/electronics', href: '/manifest-electronics.json', color: '#10131b' },
-  { match: '/river-ai', href: '/river-ai.webmanifest', color: '#06172b' },
-  { match: '/servizi/sound-studio-live', href: '/manifest-soundstudioissa.json', color: '#7e22ce' },
-  { match: '/servizi/music', href: '/manifest-music.json', color: '#7e22ce' },
-  { match: '/river-spend-stream', href: '/manifest-streaming.json', color: '#7c3aed' },
-  { match: '/park', href: '/manifest-park.json', color: '#0891b2' },
-  { match: '/rs-control-center', href: '/manifest-panelcontrol.json', color: '#0f172a' },
-  { match: '/riverssbank', href: '/manifest-riverssbank.json', color: '#063b4a' },
-  { match: '/riverspace-signals', href: '/manifest-signals.json?v=20261217', color: '#073b4c' },
+  { match: '/scrollchat', href: '/manifest-scrollchat.json?v=20261217', color: '#090d24', name: 'ScrollChat' },
+  { match: '/electronics', href: '/manifest-electronics.json', color: '#10131b', name: 'RiverSpend Electronics' },
+  { match: '/river-ai', href: '/river-ai.webmanifest', color: '#06172b', name: 'RiverSSAI' },
+  { match: '/servizi/sound-studio-live', href: '/manifest-soundstudioissa.json', color: '#7e22ce', name: 'ISSA Sound Studio' },
+  { match: '/servizi/music', href: '/manifest-music.json', color: '#7e22ce', name: 'RiverSpend Music' },
+  { match: '/river-spend-stream', href: '/manifest-streaming.json', color: '#7c3aed', name: 'RiverSpend Stream' },
+  { match: '/park', href: '/manifest-park.json', color: '#0891b2', name: 'RiverSpend Park' },
+  { match: '/rs-control-center', href: '/manifest-panelcontrol.json', color: '#0f172a', name: 'RSPC' },
+  { match: '/riverssbank', href: '/manifest-riverssbank.json', color: '#063b4a', name: 'RiverSSBank' },
+  { match: '/riverspace-signals', href: '/manifest-signals.json?v=20261217', color: '#073b4c', name: 'SpaceSignals' },
 ];
 
 export default function App({ Component, pageProps }) {
@@ -24,8 +23,25 @@ export default function App({ Component, pageProps }) {
   const updateReloadingRef = useRef(false);
   const router = useRouter();
   const selectedApp = APP_MANIFESTS.find((app) => router.pathname === app.match || router.pathname.startsWith(app.match + '/'));
-  const manifestHref = selectedApp ? selectedApp.href : '/manifest-shop.json?v=5';
-  const themeColor = selectedApp ? selectedApp.color : '#06b6d4';
+  const manifestHref = selectedApp ? selectedApp.href : '/manifest-shop.json?v=6';
+  const themeColor = selectedApp ? selectedApp.color : '#052b3a';
+  const appName = selectedApp ? selectedApp.name : 'RiverSpendShop';
+  const [showShopSplash, setShowShopSplash] = useState(false);
+  const [splashFading, setSplashFading] = useState(false);
+
+  // Schermata di apertura RiverSpendShop: logo con la scritta sotto,
+  // mostrata a ogni avvio dell'app installata (standalone).
+  useEffect(() => {
+    if (selectedApp) return undefined;
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (!standalone) return undefined;
+    setShowShopSplash(true);
+    const fadeTimer = setTimeout(() => setSplashFading(true), 1400);
+    const hideTimer = setTimeout(() => setShowShopSplash(false), 2000);
+    return () => { clearTimeout(fadeTimer); clearTimeout(hideTimer); };
+    // Solo al primo avvio dell'app.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let disposed = false;
@@ -119,14 +135,35 @@ export default function App({ Component, pageProps }) {
       <Head>
         <link rel="manifest" href={manifestHref} />
         <meta name="theme-color" content={themeColor} />
+        <meta name="application-name" content={appName} />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content={appName} />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        {!selectedApp && <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=6" />}
+        {!selectedApp && <link rel="apple-touch-icon" sizes="180x180" href="/icons/riverspendshop-app.jpg?v=6" />}
       </Head>
+      {showShopSplash && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'fixed', inset: 0, zIndex: 9999, background: '#052b3a',
+            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18,
+            opacity: splashFading ? 0 : 1, transition: 'opacity 0.55s ease', pointerEvents: 'none',
+          }}
+        >
+          <img src="/icons/riverspendshop-logo.svg?v=6" alt="" width="190" height="190" style={{ width: 190, height: 190 }} />
+          <div style={{ color: '#ffffff', fontSize: 30, fontWeight: 800, letterSpacing: 0.4, fontFamily: 'system-ui, sans-serif' }}>
+            RiverSpendShop
+          </div>
+          <div style={{ color: '#7dd3fc', fontSize: 15, fontFamily: 'system-ui, sans-serif' }}>
+            Your flow, your shop
+          </div>
+        </div>
+      )}
       <Component {...pageProps} />
       <AnalyticsTracker />
       <CookieConsent />
-      <AppLockGate />
     </>
   );
 }

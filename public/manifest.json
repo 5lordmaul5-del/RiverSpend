@@ -1,30 +1,30 @@
 {
   "name": "RiverSpendShop",
-  "short_name": "RiverSpend",
+  "short_name": "RiverSpendShop",
   "description": "Il tuo shop, il tuo flow.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#06b6d4",
+  "background_color": "#052b3a",
+  "theme_color": "#052b3a",
   "lang": "it",
   "icons": [
     {
-      "src": "/icons/icon-192.png?v=4",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/icons/riverspendshop-app.svg?v=3",
+      "src": "/icons/riverspendshop-logo.svg?v=6",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/icons/riverspendshop-app.jpg?v=3",
-      "sizes": "1024x1024",
-      "type": "image/jpeg",
+      "src": "/icons/riverspendshop-maskable.svg?v=6",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-192.png?v=6",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any"
     }
   ]
