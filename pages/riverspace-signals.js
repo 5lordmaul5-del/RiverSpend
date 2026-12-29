@@ -53,6 +53,7 @@ export default function SpaceSignals() {
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState('');
   const [emailOtp, setEmailOtp] = useState('');
+  const [emailPassword, setEmailPassword] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [authPanelOpen, setAuthPanelOpen] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
@@ -379,9 +380,17 @@ export default function SpaceSignals() {
       options: { shouldCreateUser: false, emailRedirectTo: window.location.origin + '/riverspace-signals?auth_return=1' }
     });
     setAuthBusy(false);
-    if (loginError) { setError('Accesso email non riuscito: controlla che sia l’email già registrata. ' + loginError.message); return; }
+    if (loginError) { setError(loginError.code === 'email_provider_disabled' ? 'Il codice via email è disattivato su Supabase: entra con email e password qui sopra.' : 'Accesso email non riuscito: controlla che sia l’email già registrata.'); return; }
     setOtpSent(true);
     setNotice('Ti abbiamo inviato un codice/link via email. Aprilo o inserisci il codice qui: nessun nuovo account verrà creato.');
+  }
+  async function signInWithEmailPassword(event) {
+    event.preventDefault();
+    setAuthBusy(true); setError('');
+    const { data, error: passwordError } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: emailPassword });
+    setAuthBusy(false); setEmailPassword('');
+    if (passwordError) { setError('Email o password non riconosciute per questo account già registrato.'); return; }
+    if (data?.user) { setUser(data.user); setAuthPanelOpen(false); setOtpSent(false); setNotice('Accesso completato. Ora SpaceSignals usa il tuo account vero.'); }
   }
   async function verifyEmailCode(event) {
     event.preventDefault();
@@ -2415,15 +2424,19 @@ export default function SpaceSignals() {
   }, [conversations, profiles, unreadCounts, lifetimeUnlocked, user, active]);
 
   const emailLoginForm = (
-    <form onSubmit={otpSent ? verifyEmailCode : sendEmailLogin} className="mx-auto mt-4 max-w-sm space-y-3 text-left">
+    <form onSubmit={otpSent ? verifyEmailCode : signInWithEmailPassword} className="mx-auto mt-4 max-w-sm space-y-3 text-left">
       <label className="block text-sm font-bold text-slate-700">Email già registrata
         <input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="La tua email RiverSpend" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 font-normal outline-none focus:border-teal-500" />
       </label>
+      {!otpSent && <label className="block text-sm font-bold text-slate-700">Password del tuo account
+        <input type="password" required autoComplete="current-password" value={emailPassword} onChange={e => setEmailPassword(e.target.value)} placeholder="Scrivi la password solo qui" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 font-normal outline-none focus:border-teal-500" />
+      </label>}
       {otpSent && <label className="block text-sm font-bold text-slate-700">Codice ricevuto via email
         <input inputMode="numeric" autoComplete="one-time-code" value={emailOtp} onChange={e => setEmailOtp(e.target.value)} placeholder="Codice" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 font-normal outline-none focus:border-teal-500" />
       </label>}
-      <button disabled={authBusy} className="w-full rounded-xl bg-teal-600 px-4 py-3 font-bold text-white disabled:opacity-50">{authBusy ? 'Attendi…' : otpSent ? 'Entra con il codice' : 'Inviami codice di accesso'}</button>
-      <p className="text-xs leading-relaxed text-slate-500">Solo account già registrati: non viene creato nessun nuovo account e non serve scrivere la password in chat.</p>
+      <button disabled={authBusy} className="w-full rounded-xl bg-teal-600 px-4 py-3 font-bold text-white disabled:opacity-50">{authBusy ? 'Attendi…' : otpSent ? 'Entra con il codice' : 'Entra con email e password'}</button>
+      {!otpSent && <button type="button" disabled={authBusy} onClick={sendEmailLogin} className="w-full rounded-xl border border-teal-700 px-4 py-3 font-bold text-teal-800 disabled:opacity-50">Prova codice via email</button>}
+      <p className="text-xs leading-relaxed text-slate-500">Solo account già registrati: non viene creato nessun nuovo account. Scrivi la password solo in questa pagina, mai in chat.</p>
     </form>
   );
 
