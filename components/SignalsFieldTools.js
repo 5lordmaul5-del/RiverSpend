@@ -44,11 +44,12 @@ function decodeMorse(value) {
   }).join(" ");
 }
 
-export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady, initialTab = "nato" }) {
+export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady, initialTab = "nato", embedded = false, canSendMorse = false, onSendMorse }) {
   const [tab, setTab] = useState("nato");
   const [text, setText] = useState("");
   const [morseText, setMorseText] = useState("");
   const [morseMode, setMorseMode] = useState("encode");
+  const [morseWpm, setMorseWpm] = useState(18);
   const [speaking, setSpeaking] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordingError, setRecordingError] = useState("");
@@ -122,7 +123,7 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
       const context = audioContextRef.current || new AudioContextClass();
       audioContextRef.current = context;
       if (context.state !== "running") await context.resume();
-      const unit = 0.18;
+      const unit = 1.2 / morseWpm; // 18 WPM predefinito: rapido, regolabile 8-30
       let at = context.currentTime + 0.08;
       const oscillator = context.createOscillator();
       const gain = context.createGain();
@@ -230,11 +231,11 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[110] grid place-items-center bg-slate-950/75 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-tools-title">
-      <section className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-amber-300/70 bg-[#f7faf5] shadow-2xl">
+    <div className={embedded ? "w-full" : "fixed inset-0 z-[110] grid place-items-center bg-slate-950/75 p-3"} role={embedded ? undefined : "dialog"} aria-modal={embedded ? undefined : "true"} aria-labelledby="signals-tools-title">
+      <section className={(embedded ? "flex w-full flex-col overflow-hidden rounded-3xl border border-amber-300/70 bg-[#f7faf5] shadow-2xl" : "flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-amber-300/70 bg-[#f7faf5] shadow-2xl")}>
         <header className="flex items-center justify-between gap-3 bg-[#263b2a] px-4 py-4 text-white">
           <div><div className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200">Signals Field Tools</div><h2 id="signals-tools-title" className="text-xl font-black">Alfabeto · Morse · Walkie</h2></div>
-          <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full border border-white/40 text-2xl" aria-label="Chiudi strumenti">×</button>
+          {!embedded && <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full border border-white/40 text-2xl" aria-label="Chiudi strumenti">×</button>}
         </header>
         <nav className="flex gap-2 overflow-x-auto border-b border-emerald-900/15 bg-[#e8eee2] p-3">
           {[["nato","🔠 NATO / ICAO"],["morse","〰 Morse"],["ptt","📻 Walkie PTT"],["brevity","📡 Brevity Codes"]].map(([id,label]) => <button key={id} type="button" onClick={() => setTab(id)} className={"shrink-0 rounded-full px-4 py-2 text-xs font-bold " + (tab === id ? "bg-[#263b2a] text-white" : "bg-white text-[#263b2a]")}>{label}</button>)}
@@ -269,8 +270,10 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" disabled={!morseOutput} onClick={() => copyText(morseOutput, "Codice copiato")} className="rounded-xl bg-[#263b2a] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Copia codice</button>
                 <button type="button" disabled={!morseText.trim()} onClick={playMorse} className="rounded-xl bg-amber-300 px-3 py-2 text-xs font-bold text-[#263b2a] disabled:opacity-40">🔊 Riproduci segnale</button>
+                <button type="button" disabled={!canSendMorse || !morseOutput} onClick={() => onSendMorse?.("〰️ Morse AREA51\n" + (morseMode === "encode" ? morseText.trim() + "\n" + morseOutput : morseOutput + "\n" + morseText.trim()))} className="rounded-xl bg-teal-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Invia in chat</button>
               </div>
             </div>
+            <label className="mt-3 flex items-center gap-3 text-xs font-bold text-[#263b2a]">Velocità segnale: {morseWpm} WPM<input type="range" min="8" max="30" step="1" value={morseWpm} onChange={(e) => setMorseWpm(Number(e.target.value))} className="min-w-0 flex-1 accent-emerald-700" aria-label="Velocità Morse in parole al minuto" /></label>
             <p className="mt-2 text-[11px] text-slate-500">Supporta lettere A–Z, numeri 0–9 e punteggiatura comune. Le lettere accentate vengono convertite nella lettera base.</p>
           </div>}
           {tab === "brevity" && <SignalsBrevityCodes />}
@@ -289,7 +292,7 @@ export default function SignalsFieldTools({ open, onClose, canTalk, onVoiceReady
           </div>}
           {copied && <p role="status" className="mt-3 text-center text-xs font-semibold text-emerald-800">{copied}</p>}
         </div>
-        <footer className="flex items-center justify-between border-t border-slate-200 bg-white px-4 py-3 text-[11px] text-slate-500"><span>Strumenti locali · nessun messaggio inviato automaticamente</span><button type="button" onClick={onClose} className="rounded-full bg-[#263b2a] px-4 py-2 font-bold text-white">Fine</button></footer>
+        <footer className="flex items-center justify-between border-t border-slate-200 bg-white px-4 py-3 text-[11px] text-slate-500"><span>Strumenti locali · nessun messaggio inviato automaticamente</span>{!embedded && <button type="button" onClick={onClose} className="rounded-full bg-[#263b2a] px-4 py-2 font-bold text-white">Fine</button>}</footer>
       </section>
     </div>
   );
