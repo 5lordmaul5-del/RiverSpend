@@ -2215,6 +2215,29 @@ export default function SpaceSignals() {
     if (e) setError(e.message); else { shouldStickToBottomRef.current = true; setNotice(system.icon + ' Traduzione ' + system.label + ' inviata.'); void dispatchSignalsPush('message', messageId); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
   }
 
+  async function sendCoordinatesMessage(plainText) {
+    if (!active || !user || busy || !plainText) return;
+    setBusy(true); setError('');
+    // Coordinate AREA51: inviate solo al tocco esplicito dell'utente nella chat aperta.
+    let body = plainText;
+    let metadata = { kind: 'area51_coordinates', brand: 'SpaceSignals by RiverSpend' };
+    if (enigmaActive) {
+      try {
+        const { data: peerKeys, error: keyError } = await supabase.from('rs_chat_device_keys').select('device_id').eq('user_id', otherId).order('updated_at', { ascending: false });
+        if (keyError) throw keyError;
+        const peerDeviceId = peerKeys?.[0]?.device_id;
+        if (!peerDeviceId) throw new Error('Chiave ENIGMA del destinatario non disponibile.');
+        // Con ENIGMA Cristorfer le coordinate viaggiano cifrate, nessun dato in chiaro nei metadati.
+        body = await encryptEnigmaText(supabase, user.id, active, otherId, peerDeviceId, body);
+        metadata = { kind: 'area51_coordinates', enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId };
+      } catch (e) { setBusy(false); setError('Coordinate non inviate: ' + e.message); return; }
+    }
+    const messageId = createCallId();
+    const { error: e } = await supabase.from('rs_chat_messages').insert({ id: messageId, conversation_id: active, sender_id: user.id, body, message_type: 'text', metadata });
+    setBusy(false);
+    if (e) setError(e.message); else { shouldStickToBottomRef.current = true; setNotice('📍 Coordinate AREA51 inviate in chat.'); void dispatchSignalsPush('message', messageId); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
+  }
+
   function addEmoji(emoji) { setDraft(v => v + emoji); setEmojiOpen(false); }
 
   async function sendMoneyIntent(e) {
@@ -2310,7 +2333,7 @@ export default function SpaceSignals() {
         <button type="button" onClick={() => setInstallPanelOpen(false)} className="mt-4 text-sm font-semibold text-slate-500 underline">Continua sul sito</button>
       </section>
     </div>}
-    <SignalsArea51 open={area51Open} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA Cristorfer è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA Cristorfer con il consenso di entrambi.'); }} canSendAlien={Boolean(active && user)} onSendAlien={sendAlienMessage} onSendTranslator={sendTranslatorMessage} />
+    <SignalsArea51 open={area51Open} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA Cristorfer è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA Cristorfer con il consenso di entrambi.'); }} canSendAlien={Boolean(active && user)} onSendAlien={sendAlienMessage} onSendTranslator={sendTranslatorMessage} onSendCoordinates={sendCoordinatesMessage} />
     <SignalsFieldTools open={fieldToolsOpen && lifetimeUnlocked} onClose={() => setFieldToolsOpen(false)} initialTab={fieldToolsTab} canTalk={Boolean(user && active && lifetimeUnlocked)} onVoiceReady={(file) => {
       setAttachment(file);
       setAttachMenuOpen(false);
