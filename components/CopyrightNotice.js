@@ -15,6 +15,14 @@ export default function CopyrightNotice({ dark = false, compact = false }) {
       <a href="https://www.riverspend.com/diritti-autore" target="_blank" rel="noreferrer"
         style={{ fontWeight: 800, color: dark ? '#fde68a' : '#087f83' }}>
         Regole diritti d'autore e guadagni
+      </a>{' · '}
+      <a href="https://www.riverspend.com/diritti-autore#segnala" target="_blank" rel="noreferrer"
+        style={{ fontWeight: 800, color: dark ? '#fde68a' : '#087f83' }}>
+        🚩 Segnala una violazione
+      </a>{' · '}
+      <a href="https://www.riverspend.com/guadagni-creatori" target="_blank" rel="noreferrer"
+        style={{ fontWeight: 800, color: dark ? '#fde68a' : '#087f83' }}>
+        🪙 Monete e Soldi di Carta (in arrivo)
       </a>
     </p>
   );
