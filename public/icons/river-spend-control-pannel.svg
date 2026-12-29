@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 768">
+<defs>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5a8"/><stop offset=".25" stop-color="#ffcf32"/><stop offset=".55" stop-color="#b66a00"/><stop offset=".8" stop-color="#ffe56b"/><stop offset="1" stop-color="#fff8c8"/></linearGradient>
+ <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#bafcff"/><stop offset=".35" stop-color="#00baff"/><stop offset="1" stop-color="#003aab"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="768" height="768" rx="72" fill="#030609"/>
+<rect x="14" y="14" width="740" height="740" rx="62" fill="none" stroke="url(#gold)" stroke-width="12" filter="url(#glow)"/>
+<circle cx="384" cy="205" r="160" fill="#061a38" stroke="#087ed4" stroke-width="5"/>
+<path d="M225 215 Q280 75 385 65 Q500 80 548 205" fill="none" stroke="#1aaaff" stroke-width="9" filter="url(#glow)"/>
+<path d="M330 95 L438 95 Q480 95 460 135 L400 210 Q375 238 421 264 Q463 289 421 326 Q391 352 353 333 Q315 314 344 280 Q370 250 341 231 Q309 210 329 179 L370 130 L320 130 Z" fill="url(#gold)" stroke="#fff1a0" stroke-width="5"/>
+<path d="M370 172 C300 220 310 270 365 286 S460 330 410 385 S310 425 365 466" fill="none" stroke="url(#blue)" stroke-width="22" stroke-linecap="round" filter="url(#glow)"/>
+<path d="M414 177 C480 230 440 270 405 300 S340 354 400 391 S470 437 425 482" fill="none" stroke="url(#blue)" stroke-width="15" stroke-linecap="round" filter="url(#glow)"/>
+<g fill="url(#gold)" font-family="Georgia,serif" text-anchor="middle" font-weight="bold"><text x="384" y="410" font-size="68">RiverSpend</text></g>
+<path d="M90 432 H678" stroke="url(#gold)" stroke-width="4"/>
+<text x="384" y="500" text-anchor="middle" font-family="Arial,sans-serif" font-size="47" font-weight="900" letter-spacing="2" fill="#eaf7ff">CONTROL PANNEL</text>
+<rect x="90" y="540" width="588" height="140" rx="22" fill="#071b32" stroke="url(#gold)" stroke-width="5"/>
+<g stroke="#16baff" stroke-width="5" fill="none" filter="url(#glow)">
+ <rect x="115" y="562" width="150" height="94" rx="10"/><path d="M140 635 V610 H165 V635 M178 635 V590 H203 V635 M216 635 V575 H241 V635"/>
+ <rect x="300" y="562" width="168" height="94" rx="10"/><path d="M325 625 L355 600 L385 615 L435 580"/>
+ <rect x="503" y="562" width="150" height="94" rx="10"/><path d="M525 632 L550 608 L576 616 L628 580"/>
+</g>
+<g fill="url(#gold)" font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle"><text x="190" y="670" font-size="15">SYSTEM</text><text x="384" y="670" font-size="15">SECURITY</text><text x="578" y="670" font-size="15">CONTROL</text></g>
+</svg>
