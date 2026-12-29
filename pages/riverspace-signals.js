@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 import SignalsFieldTools from '../components/SignalsFieldTools';
 import SignalsArea51 from '../components/SignalsArea51';
 import { SymbolMessage, encodeSymbolText, getSymbolAlphabet, isSymbolMessage } from '../components/SignalsAlienAlphabet';
+import { TranslatorMessage, encodeTranslatorMessage, isTranslatorMessage, TRANSLATOR_SYSTEMS } from '../components/RiverAlphabetTranslator';
 import SignalsGroupMeeting from '../components/SignalsGroupMeeting';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
@@ -2192,6 +2193,28 @@ export default function SpaceSignals() {
     if (e) setError(e.message); else { shouldStickToBottomRef.current = true; setNotice(cfg.icon + ' Messaggio ' + cfg.label + ' inviato.'); void dispatchSignalsPush('message', messageId); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
   }
 
+  async function sendTranslatorMessage(plainText, systemId = 'egyptian') {
+    if (!active || !user || busy || !plainText) return;
+    setBusy(true); setError('');
+    const system = TRANSLATOR_SYSTEMS[systemId] || TRANSLATOR_SYSTEMS.egyptian;
+    let body = encodeTranslatorMessage(plainText, system.id);
+    let metadata = { kind: 'alphabet_translator', system: system.id, brand: 'SpaceSignals by RiverSpend' };
+    if (enigmaActive) {
+      try {
+        const { data: peerKeys, error: keyError } = await supabase.from('rs_chat_device_keys').select('device_id').eq('user_id', otherId).order('updated_at', { ascending: false });
+        if (keyError) throw keyError;
+        const peerDeviceId = peerKeys?.[0]?.device_id;
+        if (!peerDeviceId) throw new Error('Chiave ENIGMA del destinatario non disponibile.');
+        body = await encryptEnigmaText(supabase, user.id, active, otherId, peerDeviceId, body);
+        metadata = { kind: 'alphabet_translator', enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId };
+      } catch (e) { setBusy(false); setError('Traduzione non inviata: ' + e.message); return; }
+    }
+    const messageId = createCallId();
+    const { error: e } = await supabase.from('rs_chat_messages').insert({ id: messageId, conversation_id: active, sender_id: user.id, body, message_type: 'text', metadata });
+    setBusy(false);
+    if (e) setError(e.message); else { shouldStickToBottomRef.current = true; setNotice(system.icon + ' Traduzione ' + system.label + ' inviata.'); void dispatchSignalsPush('message', messageId); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
+  }
+
   function addEmoji(emoji) { setDraft(v => v + emoji); setEmojiOpen(false); }
 
   async function sendMoneyIntent(e) {
@@ -2287,7 +2310,7 @@ export default function SpaceSignals() {
         <button type="button" onClick={() => setInstallPanelOpen(false)} className="mt-4 text-sm font-semibold text-slate-500 underline">Continua sul sito</button>
       </section>
     </div>}
-    <SignalsArea51 open={area51Open} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA Cristorfer è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA Cristorfer con il consenso di entrambi.'); }} canSendAlien={Boolean(active && user)} onSendAlien={sendAlienMessage} />
+    <SignalsArea51 open={area51Open} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA Cristorfer è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA Cristorfer con il consenso di entrambi.'); }} canSendAlien={Boolean(active && user)} onSendAlien={sendAlienMessage} onSendTranslator={sendTranslatorMessage} />
     <SignalsFieldTools open={fieldToolsOpen && lifetimeUnlocked} onClose={() => setFieldToolsOpen(false)} initialTab={fieldToolsTab} canTalk={Boolean(user && active && lifetimeUnlocked)} onVoiceReady={(file) => {
       setAttachment(file);
       setAttachMenuOpen(false);
@@ -2481,13 +2504,14 @@ export default function SpaceSignals() {
                   {m.metadata?.upload_status === 'failed' && <div className="mb-2 text-xs text-red-600">⚠️ Invio del file non riuscito<div className="mt-1"><button type="button" onClick={() => removeFailedAttachmentMessage(m)} className="rounded-lg border border-red-300 px-2 py-1 text-xs font-semibold underline">Rimuovi messaggio non riuscito</button></div></div>}
                   {m.message_type === 'sticker' && <div className="flex justify-center py-2">{m.metadata?.sticker_id || String(m.displayBody || m.body || '').startsWith('rs-sticker:') ? <RiverSpendSticker id={m.metadata?.sticker_id || String(m.displayBody || m.body || '').replace(/^rs-sticker:/, '')} size={112} /> : <span className="text-7xl">{m.displayBody || m.body}</span>}</div>}
                   {m.message_type === 'gift' && (() => { const giftId = m.metadata?.gift_id || (String(m.displayBody || '').startsWith('rs-gift:') ? String(m.displayBody).replace(/^rs-gift:/, '') : ''); const gift = RIVERSPEND_GIFTS.find(item => item.id === giftId); return gift ? <div className="flex flex-col items-center px-2 py-2 text-center"><RiverSpendGift id={gift.id} size={150} /><div className="mt-1 text-sm font-black">🎁 {gift.label}</div><div className="text-[10px] font-semibold opacity-75">{m.sender_id === user.id ? 'Regalo inviato' : 'Regalo ricevuto'} · SpaceSignals by RiverSpend</div></div> : <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || '🎁 Regalo SpaceSignals by RiverSpend'}</p>; })()}
-                  {isSymbolMessage(m.displayBody || m.body, m.metadata) && <SymbolMessage body={m.displayBody || m.body} metadata={m.metadata} />}
+                  {isTranslatorMessage(m.displayBody || m.body, m.metadata) && <TranslatorMessage body={m.displayBody || m.body} metadata={m.metadata} />}
+                  {!isTranslatorMessage(m.displayBody || m.body, m.metadata) && isSymbolMessage(m.displayBody || m.body, m.metadata) && <SymbolMessage body={m.displayBody || m.body} metadata={m.metadata} />}
                   {m.message_type === 'image' && mediaUrls[m.id] && (signalsPrefs.autoMedia || revealedMediaIds.includes(m.id)) && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer"><img src={mediaUrls[m.id]} alt={m.attachment_name || 'Immagine condivisa'} className="mb-2 max-h-64 max-w-full rounded-xl object-contain" /></a>}
                   {m.message_type === 'audio' && mediaUrls[m.id] && (signalsPrefs.autoMedia || revealedMediaIds.includes(m.id)) && <audio controls preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-w-full" />}
                   {m.message_type === 'video' && mediaUrls[m.id] && (signalsPrefs.autoMedia || revealedMediaIds.includes(m.id)) && <video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" />}
                   {['image','audio','video'].includes(m.message_type) && mediaUrls[m.id] && !signalsPrefs.autoMedia && !revealedMediaIds.includes(m.id) && <button type="button" onClick={() => setRevealedMediaIds(current => [...current, m.id])} className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm font-semibold underline">Mostra {m.message_type === 'image' ? 'foto' : m.message_type === 'video' ? 'video' : 'audio'}</button>}
                   {m.message_type === 'file' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm underline">📎 {m.attachment_name || 'Apri documento'}</a>}
-                  {!['sticker', 'gift'].includes(m.message_type) && !isSymbolMessage(m.displayBody || m.body, m.metadata) && <p className="whitespace-pre-wrap break-words" style={{ fontSize: signalsPrefs.textSize === 'grande' ? '1.125rem' : signalsPrefs.textSize === 'piccola' ? '0.8125rem' : '0.9375rem', lineHeight: 1.45 }}>{m.displayBody || m.body}</p>}
+                  {!['sticker', 'gift'].includes(m.message_type) && !isTranslatorMessage(m.displayBody || m.body, m.metadata) && !isSymbolMessage(m.displayBody || m.body, m.metadata) && <p className="whitespace-pre-wrap break-words" style={{ fontSize: signalsPrefs.textSize === 'grande' ? '1.125rem' : signalsPrefs.textSize === 'piccola' ? '0.8125rem' : '0.9375rem', lineHeight: 1.45 }}>{m.displayBody || m.body}</p>}
                   <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
                 </div>
               </div>)}
