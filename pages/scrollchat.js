@@ -1789,6 +1789,7 @@ export default function ScrollChat() {
         @media (max-width: 639px) {
           html, body { width: 100%; overflow-x: hidden; }
           .scrollchat-mobile-shell { width: 100%; min-height: 100svh; min-height: 100dvh; overflow-x: clip; }
+          .scrollchat-mobile-shell::after { content: ''; position: fixed; inset: 5px; z-index: 60; border: 2px solid rgba(245, 190, 65, .88); border-radius: 18px; box-shadow: inset 0 0 10px rgba(245, 190, 65, .12), 0 0 12px rgba(245, 190, 65, .22); pointer-events: none; }
           .scrollchat-mobile-header { padding-top: max(.75rem, env(safe-area-inset-top)); }
           .scrollchat-mobile-content {
             width: 100%;
