@@ -278,6 +278,7 @@ export default function RSPC() {
   return (
     <main style={{ minHeight: "100vh", background: "#06202e", color: "#e8f7ff", fontFamily: "system-ui", padding: 20 }}>
       <h1 style={{ margin: "4px 0" }}>👑 RSPC · RiverSpend Panel Control</h1>
+      <img src="/icons/river-spend-control-pannel.svg?v=20261229" alt="RiverSpend Control Pannel" style={{ display: "block", width: "min(100%, 260px)", height: "auto", margin: "12px 0 18px", borderRadius: 20, border: "2px solid rgba(245,190,65,.75)" }} />
       <p style={{ opacity: .85 }}>{state}</p>
       <button onClick={() => { const code = window.prompt("Parola codice CEO (solo Maurizio):"); if (code) { sessionStorage.setItem("riverssai-ceo-code", code); load(code); } }}
         style={{ border: 0, borderRadius: 12, padding: "12px 16px", background: "#f5d77a", fontWeight: 800, cursor: "pointer" }}>👑 Inserisci parola codice CEO</button>
