@@ -1,5 +1,5 @@
 // SpaceSignals production entrypoint; keep this route enabled on main.
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { supabase } from '../lib/supabase';
@@ -47,59 +47,25 @@ function signalsVibrationPattern(id) {
 }
 
 const RIVERSPEND_OWNER_USER_ID = 'bf1147b9-41b5-4ba2-ae5a-7cbb0cad4883';
-
-// Traduttore simultaneo SpaceSignals: lingue ampie, rilevamento automatico,
-// voce solo dove il telefono ha una voce per quella lingua (dichiarato in UI).
-const SIGNALS_TRANSLATE_LANGS = [
-  ['it','🇮🇹 Italiano','it-IT'],['en','🇬🇧 English','en-GB'],['es','🇪🇸 Español','es-ES'],['fr','🇫🇷 Français','fr-FR'],['de','🇩🇪 Deutsch','de-DE'],['pt','🇵🇹 Português','pt-PT'],
-  ['ja','🇯🇵 日本語','ja-JP'],['ko','🇰🇷 한국어','ko-KR'],['zh','🇨🇳 中文','zh-CN'],['ar','🇸🇦 العربية','ar-SA'],['hi','🇮🇳 हिन्दी','hi-IN'],['ru','🇷🇺 Русский','ru-RU'],
-  ['uk','🇺🇦 Українська','uk-UA'],['pl','🇵🇱 Polski','pl-PL'],['nl','🇳🇱 Nederlands','nl-NL'],['sv','🇸🇪 Svenska','sv-SE'],['da','🇩🇰 Dansk','da-DK'],['no','🇳🇴 Norsk','nb-NO'],
-  ['fi','🇫🇮 Suomi','fi-FI'],['cs','🇨🇿 Čeština','cs-CZ'],['sk','🇸🇰 Slovenčina','sk-SK'],['hu','🇭🇺 Magyar','hu-HU'],['ro','🇷🇴 Română','ro-RO'],['bg','🇧🇬 Български','bg-BG'],
-  ['el','🇬🇷 Ελληνικά','el-GR'],['tr','🇹🇷 Türkçe','tr-TR'],['he','🇮🇱 עברית','he-IL'],['fa','🇮🇷 فارسی','fa-IR'],['ur','🇵🇰 اردو','ur-PK'],['id','🇮🇩 Bahasa Indonesia','id-ID'],
-  ['ms','🇲🇾 Bahasa Melayu','ms-MY'],['vi','🇻🇳 Tiếng Việt','vi-VN'],['th','🇹🇭 ไทย','th-TH'],['tl','🇵🇭 Filipino','fil-PH'],['sw','🇰🇪 Kiswahili','sw-KE'],['ca','🇪🇸 Català','ca-ES'],
-  ['hr','🇭🇷 Hrvatski','hr-HR'],['sr','🇷🇸 Srpski','sr-RS'],['sl','🇸🇮 Slovenščina','sl-SI'],['lt','🇱🇹 Lietuvių','lt-LT'],['lv','🇱🇻 Latviešu','lv-LV'],['et','🇪🇪 Eesti','et-EE']
+const SIGNALS_GROUP_CATEGORIES = [
+  { id: 'scuola', icon: '🎓', label: 'Scuola', hint: 'Classe, compiti, avvisi e riunioni', description: 'Gruppo scuola: avvisi, compiti e organizzazione della classe.' },
+  { id: 'sport', icon: '⚽', label: 'Sport', hint: 'Squadra, allenamenti e partite', description: 'Gruppo sport: allenamenti, partite e convocazioni.' },
+  { id: 'lavoro', icon: '💼', label: 'Lavoro', hint: 'Team, turni e progetti', description: 'Gruppo lavoro: team, turni, progetti e aggiornamenti.' },
+  { id: 'ufficio', icon: '🏢', label: 'Ufficio', hint: 'Colleghi, riunioni e documenti', description: 'Gruppo ufficio: colleghi, riunioni e documenti condivisi.' },
+  { id: 'famiglia', icon: '🏠', label: 'Famiglia', hint: 'Casa, foto e organizzazione', description: 'Gruppo famiglia: foto, messaggi e organizzazione.' },
+  { id: 'amici', icon: '🌊', label: 'Amici', hint: 'Chat, foto, gift e chiamate', description: 'Gruppo amici SpaceSignals.' },
+  { id: 'community', icon: '🤝', label: 'Community', hint: 'Interessi e attività comuni', description: 'Community SpaceSignals: interessi e attività comuni.' },
+  { id: 'altro', icon: '👥', label: 'Altro', hint: 'Gruppo personalizzato', description: '' }
 ];
-function signalsDetectLanguage(text) {
-  const value = String(text || '');
-  if (/[\u3040-\u30ff]/.test(value)) return 'ja';
-  if (/[\uac00-\ud7af]/.test(value)) return 'ko';
-  if (/[\u4e00-\u9fff]/.test(value)) return 'zh';
-  if (/[\u0600-\u06ff]/.test(value)) return 'ar';
-  if (/[\u0900-\u097f]/.test(value)) return 'hi';
-  if (/[\u0590-\u05ff]/.test(value)) return 'he';
-  if (/[\u0370-\u03ff]/.test(value)) return 'el';
-  if (/[\u0e00-\u0e7f]/.test(value)) return 'th';
-  if (/[\u0400-\u04ff]/.test(value)) return /[іїєґ]/i.test(value) ? 'uk' : 'ru';
-  const lower = ' ' + value.toLowerCase() + ' ';
-  const hints = [['it',[' ciao ',' grazie ',' buongiorno ',' come stai ']],['es',[' hola ',' gracias ',' buenos ']],['fr',[' bonjour ',' merci ',' comment ']],['de',[' hallo ',' danke ',' guten ']],['pt',[' olá ',' obrigado ',' bom dia ']],['en',[' hello ',' thank you ',' good morning ']]];
-  for (const [code, words] of hints) if (words.some(word => lower.includes(word))) return code;
-  return 'auto';
+function signalsGroupCategory(id) {
+  return SIGNALS_GROUP_CATEGORIES.find(category => category.id === id) || SIGNALS_GROUP_CATEGORIES[SIGNALS_GROUP_CATEGORIES.length - 1];
 }
-function signalsVoiceFor(code) {
-  if (typeof window === 'undefined' || !window.speechSynthesis) return null;
-  const locale = (SIGNALS_TRANSLATE_LANGS.find(([c]) => c === code) || [])[2] || code;
-  const voices = window.speechSynthesis.getVoices() || [];
-  return voices.find(v => v.lang?.toLowerCase() === locale.toLowerCase()) || voices.find(v => v.lang?.toLowerCase().startsWith(code + '-')) || null;
-}
-
-// Avatar stabile: componente fuori dal render della pagina, foto con chiave
-// sul percorso (mai rimontata a ogni messaggio) e fallback iniziali/preset.
-const signalsAvatarUrlCache = new Map();
-const SignalsStableAvatar = memo(function SignalsStableAvatar({ appearance, name = '', fallback = '👤', className = 'h-9 w-9 text-lg' }) {
-  const [failedPath, setFailedPath] = useState('');
-  const photo = appearance?.avatar_kind === 'photo' && appearance?.avatarUrl && failedPath !== appearance.avatar_path;
-  const initials = String(name || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
-  return <span className={'grid shrink-0 place-items-center overflow-hidden rounded-full border-2 border-cyan-300 bg-teal-100 font-bold text-teal-900 ' + className} title={name || undefined}>
-    {photo ? <img key={appearance.avatar_path} src={appearance.avatarUrl} alt={name ? 'Foto profilo di ' + name : 'Foto profilo'} className="block h-full w-full object-cover" onError={() => setFailedPath(appearance.avatar_path)} /> : <span aria-hidden="true">{appearance?.avatar_preset || initials || fallback}</span>}
-  </span>;
-});
 
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState('');
   const [emailOtp, setEmailOtp] = useState('');
-  const [emailPassword, setEmailPassword] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [authPanelOpen, setAuthPanelOpen] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
@@ -147,13 +113,6 @@ export default function SpaceSignals() {
   const lastTypingSentRef = useRef(0);
   const [active, setActive] = useState('');
   const [draft, setDraft] = useState('');
-  const [translateOpen, setTranslateOpen] = useState(false);
-  const [chatTargetLang, setChatTargetLang] = useState('ja');
-  const [translateMode, setTranslateMode] = useState('both');
-  const [draftTranslation, setDraftTranslation] = useState('');
-  const [translateBusy, setTranslateBusy] = useState(false);
-  const [messageTranslations, setMessageTranslations] = useState({});
-  const [dictating, setDictating] = useState(false);
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -188,6 +147,12 @@ export default function SpaceSignals() {
   const [groupManageMembers, setGroupManageMembers] = useState([]);
   const [groupManageBusy, setGroupManageBusy] = useState(false);
   const [groupRosterSearch, setGroupRosterSearch] = useState('');
+  const [groupCategory, setGroupCategory] = useState('scuola');
+  const [groupDescription, setGroupDescription] = useState(SIGNALS_GROUP_CATEGORIES[0].description);
+  const [groupInviteLink, setGroupInviteLink] = useState('');
+  const [groupInviteQr, setGroupInviteQr] = useState('');
+  const [groupInviteBusy, setGroupInviteBusy] = useState(false);
+  const [groupInviteStatus, setGroupInviteStatus] = useState('');
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantMessages, setAssistantMessages] = useState([]);
   const [assistantDraft, setAssistantDraft] = useState('');
@@ -433,17 +398,9 @@ export default function SpaceSignals() {
       options: { shouldCreateUser: false, emailRedirectTo: window.location.origin + '/riverspace-signals?auth_return=1' }
     });
     setAuthBusy(false);
-    if (loginError) { setError(loginError.code === 'email_provider_disabled' ? 'Il codice via email è disattivato su Supabase: entra con email e password qui sopra.' : 'Accesso email non riuscito: controlla che sia l’email già registrata.'); return; }
+    if (loginError) { setError('Accesso email non riuscito: controlla che sia l’email già registrata. ' + loginError.message); return; }
     setOtpSent(true);
     setNotice('Ti abbiamo inviato un codice/link via email. Aprilo o inserisci il codice qui: nessun nuovo account verrà creato.');
-  }
-  async function signInWithEmailPassword(event) {
-    event.preventDefault();
-    setAuthBusy(true); setError('');
-    const { data, error: passwordError } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: emailPassword });
-    setAuthBusy(false); setEmailPassword('');
-    if (passwordError) { setError('Email o password non riconosciute per questo account già registrato.'); return; }
-    if (data?.user) { setUser(data.user); setAuthPanelOpen(false); setOtpSent(false); setNotice('Accesso completato. Ora SpaceSignals usa il tuo account vero.'); }
   }
   async function verifyEmailCode(event) {
     event.preventDefault();
@@ -1314,20 +1271,14 @@ export default function SpaceSignals() {
     const appearances = await Promise.all((appearanceRows || []).map(async item => {
       let avatarUrl = '';
       if (item.avatar_kind === 'photo' && item.avatar_path) {
-        const cached = signalsAvatarUrlCache.get(item.avatar_path);
-        if (cached && cached.expiresAt > Date.now()) avatarUrl = cached.url;
-        else {
-          const { data: signed } = await supabase.storage.from('signals-avatars').createSignedUrl(item.avatar_path, 3600);
-          avatarUrl = signed?.signedUrl || '';
-          if (avatarUrl) signalsAvatarUrlCache.set(item.avatar_path, { url: avatarUrl, expiresAt: Date.now() + 50 * 60 * 1000 });
-        }
+        const { data: signed } = await supabase.storage.from('signals-avatars').createSignedUrl(item.avatar_path, 3600);
+        avatarUrl = signed?.signedUrl || '';
       }
       return [item.user_id, { ...item, avatarUrl }];
     }));
     const byUser = Object.fromEntries(appearances);
     setProfiles(rows.map(row => ({ ...row, display_name: String(row.display_name || '').trim() || String(scrollByUser[row.id]?.display_name || '').trim() || String(scrollByUser[row.id]?.handle || '').trim(), appearance: byUser[row.id] || null })).filter(row => row.display_name));
-    const nextAppearance = byUser[uid] || { avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' };
-    setMyAppearance(prev => JSON.stringify(prev) === JSON.stringify(nextAppearance) ? prev : nextAppearance);
+    setMyAppearance(byUser[uid] || { avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
   }, []);
   useEffect(() => {
     if ((!groupDialogOpen && !groupManageOpen) || !user) { setGroupSearchResults([]); return; }
@@ -1362,7 +1313,7 @@ export default function SpaceSignals() {
     for (let i = 0; i < ids.length; i += 500) {
       const batch = ids.slice(i, i + 500);
       const { data, error: e } = await supabase.from('rs_chat_conversations')
-        .select('id,participant_one,participant_two,conversation_type,group_name,created_at,last_message_at')
+        .select('id,participant_one,participant_two,conversation_type,group_name,group_category,group_description,created_at,last_message_at')
         .in('id', batch)
         .order('last_message_at', { ascending: false, nullsFirst: false })
         .order('created_at', { ascending: false });
@@ -1947,7 +1898,7 @@ export default function SpaceSignals() {
 
   async function openGroupManagement() {
     if (!activeConversation || activeConversation.conversation_type !== 'group') return;
-    setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupRosterSearch('');
+    setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupRosterSearch(''); setGroupInviteLink(''); setGroupInviteQr(''); setGroupInviteStatus('');
     setGroupManageBusy(true); setGroupManageOpen(true); setError('');
     try { await loadGroupMembers(activeConversation.id); }
     catch (e) { setError('Caricamento membri gruppo non riuscito: ' + (e.message || 'errore')); }
@@ -2001,19 +1952,111 @@ export default function SpaceSignals() {
   }
 
   async function createSignalsGroup() {
-    if (!requireLifetimeUnlock('Chat di gruppo')) return;
-    if (!user || !groupNameDraft.trim() || !groupSelectedIds.length || busy) return;
+    if (!user?.email || user?.is_anonymous) {
+      setGroupDialogOpen(false); setAuthPanelOpen(true);
+      setNotice('Per creare gruppi serve il tuo account vero RiverSpend: entra con email, poi riprova. Niente nuovi ospiti anonimi nei gruppi.');
+      return;
+    }
+    if (!groupNameDraft.trim() || !groupSelectedIds.length || busy) return;
     setBusy(true); setError('');
     try {
-      const { data, error: groupError } = await supabase.rpc('signals_create_group', { p_name: groupNameDraft.trim(), p_member_ids: groupSelectedIds });
+      const { data, error: groupError } = await supabase.rpc('signals_create_group', {
+        p_name: groupNameDraft.trim(),
+        p_member_ids: groupSelectedIds,
+        p_category: groupCategory,
+        p_description: groupDescription.trim()
+      });
       if (groupError) throw groupError;
       await loadConversations(user.id);
       setActive(data);
-      setNotice('Gruppo creato con ' + (groupSelectedIds.length + 1) + ' membri.');
+      setNotice(signalsGroupCategory(groupCategory).icon + ' Gruppo ' + signalsGroupCategory(groupCategory).label + ' creato con ' + (groupSelectedIds.length + 1) + ' membri veri. Apri Gestisci gruppo per invito link/QR e ruoli admin.');
       setGroupDialogOpen(false); setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]);
     } catch (e) { setError('Creazione gruppo non riuscita: ' + (e.message || 'errore')); }
     finally { setBusy(false); }
   }
+
+  async function createGroupInvite() {
+    if (!active || groupInviteBusy) return;
+    setGroupInviteBusy(true); setGroupInviteStatus(''); setError('');
+    try {
+      const { data: token, error: inviteError } = await supabase.rpc('signals_group_create_invite', {
+        p_conversation_id: active,
+        p_max_uses: 20,
+        p_valid_days: 7
+      });
+      if (inviteError) throw inviteError;
+      const link = window.location.origin + '/riverspace-signals?gruppo=' + encodeURIComponent(token);
+      setGroupInviteLink(link);
+      setGroupInviteQr('');
+      try {
+        const qrModule = await import('qrcode-generator');
+        const makeQr = qrModule.default || qrModule;
+        const qr = makeQr(0, 'M');
+        qr.addData(link);
+        qr.make();
+        const count = qr.getModuleCount();
+        const cell = 6;
+        const margin = 24;
+        const size = count * cell + margin * 2;
+        let rects = '';
+        for (let row = 0; row < count; row += 1) {
+          for (let col = 0; col < count; col += 1) {
+            if (qr.isDark(row, col)) rects += '<rect x="' + (margin + col * cell) + '" y="' + (margin + row * cell) + '" width="' + cell + '" height="' + cell + '"/>';
+          }
+        }
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '"><rect width="100%" height="100%" fill="#fff"/><g fill="#073b4c">' + rects + '</g></svg>';
+        setGroupInviteQr('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+      } catch {
+        setGroupInviteStatus('Link invito pronto. QR locale non generato su questo browser: condividi il link.');
+      }
+      if (!groupInviteStatus) setGroupInviteStatus('Invito pronto: valido 7 giorni, massimo 20 ingressi, solo account veri. Puoi revocarlo quando vuoi.');
+    } catch (e) { setError('Invito gruppo non creato: ' + (e.message || 'errore')); }
+    finally { setGroupInviteBusy(false); }
+  }
+
+  async function revokeGroupInvites() {
+    if (!active || groupInviteBusy || !window.confirm('Revocare tutti gli inviti attivi di questo gruppo? I link e QR già condivisi smetteranno di funzionare.')) return;
+    setGroupInviteBusy(true); setError('');
+    try {
+      const { error: revokeError } = await supabase.rpc('signals_group_revoke_invites', { p_conversation_id: active });
+      if (revokeError) throw revokeError;
+      setGroupInviteLink(''); setGroupInviteQr('');
+      setGroupInviteStatus('Inviti revocati: vecchi link e QR non fanno più entrare nessuno.');
+    } catch (e) { setError('Revoca inviti non riuscita: ' + (e.message || 'errore')); }
+    finally { setGroupInviteBusy(false); }
+  }
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('gruppo') || window.sessionStorage.getItem('spacesignals-group-invite') || '';
+    if (!token) return;
+    window.sessionStorage.setItem('spacesignals-group-invite', token);
+    if (!user) return;
+    if (!user.email || user.is_anonymous) {
+      setAuthPanelOpen(true);
+      setNotice('Hai un invito gruppo SpaceSignals: entra con il tuo account vero RiverSpend per unirti. Gli ospiti anonimi non entrano nei gruppi.');
+      return;
+    }
+    const joinKey = 'spacesignals-group-joined-' + token.slice(0, 16);
+    if (window.sessionStorage.getItem(joinKey)) return;
+    window.sessionStorage.setItem(joinKey, '1');
+    (async () => {
+      try {
+        const { data: conversationId, error: joinError } = await supabase.rpc('signals_group_join_invite', { p_token: token });
+        if (joinError) throw joinError;
+        window.sessionStorage.removeItem('spacesignals-group-invite');
+        params.delete('gruppo');
+        window.history.replaceState({}, '', window.location.pathname + (params.toString() ? '?' + params.toString() : ''));
+        await loadConversations(user.id);
+        setActive(conversationId);
+        setNotice('Sei entrato nel gruppo SpaceSignals con il tuo account vero.');
+      } catch (e) {
+        window.sessionStorage.removeItem(joinKey);
+        setError('Invito gruppo non valido, scaduto, revocato o esaurito. Chiedi un nuovo link/QR a un admin.');
+      }
+    })();
+  }, [user, loadConversations]);
 
   async function enableEnigma() {
     if (!requireLifetimeUnlock('Cifratura ENIGMA')) return;
@@ -2158,68 +2201,6 @@ export default function SpaceSignals() {
     onProgress(100);
   }
 
-  function translateConsent() {
-    try {
-      if (window.localStorage.getItem('signals-translate-consent-v1') === 'yes') return true;
-      const ok = window.confirm('Traduttore SpaceSignals: solo il testo che scegli tu (questo messaggio o la bozza) viene inviato al traduttore River per tradurlo. Non viene letta tutta la chat. Con ENIGMA la traduzione avviene sul tuo telefono prima della cifratura, o dopo la decifratura quando ricevi. Vuoi continuare?');
-      if (ok) window.localStorage.setItem('signals-translate-consent-v1', 'yes');
-      return ok;
-    } catch { return false; }
-  }
-  async function translateText(text, target) {
-    const response = await fetch('/api/translate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: String(text).slice(0, 2000), source: signalsDetectLanguage(text), target }) });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.translation) throw new Error(data.error || 'Traduzione non riuscita');
-    return data.translation;
-  }
-  function speakTranslated(text, code) {
-    const voice = signalsVoiceFor(code);
-    if (!voice) { setNotice('Voce non disponibile su questo telefono per questa lingua: puoi leggere la traduzione scritta.'); return; }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.voice = voice; utterance.lang = voice.lang; utterance.rate = 0.95;
-    window.speechSynthesis.speak(utterance);
-  }
-  async function translateMessage(message) {
-    const text = String(message.displayBody || message.body || '').trim();
-    if (!text || !translateConsent()) return;
-    const target = SIGNALS_TRANSLATE_LANGS.some(([c]) => c === rsLanguage) ? rsLanguage : 'it';
-    setMessageTranslations(prev => ({ ...prev, [message.id]: { busy: true } }));
-    try {
-      const translation = await translateText(text, target);
-      setMessageTranslations(prev => ({ ...prev, [message.id]: { text: translation, target, source: signalsDetectLanguage(text) } }));
-    } catch (e) { setMessageTranslations(prev => ({ ...prev, [message.id]: { error: e.message } })); }
-  }
-  async function previewDraftTranslation() {
-    if (!draft.trim() || !translateConsent()) return;
-    setTranslateBusy(true);
-    try { setDraftTranslation(await translateText(draft.trim(), chatTargetLang)); }
-    catch (e) { setError(e.message); }
-    finally { setTranslateBusy(false); }
-  }
-  function dictateItalian() {
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Recognition) { setNotice('Dettatura vocale non supportata da questo browser: scrivi il testo e tocca Traduci anteprima.'); return; }
-    const recognition = new Recognition();
-    recognition.lang = 'it-IT'; recognition.interimResults = false;
-    recognition.onresult = event => {
-      const spoken = event.results?.[0]?.[0]?.transcript || '';
-      if (spoken) { setDraft(prev => (prev ? prev + ' ' : '') + spoken); setDraftTranslation(''); }
-    };
-    recognition.onend = () => setDictating(false);
-    recognition.onerror = () => { setDictating(false); setNotice('Dettatura non riuscita: controlla permesso microfono.'); };
-    setDictating(true); recognition.start();
-  }
-  function chooseChatTargetLang(code) {
-    setChatTargetLang(code); setDraftTranslation('');
-    try { const saved = JSON.parse(window.localStorage.getItem('signals-chat-lang-v1') || '{}'); saved[active] = code; window.localStorage.setItem('signals-chat-lang-v1', JSON.stringify(saved)); } catch {}
-  }
-  useEffect(() => {
-    if (!active) return;
-    try { const saved = JSON.parse(window.localStorage.getItem('signals-chat-lang-v1') || '{}'); if (saved[active]) setChatTargetLang(saved[active]); } catch {}
-    setDraftTranslation('');
-  }, [active]);
-
   async function sendMessage(e, selectedFile = null) {
     e?.preventDefault();
     const body = draft.trim(), file = selectedFile || attachment, conversationId = active, conversation = activeConversation;
@@ -2232,15 +2213,6 @@ export default function SpaceSignals() {
     if (!lifetimeUnlocked && !isFreeSignalsMessage({ conversationType: conversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) { setError('Questa funzione è riservata a Signals Premium.'); openLifetimeUpgrade('Questo tipo di messaggio'); return; }
     setBusy(true); setUploading(Boolean(file)); setError('');
     let storedBody = body || (messageType === 'image' ? 'Immagine' : 'Video messaggio'), uploadFile = file;
-    // Traduzione sul dispositivo del mittente, PRIMA di eventuale cifratura ENIGMA.
-    if (translateOpen && body && !file) {
-      if (!translateConsent()) return;
-      try {
-        const translated = draftTranslation || await translateText(body, chatTargetLang);
-        const langLabel = (SIGNALS_TRANSLATE_LANGS.find(([c]) => c === chatTargetLang) || [])[1] || chatTargetLang;
-        storedBody = translateMode === 'only' ? translated : body + '\n\n🌍 ' + langLabel + ': ' + translated;
-      } catch (e) { setError('Traduzione non riuscita, messaggio non inviato: ' + e.message); return; }
-    }
     let messageMetadata = file ? { upload_status: 'uploading' } : {};
     let storedName = file?.name || null, storedMime = file?.type || null, storedSize = file?.size || null;
     let uploadedPath = null;
@@ -2283,7 +2255,7 @@ export default function SpaceSignals() {
       shouldStickToBottomRef.current = true;
       void dispatchSignalsPush('message', messageId);
       setBeamSignal({ id: messageId, senderId: user.id });
-      setDraft(''); setDraftTranslation(''); setAttachment(null);
+      setDraft(''); setAttachment(null);
       await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
     } catch (sendError) {
       if (uploadedPath) {
@@ -2398,27 +2370,6 @@ export default function SpaceSignals() {
     const { error: e } = await supabase.from('rs_chat_messages').insert({ id: messageId, conversation_id: active, sender_id: user.id, body, message_type: 'gift', metadata });
     setBusy(false); setGiftOpen(false);
     if (e) setError(e.message); else { shouldStickToBottomRef.current = true; void dispatchSignalsPush('message', messageId); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
-  }
-
-  async function sendMorseMessage(plainText) {
-    if (!active || !user || busy || !plainText) return;
-    setBusy(true); setError('');
-    let body = plainText;
-    let metadata = { kind: 'area51_morse', brand: 'SpaceSignals by RiverSpend' };
-    if (enigmaActive) {
-      try {
-        const { data: peerKeys, error: keyError } = await supabase.from('rs_chat_device_keys').select('device_id').eq('user_id', otherId).order('updated_at', { ascending: false });
-        if (keyError) throw keyError;
-        const peerDeviceId = peerKeys?.[0]?.device_id;
-        if (!peerDeviceId) throw new Error('Chiave ENIGMA del destinatario non disponibile.');
-        body = await encryptEnigmaText(supabase, user.id, active, otherId, peerDeviceId, body);
-        metadata = { kind: 'area51_morse', enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId };
-      } catch (e) { setBusy(false); setError('Morse non inviato: ' + e.message); return; }
-    }
-    const messageId = createCallId();
-    const { error: e } = await supabase.from('rs_chat_messages').insert({ id: messageId, conversation_id: active, sender_id: user.id, body, message_type: 'text', metadata });
-    setBusy(false);
-    if (e) setError(e.message); else { shouldStickToBottomRef.current = true; setNotice('〰️ Messaggio Morse inviato.'); void dispatchSignalsPush('message', messageId); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
   }
 
   async function sendAlienMessage(plainText, alphabet = 'alien') {
@@ -2575,19 +2526,15 @@ export default function SpaceSignals() {
   }, [conversations, profiles, unreadCounts, lifetimeUnlocked, user, active]);
 
   const emailLoginForm = (
-    <form onSubmit={otpSent ? verifyEmailCode : signInWithEmailPassword} className="mx-auto mt-4 max-w-sm space-y-3 text-left">
+    <form onSubmit={otpSent ? verifyEmailCode : sendEmailLogin} className="mx-auto mt-4 max-w-sm space-y-3 text-left">
       <label className="block text-sm font-bold text-slate-700">Email già registrata
         <input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="La tua email RiverSpend" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 font-normal outline-none focus:border-teal-500" />
       </label>
-      {!otpSent && <label className="block text-sm font-bold text-slate-700">Password del tuo account
-        <input type="password" required autoComplete="current-password" value={emailPassword} onChange={e => setEmailPassword(e.target.value)} placeholder="Scrivi la password solo qui" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 font-normal outline-none focus:border-teal-500" />
-      </label>}
       {otpSent && <label className="block text-sm font-bold text-slate-700">Codice ricevuto via email
         <input inputMode="numeric" autoComplete="one-time-code" value={emailOtp} onChange={e => setEmailOtp(e.target.value)} placeholder="Codice" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 font-normal outline-none focus:border-teal-500" />
       </label>}
-      <button disabled={authBusy} className="w-full rounded-xl bg-teal-600 px-4 py-3 font-bold text-white disabled:opacity-50">{authBusy ? 'Attendi…' : otpSent ? 'Entra con il codice' : 'Entra con email e password'}</button>
-      {!otpSent && <button type="button" disabled={authBusy} onClick={sendEmailLogin} className="w-full rounded-xl border border-teal-700 px-4 py-3 font-bold text-teal-800 disabled:opacity-50">Prova codice via email</button>}
-      <p className="text-xs leading-relaxed text-slate-500">Solo account già registrati: non viene creato nessun nuovo account. Scrivi la password solo in questa pagina, mai in chat.</p>
+      <button disabled={authBusy} className="w-full rounded-xl bg-teal-600 px-4 py-3 font-bold text-white disabled:opacity-50">{authBusy ? 'Attendi…' : otpSent ? 'Entra con il codice' : 'Inviami codice di accesso'}</button>
+      <p className="text-xs leading-relaxed text-slate-500">Solo account già registrati: non viene creato nessun nuovo account e non serve scrivere la password in chat.</p>
     </form>
   );
 
@@ -2615,16 +2562,16 @@ export default function SpaceSignals() {
         <button type="button" onClick={() => setInstallPanelOpen(false)} className="mt-4 text-sm font-semibold text-slate-500 underline">Continua sul sito</button>
       </section>
     </div>}
-    <SignalsArea51 open={area51Open} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA Cristorfer è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA Cristorfer con il consenso di entrambi.'); }} canSendAlien={Boolean(active && user)} fieldToolsUnlocked={lifetimeUnlocked} onRequireFieldTools={() => requireLifetimeUnlock('Strumenti avanzati')} canTalk={Boolean(user && active && lifetimeUnlocked)} onVoiceReady={(file) => { setAttachment(file); setAttachMenuOpen(false); setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.'); }} onSendMorse={sendMorseMessage} onSendAlien={sendAlienMessage} onSendTranslator={sendTranslatorMessage} onSendCoordinates={sendCoordinatesMessage} />
+    <SignalsArea51 open={area51Open} onClose={() => setArea51Open(false)} onOpenFieldTools={(tab) => { if (requireLifetimeUnlock('Strumenti avanzati')) { setFieldToolsTab(tab); setFieldToolsOpen(true); } }} onOpenEnigma={() => { if (requireLifetimeUnlock('ENIGMA')) setNotice(active ? 'ENIGMA Cristorfer è disponibile nella barra di sicurezza della conversazione aperta.' : 'Apri una conversazione per attivare ENIGMA Cristorfer con il consenso di entrambi.'); }} canSendAlien={Boolean(active && user)} onSendAlien={sendAlienMessage} onSendTranslator={sendTranslatorMessage} onSendCoordinates={sendCoordinatesMessage} />
     <SignalsFieldTools open={fieldToolsOpen && lifetimeUnlocked} onClose={() => setFieldToolsOpen(false)} initialTab={fieldToolsTab} canTalk={Boolean(user && active && lifetimeUnlocked)} onVoiceReady={(file) => {
       setAttachment(file);
       setAttachMenuOpen(false);
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
     <main ref={appShellRef} translate="no" className="signals-whatsapp-theme fixed inset-x-0 top-0 z-0 flex w-screen max-w-none flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ height: "100dvh", width: "100vw", maxWidth: "100vw", left: 0, right: 0 }}>
-      <header className="shrink-0 bg-[#0b141a] px-2 py-1.5 text-white shadow md:px-4">
+      <header className="shrink-0 bg-[#0b141a] px-3 py-3 text-white shadow md:px-4 md:py-3">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
-          <div className="min-w-0 flex-1"><div className="whitespace-nowrap text-base font-bold tracking-tight text-[#f1f3f4] sm:text-xl">SpaceSignals</div></div>
+          <div className="min-w-0 flex-1"><div className="whitespace-nowrap text-lg font-bold tracking-tight text-[#f1f3f4] sm:text-2xl">SpaceSignals</div></div>
           <button type="button" onClick={shareSignalsApp} aria-label="Condividi app SpaceSignals" title="Condividi app SpaceSignals" className="flex h-11 shrink-0 items-center gap-1 rounded-xl border border-amber-300/60 bg-amber-300 px-2.5 text-xs font-extrabold text-slate-950 shadow-sm hover:bg-amber-200">↗ <span>{t('share')}</span></button>
           <button type="button" data-signals-menu-root onClick={() => { setSignalsMenuOpen(false); setAttachMenuOpen(false); setEmojiOpen(false); setStickerOpen(false); setGiftOpen(false); setMoreMenuOpen(v => !v); }} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
           {moreMenuOpen && <nav data-signals-menu-root aria-label="Opzioni SpaceSignals" className="absolute right-12 top-12 z-[60] max-h-[78dvh] w-[min(90vw,330px)] overflow-y-auto rounded-3xl border border-cyan-100 bg-[#f4fbfb] py-2 text-sm text-slate-800 shadow-2xl">
@@ -2637,7 +2584,7 @@ export default function SpaceSignals() {
             <button type="button" onClick={openSignalsSettings} className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold hover:bg-cyan-50"><span className="text-lg">🌊</span><span>Impostazioni SpaceSignals</span></button>
             {activeConversation?.conversation_type === 'group' && <button type="button" onClick={() => { setMoreMenuOpen(false); openGroupManagement(); }} className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold hover:bg-cyan-50"><span className="text-lg">⚙️</span><span>Gestisci questo gruppo</span></button>}
             <button type="button" onClick={() => { setMoreMenuOpen(false); setAvatarDialogOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">🎭</span><span>{t('appearance')}</span></button>
-            <button type="button" onClick={() => { setMoreMenuOpen(false); setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">👥</span><span>Crea un gruppo</span></button>
+            <button type="button" onClick={() => { setMoreMenuOpen(false); setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">👥</span><span>Crea gruppo scuola, sport, lavoro…</span></button>
             <button type="button" onClick={() => { setMoreMenuOpen(false); setNotice('Per usare SpaceSignals su un altro telefono apri signals.riverspend.com ed entra con lo stesso account. Le notifiche vanno attivate su ogni telefono da Opzioni → Notifiche.'); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">📱</span><span>Usa su un altro telefono</span></button>
             <Link href="/tutela#privacy" onClick={() => setMoreMenuOpen(false)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">🛡️</span><span>Privacy e tutela</span></Link>
             <Link href="/tutela" onClick={() => setMoreMenuOpen(false)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">🛟</span><span>Aiuto e assistenza</span></Link>
@@ -2689,14 +2636,14 @@ export default function SpaceSignals() {
       {installMessage && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-amber-100 px-4 py-3 text-sm text-amber-900">{installMessage}</div>}
       {error && <div role="alert" className="mx-auto mt-3 max-w-6xl rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
       {notice && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
-      {user && <div className="mx-2 mt-1 flex items-center gap-2 rounded-lg bg-sky-50 px-2 py-1 text-xs text-sky-900"><span>{user.is_anonymous || !user.email ? '⚠️ Account ospite temporaneo su questo telefono: entra con la tua email registrata per usare il tuo account vero.' : isVerifiedOwner ? '👑 Maurizio Lella · CEO RiverSpend · account verificato' : 'Account attivo: ' + (myProfileName || user.email)}</span>{(user.is_anonymous || !user.email) && <button type="button" onClick={() => setAuthPanelOpen(open => !open)} className="rounded-full bg-teal-600 px-3 py-1.5 font-bold text-white">Entra con email</button>}</div>}
+      {user && <div className="mx-auto mt-3 flex max-w-6xl flex-wrap items-center gap-2 rounded-xl bg-sky-50 px-4 py-2 text-sm text-sky-900"><span>{user.is_anonymous || !user.email ? '⚠️ Account ospite temporaneo su questo telefono: entra con la tua email registrata per usare il tuo account vero.' : isVerifiedOwner ? '👑 Maurizio Lella · CEO RiverSpend · account verificato' : 'Account attivo: ' + (myProfileName || user.email)}</span>{(user.is_anonymous || !user.email) && <button type="button" onClick={() => setAuthPanelOpen(open => !open)} className="rounded-full bg-teal-600 px-3 py-1.5 font-bold text-white">Entra con email</button>}</div>}
       {authPanelOpen && user && <section className="mx-auto mt-3 max-w-xl rounded-3xl bg-white p-5 text-center shadow-lg"><h2 className="font-black text-[#073b4c]">Entra nel tuo account vero</h2><p className="mt-1 text-sm text-slate-600">Le chat ospite restano salvate su quell’account; dopo l’accesso vedrai le chat del tuo account email.</p>{emailLoginForm}</section>}
 
       {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center shadow-lg">
         <div className="mb-4 text-5xl">💬</div>
         <h1 className="text-xl font-bold text-[#073b4c]">SpaceSignals</h1>
         <p className="mt-2 text-sm text-slate-600">Entra con la tua email già registrata. SpaceSignals registra solo utenti veri.</p>{emailLoginForm}
-      </section> : <section className="grid min-h-0 w-full max-w-none flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white">
+      </section> : <section className="mx-auto grid min-h-0 w-full max-w-[520px] flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white shadow-xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
             {lifetimeUnlocked ? (
@@ -2739,8 +2686,8 @@ export default function SpaceSignals() {
               const person = profiles.find(p => p.id === id);
               const label = c.conversation_type === 'group' ? (c.group_name || 'Gruppo RiverSpace') : (person?.display_name || 'Contatto senza nome');
               return <button key={c.id} onClick={() => setActive(c.id)} className={`mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left ${active === c.id ? 'bg-teal-50 ring-1 ring-teal-200' : 'hover:bg-slate-50'}`}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? '👥' : '👤'}</span>
-                <span className="min-w-0"><span className="block truncate font-semibold">{label}</span><span className="text-xs text-slate-500">{c.conversation_type === 'group' ? 'Gruppo · apri conversazione' : 'Apri conversazione'}</span></span>{(unreadCounts[c.id] || 0) > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? signalsGroupCategory(c.group_category).icon : '👤'}</span>
+                <span className="min-w-0"><span className="block truncate font-semibold">{label}</span><span className="text-xs text-slate-500">{c.conversation_type === 'group' ? signalsGroupCategory(c.group_category).label + ' · gruppo SpaceSignals' : 'Apri conversazione'}</span></span>{(unreadCounts[c.id] || 0) > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}
               </button>;
             })}
             <div className="mb-2 mt-5 text-xs font-bold uppercase tracking-wider text-slate-400">Trova persone</div>
@@ -2757,10 +2704,10 @@ export default function SpaceSignals() {
           {active ? <>
             <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 px-3 py-1.5">
               <button onClick={() => setActive('')} className="rounded-lg px-1 py-0.5 text-lg md:hidden" aria-label="Torna ai contatti">‹</button>
-              <SignalsStableAvatar appearance={otherProfile?.appearance} name={otherProfile?.display_name || ''} className="h-9 w-9 text-lg" />
-              <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Contatto senza nome')}</div><div className="truncate text-xs text-emerald-400">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : peerTyping ? 'sta scrivendo…' : beamSignal ? (beamSignal.senderId === user?.id ? '✦ Signals Beam · inviato da te' : '✦ Signals Beam · ricevuto') : 'Conversazione privata · Signals Beam pronto'}</div></div>
-              <div className="ml-auto flex shrink-0 items-center gap-1.5"><span className="hidden min-[380px]:flex flex-col items-center"><SignalsStableAvatar appearance={myAppearance} name={myProfileName || ''} fallback="🌊" className="h-8 w-8 text-base" /><span className="text-[8px] font-bold text-slate-400">TU</span></span>
-                {activeConversation?.conversation_type === 'group' ? <button type="button" onClick={() => { if (requireLifetimeUnlock('RiverMeet · videochiamate di gruppo')) setGroupMeetingOpen(true); }} disabled={Boolean(callInfo || incomingCall || groupMeetingOpen)} aria-label="Avvia meeting di gruppo" title="RiverMeet · Videochiamata di gruppo" className="grid h-8 w-8 place-items-center rounded-full bg-cyan-100 text-base text-cyan-900 disabled:opacity-40">👥</button> : <>
+              <span className="grid h-8 w-8 min-w-8 shrink-0 flex-none place-items-center overflow-hidden rounded-full border-2 border-cyan-300 bg-teal-100 text-lg">{otherProfile?.appearance?.avatar_kind === "photo" && otherProfile?.appearance?.avatarUrl ? <img src={otherProfile.appearance.avatarUrl} alt="Avatar contatto" className="block h-full w-full object-cover" /> : (otherProfile?.appearance?.avatar_preset || "👤")}</span>
+              <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Contatto senza nome')}</div><div className="text-xs text-emerald-400">{activeConversation?.conversation_type === 'group' ? signalsGroupCategory(activeConversation.group_category).icon + ' Gruppo ' + signalsGroupCategory(activeConversation.group_category).label + ' · chat, foto, file, gift e traduttore' : peerTyping ? 'sta scrivendo…' : 'Conversazione privata'}</div></div>
+              <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                {activeConversation?.conversation_type === 'group' ? <button type="button" onClick={() => { if (requireLifetimeUnlock('RiverMeet · videochiamate di gruppo')) setGroupMeetingOpen(true); }} disabled={Boolean(callInfo || incomingCall || groupMeetingOpen)} aria-label="Avvia conferenza audio/video di gruppo" title="RiverMeet · Conferenza audio/video di gruppo" className="grid h-8 w-8 place-items-center rounded-full bg-cyan-100 text-base text-cyan-900 disabled:opacity-40">🎥</button> : <>
                   <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-8 w-8 place-items-center rounded-full bg-emerald-50 text-base text-emerald-800 disabled:opacity-40">📞</button>
                   <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-8 w-8 place-items-center rounded-full bg-teal-50 text-base text-teal-800 disabled:opacity-40">🎥</button>
                 </>}
@@ -2777,6 +2724,24 @@ export default function SpaceSignals() {
                 <p className="text-[11px] leading-snug text-amber-900">Questa funzione invia una proposta nella chat. Non trasferisce denaro: il pagamento reale sarà attivato solo dopo il collegamento sicuro del gestore.</p>
                 <div className="flex justify-end"><button type="submit" disabled={busy || !moneyAmount || Number(String(moneyAmount).replace(",", ".")) <= 0} className="rounded-lg bg-[#087e8b] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busy ? "Invio…" : "Invia nella chat"}</button></div>
               </form>
+            </div>}
+            {activeConversation?.conversation_type !== 'group' && <div className="signals-beam-stage signals-beam-compact shrink-0 border-b border-cyan-100 bg-[#061d31] px-2 py-1" aria-label="Collegamento energetico Signals">
+              {(() => {
+                const selfColor = ({ red: '#ff334f', blue: '#268cff', green: '#35e58c', yellow: '#ffd43b', cyan: '#25eaff' })[myAppearance.beam_color] || '#25eaff';
+                const peerColor = ({ red: '#ff334f', blue: '#268cff', green: '#35e58c', yellow: '#ffd43b', cyan: '#25eaff' })[otherProfile?.appearance?.beam_color] || '#25eaff';
+                const fromSelf = beamSignal?.senderId === user?.id;
+                const beamColor = fromSelf ? selfColor : peerColor;
+                const senderName = beamSignal ? (fromSelf ? 'Tu' : (otherProfile?.display_name || 'Contatto')) : 'Pronto';
+                const Avatar = ({ appearance, fallback, label }) => <div className="signals-holo-avatar" title={label}>{appearance?.avatar_kind === 'photo' && appearance?.avatarUrl ? <img src={appearance.avatarUrl} alt={label} /> : <span>{appearance?.avatar_preset || fallback}</span>}</div>;
+                return <div className="flex items-center gap-2">
+                  <div className="flex w-9 shrink-0 flex-col items-center gap-0.5"><Avatar appearance={myAppearance} fallback="🌊" label="Il tuo avatar" /><span className="text-[9px] text-cyan-100">TU</span></div>
+                  <div className="signals-energy-orbit-wrap relative flex h-10 min-w-0 flex-1 items-center justify-center">
+                    <div className={`signals-energy-orbit ${beamSignal ? (fromSelf ? 'is-forward' : 'is-reverse') : ''}`} style={{ '--beam-color': beamColor }} key={beamSignal?.id || 'idle'} />
+                    <span className="relative z-10 rounded-full border border-cyan-200/20 bg-[#0b141a]/95 px-2 py-1 text-[9px] font-semibold tracking-widest text-cyan-100">{beamSignal ? `✦ ${senderName}` : 'SIGNALS BEAM'}</span>
+                  </div>
+                  <div className="flex w-9 shrink-0 flex-col items-center gap-0.5"><Avatar appearance={otherProfile?.appearance} fallback="✨" label={otherProfile?.display_name || 'Contatto'} /><span className="max-w-12 truncate text-[9px] text-cyan-100">CONTATTO</span></div>
+                </div>;
+              })()}
             </div>}
             <div ref={messagesContainerRef} onScroll={event => {
               const element = event.currentTarget;
@@ -2800,30 +2765,11 @@ export default function SpaceSignals() {
                   {['image','audio','video'].includes(m.message_type) && mediaUrls[m.id] && !signalsPrefs.autoMedia && !revealedMediaIds.includes(m.id) && <button type="button" onClick={() => setRevealedMediaIds(current => [...current, m.id])} className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm font-semibold underline">Mostra {m.message_type === 'image' ? 'foto' : m.message_type === 'video' ? 'video' : 'audio'}</button>}
                   {m.message_type === 'file' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm underline">📎 {m.attachment_name || 'Apri documento'}</a>}
                   {!['sticker', 'gift'].includes(m.message_type) && !isTranslatorMessage(m.displayBody || m.body, m.metadata) && !isSymbolMessage(m.displayBody || m.body, m.metadata) && <p className="whitespace-pre-wrap break-words" style={{ fontSize: signalsPrefs.textSize === 'grande' ? '1.125rem' : signalsPrefs.textSize === 'piccola' ? '0.8125rem' : '0.9375rem', lineHeight: 1.45 }}>{m.displayBody || m.body}</p>}
-                  {m.message_type === 'text' && !isTranslatorMessage(m.displayBody || m.body, m.metadata) && !isSymbolMessage(m.displayBody || m.body, m.metadata) && <span className="mt-1 flex flex-wrap gap-1">
-                    <button type="button" onClick={() => translateMessage(m)} className="rounded-full bg-black/10 px-2 py-1 text-[11px] font-bold">🌍 Traduci</button>
-                    {messageTranslations[m.id]?.text && <button type="button" onClick={() => speakTranslated(messageTranslations[m.id].text, messageTranslations[m.id].target)} className="rounded-full bg-black/10 px-2 py-1 text-[11px] font-bold">🔊 Ascolta</button>}
-                  </span>}
-                  {messageTranslations[m.id]?.busy && <span className="mt-1 block text-xs opacity-75">Traduzione in corso…</span>}
-                  {messageTranslations[m.id]?.text && <span className="mt-1 block rounded-lg bg-black/10 px-2 py-1.5 text-sm">🌍 {messageTranslations[m.id].text}{!signalsVoiceFor(messageTranslations[m.id].target) && <span className="mt-0.5 block text-[10px] opacity-75">Voce non disponibile su questo telefono per questa lingua.</span>}</span>}
-                  {messageTranslations[m.id]?.error && <span className="mt-1 block text-xs text-red-600">{messageTranslations[m.id].error}</span>}
                   <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
                 </div>
               </div>)}
             </div>
-            {translateOpen && <div className="shrink-0 border-t border-cyan-100 bg-cyan-50 px-2 py-2 text-xs text-slate-800">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-black">🌍 Traduttore simultaneo</span>
-                <label>Lingua destinatario <select value={chatTargetLang} onChange={e => chooseChatTargetLang(e.target.value)} className="max-w-[150px] rounded-lg border border-cyan-200 bg-white px-1.5 py-1.5 font-bold">{SIGNALS_TRANSLATE_LANGS.map(([code,label]) => <option key={code} value={code}>{label}</option>)}</select></label>
-                <select value={translateMode} onChange={e => setTranslateMode(e.target.value)} className="rounded-lg border border-cyan-200 bg-white px-1.5 py-1.5 font-bold" aria-label="Modalità invio traduzione"><option value="both">Originale + traduzione</option><option value="only">Solo traduzione</option></select>
-                <button type="button" onClick={dictateItalian} className="rounded-lg bg-white px-2 py-1.5 font-bold">{dictating ? '🎙️ Ascolto…' : '🎙️ Parla italiano'}</button>
-                <button type="button" disabled={!draft.trim() || translateBusy} onClick={previewDraftTranslation} className="rounded-lg bg-teal-700 px-2 py-1.5 font-bold text-white disabled:opacity-40">{translateBusy ? 'Traduco…' : 'Traduci anteprima'}</button>
-                {draftTranslation && <button type="button" onClick={() => speakTranslated(draftTranslation, chatTargetLang)} className="rounded-lg bg-white px-2 py-1.5 font-bold">🔊 Ascolta traduzione</button>}
-              </div>
-              {draftTranslation && <p className="mt-1.5 rounded-lg bg-white px-2 py-1.5 text-sm">🌍 {draftTranslation}</p>}
-              <p className="mt-1 text-[10px] leading-snug text-slate-500">Rilevamento lingua automatico. Solo il testo scelto va al traduttore River, con il tuo consenso. Con ENIGMA si traduce sul telefono prima della cifratura. Voce solo se il telefono ha quella lingua{signalsVoiceFor(chatTargetLang) ? '' : ' (non disponibile per la lingua scelta)'}.</p>
-            </div>}
-            <form onSubmit={sendMessage} className="relative z-20 flex shrink-0 items-end gap-1.5 border-t border-slate-200 bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:gap-2 md:p-3">
+            <form onSubmit={sendMessage} className="relative flex shrink-0 items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
               <button type="button" data-signals-menu-root onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setAttachMenuOpen(v => !v); setEmojiOpen(false); setGiftOpen(false); setStickerOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
               <button type="button" data-signals-menu-root onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setGiftOpen(v => !v); setAttachMenuOpen(false); setEmojiOpen(false); setStickerOpen(false); }} className="rounded-xl bg-amber-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Regali del Fiume · SpaceSignals by RiverSpend" aria-label="Apri Regali del Fiume">🎁</button>
               {attachMenuOpen && <div data-signals-menu-root className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl"><div className="col-span-2 flex items-center justify-between"><span className="text-sm font-black text-[#073b4c]">Allegati</span><button type="button" aria-label="Chiudi allegati" onClick={closeSignalsMenus} className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-xl font-bold text-slate-600">×</button></div>
@@ -2844,8 +2790,7 @@ export default function SpaceSignals() {
               {emojiOpen && <div data-signals-menu-root className="absolute bottom-16 left-2 z-30 max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex items-center justify-between"><div><div className="text-sm font-black text-[#073b4c]">RiverSpendEmoji</div><div className="text-[10px] text-slate-500">100 emoji · Collezione RiverSpend</div></div><button type="button" aria-label="Chiudi emoji" onClick={() => setEmojiOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="max-h-[min(58dvh,440px)] overflow-y-auto overscroll-contain"><RiverSpendEmojiPicker onSelect={addEmoji} /></div></div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
-              <button type="button" aria-pressed={translateOpen} onClick={() => setTranslateOpen(v => !v)} className={"rounded-xl px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl " + (translateOpen ? "bg-cyan-600 text-white" : "bg-cyan-50")} title="Traduttore simultaneo" aria-label="Apri traduttore simultaneo">🌍</button>
-              <textarea value={draft} onChange={e => { handleDraftChange(e.target.value); setDraftTranslation(''); }} rows={1} placeholder={t('writeMessage')} className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
+              <textarea value={draft} onChange={e => handleDraftChange(e.target.value)} rows={1} placeholder={t('writeMessage')} className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
               <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{uploading ? (uploadProgress ? 'Carico ' + uploadProgress + '%' : 'Carico…') : busy ? '…' : 'Invia'}</button>
             </form>
           </> : <div className="grid flex-1 place-items-center p-8 text-center">
@@ -3137,7 +3082,29 @@ export default function SpaceSignals() {
         <section className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
           <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-manage-title" className="font-bold">Gestisci {activeConversation.group_name || 'gruppo'}</h2><button type="button" onClick={() => setGroupManageOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
           <div className="overflow-y-auto p-4 space-y-3">
-            <div className="text-xs font-semibold text-teal-800">Membri attivi: {groupManageMembers.length}</div>
+            <div className="rounded-2xl bg-teal-50 p-3 text-sm text-teal-950">
+              <div className="font-black">{signalsGroupCategory(activeConversation.group_category).icon} Gruppo {signalsGroupCategory(activeConversation.group_category).label} · membri attivi {groupManageMembers.length}</div>
+              {activeConversation.group_description && <p className="mt-1 text-xs leading-relaxed">{activeConversation.group_description}</p>}
+              <p className="mt-2 text-xs leading-relaxed">Chat gruppo con messaggi, foto, video, file, gift e traduttore. Solo account veri con nome: niente ospiti anonimi. ENIGMA resta per chat private; nei gruppi non viene dichiarato attivo finché non esiste cifratura multi-dispositivo verificata.</p>
+              <p className="mt-2 text-xs leading-relaxed"><b>Conferenza audio/video:</b> pulsante 🎥 nella chat. Motore LiveKit predisposto ma non ancora attivo sul server: finché non viene collegato, l'app lo dichiara e non promette grandi conferenze senza server dedicato.</p>
+            </div>
+            {(groupManageMembers.find(m => m.user_id === user?.id)?.member_role === 'owner' || groupManageMembers.find(m => m.user_id === user?.id)?.member_role === 'admin') && <section className="space-y-3 rounded-2xl border border-cyan-200 bg-cyan-50 p-3">
+              <h3 className="text-sm font-black text-[#073b4c]">🔗 Invito link e QR</h3>
+              <p className="text-xs leading-relaxed text-slate-700">Crea un invito valido 7 giorni, massimo 20 ingressi. Chi lo apre deve entrare con account vero RiverSpend. Il QR viene generato sul telefono, senza mandare il link a servizi esterni.</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={groupInviteBusy} onClick={createGroupInvite} className="rounded-xl bg-[#073b4c] px-4 py-3 text-sm font-black text-white disabled:opacity-40">{groupInviteBusy ? 'Creazione…' : 'Crea invito link/QR'}</button>
+                <button type="button" disabled={groupInviteBusy} onClick={revokeGroupInvites} className="rounded-xl border border-red-300 bg-white px-4 py-3 text-sm font-black text-red-700 disabled:opacity-40">Revoca inviti</button>
+              </div>
+              {groupInviteQr && <img src={groupInviteQr} alt="QR invito gruppo SpaceSignals" className="mx-auto h-52 w-52 rounded-2xl border border-cyan-200 bg-white p-2" />}
+              {groupInviteLink && <div className="space-y-2">
+                <p className="break-all rounded-xl bg-white p-3 text-xs text-slate-700">{groupInviteLink}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => shareText('Invito gruppo SpaceSignals', 'Entra nel gruppo ' + (activeConversation.group_name || 'SpaceSignals') + ' con il tuo account vero RiverSpend.', groupInviteLink)} className="rounded-xl bg-amber-300 px-3 py-3 text-sm font-black text-slate-950">↗ Condividi invito</button>
+                  <button type="button" onClick={() => shareText('Invito gruppo SpaceSignals', groupInviteLink, groupInviteLink)} className="rounded-xl border border-cyan-300 bg-white px-3 py-3 text-sm font-black text-[#073b4c]">Copia link</button>
+                </div>
+              </div>}
+              {groupInviteStatus && <p role="status" className="text-xs font-semibold text-teal-900">{groupInviteStatus}</p>}
+            </section>}
             {groupManageBusy && <div className="text-sm text-slate-500">Aggiornamento…</div>}
             <input value={groupRosterSearch} onChange={e => setGroupRosterSearch(e.target.value)} placeholder="Filtra membri del gruppo…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
             <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200">
@@ -3170,9 +3137,24 @@ export default function SpaceSignals() {
       </div>}
       {groupDialogOpen && lifetimeUnlocked && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-title">
         <section className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
-          <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-title" className="font-bold">Crea gruppo RiverSpace</h2><button type="button" onClick={() => setGroupDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
+          <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-title" className="font-bold">Crea gruppo SpaceSignals</h2><button type="button" onClick={() => setGroupDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
           <div className="space-y-3 overflow-y-auto p-4">
-            <input value={groupNameDraft} onChange={e => setGroupNameDraft(e.target.value)} maxLength={80} placeholder="Nome gruppo (max 80 caratteri)" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+            <div>
+              <div className="mb-2 text-xs font-black uppercase tracking-wider text-teal-800">Che gruppo vuoi creare?</div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {SIGNALS_GROUP_CATEGORIES.map(category => <button key={category.id} type="button" onClick={() => { setGroupCategory(category.id); setGroupDescription(category.description); }} aria-pressed={groupCategory === category.id} className={'rounded-2xl border px-3 py-3 text-left ' + (groupCategory === category.id ? 'border-teal-700 bg-teal-50 ring-2 ring-teal-200' : 'border-slate-200 bg-white')}>
+                  <span className="block text-2xl">{category.icon}</span>
+                  <span className="block text-sm font-black text-[#073b4c]">{category.label}</span>
+                  <span className="block text-[11px] leading-snug text-slate-500">{category.hint}</span>
+                </button>)}
+              </div>
+            </div>
+            <input value={groupNameDraft} onChange={e => setGroupNameDraft(e.target.value)} maxLength={80} placeholder={'Nome gruppo ' + signalsGroupCategory(groupCategory).label + ' (max 80 caratteri)'} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+            <textarea value={groupDescription} onChange={e => setGroupDescription(e.target.value)} maxLength={280} rows={3} placeholder="Descrizione e regole del gruppo (facoltativa)" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+            <div className="rounded-2xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
+              <b>Solo utenti veri:</b> creatore e membri devono avere account email RiverSpend e nome visibile. Niente ospiti anonimi nuovi. Dopo la creazione, da <b>Gestisci gruppo</b> puoi nominare admin, creare invito link/QR revocabile e avviare conferenza audio/video 🎥.
+              <span className="mt-1 block">Conferenze grandi richiedono server LiveKit attivo: è predisposto ma non ancora collegato, quindi SpaceSignals non le promette finché non sono provate.</span>
+            </div>
             <input value={groupMemberSearch} onChange={e => setGroupMemberSearch(e.target.value)} placeholder="Cerca membri per nome…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
             <div className="text-xs font-semibold text-teal-800">Selezionati: {groupSelectedIds.length} · totale gruppo: {groupSelectedIds.length+1}</div>
             {groupSearchBusy && <div className="text-xs text-slate-500">Ricerca…</div>}
@@ -3183,9 +3165,9 @@ export default function SpaceSignals() {
               </label>)}
               {!groupSearchBusy && !groupSearchResults.length && <div className="p-3 text-xs text-slate-500">Nessun membro trovato.</div>}
             </div>
-            <p className="text-xs text-slate-500">La ricerca mostra fino a 100 risultati per volta. Puoi cambiare ricerca e mantenere le selezioni; il provisioning non impone un limite numerico artificiale ai membri.</p>
+            <p className="text-xs text-slate-500">La ricerca mostra solo profili con nome visibile, fino a 100 risultati per volta. Il server ricontrolla che siano account email veri prima di aggiungerli.</p>
           </div>
-          <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : 'Crea gruppo'}</button></footer>
+          <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : signalsGroupCategory(groupCategory).icon + ' Crea gruppo ' + signalsGroupCategory(groupCategory).label}</button></footer>
         </section>
       </div>}
       {false && upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
