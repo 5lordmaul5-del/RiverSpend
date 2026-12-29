@@ -291,6 +291,7 @@ export default function SpaceSignals() {
   const upgradeReturnHandledRef = useRef('');
   const recorderRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const draftTextareaRef = useRef(null);
   const messagesContainerRef = useRef(null);
   const shouldStickToBottomRef = useRef(true);
   const appShellRef = useRef(null);
@@ -2186,6 +2187,14 @@ export default function SpaceSignals() {
     finally { setAppearanceBusy(false); }
   }
 
+  function resizeDraftTextarea() {
+    const el = draftTextareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 144) + 'px';
+  }
+  useEffect(() => { resizeDraftTextarea(); }, [draft]);
+
   function handleDraftChange(value) {
     setDraft(value);
     const channel = typingChannelRef.current;
@@ -2998,7 +3007,7 @@ export default function SpaceSignals() {
               {emojiOpen && <div data-signals-menu-root className="absolute bottom-16 left-2 z-30 max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex items-center justify-between"><div><div className="text-sm font-black text-[#073b4c]">RiverSpendEmoji</div><div className="text-[10px] text-slate-500">100 emoji · Collezione RiverSpend</div></div><button type="button" aria-label="Chiudi emoji" onClick={() => setEmojiOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="max-h-[min(58dvh,440px)] overflow-y-auto overscroll-contain"><RiverSpendEmojiPicker onSelect={addEmoji} /></div></div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
-              <textarea value={draft} onChange={e => { handleDraftChange(e.target.value); setDraftTranslation(''); }} rows={1} placeholder={t('writeMessage')} className="max-h-24 min-h-10 min-w-0 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
+              <textarea ref={draftTextareaRef} value={draft} onChange={e => { handleDraftChange(e.target.value); setDraftTranslation(''); }} onInput={resizeDraftTextarea} rows={1} placeholder={t('writeMessage')} className="max-h-[144px] min-h-10 min-w-0 flex-1 resize-none overflow-y-auto rounded-xl bg-slate-100 px-3 py-2 text-sm leading-5 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
               {(draft.trim() || attachment || uploading) ? <button disabled={busy || Boolean(recording)} className="shrink-0 rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{uploading ? (uploadProgress ? 'Carico ' + uploadProgress + '%' : 'Carico…') : busy ? '…' : 'Invia'}</button> : <button type="button" disabled={busy || Boolean(recording)} onClick={() => lifetimeUnlocked ? startMediaRecording('audio') : openLifetimeUpgrade('Messaggi vocali')} className="shrink-0 rounded-xl bg-[#087e8b] px-3 py-2.5 text-lg text-white disabled:opacity-40 md:px-4 md:py-3" title="Registra messaggio vocale" aria-label="Registra messaggio vocale">🎙️</button>}
             </form>
           </> : <div className="grid flex-1 place-items-center p-8 text-center">
