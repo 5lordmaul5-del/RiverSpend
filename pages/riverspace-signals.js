@@ -47,6 +47,20 @@ function signalsVibrationPattern(id) {
 }
 
 const RIVERSPEND_OWNER_USER_ID = 'bf1147b9-41b5-4ba2-ae5a-7cbb0cad4883';
+const SIGNALS_GROUP_CATEGORIES = [
+  { id: 'scuola', icon: '🎓', label: 'Scuola', hint: 'Classe, compiti, avvisi e riunioni', description: 'Gruppo scuola: avvisi, compiti e organizzazione della classe.' },
+  { id: 'sport', icon: '⚽', label: 'Sport', hint: 'Squadra, allenamenti e partite', description: 'Gruppo sport: allenamenti, partite e convocazioni.' },
+  { id: 'lavoro', icon: '💼', label: 'Lavoro', hint: 'Team, turni e progetti', description: 'Gruppo lavoro: team, turni, progetti e aggiornamenti.' },
+  { id: 'ufficio', icon: '🏢', label: 'Ufficio', hint: 'Colleghi, riunioni e documenti', description: 'Gruppo ufficio: colleghi, riunioni e documenti condivisi.' },
+  { id: 'famiglia', icon: '🏠', label: 'Famiglia', hint: 'Casa, foto e organizzazione', description: 'Gruppo famiglia: foto, messaggi e organizzazione.' },
+  { id: 'amici', icon: '🌊', label: 'Amici', hint: 'Chat, foto, gift e chiamate', description: 'Gruppo amici SpaceSignals.' },
+  { id: 'community', icon: '🤝', label: 'Community', hint: 'Interessi e attività comuni', description: 'Community SpaceSignals: interessi e attività comuni.' },
+  { id: 'altro', icon: '👥', label: 'Altro', hint: 'Gruppo personalizzato', description: '' }
+];
+function signalsGroupCategory(id) {
+  return SIGNALS_GROUP_CATEGORIES.find(category => category.id === id) || SIGNALS_GROUP_CATEGORIES[SIGNALS_GROUP_CATEGORIES.length - 1];
+}
+
 
 // Traduttore simultaneo SpaceSignals: lingue ampie, rilevamento automatico,
 // voce solo dove il telefono ha una voce per quella lingua (dichiarato in UI).
@@ -188,6 +202,12 @@ export default function SpaceSignals() {
   const [groupManageMembers, setGroupManageMembers] = useState([]);
   const [groupManageBusy, setGroupManageBusy] = useState(false);
   const [groupRosterSearch, setGroupRosterSearch] = useState('');
+  const [groupCategory, setGroupCategory] = useState('scuola');
+  const [groupDescription, setGroupDescription] = useState(SIGNALS_GROUP_CATEGORIES[0].description);
+  const [groupInviteLink, setGroupInviteLink] = useState('');
+  const [groupInviteQr, setGroupInviteQr] = useState('');
+  const [groupInviteBusy, setGroupInviteBusy] = useState(false);
+  const [groupInviteStatus, setGroupInviteStatus] = useState('');
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantMessages, setAssistantMessages] = useState([]);
   const [assistantDraft, setAssistantDraft] = useState('');
@@ -1362,7 +1382,7 @@ export default function SpaceSignals() {
     for (let i = 0; i < ids.length; i += 500) {
       const batch = ids.slice(i, i + 500);
       const { data, error: e } = await supabase.from('rs_chat_conversations')
-        .select('id,participant_one,participant_two,conversation_type,group_name,created_at,last_message_at')
+        .select('id,participant_one,participant_two,conversation_type,group_name,group_category,group_description,created_at,last_message_at')
         .in('id', batch)
         .order('last_message_at', { ascending: false, nullsFirst: false })
         .order('created_at', { ascending: false });
@@ -1947,7 +1967,7 @@ export default function SpaceSignals() {
 
   async function openGroupManagement() {
     if (!activeConversation || activeConversation.conversation_type !== 'group') return;
-    setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupRosterSearch('');
+    setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupRosterSearch(''); setGroupInviteLink(''); setGroupInviteQr(''); setGroupInviteStatus('');
     setGroupManageBusy(true); setGroupManageOpen(true); setError('');
     try { await loadGroupMembers(activeConversation.id); }
     catch (e) { setError('Caricamento membri gruppo non riuscito: ' + (e.message || 'errore')); }
@@ -2001,20 +2021,111 @@ export default function SpaceSignals() {
   }
 
   async function createSignalsGroup() {
-    if (!requireLifetimeUnlock('Chat di gruppo')) return;
-    if (!user || !groupNameDraft.trim() || !groupSelectedIds.length || busy) return;
+    if (!user?.email || user?.is_anonymous) {
+      setGroupDialogOpen(false); setAuthPanelOpen(true);
+      setNotice('Per creare gruppi serve il tuo account vero RiverSpend: entra con email, poi riprova. Niente nuovi ospiti anonimi nei gruppi.');
+      return;
+    }
+    if (!groupNameDraft.trim() || !groupSelectedIds.length || busy) return;
     setBusy(true); setError('');
     try {
-      const { data, error: groupError } = await supabase.rpc('signals_create_group', { p_name: groupNameDraft.trim(), p_member_ids: groupSelectedIds });
+      const { data, error: groupError } = await supabase.rpc('signals_create_group', {
+        p_name: groupNameDraft.trim(),
+        p_member_ids: groupSelectedIds,
+        p_category: groupCategory,
+        p_description: groupDescription.trim()
+      });
       if (groupError) throw groupError;
       await loadConversations(user.id);
       setActive(data);
-      setNotice('Gruppo creato con ' + (groupSelectedIds.length + 1) + ' membri.');
+      setNotice(signalsGroupCategory(groupCategory).icon + ' Gruppo ' + signalsGroupCategory(groupCategory).label + ' creato con ' + (groupSelectedIds.length + 1) + ' membri veri. Apri Gestisci gruppo per invito link/QR e ruoli admin.');
       setGroupDialogOpen(false); setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]);
     } catch (e) { setError('Creazione gruppo non riuscita: ' + (e.message || 'errore')); }
     finally { setBusy(false); }
   }
 
+  async function createGroupInvite() {
+    if (!active || groupInviteBusy) return;
+    setGroupInviteBusy(true); setGroupInviteStatus(''); setError('');
+    try {
+      const { data: token, error: inviteError } = await supabase.rpc('signals_group_create_invite', {
+        p_conversation_id: active,
+        p_max_uses: 20,
+        p_valid_days: 7
+      });
+      if (inviteError) throw inviteError;
+      const link = window.location.origin + '/riverspace-signals?gruppo=' + encodeURIComponent(token);
+      setGroupInviteLink(link);
+      setGroupInviteQr('');
+      try {
+        const qrModule = await import('qrcode-generator');
+        const makeQr = qrModule.default || qrModule;
+        const qr = makeQr(0, 'M');
+        qr.addData(link);
+        qr.make();
+        const count = qr.getModuleCount();
+        const cell = 6;
+        const margin = 24;
+        const size = count * cell + margin * 2;
+        let rects = '';
+        for (let row = 0; row < count; row += 1) {
+          for (let col = 0; col < count; col += 1) {
+            if (qr.isDark(row, col)) rects += '<rect x="' + (margin + col * cell) + '" y="' + (margin + row * cell) + '" width="' + cell + '" height="' + cell + '"/>';
+          }
+        }
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '"><rect width="100%" height="100%" fill="#fff"/><g fill="#073b4c">' + rects + '</g></svg>';
+        setGroupInviteQr('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+      } catch {
+        setGroupInviteStatus('Link invito pronto. QR locale non generato su questo browser: condividi il link.');
+      }
+      if (!groupInviteStatus) setGroupInviteStatus('Invito pronto: valido 7 giorni, massimo 20 ingressi, solo account veri. Puoi revocarlo quando vuoi.');
+    } catch (e) { setError('Invito gruppo non creato: ' + (e.message || 'errore')); }
+    finally { setGroupInviteBusy(false); }
+  }
+
+  async function revokeGroupInvites() {
+    if (!active || groupInviteBusy || !window.confirm('Revocare tutti gli inviti attivi di questo gruppo? I link e QR già condivisi smetteranno di funzionare.')) return;
+    setGroupInviteBusy(true); setError('');
+    try {
+      const { error: revokeError } = await supabase.rpc('signals_group_revoke_invites', { p_conversation_id: active });
+      if (revokeError) throw revokeError;
+      setGroupInviteLink(''); setGroupInviteQr('');
+      setGroupInviteStatus('Inviti revocati: vecchi link e QR non fanno più entrare nessuno.');
+    } catch (e) { setError('Revoca inviti non riuscita: ' + (e.message || 'errore')); }
+    finally { setGroupInviteBusy(false); }
+  }
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('gruppo') || window.sessionStorage.getItem('spacesignals-group-invite') || '';
+    if (!token) return;
+    window.sessionStorage.setItem('spacesignals-group-invite', token);
+    if (!user) return;
+    if (!user.email || user.is_anonymous) {
+      setAuthPanelOpen(true);
+      setNotice('Hai un invito gruppo SpaceSignals: entra con il tuo account vero RiverSpend per unirti. Gli ospiti anonimi non entrano nei gruppi.');
+      return;
+    }
+    const joinKey = 'spacesignals-group-joined-' + token.slice(0, 16);
+    if (window.sessionStorage.getItem(joinKey)) return;
+    window.sessionStorage.setItem(joinKey, '1');
+    (async () => {
+      try {
+        const { data: conversationId, error: joinError } = await supabase.rpc('signals_group_join_invite', { p_token: token });
+        if (joinError) throw joinError;
+        window.sessionStorage.removeItem('spacesignals-group-invite');
+        params.delete('gruppo');
+        window.history.replaceState({}, '', window.location.pathname + (params.toString() ? '?' + params.toString() : ''));
+        await loadConversations(user.id);
+        setActive(conversationId);
+        setNotice('Sei entrato nel gruppo SpaceSignals con il tuo account vero.');
+      } catch (e) {
+        window.sessionStorage.removeItem(joinKey);
+        setError('Invito gruppo non valido, scaduto, revocato o esaurito. Chiedi un nuovo link/QR a un admin.');
+      }
+    })();
+  }, [user, loadConversations]);
   async function enableEnigma() {
     if (!requireLifetimeUnlock('Cifratura ENIGMA')) return;
     if (!user || !active || enigmaBusy) return;
@@ -2637,7 +2748,7 @@ export default function SpaceSignals() {
             <button type="button" onClick={openSignalsSettings} className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold hover:bg-cyan-50"><span className="text-lg">🌊</span><span>Impostazioni SpaceSignals</span></button>
             {activeConversation?.conversation_type === 'group' && <button type="button" onClick={() => { setMoreMenuOpen(false); openGroupManagement(); }} className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold hover:bg-cyan-50"><span className="text-lg">⚙️</span><span>Gestisci questo gruppo</span></button>}
             <button type="button" onClick={() => { setMoreMenuOpen(false); setAvatarDialogOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">🎭</span><span>{t('appearance')}</span></button>
-            <button type="button" onClick={() => { setMoreMenuOpen(false); setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">👥</span><span>Crea un gruppo</span></button>
+            <button type="button" onClick={() => { setMoreMenuOpen(false); setGroupNameDraft(''); setGroupMemberSearch(''); setGroupSelectedIds([]); setGroupDialogOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">👥</span><span>Crea gruppo scuola, sport, lavoro…</span></button>
             <button type="button" onClick={() => { setMoreMenuOpen(false); setNotice('Per usare SpaceSignals su un altro telefono apri signals.riverspend.com ed entra con lo stesso account. Le notifiche vanno attivate su ogni telefono da Opzioni → Notifiche.'); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">📱</span><span>Usa su un altro telefono</span></button>
             <Link href="/tutela#privacy" onClick={() => setMoreMenuOpen(false)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">🛡️</span><span>Privacy e tutela</span></Link>
             <Link href="/tutela" onClick={() => setMoreMenuOpen(false)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-cyan-50"><span className="text-lg">🛟</span><span>Aiuto e assistenza</span></Link>
@@ -2739,8 +2850,8 @@ export default function SpaceSignals() {
               const person = profiles.find(p => p.id === id);
               const label = c.conversation_type === 'group' ? (c.group_name || 'Gruppo RiverSpace') : (person?.display_name || 'Contatto senza nome');
               return <button key={c.id} onClick={() => setActive(c.id)} className={`mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left ${active === c.id ? 'bg-teal-50 ring-1 ring-teal-200' : 'hover:bg-slate-50'}`}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? '👥' : '👤'}</span>
-                <span className="min-w-0"><span className="block truncate font-semibold">{label}</span><span className="text-xs text-slate-500">{c.conversation_type === 'group' ? 'Gruppo · apri conversazione' : 'Apri conversazione'}</span></span>{(unreadCounts[c.id] || 0) > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? signalsGroupCategory(c.group_category).icon : '👤'}</span>
+                <span className="min-w-0"><span className="block truncate font-semibold">{label}</span><span className="text-xs text-slate-500">{c.conversation_type === 'group' ? signalsGroupCategory(c.group_category).label + ' · gruppo SpaceSignals' : 'Apri conversazione'}</span></span>{(unreadCounts[c.id] || 0) > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}
               </button>;
             })}
             <div className="mb-2 mt-5 text-xs font-bold uppercase tracking-wider text-slate-400">Trova persone</div>
@@ -2758,9 +2869,9 @@ export default function SpaceSignals() {
             <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 px-3 py-1.5">
               <button onClick={() => setActive('')} className="rounded-lg px-1 py-0.5 text-lg md:hidden" aria-label="Torna ai contatti">‹</button>
               <SignalsStableAvatar appearance={otherProfile?.appearance} name={otherProfile?.display_name || ''} className="h-9 w-9 text-lg" />
-              <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Contatto senza nome')}</div><div className="truncate text-xs text-emerald-400">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : peerTyping ? 'sta scrivendo…' : beamSignal ? (beamSignal.senderId === user?.id ? '✦ Signals Beam · inviato da te' : '✦ Signals Beam · ricevuto') : 'Conversazione privata · Signals Beam pronto'}</div></div>
+              <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Contatto senza nome')}</div><div className="truncate text-xs text-emerald-400">{activeConversation?.conversation_type === 'group' ? signalsGroupCategory(activeConversation.group_category).icon + ' Gruppo ' + signalsGroupCategory(activeConversation.group_category).label + ' · chat, foto, file, gift e traduttore' : peerTyping ? 'sta scrivendo…' : beamSignal ? (beamSignal.senderId === user?.id ? '✦ Signals Beam · inviato da te' : '✦ Signals Beam · ricevuto') : 'Conversazione privata · Signals Beam pronto'}</div></div>
               <div className="ml-auto flex shrink-0 items-center gap-1.5"><span className="hidden min-[380px]:flex flex-col items-center"><SignalsStableAvatar appearance={myAppearance} name={myProfileName || ''} fallback="🌊" className="h-8 w-8 text-base" /><span className="text-[8px] font-bold text-slate-400">TU</span></span>
-                {activeConversation?.conversation_type === 'group' ? <button type="button" onClick={() => { if (requireLifetimeUnlock('RiverMeet · videochiamate di gruppo')) setGroupMeetingOpen(true); }} disabled={Boolean(callInfo || incomingCall || groupMeetingOpen)} aria-label="Avvia meeting di gruppo" title="RiverMeet · Videochiamata di gruppo" className="grid h-8 w-8 place-items-center rounded-full bg-cyan-100 text-base text-cyan-900 disabled:opacity-40">👥</button> : <>
+                {activeConversation?.conversation_type === 'group' ? <button type="button" onClick={() => { if (requireLifetimeUnlock('RiverMeet · videochiamate di gruppo')) setGroupMeetingOpen(true); }} disabled={Boolean(callInfo || incomingCall || groupMeetingOpen)} aria-label="Avvia conferenza audio/video di gruppo" title="RiverMeet · Conferenza audio/video di gruppo" className="grid h-8 w-8 place-items-center rounded-full bg-cyan-100 text-base text-cyan-900 disabled:opacity-40">🎥</button> : <>
                   <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-8 w-8 place-items-center rounded-full bg-emerald-50 text-base text-emerald-800 disabled:opacity-40">📞</button>
                   <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-8 w-8 place-items-center rounded-full bg-teal-50 text-base text-teal-800 disabled:opacity-40">🎥</button>
                 </>}
@@ -3137,7 +3248,30 @@ export default function SpaceSignals() {
         <section className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
           <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-manage-title" className="font-bold">Gestisci {activeConversation.group_name || 'gruppo'}</h2><button type="button" onClick={() => setGroupManageOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
           <div className="overflow-y-auto p-4 space-y-3">
-            <div className="text-xs font-semibold text-teal-800">Membri attivi: {groupManageMembers.length}</div>
+            <div className="rounded-2xl bg-teal-50 p-3 text-sm text-teal-950">
+              <div className="font-black">{signalsGroupCategory(activeConversation.group_category).icon} Gruppo {signalsGroupCategory(activeConversation.group_category).label} · membri attivi {groupManageMembers.length}</div>
+              {activeConversation.group_description && <p className="mt-1 text-xs leading-relaxed">{activeConversation.group_description}</p>}
+              <p className="mt-2 text-xs leading-relaxed">Chat gruppo con messaggi, foto, video, file, gift e traduttore. Solo account veri con nome: niente ospiti anonimi. ENIGMA resta per chat private; nei gruppi non viene dichiarato attivo finché non esiste cifratura multi-dispositivo verificata.</p>
+              <p className="mt-2 text-xs leading-relaxed"><b>Conferenza audio/video:</b> pulsante 🎥 nella chat. Motore LiveKit predisposto ma non ancora attivo sul server: finché non viene collegato, l'app lo dichiara e non promette grandi conferenze senza server dedicato.</p>
+            </div>
+            {(groupManageMembers.find(m => m.user_id === user?.id)?.member_role === 'owner' || groupManageMembers.find(m => m.user_id === user?.id)?.member_role === 'admin') && <section className="space-y-3 rounded-2xl border border-cyan-200 bg-cyan-50 p-3">
+              <h3 className="text-sm font-black text-[#073b4c]">🔗 Invito link e QR</h3>
+              <p className="text-xs leading-relaxed text-slate-700">Crea un invito valido 7 giorni, massimo 20 ingressi. Chi lo apre deve entrare con account vero RiverSpend. Il QR viene generato sul telefono, senza mandare il link a servizi esterni.</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={groupInviteBusy} onClick={createGroupInvite} className="rounded-xl bg-[#073b4c] px-4 py-3 text-sm font-black text-white disabled:opacity-40">{groupInviteBusy ? 'Creazione…' : 'Crea invito link/QR'}</button>
+                <button type="button" disabled={groupInviteBusy} onClick={revokeGroupInvites} className="rounded-xl border border-red-300 bg-white px-4 py-3 text-sm font-black text-red-700 disabled:opacity-40">Revoca inviti</button>
+              </div>
+              {groupInviteQr && <img src={groupInviteQr} alt="QR invito gruppo SpaceSignals" className="mx-auto h-52 w-52 rounded-2xl border border-cyan-200 bg-white p-2" />}
+              {groupInviteLink && <div className="space-y-2">
+                <p className="break-all rounded-xl bg-white p-3 text-xs text-slate-700">{groupInviteLink}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => shareText('Invito gruppo SpaceSignals', 'Entra nel gruppo ' + (activeConversation.group_name || 'SpaceSignals') + ' con il tuo account vero RiverSpend.', groupInviteLink)} className="rounded-xl bg-amber-300 px-3 py-3 text-sm font-black text-slate-950">↗ Condividi invito</button>
+                  <button type="button" onClick={() => shareText('Invito gruppo SpaceSignals', groupInviteLink, groupInviteLink)} className="rounded-xl border border-cyan-300 bg-white px-3 py-3 text-sm font-black text-[#073b4c]">Copia link</button>
+                </div>
+              </div>}
+              {groupInviteStatus && <p role="status" className="text-xs font-semibold text-teal-900">{groupInviteStatus}</p>}
+            </section>}
+            {groupManageBusy && <div className="text-sm text-slate-500">Aggiornamento…</div>}
             {groupManageBusy && <div className="text-sm text-slate-500">Aggiornamento…</div>}
             <input value={groupRosterSearch} onChange={e => setGroupRosterSearch(e.target.value)} placeholder="Filtra membri del gruppo…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
             <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200">
@@ -3170,9 +3304,24 @@ export default function SpaceSignals() {
       </div>}
       {groupDialogOpen && lifetimeUnlocked && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-labelledby="signals-group-title">
         <section className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-2xl">
-          <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-title" className="font-bold">Crea gruppo RiverSpace</h2><button type="button" onClick={() => setGroupDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
+          <header className="flex items-center justify-between bg-[#073b4c] px-4 py-3 text-white"><h2 id="signals-group-title" className="font-bold">Crea gruppo SpaceSignals</h2><button type="button" onClick={() => setGroupDialogOpen(false)} aria-label="Chiudi" className="text-2xl">×</button></header>
           <div className="space-y-3 overflow-y-auto p-4">
-            <input value={groupNameDraft} onChange={e => setGroupNameDraft(e.target.value)} maxLength={80} placeholder="Nome gruppo (max 80 caratteri)" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+            <div>
+              <div className="mb-2 text-xs font-black uppercase tracking-wider text-teal-800">Che gruppo vuoi creare?</div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {SIGNALS_GROUP_CATEGORIES.map(category => <button key={category.id} type="button" onClick={() => { setGroupCategory(category.id); setGroupDescription(category.description); }} aria-pressed={groupCategory === category.id} className={'rounded-2xl border px-3 py-3 text-left ' + (groupCategory === category.id ? 'border-teal-700 bg-teal-50 ring-2 ring-teal-200' : 'border-slate-200 bg-white')}>
+                  <span className="block text-2xl">{category.icon}</span>
+                  <span className="block text-sm font-black text-[#073b4c]">{category.label}</span>
+                  <span className="block text-[11px] leading-snug text-slate-500">{category.hint}</span>
+                </button>)}
+              </div>
+            </div>
+            <input value={groupNameDraft} onChange={e => setGroupNameDraft(e.target.value)} maxLength={80} placeholder={'Nome gruppo ' + signalsGroupCategory(groupCategory).label + ' (max 80 caratteri)'} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+            <textarea value={groupDescription} onChange={e => setGroupDescription(e.target.value)} maxLength={280} rows={3} placeholder="Descrizione e regole del gruppo (facoltativa)" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+            <div className="rounded-2xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
+              <b>Solo utenti veri:</b> creatore e membri devono avere account email RiverSpend e nome visibile. Niente ospiti anonimi nuovi. Dopo la creazione, da <b>Gestisci gruppo</b> puoi nominare admin, creare invito link/QR revocabile e avviare conferenza audio/video 🎥.
+              <span className="mt-1 block">Conferenze grandi richiedono server LiveKit attivo: è predisposto ma non ancora collegato, quindi SpaceSignals non le promette finché non sono provate.</span>
+            </div>
             <input value={groupMemberSearch} onChange={e => setGroupMemberSearch(e.target.value)} placeholder="Cerca membri per nome…" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
             <div className="text-xs font-semibold text-teal-800">Selezionati: {groupSelectedIds.length} · totale gruppo: {groupSelectedIds.length+1}</div>
             {groupSearchBusy && <div className="text-xs text-slate-500">Ricerca…</div>}
@@ -3183,9 +3332,9 @@ export default function SpaceSignals() {
               </label>)}
               {!groupSearchBusy && !groupSearchResults.length && <div className="p-3 text-xs text-slate-500">Nessun membro trovato.</div>}
             </div>
-            <p className="text-xs text-slate-500">La ricerca mostra fino a 100 risultati per volta. Puoi cambiare ricerca e mantenere le selezioni; il provisioning non impone un limite numerico artificiale ai membri.</p>
+            <p className="text-xs text-slate-500">La ricerca mostra solo profili con nome visibile, fino a 100 risultati per volta. Il server ricontrolla che siano account email veri prima di aggiungerli.</p>
           </div>
-          <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : 'Crea gruppo'}</button></footer>
+          <footer className="flex justify-end gap-2 border-t border-slate-100 p-3"><button type="button" onClick={() => setGroupDialogOpen(false)} className="rounded-xl border px-3 py-2 text-sm">Annulla</button><button type="button" disabled={busy || !groupNameDraft.trim() || !groupSelectedIds.length} onClick={createSignalsGroup} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Creazione…' : signalsGroupCategory(groupCategory).icon + ' Crea gruppo ' + signalsGroupCategory(groupCategory).label}</button></footer>
         </section>
       </div>}
       {false && upgradeOpen && user && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="signals-upgrade-title">
