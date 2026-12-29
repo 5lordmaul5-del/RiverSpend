@@ -163,6 +163,7 @@ export default function SpaceSignals() {
   const [active, setActive] = useState('');
   const [draft, setDraft] = useState('');
   const [translateOpen, setTranslateOpen] = useState(false);
+  const [accountBannerHidden, setAccountBannerHidden] = useState(false);
   const [chatTargetLang, setChatTargetLang] = useState('ja');
   const [translateMode, setTranslateMode] = useState('both');
   const [draftTranslation, setDraftTranslation] = useState('');
@@ -2280,10 +2281,21 @@ export default function SpaceSignals() {
     } catch { return false; }
   }
   async function translateText(text, target) {
-    const response = await fetch('/api/translate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: String(text).slice(0, 2000), source: signalsDetectLanguage(text), target }) });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.translation) throw new Error(data.error || 'Traduzione non riuscita');
-    return data.translation;
+    const payload = JSON.stringify({ text: String(text).slice(0, 2000), source: signalsDetectLanguage(text), target });
+    const endpoints = ['/api/translate'];
+    // Su signals/scrollchat la chiave Groq puo' mancare: ripiega sul dominio
+    // principale RiverSpend, dove il traduttore River e' configurato.
+    if (typeof window !== 'undefined' && window.location.hostname !== 'www.riverspend.com') endpoints.push('https://www.riverspend.com/api/translate');
+    let lastError = 'Traduzione non riuscita, riprova';
+    for (const endpoint of endpoints) {
+      try {
+        const response = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: payload });
+        const data = await response.json().catch(() => ({}));
+        if (response.ok && data.translation) return data.translation;
+        if (data.error && !/non configurato/i.test(data.error)) lastError = data.error;
+      } catch { /* prova il prossimo endpoint */ }
+    }
+    throw new Error(lastError);
   }
   function speakTranslated(text, code) {
     const voice = signalsVoiceFor(code);
@@ -2760,16 +2772,17 @@ export default function SpaceSignals() {
       setNotice('Messaggio PTT pronto nella conversazione. Puoi ascoltarlo e premere Invia.');
     }} />
     <main ref={appShellRef} translate="no" className="signals-whatsapp-theme fixed inset-x-0 top-0 z-0 flex w-screen max-w-none flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ height: "100dvh", width: "100vw", maxWidth: "100vw", left: 0, right: 0 }}>
-      <header className="shrink-0 bg-[#0b141a] px-2 py-1.5 text-white shadow md:px-4">
+      <header className="shrink-0 bg-[#0b141a] px-2 py-1 text-white shadow md:px-4">
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="min-w-0 flex-1"><div className="whitespace-nowrap text-base font-bold tracking-tight text-[#f1f3f4] sm:text-xl">SpaceSignals</div></div>
-          <button type="button" onClick={shareSignalsApp} aria-label="Condividi app SpaceSignals" title="Condividi app SpaceSignals" className="flex h-11 shrink-0 items-center gap-1 rounded-xl border border-amber-300/60 bg-amber-300 px-2.5 text-xs font-extrabold text-slate-950 shadow-sm hover:bg-amber-200">↗ <span>{t('share')}</span></button>
-          <button type="button" data-signals-menu-root onClick={() => { setSignalsMenuOpen(false); setAttachMenuOpen(false); setEmojiOpen(false); setStickerOpen(false); setGiftOpen(false); setMoreMenuOpen(v => !v); }} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
+          <button type="button" onClick={shareSignalsApp} aria-label="Condividi app SpaceSignals" title="Condividi app SpaceSignals" className="flex h-9 shrink-0 items-center gap-1 rounded-xl border border-amber-300/60 bg-amber-300 px-2 text-xs font-extrabold text-slate-950 shadow-sm hover:bg-amber-200">↗ <span className="hidden min-[420px]:inline">{t('share')}</span></button>
+          <button type="button" data-signals-menu-root onClick={() => { setSignalsMenuOpen(false); setAttachMenuOpen(false); setEmojiOpen(false); setStickerOpen(false); setGiftOpen(false); setMoreMenuOpen(v => !v); }} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
           {moreMenuOpen && <nav data-signals-menu-root aria-label="Opzioni SpaceSignals" className="absolute right-12 top-12 z-[60] max-h-[78dvh] w-[min(90vw,330px)] overflow-y-auto rounded-3xl border border-cyan-100 bg-[#f4fbfb] py-2 text-sm text-slate-800 shadow-2xl">
             <div className="border-b border-cyan-100 bg-gradient-to-r from-[#073b4c] to-[#087e8b] px-4 py-3 text-white">
               <div className="flex items-start justify-between gap-2"><div className="text-xs font-semibold uppercase tracking-wider text-cyan-100">Il tuo profilo nel Fiume</div><button type="button" aria-label="Chiudi opzioni" onClick={closeSignalsMenus} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/15 text-xl font-bold">×</button></div>
               <div className="mt-0.5 truncate font-bold">{activeAccountLabel}</div>
               <div className="text-xs text-cyan-50/90">{user?.email ? 'Account attivo su questo telefono' : 'Messaggi e chiamate arrivano solo a questo account ospite'}</div>
+              {user && !user.email && <button type="button" onClick={() => { setMoreMenuOpen(false); setAccountBannerHidden(false); setAuthPanelOpen(true); }} className="mt-2 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-extrabold text-slate-950">Entra con email · account vero</button>}
             </div>
             <button type="button" disabled={notificationBusy} onClick={openNotificationsFromMenu} className="flex w-full items-center gap-3 bg-amber-50 px-4 py-3 text-left font-bold text-amber-950 hover:bg-amber-100 disabled:opacity-60"><span className="text-xl">🔔</span><span className="min-w-0"><span className="block">Notifiche · {notificationActionLabel}</span><span className="block text-xs font-medium text-amber-900/80">{notificationStatusLabel}</span></span></button>
             <button type="button" onClick={openSignalsSettings} className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold hover:bg-cyan-50"><span className="text-lg">🌊</span><span>Impostazioni SpaceSignals</span></button>
@@ -2827,7 +2840,7 @@ export default function SpaceSignals() {
       {installMessage && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-amber-100 px-4 py-3 text-sm text-amber-900">{installMessage}</div>}
       {error && <div role="alert" className="mx-auto mt-3 max-w-6xl rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
       {notice && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
-      {user && <div className="mx-2 mt-1 flex items-center gap-2 rounded-lg bg-sky-50 px-2 py-1 text-xs text-sky-900"><span>{user.is_anonymous || !user.email ? '⚠️ Account ospite temporaneo su questo telefono: entra con la tua email registrata per usare il tuo account vero.' : isVerifiedOwner ? '👑 Maurizio Lella · CEO RiverSpend · account verificato' : 'Account attivo: ' + (myProfileName || user.email)}</span>{(user.is_anonymous || !user.email) && <button type="button" onClick={() => setAuthPanelOpen(open => !open)} className="rounded-full bg-teal-600 px-3 py-1.5 font-bold text-white">Entra con email</button>}</div>}
+      {user && !accountBannerHidden && <div className="mx-2 mt-1 flex shrink-0 items-center gap-2 rounded-lg bg-sky-50 px-2 py-1 text-[11px] leading-tight text-sky-900"><span className="min-w-0 flex-1">{user.is_anonymous || !user.email ? '⚠️ Account ospite: entra con la tua email per l’account vero.' : isVerifiedOwner ? '👑 Maurizio Lella · CEO RiverSpend · account verificato' : 'Account attivo: ' + (myProfileName || user.email)}</span>{(user.is_anonymous || !user.email) && <button type="button" onClick={() => setAuthPanelOpen(open => !open)} className="shrink-0 rounded-full bg-teal-600 px-2.5 py-1 font-bold text-white">Entra con email</button>}<button type="button" onClick={() => setAccountBannerHidden(true)} aria-label="Nascondi avviso account" title="Nascondi avviso (accesso resta nel menu ⋮)" className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-sky-100 text-sm font-bold text-sky-800">×</button></div>}
       {authPanelOpen && user && <section className="mx-auto mt-3 max-w-xl rounded-3xl bg-white p-5 text-center shadow-lg"><h2 className="font-black text-[#073b4c]">Entra nel tuo account vero</h2><p className="mt-1 text-sm text-slate-600">Le chat ospite restano salvate su quell’account; dopo l’accesso vedrai le chat del tuo account email.</p>{emailLoginForm}</section>}
 
       {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center shadow-lg">
@@ -2893,16 +2906,16 @@ export default function SpaceSignals() {
 
         <div className={`flex h-full min-h-0 flex-col overflow-hidden ${active ? 'flex' : 'hidden md:flex'}`}>
           {active ? <>
-            <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 px-3 py-1.5">
-              <button onClick={() => setActive('')} className="rounded-lg px-1 py-0.5 text-lg md:hidden" aria-label="Torna ai contatti">‹</button>
-              <SignalsStableAvatar appearance={otherProfile?.appearance} name={otherProfile?.display_name || ''} className="h-9 w-9 text-lg" />
-              <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Contatto senza nome')}</div><div className="truncate text-xs text-emerald-400">{activeConversation?.conversation_type === 'group' ? signalsGroupCategory(activeConversation.group_category).icon + ' Gruppo ' + signalsGroupCategory(activeConversation.group_category).label + ' · chat, foto, file, gift e traduttore' : peerTyping ? 'sta scrivendo…' : beamSignal ? (beamSignal.senderId === user?.id ? '✦ Signals Beam · inviato da te' : '✦ Signals Beam · ricevuto') : 'Conversazione privata · Signals Beam pronto'}</div></div>
-              <div className="ml-auto flex shrink-0 items-center gap-1.5"><span className="hidden min-[380px]:flex flex-col items-center"><SignalsStableAvatar appearance={myAppearance} name={myProfileName || ''} fallback="🌊" className="h-8 w-8 text-base" /><span className="text-[8px] font-bold text-slate-400">TU</span></span>
+            <div className="flex w-full min-w-0 shrink-0 items-center gap-1.5 overflow-hidden border-b border-slate-200 px-2 py-1">
+              <button onClick={() => setActive('')} className="shrink-0 rounded-lg px-0.5 py-0.5 text-lg md:hidden" aria-label="Torna ai contatti">‹</button>
+              <SignalsStableAvatar appearance={otherProfile?.appearance} name={otherProfile?.display_name || ''} className="h-8 w-8 shrink-0 text-base" />
+              <div className="min-w-0 flex-1 overflow-hidden"><div className="truncate text-[15px] font-bold leading-tight">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Contatto senza nome')}</div><div className="truncate text-[11px] leading-tight text-emerald-400">{activeConversation?.conversation_type === 'group' ? signalsGroupCategory(activeConversation.group_category).icon + ' Gruppo ' + signalsGroupCategory(activeConversation.group_category).label + ' · chat, foto, file, gift e traduttore' : peerTyping ? 'sta scrivendo…' : beamSignal ? (beamSignal.senderId === user?.id ? '✦ Signals Beam · inviato da te' : '✦ Signals Beam · ricevuto') : 'Conversazione privata · Signals Beam pronto'}</div></div>
+              <div className="ml-auto flex shrink-0 items-center gap-1"><span className="hidden min-[560px]:flex flex-col items-center"><SignalsStableAvatar appearance={myAppearance} name={myProfileName || ''} fallback="🌊" className="h-8 w-8 text-base" /><span className="text-[8px] font-bold text-slate-400">TU</span></span>
                 {activeConversation?.conversation_type === 'group' ? <button type="button" onClick={() => { if (requireLifetimeUnlock('RiverMeet · videochiamate di gruppo')) setGroupMeetingOpen(true); }} disabled={Boolean(callInfo || incomingCall || groupMeetingOpen)} aria-label="Avvia conferenza audio/video di gruppo" title="RiverMeet · Conferenza audio/video di gruppo" className="grid h-8 w-8 place-items-center rounded-full bg-cyan-100 text-base text-cyan-900 disabled:opacity-40">🎥</button> : <>
                   <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-8 w-8 place-items-center rounded-full bg-emerald-50 text-base text-emerald-800 disabled:opacity-40">📞</button>
                   <button type="button" onClick={() => startCall('video')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia videochiamata" title="Videochiama" className="grid h-8 w-8 place-items-center rounded-full bg-teal-50 text-base text-teal-800 disabled:opacity-40">🎥</button>
                 </>}
-                <Link href="/karma-zen-relax.html" className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-[#073b4c] px-1.5 py-1 text-[10px] font-semibold text-white"><img src="/images/karma-zen-animated.svg?v=1" alt="" className="h-5 w-5 rounded-full object-cover" />Karma</Link>
+                <Link href="/karma-zen-relax.html" className="hidden min-[560px]:inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-[#073b4c] px-1.5 py-1 text-[10px] font-semibold text-white"><img src="/images/karma-zen-animated.svg?v=1" alt="" className="h-5 w-5 rounded-full object-cover" />Karma</Link>
                               </div>
             </div>
 
@@ -2920,12 +2933,12 @@ export default function SpaceSignals() {
               const element = event.currentTarget;
               shouldStickToBottomRef.current = element.scrollHeight - element.scrollTop - element.clientHeight < 100;
               if (element.scrollTop < 80) void loadOlderMessages();
-            }} className={'h-0 min-h-0 flex-1 touch-pan-y space-y-3 overflow-y-auto overscroll-y-contain p-3 md:p-4 ' + (signalsPrefs.chatTheme === 'notte' ? 'bg-[#0b2233]' : signalsPrefs.chatTheme === 'laguna' ? 'bg-[#dff5ec]' : 'bg-[#f4fafa]')}>
+            }} className={'h-0 min-h-0 flex-1 touch-pan-y space-y-2 overflow-y-auto overscroll-y-contain px-2 py-2 md:p-4 ' + (signalsPrefs.chatTheme === 'notte' ? 'bg-[#0b2233]' : signalsPrefs.chatTheme === 'laguna' ? 'bg-[#dff5ec]' : 'bg-[#f4fafa]')}>
               {loadingOlderMessages && <div role="status" className="py-2 text-center text-xs text-slate-500">Caricamento messaggi precedenti…</div>}
               {!hasOlderMessages && messages.length > 0 && <div className="py-2 text-center text-[10px] text-slate-400">Inizio della conversazione</div>}
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
               {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[85%] rounded-2xl px-4 py-2 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
+                <div className={`max-w-[88%] min-w-0 rounded-2xl px-3 py-1.5 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
                   {m.metadata?.upload_status === 'uploading' && <div className="mb-2 text-xs opacity-80">⏳ Invio del file in corso…</div>}
                   {m.metadata?.upload_status === 'failed' && <div className="mb-2 text-xs text-red-600">⚠️ Invio del file non riuscito<div className="mt-1"><button type="button" onClick={() => removeFailedAttachmentMessage(m)} className="rounded-lg border border-red-300 px-2 py-1 text-xs font-semibold underline">Rimuovi messaggio non riuscito</button></div></div>}
                   {m.message_type === 'sticker' && <div className="flex justify-center py-2">{m.metadata?.sticker_id || String(m.displayBody || m.body || '').startsWith('rs-sticker:') ? <RiverSpendSticker id={m.metadata?.sticker_id || String(m.displayBody || m.body || '').replace(/^rs-sticker:/, '')} size={112} /> : <span className="text-7xl">{m.displayBody || m.body}</span>}</div>}
@@ -2940,8 +2953,8 @@ export default function SpaceSignals() {
                   {m.message_type === 'file' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm underline">📎 {m.attachment_name || 'Apri documento'}</a>}
                   {!['sticker', 'gift'].includes(m.message_type) && !isRiverLetterMessage(m.displayBody || m.body) && !isTranslatorMessage(m.displayBody || m.body, m.metadata) && !isSymbolMessage(m.displayBody || m.body, m.metadata) && <p className="whitespace-pre-wrap break-words" style={{ fontSize: signalsPrefs.textSize === 'grande' ? '1.125rem' : signalsPrefs.textSize === 'piccola' ? '0.8125rem' : '0.9375rem', lineHeight: 1.45 }}>{m.displayBody || m.body}</p>}
                   {m.message_type === 'text' && !String(m.displayBody || m.body || '').startsWith('rs-heartgame:') && !isTranslatorMessage(m.displayBody || m.body, m.metadata) && !isSymbolMessage(m.displayBody || m.body, m.metadata) && <span className="mt-1 flex flex-wrap gap-1">
-                    <button type="button" onClick={() => translateMessage(m)} className="rounded-full bg-black/10 px-2 py-1 text-[11px] font-bold">🌍 Traduci</button>
-                    {messageTranslations[m.id]?.text && <button type="button" onClick={() => speakTranslated(messageTranslations[m.id].text, messageTranslations[m.id].target)} className="rounded-full bg-black/10 px-2 py-1 text-[11px] font-bold">🔊 Ascolta</button>}
+                    <button type="button" onClick={() => translateMessage(m)} className="rounded-full bg-black/10 px-1.5 py-0.5 text-[10px] font-bold leading-tight">🌍 Traduci</button>
+                    {messageTranslations[m.id]?.text && <button type="button" onClick={() => speakTranslated(messageTranslations[m.id].text, messageTranslations[m.id].target)} className="rounded-full bg-black/10 px-1.5 py-0.5 text-[10px] font-bold leading-tight">🔊 Ascolta</button>}
                   </span>}
                   {messageTranslations[m.id]?.busy && <span className="mt-1 block text-xs opacity-75">Traduzione in corso…</span>}
                   {messageTranslations[m.id]?.text && <span className="mt-1 block rounded-lg bg-black/10 px-2 py-1.5 text-sm">🌍 {messageTranslations[m.id].text}{!signalsVoiceFor(messageTranslations[m.id].target) && <span className="mt-0.5 block text-[10px] opacity-75">Voce non disponibile su questo telefono per questa lingua.</span>}</span>}
