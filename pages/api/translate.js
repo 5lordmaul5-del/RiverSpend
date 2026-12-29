@@ -1,4 +1,4 @@
-const NAMES={it:'Italian',en:'English',es:'Spanish',fr:'French',de:'German',pt:'Portuguese'};
+const NAMES={it:'Italian',en:'English',es:'Spanish',fr:'French',de:'German',pt:'Portuguese',ja:'Japanese',ko:'Korean',zh:'Chinese (Simplified)',ar:'Arabic',hi:'Hindi',ru:'Russian',uk:'Ukrainian',pl:'Polish',nl:'Dutch',sv:'Swedish',da:'Danish',no:'Norwegian',fi:'Finnish',cs:'Czech',sk:'Slovak',hu:'Hungarian',ro:'Romanian',bg:'Bulgarian',el:'Greek',tr:'Turkish',he:'Hebrew',fa:'Persian',ur:'Urdu',id:'Indonesian',ms:'Malay',vi:'Vietnamese',th:'Thai',tl:'Filipino',sw:'Swahili',ca:'Catalan',hr:'Croatian',sr:'Serbian',sl:'Slovenian',lt:'Lithuanian',lv:'Latvian',et:'Estonian'};
 export default async function handler(req,res){
   if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
   const text=String(req.body?.text||'').trim().slice(0,2000);

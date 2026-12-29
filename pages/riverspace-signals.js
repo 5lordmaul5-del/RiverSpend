@@ -48,6 +48,40 @@ function signalsVibrationPattern(id) {
 
 const RIVERSPEND_OWNER_USER_ID = 'bf1147b9-41b5-4ba2-ae5a-7cbb0cad4883';
 
+// Traduttore simultaneo SpaceSignals: lingue ampie, rilevamento automatico,
+// voce solo dove il telefono ha una voce per quella lingua (dichiarato in UI).
+const SIGNALS_TRANSLATE_LANGS = [
+  ['it','🇮🇹 Italiano','it-IT'],['en','🇬🇧 English','en-GB'],['es','🇪🇸 Español','es-ES'],['fr','🇫🇷 Français','fr-FR'],['de','🇩🇪 Deutsch','de-DE'],['pt','🇵🇹 Português','pt-PT'],
+  ['ja','🇯🇵 日本語','ja-JP'],['ko','🇰🇷 한국어','ko-KR'],['zh','🇨🇳 中文','zh-CN'],['ar','🇸🇦 العربية','ar-SA'],['hi','🇮🇳 हिन्दी','hi-IN'],['ru','🇷🇺 Русский','ru-RU'],
+  ['uk','🇺🇦 Українська','uk-UA'],['pl','🇵🇱 Polski','pl-PL'],['nl','🇳🇱 Nederlands','nl-NL'],['sv','🇸🇪 Svenska','sv-SE'],['da','🇩🇰 Dansk','da-DK'],['no','🇳🇴 Norsk','nb-NO'],
+  ['fi','🇫🇮 Suomi','fi-FI'],['cs','🇨🇿 Čeština','cs-CZ'],['sk','🇸🇰 Slovenčina','sk-SK'],['hu','🇭🇺 Magyar','hu-HU'],['ro','🇷🇴 Română','ro-RO'],['bg','🇧🇬 Български','bg-BG'],
+  ['el','🇬🇷 Ελληνικά','el-GR'],['tr','🇹🇷 Türkçe','tr-TR'],['he','🇮🇱 עברית','he-IL'],['fa','🇮🇷 فارسی','fa-IR'],['ur','🇵🇰 اردو','ur-PK'],['id','🇮🇩 Bahasa Indonesia','id-ID'],
+  ['ms','🇲🇾 Bahasa Melayu','ms-MY'],['vi','🇻🇳 Tiếng Việt','vi-VN'],['th','🇹🇭 ไทย','th-TH'],['tl','🇵🇭 Filipino','fil-PH'],['sw','🇰🇪 Kiswahili','sw-KE'],['ca','🇪🇸 Català','ca-ES'],
+  ['hr','🇭🇷 Hrvatski','hr-HR'],['sr','🇷🇸 Srpski','sr-RS'],['sl','🇸🇮 Slovenščina','sl-SI'],['lt','🇱🇹 Lietuvių','lt-LT'],['lv','🇱🇻 Latviešu','lv-LV'],['et','🇪🇪 Eesti','et-EE']
+];
+function signalsDetectLanguage(text) {
+  const value = String(text || '');
+  if (/[\u3040-\u30ff]/.test(value)) return 'ja';
+  if (/[\uac00-\ud7af]/.test(value)) return 'ko';
+  if (/[\u4e00-\u9fff]/.test(value)) return 'zh';
+  if (/[\u0600-\u06ff]/.test(value)) return 'ar';
+  if (/[\u0900-\u097f]/.test(value)) return 'hi';
+  if (/[\u0590-\u05ff]/.test(value)) return 'he';
+  if (/[\u0370-\u03ff]/.test(value)) return 'el';
+  if (/[\u0e00-\u0e7f]/.test(value)) return 'th';
+  if (/[\u0400-\u04ff]/.test(value)) return /[іїєґ]/i.test(value) ? 'uk' : 'ru';
+  const lower = ' ' + value.toLowerCase() + ' ';
+  const hints = [['it',[' ciao ',' grazie ',' buongiorno ',' come stai ']],['es',[' hola ',' gracias ',' buenos ']],['fr',[' bonjour ',' merci ',' comment ']],['de',[' hallo ',' danke ',' guten ']],['pt',[' olá ',' obrigado ',' bom dia ']],['en',[' hello ',' thank you ',' good morning ']]];
+  for (const [code, words] of hints) if (words.some(word => lower.includes(word))) return code;
+  return 'auto';
+}
+function signalsVoiceFor(code) {
+  if (typeof window === 'undefined' || !window.speechSynthesis) return null;
+  const locale = (SIGNALS_TRANSLATE_LANGS.find(([c]) => c === code) || [])[2] || code;
+  const voices = window.speechSynthesis.getVoices() || [];
+  return voices.find(v => v.lang?.toLowerCase() === locale.toLowerCase()) || voices.find(v => v.lang?.toLowerCase().startsWith(code + '-')) || null;
+}
+
 // Avatar stabile: componente fuori dal render della pagina, foto con chiave
 // sul percorso (mai rimontata a ogni messaggio) e fallback iniziali/preset.
 const signalsAvatarUrlCache = new Map();
@@ -113,6 +147,13 @@ export default function SpaceSignals() {
   const lastTypingSentRef = useRef(0);
   const [active, setActive] = useState('');
   const [draft, setDraft] = useState('');
+  const [translateOpen, setTranslateOpen] = useState(false);
+  const [chatTargetLang, setChatTargetLang] = useState('ja');
+  const [translateMode, setTranslateMode] = useState('both');
+  const [draftTranslation, setDraftTranslation] = useState('');
+  const [translateBusy, setTranslateBusy] = useState(false);
+  const [messageTranslations, setMessageTranslations] = useState({});
+  const [dictating, setDictating] = useState(false);
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -2117,6 +2158,68 @@ export default function SpaceSignals() {
     onProgress(100);
   }
 
+  function translateConsent() {
+    try {
+      if (window.localStorage.getItem('signals-translate-consent-v1') === 'yes') return true;
+      const ok = window.confirm('Traduttore SpaceSignals: solo il testo che scegli tu (questo messaggio o la bozza) viene inviato al traduttore River per tradurlo. Non viene letta tutta la chat. Con ENIGMA la traduzione avviene sul tuo telefono prima della cifratura, o dopo la decifratura quando ricevi. Vuoi continuare?');
+      if (ok) window.localStorage.setItem('signals-translate-consent-v1', 'yes');
+      return ok;
+    } catch { return false; }
+  }
+  async function translateText(text, target) {
+    const response = await fetch('/api/translate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: String(text).slice(0, 2000), source: signalsDetectLanguage(text), target }) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.translation) throw new Error(data.error || 'Traduzione non riuscita');
+    return data.translation;
+  }
+  function speakTranslated(text, code) {
+    const voice = signalsVoiceFor(code);
+    if (!voice) { setNotice('Voce non disponibile su questo telefono per questa lingua: puoi leggere la traduzione scritta.'); return; }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = voice; utterance.lang = voice.lang; utterance.rate = 0.95;
+    window.speechSynthesis.speak(utterance);
+  }
+  async function translateMessage(message) {
+    const text = String(message.displayBody || message.body || '').trim();
+    if (!text || !translateConsent()) return;
+    const target = SIGNALS_TRANSLATE_LANGS.some(([c]) => c === rsLanguage) ? rsLanguage : 'it';
+    setMessageTranslations(prev => ({ ...prev, [message.id]: { busy: true } }));
+    try {
+      const translation = await translateText(text, target);
+      setMessageTranslations(prev => ({ ...prev, [message.id]: { text: translation, target, source: signalsDetectLanguage(text) } }));
+    } catch (e) { setMessageTranslations(prev => ({ ...prev, [message.id]: { error: e.message } })); }
+  }
+  async function previewDraftTranslation() {
+    if (!draft.trim() || !translateConsent()) return;
+    setTranslateBusy(true);
+    try { setDraftTranslation(await translateText(draft.trim(), chatTargetLang)); }
+    catch (e) { setError(e.message); }
+    finally { setTranslateBusy(false); }
+  }
+  function dictateItalian() {
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) { setNotice('Dettatura vocale non supportata da questo browser: scrivi il testo e tocca Traduci anteprima.'); return; }
+    const recognition = new Recognition();
+    recognition.lang = 'it-IT'; recognition.interimResults = false;
+    recognition.onresult = event => {
+      const spoken = event.results?.[0]?.[0]?.transcript || '';
+      if (spoken) { setDraft(prev => (prev ? prev + ' ' : '') + spoken); setDraftTranslation(''); }
+    };
+    recognition.onend = () => setDictating(false);
+    recognition.onerror = () => { setDictating(false); setNotice('Dettatura non riuscita: controlla permesso microfono.'); };
+    setDictating(true); recognition.start();
+  }
+  function chooseChatTargetLang(code) {
+    setChatTargetLang(code); setDraftTranslation('');
+    try { const saved = JSON.parse(window.localStorage.getItem('signals-chat-lang-v1') || '{}'); saved[active] = code; window.localStorage.setItem('signals-chat-lang-v1', JSON.stringify(saved)); } catch {}
+  }
+  useEffect(() => {
+    if (!active) return;
+    try { const saved = JSON.parse(window.localStorage.getItem('signals-chat-lang-v1') || '{}'); if (saved[active]) setChatTargetLang(saved[active]); } catch {}
+    setDraftTranslation('');
+  }, [active]);
+
   async function sendMessage(e, selectedFile = null) {
     e?.preventDefault();
     const body = draft.trim(), file = selectedFile || attachment, conversationId = active, conversation = activeConversation;
@@ -2129,6 +2232,15 @@ export default function SpaceSignals() {
     if (!lifetimeUnlocked && !isFreeSignalsMessage({ conversationType: conversation?.conversation_type || 'direct', messageType, metadata: { enigma: enigmaActive } })) { setError('Questa funzione è riservata a Signals Premium.'); openLifetimeUpgrade('Questo tipo di messaggio'); return; }
     setBusy(true); setUploading(Boolean(file)); setError('');
     let storedBody = body || (messageType === 'image' ? 'Immagine' : 'Video messaggio'), uploadFile = file;
+    // Traduzione sul dispositivo del mittente, PRIMA di eventuale cifratura ENIGMA.
+    if (translateOpen && body && !file) {
+      if (!translateConsent()) return;
+      try {
+        const translated = draftTranslation || await translateText(body, chatTargetLang);
+        const langLabel = (SIGNALS_TRANSLATE_LANGS.find(([c]) => c === chatTargetLang) || [])[1] || chatTargetLang;
+        storedBody = translateMode === 'only' ? translated : body + '\n\n🌍 ' + langLabel + ': ' + translated;
+      } catch (e) { setError('Traduzione non riuscita, messaggio non inviato: ' + e.message); return; }
+    }
     let messageMetadata = file ? { upload_status: 'uploading' } : {};
     let storedName = file?.name || null, storedMime = file?.type || null, storedSize = file?.size || null;
     let uploadedPath = null;
@@ -2171,7 +2283,7 @@ export default function SpaceSignals() {
       shouldStickToBottomRef.current = true;
       void dispatchSignalsPush('message', messageId);
       setBeamSignal({ id: messageId, senderId: user.id });
-      setDraft(''); setAttachment(null);
+      setDraft(''); setDraftTranslation(''); setAttachment(null);
       await Promise.all([loadMessages(conversationId), loadConversations(user.id)]);
     } catch (sendError) {
       if (uploadedPath) {
@@ -2688,10 +2800,29 @@ export default function SpaceSignals() {
                   {['image','audio','video'].includes(m.message_type) && mediaUrls[m.id] && !signalsPrefs.autoMedia && !revealedMediaIds.includes(m.id) && <button type="button" onClick={() => setRevealedMediaIds(current => [...current, m.id])} className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm font-semibold underline">Mostra {m.message_type === 'image' ? 'foto' : m.message_type === 'video' ? 'video' : 'audio'}</button>}
                   {m.message_type === 'file' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm underline">📎 {m.attachment_name || 'Apri documento'}</a>}
                   {!['sticker', 'gift'].includes(m.message_type) && !isTranslatorMessage(m.displayBody || m.body, m.metadata) && !isSymbolMessage(m.displayBody || m.body, m.metadata) && <p className="whitespace-pre-wrap break-words" style={{ fontSize: signalsPrefs.textSize === 'grande' ? '1.125rem' : signalsPrefs.textSize === 'piccola' ? '0.8125rem' : '0.9375rem', lineHeight: 1.45 }}>{m.displayBody || m.body}</p>}
+                  {m.message_type === 'text' && !isTranslatorMessage(m.displayBody || m.body, m.metadata) && !isSymbolMessage(m.displayBody || m.body, m.metadata) && <span className="mt-1 flex flex-wrap gap-1">
+                    <button type="button" onClick={() => translateMessage(m)} className="rounded-full bg-black/10 px-2 py-1 text-[11px] font-bold">🌍 Traduci</button>
+                    {messageTranslations[m.id]?.text && <button type="button" onClick={() => speakTranslated(messageTranslations[m.id].text, messageTranslations[m.id].target)} className="rounded-full bg-black/10 px-2 py-1 text-[11px] font-bold">🔊 Ascolta</button>}
+                  </span>}
+                  {messageTranslations[m.id]?.busy && <span className="mt-1 block text-xs opacity-75">Traduzione in corso…</span>}
+                  {messageTranslations[m.id]?.text && <span className="mt-1 block rounded-lg bg-black/10 px-2 py-1.5 text-sm">🌍 {messageTranslations[m.id].text}{!signalsVoiceFor(messageTranslations[m.id].target) && <span className="mt-0.5 block text-[10px] opacity-75">Voce non disponibile su questo telefono per questa lingua.</span>}</span>}
+                  {messageTranslations[m.id]?.error && <span className="mt-1 block text-xs text-red-600">{messageTranslations[m.id].error}</span>}
                   <div className={`mt-1 text-right text-[10px] ${m.sender_id === user.id ? 'text-teal-100' : 'text-slate-400'}`}>{new Date(m.created_at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
                 </div>
               </div>)}
             </div>
+            {translateOpen && <div className="shrink-0 border-t border-cyan-100 bg-cyan-50 px-2 py-2 text-xs text-slate-800">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-black">🌍 Traduttore simultaneo</span>
+                <label>Lingua destinatario <select value={chatTargetLang} onChange={e => chooseChatTargetLang(e.target.value)} className="max-w-[150px] rounded-lg border border-cyan-200 bg-white px-1.5 py-1.5 font-bold">{SIGNALS_TRANSLATE_LANGS.map(([code,label]) => <option key={code} value={code}>{label}</option>)}</select></label>
+                <select value={translateMode} onChange={e => setTranslateMode(e.target.value)} className="rounded-lg border border-cyan-200 bg-white px-1.5 py-1.5 font-bold" aria-label="Modalità invio traduzione"><option value="both">Originale + traduzione</option><option value="only">Solo traduzione</option></select>
+                <button type="button" onClick={dictateItalian} className="rounded-lg bg-white px-2 py-1.5 font-bold">{dictating ? '🎙️ Ascolto…' : '🎙️ Parla italiano'}</button>
+                <button type="button" disabled={!draft.trim() || translateBusy} onClick={previewDraftTranslation} className="rounded-lg bg-teal-700 px-2 py-1.5 font-bold text-white disabled:opacity-40">{translateBusy ? 'Traduco…' : 'Traduci anteprima'}</button>
+                {draftTranslation && <button type="button" onClick={() => speakTranslated(draftTranslation, chatTargetLang)} className="rounded-lg bg-white px-2 py-1.5 font-bold">🔊 Ascolta traduzione</button>}
+              </div>
+              {draftTranslation && <p className="mt-1.5 rounded-lg bg-white px-2 py-1.5 text-sm">🌍 {draftTranslation}</p>}
+              <p className="mt-1 text-[10px] leading-snug text-slate-500">Rilevamento lingua automatico. Solo il testo scelto va al traduttore River, con il tuo consenso. Con ENIGMA si traduce sul telefono prima della cifratura. Voce solo se il telefono ha quella lingua{signalsVoiceFor(chatTargetLang) ? '' : ' (non disponibile per la lingua scelta)'}.</p>
+            </div>}
             <form onSubmit={sendMessage} className="relative z-20 flex shrink-0 items-end gap-1.5 border-t border-slate-200 bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:gap-2 md:p-3">
               <button type="button" data-signals-menu-root onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setAttachMenuOpen(v => !v); setEmojiOpen(false); setGiftOpen(false); setStickerOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
               <button type="button" data-signals-menu-root onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setGiftOpen(v => !v); setAttachMenuOpen(false); setEmojiOpen(false); setStickerOpen(false); }} className="rounded-xl bg-amber-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Regali del Fiume · SpaceSignals by RiverSpend" aria-label="Apri Regali del Fiume">🎁</button>
@@ -2713,7 +2844,8 @@ export default function SpaceSignals() {
               {emojiOpen && <div data-signals-menu-root className="absolute bottom-16 left-2 z-30 max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex items-center justify-between"><div><div className="text-sm font-black text-[#073b4c]">RiverSpendEmoji</div><div className="text-[10px] text-slate-500">100 emoji · Collezione RiverSpend</div></div><button type="button" aria-label="Chiudi emoji" onClick={() => setEmojiOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="max-h-[min(58dvh,440px)] overflow-y-auto overscroll-contain"><RiverSpendEmojiPicker onSelect={addEmoji} /></div></div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
-              <textarea value={draft} onChange={e => handleDraftChange(e.target.value)} rows={1} placeholder={t('writeMessage')} className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
+              <button type="button" aria-pressed={translateOpen} onClick={() => setTranslateOpen(v => !v)} className={"rounded-xl px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl " + (translateOpen ? "bg-cyan-600 text-white" : "bg-cyan-50")} title="Traduttore simultaneo" aria-label="Apri traduttore simultaneo">🌍</button>
+              <textarea value={draft} onChange={e => { handleDraftChange(e.target.value); setDraftTranslation(''); }} rows={1} placeholder={t('writeMessage')} className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
               <button disabled={busy || Boolean(recording) || (!draft.trim() && !attachment)} className="rounded-xl bg-[#087e8b] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40 md:px-5 md:py-3 md:text-base">{uploading ? (uploadProgress ? 'Carico ' + uploadProgress + '%' : 'Carico…') : busy ? '…' : 'Invia'}</button>
             </form>
           </> : <div className="grid flex-1 place-items-center p-8 text-center">
