@@ -153,7 +153,7 @@ export default function App({ Component, pageProps }) {
           }}
         >
           <img src="/icons/riverspendshop-logo.svg?v=6" alt="" width="190" height="190" style={{ width: 190, height: 190 }} />
-          <div style={{ color: '#ffffff', fontSize: 30, fontWeight: 800, letterSpacing: 0.4, fontFamily: 'system-ui, sans-serif' }}>
+          <div className="rs-shop-wordmark" style={{ fontSize: 30, fontWeight: 800, letterSpacing: 0.4, fontFamily: 'system-ui, sans-serif' }}>
             RiverSpendShop
           </div>
           <div style={{ color: '#7dd3fc', fontSize: 15, fontFamily: 'system-ui, sans-serif' }}>
