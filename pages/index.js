@@ -1722,6 +1722,7 @@ export default function Home() {
               <a href="/eventi" className="text-amber-200 underline underline-offset-4">Eventi e festività</a>
               <a href="/nova-shield" className="text-teal-200">RS Nova Shield</a>
               <a href="/tutela" className="text-slate-300">Tutela e assistenza</a>
+              <a href="/diritti-autore" className="text-slate-300">©️ Diritti d’autore e guadagni</a>
               <a href="/vendi" className="text-slate-300">{t('sell')}</a>
               <a href="/rete" className="text-slate-300">{t('myNet')}</a><a href="/desideri" className="text-slate-300">Desideri</a>
             </nav>

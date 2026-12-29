@@ -188,6 +188,7 @@ export default function Profilo() {
             <form onSubmit={login} className="mt-6">
               <p className="mb-4 text-slate-600">Accedi una volta con il link email. Dopo l’accesso la sessione viene salvata su questo dispositivo.</p>
               <input className="w-full rounded-xl border border-slate-300 bg-white p-3 text-slate-900 placeholder:text-slate-400" type="email" placeholder="La tua email" value={email} onChange={event => setEmail(event.target.value)} required />
+              <p className="mt-3 text-xs leading-5 text-slate-600">Accedendo o registrandoti accetti le regole RiverSpend, comprese <a href="/diritti-autore" target="_blank" rel="noreferrer" className="font-bold text-teal-700 underline">©️ diritti d’autore e guadagni contenuti</a> e la <a href="/tutela" target="_blank" rel="noreferrer" className="font-bold text-teal-700 underline">tutela e assistenza</a>.</p>
               <button disabled={sending} className="mt-3 w-full rounded-xl bg-teal-600 p-3 font-bold text-white disabled:opacity-60" type="submit">{sending ? '⏳ Invio in corso…' : '📩 Invia link di accesso'}</button>
             </form>
           )}

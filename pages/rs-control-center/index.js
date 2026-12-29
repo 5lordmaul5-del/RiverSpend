@@ -364,6 +364,11 @@ export default function RSPC() {
             {!(data.roleAudit || []).length && <div>Nessuna azione registrata finora</div>}
           </div>
         </div>
+        <div style={{ background: "#0b3448", borderRadius: 14, padding: 14, maxHeight: 320, overflowY: "auto", marginTop: 12 }}>
+            <strong>©️ Segnalazioni diritti d’autore ({(data.copyrightReports || []).filter(r => r.status === "pending").length} da verificare)</strong>
+            {(data.copyrightReports || []).map(r => <div key={r.id} style={{ fontSize: 13, opacity: .95, marginTop: 8 }}>{new Date(r.created_at).toLocaleString("it-IT")} · {r.app_area} · {r.status} · {r.reporter_name} ({r.reporter_email})<br /><span style={{ opacity: .85 }}>{r.content_url} — {r.work_description}</span></div>)}
+            {!(data.copyrightReports || []).length && <div style={{ fontSize: 13, opacity: .85, marginTop: 6 }}>Nessuna segnalazione diritti d’autore finora</div>}
+          </div>
         <p style={{ opacity: .8, fontSize: 13 }}>Registro lecito: eventi con consenso, azioni collaboratori, vendite e statistiche. Mai contenuti chat private, chiavi E2EE o password.</p>
         <h2>🕵️ Concorrenti sotto osservazione (fonti pubbliche)</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>

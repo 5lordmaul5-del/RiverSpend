@@ -11,6 +11,7 @@ const sections = [
   ['Pagamenti e sicurezza', 'Prima di confermare un ordine, controlla importo, metodo di pagamento e condizioni applicabili. Non dichiarare un pagamento o uno svincolo completato finché non risulta confermato dal sistema. Per operazioni non riconosciute, contatta il prestatore di servizi di pagamento e segnala il caso a RiverSpend.'],
   ['Corrieri e spedizioni', 'Conserva il tracking e la prova di consegna. Per pacchi smarriti, non consegnati o danneggiati occorre seguire la procedura prevista dal servizio di spedizione utilizzato.'],
   ['Segnalazioni', 'Gli utenti potranno segnalare annunci, contenuti o comportamenti sospetti attraverso gli strumenti ufficiali della piattaforma. Il modulo deve essere collegato prima dell’attivazione.'],
+  ['Diritti d’autore e guadagni contenuti', 'I contenuti degli utenti restano dei loro autori: RiverSpend riceve solo una licenza limitata per mostrarli nel servizio. Si pubblica solo ciò che è proprio o con permesso; musica, film e marchi famosi solo con licenza. I creatori possono guadagnare solo da contenuti propri o con licenza, con commissione RiverSpend dichiarata prima e senza promesse di guadagno; contenuti violanti possono essere rimossi e guadagni bloccati. Regole complete e modulo segnalazione: /diritti-autore'],
   ['Contatti e assistenza', 'I recapiti ufficiali devono essere inseriti e verificati prima della pubblicazione: ragione sociale, indirizzo, email di assistenza ed eventuale PEC.'],
   ['Ruoli e responsabilità', 'I ruoli di RiverSpend, venditori, acquirenti e corrieri devono essere descritti in modo preciso e coerente con i servizi realmente offerti e con la normativa applicabile. Non è valido un esonero generale dagli obblighi previsti dalla legge.'],
 ];
@@ -35,7 +36,7 @@ export default function TutelaAssistenza() {
           </article>)}
         </section>
         <div className="rs-tutela-warning"><strong>Pagina in completamento:</strong> i moduli di controversia, reclamo, rimborso e contatto non sono ancora collegati. Prima di pubblicare i testi definitivi vanno inseriti i dati ufficiali di RiverSpend e verificati i processi e gli obblighi legali applicabili.</div>
-        <footer>RiverSpend · Tutela e Assistenza</footer>
+        <footer><a href="/diritti-autore">©️ Diritti d’autore, guadagni contenuti e segnalazioni</a><div>RiverSpend · Tutela e Assistenza</div></footer>
       </div>
       <style jsx>{`
         .rs-tutela{min-height:100vh;background:linear-gradient(180deg,#c9f5f3 0%,#e9fbfa 360px,#fff 100%);color:#173b43;font-family:Arial,Helvetica,sans-serif;padding:22px 14px 50px}
