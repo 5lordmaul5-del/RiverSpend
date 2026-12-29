@@ -97,7 +97,7 @@ const apps = [
     subtitle: 'Video e contenuti',
     description: 'Accedi all’area dedicata ai contenuti RiverSpend.',
     logo: '/icons/streaming.svg',
-    href: '/servizi/broadcast',
+    href: '/river-spend-stream',
     color: '#7c3aed',
     action: 'Apri Streaming'
   },
