@@ -29,16 +29,24 @@ export default function App({ Component, pageProps }) {
   const [showShopSplash, setShowShopSplash] = useState(!selectedApp);
   const [splashFading, setSplashFading] = useState(false);
 
-  // Schermata di apertura RiverSpendShop: solo scritta animata, senza logo RSS,
-  // mostrata a ogni avvio dell'app installata (standalone).
+  // Schermata di apertura RiverSpendShop: solo scritta animata, senza logo RSS.
+  // Solo primo avvio della sessione: mai su prodotto, chiusura, avanti/indietro
+  // o altra navigazione interna, anche quando il telefono ricarica la pagina.
   useEffect(() => {
     if (selectedApp) { setShowShopSplash(false); return undefined; }
-    // La splash e gia nel primo HTML: niente home/pagina bianca prima,
-    // niente home visibile sotto durante la dissolvenza.
+    let alreadySeen = document.documentElement.classList.contains('rs-shop-splash-seen');
+    const firstLaunch = document.documentElement.classList.contains('rs-shop-splash-first');
+    if (!firstLaunch) {
+      try {
+        alreadySeen = alreadySeen || window.sessionStorage.getItem('rs-shop-splash-seen-v1') === '1';
+        if (!alreadySeen) window.sessionStorage.setItem('rs-shop-splash-seen-v1', '1');
+      } catch {}
+    }
+    if (alreadySeen && !firstLaunch) { setShowShopSplash(false); return undefined; }
     const fadeTimer = setTimeout(() => setSplashFading(true), 800);
     const hideTimer = setTimeout(() => setShowShopSplash(false), 1080);
     return () => { clearTimeout(fadeTimer); clearTimeout(hideTimer); };
-    // Solo al primo avvio dell'app.
+    // Solo al primo avvio della sessione.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -142,9 +150,14 @@ export default function App({ Component, pageProps }) {
         {!selectedApp && <link rel="icon" type="image/svg+xml" href="/icons/riverspendshop-logo.svg?v=7" />}
         {!selectedApp && <link rel="apple-touch-icon" href="/icons/riverspendshop-logo.svg?v=7" />}
         {!selectedApp && (
+          <script dangerouslySetInnerHTML={{ __html: "try{if(sessionStorage.getItem('rs-shop-splash-seen-v1')==='1'){document.documentElement.classList.add('rs-shop-splash-seen')}else{sessionStorage.setItem('rs-shop-splash-seen-v1','1');document.documentElement.classList.add('rs-shop-splash-first')}}catch(e){}" }} />
+        )}
+        {!selectedApp && (
           <style>{`
             html, body { background: #052b3a; }
             .rs-shop-splash { display: none; }
+            html.rs-shop-splash-seen .rs-shop-splash { display: none !important; }
+            html.rs-shop-splash-seen .rs-shop-content-pending { visibility: visible !important; }
             @media (display-mode: standalone) {
               .rs-shop-splash { display: flex; }
               .rs-shop-content-pending { visibility: hidden; }
