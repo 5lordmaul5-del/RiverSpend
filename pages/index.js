@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { riverSpendCategorySections as categorieSezioni, riverSpendCategories as categorie } from '../lib/riverSpendCategories';
 import RecommendedForYou from '../components/RecommendedForYou';
+import { rsInitialLanguage, rsSetLanguage, rsUseAutomaticLanguage, rsIsManualLanguage } from '../lib/riverspend-i18n';
 
 const LANGUAGES = [
   ['it', '🇮🇹 Italiano'], ['en', '🇬🇧 English'], ['es', '🇪🇸 Español'], ['fr', '🇫🇷 Français'],
@@ -18,26 +19,17 @@ const LANGUAGES = [
 ];
 
 function LanguageSelector() {
-  const [language, setLanguage] = useState('it');
-  useEffect(() => {
-    let saved = '';
-    try { saved = localStorage.getItem('riverspend-language') || ''; } catch {}
-    const browserCode = (navigator.language || 'it').toLowerCase().split('-')[0];
-    const initial = LANGUAGES.some(([code]) => code === saved) ? saved :
-      (LANGUAGES.some(([code]) => code === browserCode) ? browserCode : 'en');
-    setLanguage(initial);
-    document.documentElement.lang = initial;
-  }, []);
-  function changeLanguage(event) {
-    const next = event.target.value;
-    setLanguage(next);
-    document.documentElement.lang = next;
-    try { localStorage.setItem('riverspend-language', next); } catch {}
-    window.dispatchEvent(new CustomEvent('riverspend:language-change', { detail: { language: next } }));
-  }
+  const [language, setLanguage] = useState('it'); const [manual,setManual]=useState(false);
+  useEffect(() => { const initial=rsInitialLanguage(); setLanguage(initial); setManual(rsIsManualLanguage()); document.documentElement.lang=initial;
+    const sync=(e)=>{setLanguage(e.detail?.language||rsInitialLanguage());setManual(!!e.detail?.manual);};
+    window.addEventListener('riverspend:language-change',sync); return()=>window.removeEventListener('riverspend:language-change',sync); }, []);
+  function changeLanguage(event) { const next=event.target.value;
+    if(next==='auto'){setLanguage(rsUseAutomaticLanguage());setManual(false);return;}
+    setLanguage(next); setManual(true); rsSetLanguage(next,true); }
   return (
-    <select value={language} onChange={changeLanguage} aria-label="Scegli la lingua"
+    <select value={manual?language:'auto'} onChange={changeLanguage} aria-label="Language"
       className="max-w-[112px] rounded-full border border-teal-700 bg-slate-900 px-2 py-1.5 text-xs font-semibold text-teal-100">
+      <option value="auto">🌍 Auto</option>
       {LANGUAGES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
     </select>
   );
@@ -92,7 +84,7 @@ export default function Home() {
   const t = (key) => (HOME_TEXT[language] || HOME_TEXT.en)[key] || HOME_TEXT.it[key] || key;
   useEffect(() => {
     const sync = (event) => setLanguage(event.detail?.language || document.documentElement.lang || 'it');
-    setLanguage(document.documentElement.lang || 'it');
+    setLanguage(rsInitialLanguage());
     window.addEventListener('riverspend:language-change', sync);
     return () => window.removeEventListener('riverspend:language-change', sync);
   }, []);
