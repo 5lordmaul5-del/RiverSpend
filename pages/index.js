@@ -1238,7 +1238,7 @@ export default function Home() {
                 <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">RSPark</span>
               </a>
               <a href="/riverspend-social-network" className="flex min-w-0 flex-col items-center gap-1 text-center" aria-label="RiverSpendSocialNetwork">
-                <img src="/icons/riverspend-social.svg" alt="RiverSpendSocialNetwork" className="h-24 w-24 rounded-2xl object-cover shadow-md ring-2 ring-cyan-200 sm:h-28 sm:w-28" loading="lazy" />
+                <img src="/icons/riverspend-social-rssn.jpg?v=20261229" alt="RiverSpendSocialNetwork" className="h-24 w-24 rounded-2xl object-cover shadow-md ring-2 ring-cyan-200 sm:h-28 sm:w-28" loading="lazy" />
                 <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">RiverSpendSocialNetwork</span>
               </a>
               <a href="/servizi/music" className="flex min-w-0 flex-col items-center gap-1 text-center" aria-label="RSMusic">
