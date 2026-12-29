@@ -28,7 +28,9 @@ const SECTION_TITLES = {
   raft: { it: "Zattera di emergenza", en: "Emergency raft", es: "Balsa de emergencia", fr: "Radeau d'urgence", de: "Notfallfloß", pt: "Jangada de emergência" },
   animals: { it: "Animali selvatici", en: "Wild animals", es: "Animales salvajes", fr: "Animaux sauvages", de: "Wildtiere", pt: "Animais selvagens" },
   defense: { it: "Difesa personale base", en: "Basic personal safety", es: "Seguridad personal básica", fr: "Sécurité personnelle de base", de: "Persönliche Sicherheit", pt: "Segurança pessoal básica" },
-  tools2: { it: "Attrezzi di sopravvivenza", en: "Survival tools", es: "Herramientas de supervivencia", fr: "Outils de survie", de: "Überlebenswerkzeuge", pt: "Ferramentas de sobrevivência" }
+  tools2: { it: "Attrezzi di sopravvivenza", en: "Survival tools", es: "Herramientas de supervivencia", fr: "Outils de survie", de: "Überlebenswerkzeuge", pt: "Ferramentas de sobrevivência" },
+  charcoal: { it: "Carbone con lattina", en: "Charcoal in a tin", es: "Carbón en lata", fr: "Charbon en boîte", de: "Holzkohle in der Dose", pt: "Carvão em lata" },
+  fishing: { it: "Pesca legale: canna, lenza e rete", en: "Legal fishing: rod, line and net", es: "Pesca legal: caña, sedal y red", fr: "Pêche légale : canne, ligne et filet", de: "Legales Angeln: Rute, Schnur und Netz", pt: "Pesca legal: cana, linha e rede" }
 };
 
 const CHECKLIST = [
@@ -43,7 +45,12 @@ const CHECKLIST = [
   "Cibo confezionato energetico", "Sacchi impermeabili per documenti e telefono",
   "Nastro telato", "Guanti da lavoro", "Documento e contatti emergenza su carta",
   "Corda robusta 20 metri per nodi e riparo", "Giubbotto di salvataggio se vai in acqua",
-  "Casco/protezioni certificate se attività in quota", "Fischietto e luce per segnalazione"
+  "Casco/protezioni certificate se attività in quota", "Fischietto e luce per segnalazione",
+  "Lattina metallica pulita con coperchio per carbone (solo aree autorizzate)",
+  "Guanti antitaglio e occhiali per lavori con legno/lattina",
+  "Bende sterili, garze, cerotti e benda elastica", "Stecca rigida leggera e triangolo di stoffa",
+  "Lenza, ami protetti in scatola chiusa e galleggiante (solo pesca legale)",
+  "Licenza/permessi pesca e libretto misure/specie protette"
 ];
 
 const sections = [
@@ -136,6 +143,28 @@ const sections = [
       "Sangue importante: guanti se li hai, pressione diretta e continua con garza pulita; non togliere oggetti conficcati.",
       "Ustione: acqua corrente fresca 20 minuti se possibile, niente ghiaccio o creme, copri senza stringere.",
       "Freddo/ipotermia: riparo, via i vestiti bagnati se possibile, isola dal terreno, riscalda il tronco gradualmente e chiama il 112 se è confuso o peggiora."] }
+,
+    { title: "Tagli ed emorragie: compressione e protezione", art: "bandage", warn: "Chiama il 112 per sangue che non si ferma, taglio profondo, oggetto conficcato, pallore, sudore freddo o svenimento. Non togliere un oggetto conficcato e non applicare lacci improvvisati: segui le istruzioni del 112. Niente suture fai-da-te.", steps: [
+      "Metti guanti se li hai e fai sedere o sdraiare la persona; chiama il 112 se il sanguinamento è importante.",
+      "Premi forte e continuo sulla ferita con garza sterile o panno pulito per almeno 10 minuti senza sollevare per controllare.",
+      "Se la garza si inzuppa, aggiungine altra sopra senza togliere la prima e continua a premere.",
+      "Se possibile solleva l'arto ferito sopra il livello del cuore, se non sospetti frattura.",
+      "Taglio piccolo: lava con acqua pulita, asciuga attorno, copri con garza/cerotto e controlla segni di infezione nei giorni successivi.",
+      "Annota ora dell'infortunio, farmaci/allergie note e riferisci tutto ai soccorritori."] },
+    { title: "Fratture, distorsioni e immobilizzazione", art: "fracture", warn: "Non raddrizzare ossa deformate e non far camminare su una gamba sospetta frattura. Chiama il 112 per deformità, osso esposto, dolore forte, formicolio, mano/piede pallido o freddo, trauma a testa/collo/schiena.", steps: [
+      "Ferma la persona, rassicurala e chiama il 112; muovi la parte ferita il meno possibile.",
+      "Sostieni l'arto nella posizione trovata con cuscini, vestiti arrotolati o stecca rigida imbottita, senza stringere.",
+      "Blocca articolazioni sopra e sotto la zona dolente con fasce morbide; lascia dita visibili per controllare colore e sensibilità.",
+      "Se le dita diventano pallide, blu, fredde o formicolanti, allenta la fascia e richiama il 112.",
+      "Per distorsione lieve: riposo, freddo con panno interposto per brevi periodi, compressione leggera e arto sollevato.",
+      "Non dare cibo o bevande se potrebbe servire intervento chirurgico o se la persona è confusa."] },
+    { title: "Ustioni, shock e perdita di coscienza", art: "firstaid", warn: "Chiama subito il 112 per ustioni estese, volto/mani/genitali, bolle grandi, difficoltà a respirare, svenimento o persona che non risponde. Non mettere ghiaccio, burro, olio o creme su ustioni gravi.", steps: [
+      "Allontana la persona dalla fonte di calore solo se è sicuro; raffredda l'ustione con acqua corrente fresca per almeno 10 minuti.",
+      "Togli anelli/orologio vicino alla zona prima che gonfi, ma non staccare vestiti attaccati alla pelle.",
+      "Copri con garza sterile o panno pulito non peloso, senza stringere.",
+      "Segni di shock: pallore, sudore freddo, respiro rapido, confusione. Sdraiamento, gambe sollevate se non ci sono traumi sospetti, coperta per calore e 112.",
+      "Se non risponde ma respira: posizione laterale di sicurezza se sai farla e controllo continuo del respiro.",
+      "Se non respira normalmente: chiama 112, manda qualcuno a cercare un defibrillatore e inizia compressioni toraciche solo se formato o guidato al telefono dal 112."] }
   ]},
   { id: "signals", icon: "🆘", entries: [
     { title: "Farsi trovare dai soccorsi", art: "signal", steps: [
@@ -228,7 +257,46 @@ const sections = [
       "Regole di sicurezza: punta sempre in direzione sicura, incocca solo sulla linea di tiro, nessuno davanti al bersaglio, stop immediato se entra una persona o un animale.",
       "Conserva arco scarico e frecce separate, lontano da bambini; controlla crepe e corda prima di ogni uso in campo autorizzato.",
       "In sopravvivenza vera priorità sono acqua, riparo, segnali e soccorsi: l'arco non sostituisce cibo portato, pesca legale o aiuto del 112."] }
+  ]}  ,
+  { id: "charcoal", icon: "🛢️", entries: [
+    { title: "Carbone vegetale con una lattina (solo area autorizzata)", art: "charcoal", warn: "Fallo solo dove fuoco e produzione carbone sono consentiti, lontano da boschi secchi, tende e abitazioni. Fumi tossici e monossido di carbonio: mai al chiuso, mai in tenda, mai respirare il fumo. Con vento, siccità o divieto antincendio NON iniziare. In emergenza incendio chiama 112/115.", steps: [
+      "Prepara una lattina metallica grande, pulita, senza rivestimenti plastici, con coperchio metallico e un piccolo foro di sfiato sul coperchio fatto prima, a freddo, con guanti e occhiali.",
+      "Taglia legna secca non trattata in pezzetti che entrano nella lattina; niente legno verniciato, truciolato, plastica o rifiuti.",
+      "Riempi la lattina senza pressare troppo, chiudi il coperchio lasciando il foro libero: il gas deve uscire, la lattina non deve diventare una bomba a pressione.",
+      "Mettila su un fornello o fuoco autorizzato stabile, all'aperto, con acqua e sabbia a portata di mano; resta a distanza dal fumo e sorveglia sempre.",
+      "Quando dal foro esce una fiamma regolare di gas, lascia lavorare finché la fiamma si riduce; non aprire la lattina calda.",
+      "Togli dal fuoco con pinze/guanti termici, appoggia su pietra o terra non infiammabile e lascia raffreddare completamente, anche ore, prima di aprire.",
+      "Apri all'aperto, controlla pezzi neri e leggeri; se ci sono parti marroni non cotte, non usarle per cucinare finché non sono completamente carbonizzate in un nuovo ciclo autorizzato.",
+      "Spegnimento e pulizia: acqua su braci e cenere finché freddo al tatto, nessun residuo caldo nel bosco, lattina smaltita o riusata in sicurezza."] },
+    { title: "Usi sicuri del carbone e limiti", art: "ember", warn: "Il carbone da cucina non rende potabile l'acqua e non è carbone attivo medico. Non ingerirlo e non usarlo come filtro improvvisato per bere.", steps: [
+      "Usa il carbone solo in bracieri/fornelli adatti, all'aperto e dove consentito.",
+      "Accendi con esca naturale o accenditore specifico, mai benzina o alcol versato sulle braci.",
+      "Tieni bambini e animali lontani; maneggiare solo con pinze e guanti termici.",
+      "A fine uso spegni con acqua, mescola cenere e braci, ricontrolla dopo alcuni minuti che sia tutto freddo."] }
+  ]},
+  { id: "fishing", icon: "🎣", entries: [
+    { title: "Canna e lenza da pesca improvvisata, solo dove legale", art: "fishing", warn: "Pesca solo dove consentita, con licenza/permessi richiesti, stagioni, misure minime e specie protette rispettate. Ami sempre in scatola chiusa e lontano da bambini/animali. Se non conosci le regole locali, non pescare.", steps: [
+      "Scegli un ramo dritto, flessibile e già caduto o un palo leggero; leviga le asperità senza indebolirlo.",
+      "Lega la lenza alla punta con nodo controllato, lasciando una piccola coda; aggiungi galleggiante leggero e piombino solo se consentiti.",
+      "Monta amo adatto e, dove richiesto, senza ardiglione; controlla che la lenza non sia sfilacciata.",
+      "Esche solo consentite e locali; mai specie protette, mai inquinare l'acqua con sostanze o resti di plastica.",
+      "Lancia lontano da persone, barche e cavi elettrici; recupera lentamente e tieni l'amo sempre sotto controllo.",
+      "Pesce sotto misura o protetto: mani bagnate, amo rimosso con delicatezza e rilascio immediato dove previsto.",
+      "A fine pesca raccogli lenze, ami e rifiuti: una lenza abbandonata ferisce uccelli e animali."] },
+    { title: "Rete da pesca: costruirla e usarla solo se legale", art: "net", warn: "Reti, nasse e trappole sono vietate o regolamentate in molte acque interne e marine. Costruire una rete per esercitarsi è diverso dall'usarla: in acqua solo con autorizzazione, maglie e misure conformi, mai specie protette.", steps: [
+      "Per esercitarti a terra usa cordino resistente e forma maglie regolari con nodi semplici, mantenendo la stessa misura con un distanziatore di legno.",
+      "Aggiungi bordo superiore con galleggianti leggeri e bordo inferiore con pesi solo se il tipo di rete è consentito nella zona.",
+      "Controlla nodi e maglie tirando gradualmente; una rete rotta in acqua diventa trappola per animali.",
+      "Prima di qualsiasi uso verifica licenza, zone, stagioni, specie, misure e obblighi di segnalazione con autorità locali.",
+      "Se catturi specie protetta o sotto misura, liberala subito con mani bagnate e senza forzare.",
+      "Non lasciare mai rete incustodita e rimuovila completamente a fine attività autorizzata."] },
+    { title: "Sicurezza in riva e conservazione del pescato", art: "fishing", warn: "Non entrare in acqua profonda, corrente, ghiaccio sottile o scogli con onde per recuperare un amo. In pericolo chiama il 112.", steps: [
+      "Indossa scarpe chiuse antiscivolo e, su barca o moli, giubbotto di salvataggio.",
+      "Tieni coltello e ami separati, in contenitori chiusi; taglia la lenza lontano dal corpo.",
+      "Conserva il pescato legale al fresco e consumalo presto; se odore, aspetto o conservazione sono dubbi, non mangiarlo.",
+      "Lava mani e utensili dopo aver maneggiato pesce ed esche."] }
   ]}
+
 ];
 
 function Art({ kind }) {
@@ -255,6 +323,11 @@ function Art({ kind }) {
     animal: <g><ellipse cx="96" cy="88" rx="52" ry="30" fill="#57534e"/><circle cx="150" cy="66" r="24" fill="#78716c"/><path d="M138 48 L130 24 M160 48 L170 26" stroke="#78716c" strokeWidth="9" strokeLinecap="round"/><circle cx="158" cy="62" r="4" fill="#111"/><path d="M66 112 v24 M122 112 v24" stroke="#57534e" strokeWidth="10" strokeLinecap="round"/><path d="M28 34 h54 M28 34 l14 -10 M28 34 l14 10" stroke="#f4d36d" strokeWidth="5" fill="none"/></g>,
     defense: <g><circle cx="72" cy="38" r="16" fill="#f4d36d"/><path d="M72 54 v42 M72 70 L42 92 M72 70 L104 88 M72 96 L48 132 M72 96 L98 130" stroke="#e5e7eb" strokeWidth="9" strokeLinecap="round"/><path d="M122 28 h58 v58 h-58Z" fill="none" stroke="#38bdf8" strokeWidth="6"/><path d="M136 58 h30 M151 43 v30" stroke="#38bdf8" strokeWidth="6"/><text x="118" y="116" fill="#bae6fd" fontSize="20" fontWeight="900">112</text></g>,
     spear: <g><path d="M42 132 L150 24" stroke="#a16207" strokeWidth="10" strokeLinecap="round"/><path d="M150 24 l18 -8 -6 20Z" fill="#d6d3d1"/><path d="M58 112 q22 8 34 -6" stroke="#84cc16" strokeWidth="6" fill="none"/><text x="26" y="28" fill="#fecaca" fontSize="13" fontWeight="900">attrezzo civile</text></g>,
+    charcoal: <g><rect x="58" y="42" width="84" height="88" rx="10" fill="#78716c" stroke="#f4d36d" strokeWidth="4"/><ellipse cx="100" cy="42" rx="42" ry="12" fill="#a8a29e" stroke="#f4d36d" strokeWidth="3"/><circle cx="100" cy="42" r="5" fill="#292524"/><path d="M100 36 C88 22 104 16 98 4" fill="none" stroke="#bae6fd" strokeWidth="5" strokeLinecap="round"/><path d="M72 104 l18 -12 16 14 18 -10" stroke="#292524" strokeWidth="10" fill="none" strokeLinecap="round"/><path d="M52 134 q24 -12 48 0 q24 12 48 0" fill="none" stroke="#f97316" strokeWidth="6"/></g>,
+    bandage: <g><rect x="34" y="58" width="132" height="34" rx="17" transform="rotate(-18 100 75)" fill="#fde68a" stroke="#d97706" strokeWidth="4"/><rect x="82" y="58" width="36" height="34" rx="8" transform="rotate(-18 100 75)" fill="#fff7ed" stroke="#d97706" strokeWidth="3"/><circle cx="62" cy="88" r="4" fill="#d97706"/><circle cx="138" cy="62" r="4" fill="#d97706"/><path d="M58 118 h84" stroke="#ef4444" strokeWidth="6" strokeLinecap="round"/></g>,
+    fracture: <g><path d="M54 126 L118 42" stroke="#f8fafc" strokeWidth="16" strokeLinecap="round"/><path d="M118 42 l24 -18 M54 126 l-18 10" stroke="#f8fafc" strokeWidth="16" strokeLinecap="round"/><path d="M42 96 L132 132" stroke="#a16207" strokeWidth="10" strokeLinecap="round"/><path d="M66 78 l28 42 M96 58 l28 42" stroke="#38bdf8" strokeWidth="8" strokeLinecap="round"/><text x="122" y="122" fill="#fecaca" fontSize="18" fontWeight="900">112</text></g>,
+    fishing: <g><path d="M28 126 L154 24" stroke="#a16207" strokeWidth="7" strokeLinecap="round"/><path d="M154 24 V96" stroke="#e5e7eb" strokeWidth="3"/><circle cx="154" cy="76" r="8" fill="#ef4444" stroke="#fff" strokeWidth="3"/><path d="M154 96 q-14 8 -4 20 q8 10 20 2" fill="none" stroke="#f4d36d" strokeWidth="5" strokeLinecap="round"/><path d="M18 136 q22 -12 44 0 q22 12 44 0 q22 -12 44 0 q18 10 36 2" fill="none" stroke="#38bdf8" strokeWidth="5"/></g>,
+    net: <g><path d="M36 28 H164 M36 28 L52 124 M164 28 L148 124 M52 124 H148" fill="none" stroke="#d4b34f" strokeWidth="4"/><path d="M58 28 L66 124 M82 28 L84 124 M106 28 L104 124 M130 28 L124 124 M42 52 H158 M46 76 H154 M50 100 H150" stroke="#f4d36d" strokeWidth="2.5"/><circle cx="52" cy="24" r="7" fill="#ef4444"/><circle cx="100" cy="24" r="7" fill="#f8fafc"/><circle cx="148" cy="24" r="7" fill="#ef4444"/><path d="M76 92 q18 -16 36 0 q-18 14 -36 0Z" fill="#38bdf8"/><circle cx="102" cy="88" r="3" fill="#082f49"/></g>,
     bow: <g><path d="M62 16 Q132 72 62 130" fill="none" stroke="#a16207" strokeWidth="9" strokeLinecap="round"/><path d="M62 16 L62 130" stroke="#e5e7eb" strokeWidth="3"/><path d="M42 73 H156 M156 73 l-18 -10 M156 73 l-18 10" stroke="#f4d36d" strokeWidth="6" fill="none" strokeLinecap="round"/><circle cx="172" cy="73" r="18" fill="none" stroke="#ef4444" strokeWidth="5"/><circle cx="172" cy="73" r="6" fill="#f8fafc"/></g>
   };
   return <svg viewBox="0 0 200 144" role="img" aria-label="Disegno originale SpaceSignals" className={common}>{drawings[kind] || drawings.backpack}</svg>;
