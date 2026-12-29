@@ -23,21 +23,20 @@ export default function App({ Component, pageProps }) {
   const updateReloadingRef = useRef(false);
   const router = useRouter();
   const selectedApp = APP_MANIFESTS.find((app) => router.pathname === app.match || router.pathname.startsWith(app.match + '/'));
-  const manifestHref = selectedApp ? selectedApp.href : '/manifest-shop.json?v=6';
+  const manifestHref = selectedApp ? selectedApp.href : '/manifest-shop.json?v=7';
   const themeColor = selectedApp ? selectedApp.color : '#052b3a';
   const appName = selectedApp ? selectedApp.name : 'RiverSpendShop';
-  const [showShopSplash, setShowShopSplash] = useState(false);
+  const [showShopSplash, setShowShopSplash] = useState(!selectedApp);
   const [splashFading, setSplashFading] = useState(false);
 
   // Schermata di apertura RiverSpendShop: logo con la scritta sotto,
   // mostrata a ogni avvio dell'app installata (standalone).
   useEffect(() => {
-    if (selectedApp) return undefined;
-    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-    if (!standalone) return undefined;
-    setShowShopSplash(true);
-    const fadeTimer = setTimeout(() => setSplashFading(true), 1400);
-    const hideTimer = setTimeout(() => setShowShopSplash(false), 2000);
+    if (selectedApp) { setShowShopSplash(false); return undefined; }
+    // La splash e gia nel primo HTML: niente home/pagina bianca prima,
+    // niente home visibile sotto durante la dissolvenza.
+    const fadeTimer = setTimeout(() => setSplashFading(true), 800);
+    const hideTimer = setTimeout(() => setShowShopSplash(false), 1080);
     return () => { clearTimeout(fadeTimer); clearTimeout(hideTimer); };
     // Solo al primo avvio dell'app.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -140,19 +139,33 @@ export default function App({ Component, pageProps }) {
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content={appName} />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        {!selectedApp && <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=6" />}
-        {!selectedApp && <link rel="apple-touch-icon" sizes="180x180" href="/icons/riverspendshop-app.jpg?v=6" />}
+        {!selectedApp && <link rel="icon" type="image/svg+xml" href="/icons/riverspendshop-logo.svg?v=7" />}
+        {!selectedApp && <link rel="apple-touch-icon" href="/icons/riverspendshop-logo.svg?v=7" />}
+        {!selectedApp && (
+          <style>{`
+            html, body { background: #052b3a; }
+            .rs-shop-splash { display: none; }
+            @media (display-mode: standalone) {
+              .rs-shop-splash { display: flex; }
+              .rs-shop-content-pending { visibility: hidden; }
+            }
+            @media (prefers-reduced-motion: reduce) {
+              .rs-shop-splash { transition: none !important; }
+            }
+          `}</style>
+        )}
       </Head>
       {showShopSplash && (
         <div
+          className="rs-shop-splash"
           aria-hidden="true"
           style={{
             position: 'fixed', inset: 0, zIndex: 9999, background: '#052b3a',
-            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18,
-            opacity: splashFading ? 0 : 1, transition: 'opacity 0.55s ease', pointerEvents: 'none',
+            flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18,
+            opacity: splashFading ? 0 : 1, transition: 'opacity 0.28s ease', pointerEvents: 'none',
           }}
         >
-          <img src="/icons/riverspendshop-logo.svg?v=6" alt="" width="190" height="190" style={{ width: 190, height: 190 }} />
+          <img src="/icons/riverspendshop-logo.svg?v=7" alt="" width="190" height="190" style={{ width: 190, height: 190 }} />
           <div className="rs-shop-wordmark" style={{ fontSize: 30, fontWeight: 800, letterSpacing: 0.4, fontFamily: 'system-ui, sans-serif' }}>
             RiverSpendShop
           </div>
@@ -161,9 +174,11 @@ export default function App({ Component, pageProps }) {
           </div>
         </div>
       )}
-      <Component {...pageProps} />
-      <AnalyticsTracker />
-      <CookieConsent />
+      <div className={!selectedApp && showShopSplash ? 'rs-shop-content-pending' : undefined}>
+        <Component {...pageProps} />
+        <AnalyticsTracker />
+        <CookieConsent />
+      </div>
     </>
   );
 }
