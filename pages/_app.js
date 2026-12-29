@@ -23,13 +23,13 @@ export default function App({ Component, pageProps }) {
   const updateReloadingRef = useRef(false);
   const router = useRouter();
   const selectedApp = APP_MANIFESTS.find((app) => router.pathname === app.match || router.pathname.startsWith(app.match + '/'));
-  const manifestHref = selectedApp ? selectedApp.href : '/manifest-shop.json?v=7';
+  const manifestHref = selectedApp ? selectedApp.href : '/manifest-shop.json?v=8';
   const themeColor = selectedApp ? selectedApp.color : '#052b3a';
   const appName = selectedApp ? selectedApp.name : 'RiverSpendShop';
   const [showShopSplash, setShowShopSplash] = useState(!selectedApp);
   const [splashFading, setSplashFading] = useState(false);
 
-  // Schermata di apertura RiverSpendShop: logo con la scritta sotto,
+  // Schermata di apertura RiverSpendShop: solo scritta animata, senza logo RSS,
   // mostrata a ogni avvio dell'app installata (standalone).
   useEffect(() => {
     if (selectedApp) { setShowShopSplash(false); return undefined; }
@@ -165,12 +165,8 @@ export default function App({ Component, pageProps }) {
             opacity: splashFading ? 0 : 1, transition: 'opacity 0.28s ease', pointerEvents: 'none',
           }}
         >
-          <img src="/icons/riverspendshop-logo.svg?v=7" alt="" width="190" height="190" style={{ width: 190, height: 190 }} />
-          <div className="rs-shop-wordmark" style={{ fontSize: 30, fontWeight: 800, letterSpacing: 0.4, fontFamily: 'system-ui, sans-serif' }}>
+          <div className="rs-shop-wordmark" style={{ fontSize: 'clamp(34px, 10vw, 54px)', fontWeight: 800, letterSpacing: 0.4, fontFamily: 'system-ui, sans-serif', textAlign: 'center', padding: '0 16px' }}>
             RiverSpendShop
-          </div>
-          <div style={{ color: '#7dd3fc', fontSize: 15, fontFamily: 'system-ui, sans-serif' }}>
-            Your flow, your shop
           </div>
         </div>
       )}

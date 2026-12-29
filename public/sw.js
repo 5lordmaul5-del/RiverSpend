@@ -53,6 +53,6 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-// RiverSpend PWA release update: 2026-12-29 shop splash v7 — refresh clients on the current app shell.
+// RiverSpend PWA release update: 2026-12-29 shop splash v8 solo scritta animata — refresh clients on the current app shell.
 
 self.addEventListener('install', () => { self.skipWaiting(); });
