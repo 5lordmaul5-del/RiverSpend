@@ -46,12 +46,16 @@ function signalsVibrationPattern(id) {
   return found ? found.pattern : SIGNALS_VIBRATION_PATTERNS[0].pattern;
 }
 
+const RIVERSPEND_OWNER_USER_ID = 'bf1147b9-41b5-4ba2-ae5a-7cbb0cad4883';
+
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState('');
   const [emailOtp, setEmailOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [authPanelOpen, setAuthPanelOpen] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
   const [profiles, setProfiles] = useState([]);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [myAppearance, setMyAppearance] = useState({ avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
@@ -350,7 +354,8 @@ export default function SpaceSignals() {
   }
 
   const cleanName = (value) => String(value || '').trim();
-  const myProfileName = cleanName(myDisplayName) || cleanName(user?.user_metadata?.full_name) || cleanName(user?.user_metadata?.display_name);
+  const isVerifiedOwner = Boolean(user?.email && user.id === RIVERSPEND_OWNER_USER_ID);
+  const myProfileName = isVerifiedOwner ? 'Maurizio Lella' : cleanName(myDisplayName) || cleanName(user?.user_metadata?.full_name) || cleanName(user?.user_metadata?.display_name);
   const profileHandle = (myProfileName || (user?.email ? user.email.split('@')[0] : 'ospite-riverspend')).toLowerCase().replace(/[^a-z0-9]+/g, '');
   const profileLink = typeof window !== 'undefined' ? window.location.origin + '/riverspace-signals?contatto=' + encodeURIComponent(profileHandle) : 'https://signals.riverspend.com/riverspace-signals?contatto=' + encodeURIComponent(profileHandle);
   async function shareText(title, text, url) {
@@ -363,6 +368,28 @@ export default function SpaceSignals() {
   function togglePrefList(key, value) {
     const list = Array.isArray(signalsPrefs[key]) ? signalsPrefs[key] : [];
     updateSignalsPref(key, list.includes(value) ? list.filter(item => item !== value) : [...list, value]);
+  }
+  async function sendEmailLogin(event) {
+    event.preventDefault();
+    const address = email.trim().toLowerCase();
+    if (!address) return;
+    setAuthBusy(true); setError('');
+    const { error: loginError } = await supabase.auth.signInWithOtp({
+      email: address,
+      options: { shouldCreateUser: false, emailRedirectTo: window.location.origin + '/riverspace-signals?auth_return=1' }
+    });
+    setAuthBusy(false);
+    if (loginError) { setError('Accesso email non riuscito: controlla che sia l’email già registrata. ' + loginError.message); return; }
+    setOtpSent(true);
+    setNotice('Ti abbiamo inviato un codice/link via email. Aprilo o inserisci il codice qui: nessun nuovo account verrà creato.');
+  }
+  async function verifyEmailCode(event) {
+    event.preventDefault();
+    setAuthBusy(true); setError('');
+    const { data, error: verifyError } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: emailOtp.trim(), type: 'email' });
+    setAuthBusy(false);
+    if (verifyError) { setError('Codice non valido o scaduto: richiedine uno nuovo.'); return; }
+    if (data?.user) { setUser(data.user); setAuthPanelOpen(false); setOtpSent(false); setEmailOtp(''); setNotice('Accesso email completato. Ora SpaceSignals usa il tuo account vero.'); }
   }
   function exportActiveChat() {
     if (!activeConversation) { setNotice('Apri prima una conversazione, poi esporta la tua copia personale.'); return; }
@@ -1218,7 +1245,8 @@ export default function SpaceSignals() {
     const scrollByUser = Object.fromEntries((scrollProfiles || []).map(item => [item.user_id, item]));
     const { data: ownProfile } = await supabase.from('profiles').select('id,display_name').eq('id', uid).maybeSingle();
     const ownName = String(ownProfile?.display_name || '').trim() || String(scrollByUser[uid]?.display_name || '').trim() || String(scrollByUser[uid]?.handle || '').trim();
-    if (ownName) { setMyDisplayName(ownName); setNameDraft(ownName); }
+    const resolvedOwnName = uid === RIVERSPEND_OWNER_USER_ID ? 'Maurizio Lella' : ownName;
+    if (resolvedOwnName) { setMyDisplayName(resolvedOwnName); setNameDraft(resolvedOwnName); }
     const { data: appearanceRows, error: appearanceError } = await supabase.from('rs_signals_profile_appearance').select('user_id,avatar_kind,avatar_preset,avatar_path,beam_color').in('user_id', ids);
     if (appearanceError) throw appearanceError;
     const appearances = await Promise.all((appearanceRows || []).map(async item => {
@@ -1230,7 +1258,7 @@ export default function SpaceSignals() {
       return [item.user_id, { ...item, avatarUrl }];
     }));
     const byUser = Object.fromEntries(appearances);
-    setProfiles(rows.map(row => ({ ...row, display_name: String(row.display_name || '').trim() || String(scrollByUser[row.id]?.display_name || '').trim() || String(scrollByUser[row.id]?.handle || '').trim(), appearance: byUser[row.id] || null })));
+    setProfiles(rows.map(row => ({ ...row, display_name: String(row.display_name || '').trim() || String(scrollByUser[row.id]?.display_name || '').trim() || String(scrollByUser[row.id]?.handle || '').trim(), appearance: byUser[row.id] || null })).filter(row => row.display_name));
     setMyAppearance(byUser[uid] || { avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
   }, []);
   useEffect(() => {
@@ -1273,6 +1301,12 @@ export default function SpaceSignals() {
       if (e) throw e;
       rows.push(...(data || []));
     }
+    const withMessages = new Set();
+    for (let i = 0; i < ids.length; i += 500) {
+      const { data: messageRows } = await supabase.from('rs_chat_messages').select('conversation_id').in('conversation_id', ids.slice(i, i + 500)).limit(1000);
+      (messageRows || []).forEach(row => withMessages.add(row.conversation_id));
+    }
+    rows.forEach(row => { row.has_messages = withMessages.has(row.id); });
     rows.sort((a, b) => {
       const messageTime = row => row.last_message_at ? Date.parse(row.last_message_at) : -1;
       const byMessage = messageTime(b) - messageTime(a);
@@ -1510,7 +1544,7 @@ export default function SpaceSignals() {
       // Supabase emits INITIAL_SESSION with a null session before the
       // anonymous sign-in attempt completes. Do not let that initial event
       // suppress signInAnonymously() below.
-      if (event === 'INITIAL_SESSION' && !session?.user) return;
+      if (event === 'INITIAL_SESSION' && !session?.user) { setUser(null); setAuthReady(true); return; }
       authEventReceived = true;
       setUser(session?.user || null);
       setAuthReady(true);
@@ -1525,14 +1559,14 @@ export default function SpaceSignals() {
           setAuthReady(true);
           return;
         }
-        const { data, error: guestError } = await supabase.auth.signInAnonymously();
-        if (guestError) throw guestError;
-        if (!alive || authEventReceived) return;
-        setUser(data?.user || data?.session?.user || null);
+        // Solo utenti veri: nessuna registrazione ospite automatica.
+        // Le vecchie sessioni ospite già salvate restano utilizzabili finché
+        // l'utente entra con email, così nessuna chat esistente viene persa.
+        setUser(null);
         setAuthReady(true);
       } catch (guestError) {
         if (!alive || authEventReceived) return;
-        setError('Accesso ospite non disponibile: abilita Anonymous Sign-Ins in Supabase Auth. ' + (guestError?.message || ''));
+        setError('Accesso non disponibile in questo momento. Riprova tra poco.');
         setAuthReady(true);
       }
     })();
@@ -2367,6 +2401,32 @@ export default function SpaceSignals() {
     );
   }, [profiles, search, conversations, user]);
 
+  const visibleConversations = useMemo(() => {
+    const seenPeers = new Set();
+    return conversations.filter(c => {
+      if (!lifetimeUnlocked && c.conversation_type === 'group') return false;
+      if (c.conversation_type === 'group') return true;
+      const peerId = c.participant_one === user?.id ? c.participant_two : c.participant_one;
+      if (seenPeers.has(peerId)) return false;
+      seenPeers.add(peerId);
+      const named = profiles.some(p => p.id === peerId && p.display_name);
+      return named || c.has_messages || (unreadCounts[c.id] || 0) > 0 || c.id === active;
+    });
+  }, [conversations, profiles, unreadCounts, lifetimeUnlocked, user, active]);
+
+  const emailLoginForm = (
+    <form onSubmit={otpSent ? verifyEmailCode : sendEmailLogin} className="mx-auto mt-4 max-w-sm space-y-3 text-left">
+      <label className="block text-sm font-bold text-slate-700">Email già registrata
+        <input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="La tua email RiverSpend" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 font-normal outline-none focus:border-teal-500" />
+      </label>
+      {otpSent && <label className="block text-sm font-bold text-slate-700">Codice ricevuto via email
+        <input inputMode="numeric" autoComplete="one-time-code" value={emailOtp} onChange={e => setEmailOtp(e.target.value)} placeholder="Codice" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 font-normal outline-none focus:border-teal-500" />
+      </label>}
+      <button disabled={authBusy} className="w-full rounded-xl bg-teal-600 px-4 py-3 font-bold text-white disabled:opacity-50">{authBusy ? 'Attendi…' : otpSent ? 'Entra con il codice' : 'Inviami codice di accesso'}</button>
+      <p className="text-xs leading-relaxed text-slate-500">Solo account già registrati: non viene creato nessun nuovo account e non serve scrivere la password in chat.</p>
+    </form>
+  );
+
   return <>
     <Head>
       <title>SpaceSignals</title>
@@ -2465,12 +2525,13 @@ export default function SpaceSignals() {
       {installMessage && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-amber-100 px-4 py-3 text-sm text-amber-900">{installMessage}</div>}
       {error && <div role="alert" className="mx-auto mt-3 max-w-6xl rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
       {notice && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
-      {user && <div className="mx-auto mt-3 max-w-6xl rounded-xl bg-sky-50 px-4 py-2 text-sm text-sky-900">{user.is_anonymous || !user.email ? '⚠️ Stai usando un account ospite su questo telefono: messaggi e chiamate arrivano solo a questo account ospite, non al tuo account email. Controlla sempre il nome esatto della persona con cui parli: account simili sono persone diverse.' : 'Account attivo: ' + user.email}</div>}
+      {user && <div className="mx-auto mt-3 flex max-w-6xl flex-wrap items-center gap-2 rounded-xl bg-sky-50 px-4 py-2 text-sm text-sky-900"><span>{user.is_anonymous || !user.email ? '⚠️ Account ospite temporaneo su questo telefono: entra con la tua email registrata per usare il tuo account vero.' : isVerifiedOwner ? '👑 Maurizio Lella · CEO RiverSpend · account verificato' : 'Account attivo: ' + (myProfileName || user.email)}</span>{(user.is_anonymous || !user.email) && <button type="button" onClick={() => setAuthPanelOpen(open => !open)} className="rounded-full bg-teal-600 px-3 py-1.5 font-bold text-white">Entra con email</button>}</div>}
+      {authPanelOpen && user && <section className="mx-auto mt-3 max-w-xl rounded-3xl bg-white p-5 text-center shadow-lg"><h2 className="font-black text-[#073b4c]">Entra nel tuo account vero</h2><p className="mt-1 text-sm text-slate-600">Le chat ospite restano salvate su quell’account; dopo l’accesso vedrai le chat del tuo account email.</p>{emailLoginForm}</section>}
 
       {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center shadow-lg">
         <div className="mb-4 text-5xl">💬</div>
         <h1 className="text-xl font-bold text-[#073b4c]">SpaceSignals</h1>
-        <p className="mt-2 text-sm text-slate-600">Accesso ospite temporaneamente non disponibile. Riprova tra poco.</p>
+        <p className="mt-2 text-sm text-slate-600">Entra con la tua email già registrata. SpaceSignals registra solo utenti veri.</p>{emailLoginForm}
       </section> : <section className="mx-auto grid min-h-0 w-full max-w-[520px] flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white shadow-xl">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
@@ -2509,10 +2570,10 @@ export default function SpaceSignals() {
           </div>
           <div className="p-3">
             <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Le tue conversazioni</div>
-            {conversations.filter(c => lifetimeUnlocked || c.conversation_type !== 'group').map(c => {
+            {visibleConversations.map(c => {
               const id = c.conversation_type === 'group' ? '' : c.participant_one === user.id ? c.participant_two : c.participant_one;
               const person = profiles.find(p => p.id === id);
-              const label = c.conversation_type === 'group' ? (c.group_name || 'Gruppo RiverSpace') : (person?.display_name || 'Membro RiverSpend');
+              const label = c.conversation_type === 'group' ? (c.group_name || 'Gruppo RiverSpace') : (person?.display_name || 'Contatto senza nome');
               return <button key={c.id} onClick={() => setActive(c.id)} className={`mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left ${active === c.id ? 'bg-teal-50 ring-1 ring-teal-200' : 'hover:bg-slate-50'}`}>
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-100 text-lg">{c.conversation_type === 'group' ? '👥' : '👤'}</span>
                 <span className="min-w-0"><span className="block truncate font-semibold">{label}</span><span className="text-xs text-slate-500">{c.conversation_type === 'group' ? 'Gruppo · apri conversazione' : 'Apri conversazione'}</span></span>{(unreadCounts[c.id] || 0) > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadCounts[c.id]}</span>}
@@ -2533,7 +2594,7 @@ export default function SpaceSignals() {
             <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 px-3 py-1.5">
               <button onClick={() => setActive('')} className="rounded-lg px-1 py-0.5 text-lg md:hidden" aria-label="Torna ai contatti">‹</button>
               <span className="grid h-8 w-8 min-w-8 shrink-0 flex-none place-items-center overflow-hidden rounded-full border-2 border-cyan-300 bg-teal-100 text-lg">{otherProfile?.appearance?.avatar_kind === "photo" && otherProfile?.appearance?.avatarUrl ? <img src={otherProfile.appearance.avatarUrl} alt="Avatar contatto" className="block h-full w-full object-cover" /> : (otherProfile?.appearance?.avatar_preset || "👤")}</span>
-              <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Membro RiverSpend')}</div><div className="text-xs text-emerald-400">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : peerTyping ? 'sta scrivendo…' : 'Conversazione privata'}</div></div>
+              <div><div className="font-bold">{activeConversation?.conversation_type === 'group' ? (activeConversation.group_name || 'Gruppo RiverSpace') : (otherProfile?.display_name || 'Contatto senza nome')}</div><div className="text-xs text-emerald-400">{activeConversation?.conversation_type === 'group' ? 'Gruppo RiverSpace' : peerTyping ? 'sta scrivendo…' : 'Conversazione privata'}</div></div>
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
                 {activeConversation?.conversation_type === 'group' ? <button type="button" onClick={() => { if (requireLifetimeUnlock('RiverMeet · videochiamate di gruppo')) setGroupMeetingOpen(true); }} disabled={Boolean(callInfo || incomingCall || groupMeetingOpen)} aria-label="Avvia meeting di gruppo" title="RiverMeet · Videochiamata di gruppo" className="grid h-8 w-8 place-items-center rounded-full bg-cyan-100 text-base text-cyan-900 disabled:opacity-40">👥</button> : <>
                   <button type="button" onClick={() => startCall('audio')} disabled={Boolean(callInfo || incomingCall)} aria-label="Avvia chiamata audio" title="Chiama con audio" className="grid h-8 w-8 place-items-center rounded-full bg-emerald-50 text-base text-emerald-800 disabled:opacity-40">📞</button>
