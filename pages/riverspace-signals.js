@@ -149,6 +149,64 @@ export default function SpaceSignals() {
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [upgradeBusy, setUpgradeBusy] = useState(false);
   const [upgradeMessage, setUpgradeMessage] = useState('');
+  // Chiusura menu/pannelli: tocco fuori, Esc e tasto indietro del telefono.
+  const overlayHistoryRef = useRef(false);
+  const overlayManualCloseRef = useRef(false);
+  const anySignalsMenuOpen = moreMenuOpen || signalsMenuOpen || attachMenuOpen || emojiOpen || stickerOpen || giftOpen;
+  const anySignalsPanelOpen = settingsOpen || avatarDialogOpen || groupDialogOpen || groupManageOpen || assistantOpen || area51Open || fieldToolsOpen || upgradeOpen;
+  function closeSignalsMenus() {
+    overlayManualCloseRef.current = true;
+    setMoreMenuOpen(false); setSignalsMenuOpen(false); setAttachMenuOpen(false);
+    setEmojiOpen(false); setStickerOpen(false); setGiftOpen(false);
+  }
+  function closeSignalsPanels() {
+    overlayManualCloseRef.current = true;
+    setSettingsOpen(false); setAvatarDialogOpen(false); setGroupDialogOpen(false);
+    setGroupManageOpen(false); setAssistantOpen(false); setArea51Open(false);
+    setFieldToolsOpen(false); setUpgradeOpen(false);
+  }
+  useEffect(() => {
+    if (!anySignalsMenuOpen) return undefined;
+    const onPointerDown = (event) => {
+      if (!event.target?.closest?.('[data-signals-menu-root]')) closeSignalsMenus();
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [anySignalsMenuOpen]);
+  useEffect(() => {
+    if (!anySignalsMenuOpen && !anySignalsPanelOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      if (anySignalsMenuOpen) closeSignalsMenus(); else closeSignalsPanels();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [anySignalsMenuOpen, anySignalsPanelOpen]);
+  useEffect(() => {
+    const anyOpen = anySignalsMenuOpen || anySignalsPanelOpen;
+    if (anyOpen && !overlayHistoryRef.current) {
+      window.history.pushState({ signalsOverlay: true }, '');
+      overlayHistoryRef.current = true;
+    } else if (!anyOpen && overlayHistoryRef.current && overlayManualCloseRef.current) {
+      overlayManualCloseRef.current = false;
+      overlayHistoryRef.current = false;
+      if (window.history.state?.signalsOverlay) window.history.back();
+    }
+  }, [anySignalsMenuOpen, anySignalsPanelOpen]);
+  useEffect(() => {
+    const onPopState = () => {
+      if (!overlayHistoryRef.current) return;
+      overlayHistoryRef.current = false;
+      overlayManualCloseRef.current = false;
+      setMoreMenuOpen(false); setSignalsMenuOpen(false); setAttachMenuOpen(false);
+      setEmojiOpen(false); setStickerOpen(false); setGiftOpen(false);
+      setSettingsOpen(false); setAvatarDialogOpen(false); setGroupDialogOpen(false);
+      setGroupManageOpen(false); setAssistantOpen(false); setArea51Open(false);
+      setFieldToolsOpen(false); setUpgradeOpen(false);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const upgradeReturnHandledRef = useRef('');
   const recorderRef = useRef(null);
   const messagesEndRef = useRef(null);
@@ -2344,10 +2402,10 @@ export default function SpaceSignals() {
         <div className="relative flex min-w-0 items-center justify-between gap-2">
           <div className="min-w-0 flex-1"><div className="whitespace-nowrap text-lg font-bold tracking-tight text-[#f1f3f4] sm:text-2xl">SpaceSignals</div></div>
           <button type="button" onClick={shareSignalsApp} aria-label="Condividi app SpaceSignals" title="Condividi app SpaceSignals" className="flex h-11 shrink-0 items-center gap-1 rounded-xl border border-amber-300/60 bg-amber-300 px-2.5 text-xs font-extrabold text-slate-950 shadow-sm hover:bg-amber-200">↗ <span>{t('share')}</span></button>
-          <button type="button" onClick={() => setMoreMenuOpen(v => !v)} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
-          {moreMenuOpen && <nav aria-label="Opzioni SpaceSignals" className="absolute right-12 top-12 z-[60] max-h-[78dvh] w-[min(90vw,330px)] overflow-y-auto rounded-3xl border border-cyan-100 bg-[#f4fbfb] py-2 text-sm text-slate-800 shadow-2xl">
+          <button type="button" data-signals-menu-root onClick={() => { setSignalsMenuOpen(false); setAttachMenuOpen(false); setEmojiOpen(false); setStickerOpen(false); setGiftOpen(false); setMoreMenuOpen(v => !v); }} aria-label="Apri le opzioni SpaceSignals" aria-expanded={moreMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">⋮</button>
+          {moreMenuOpen && <nav data-signals-menu-root aria-label="Opzioni SpaceSignals" className="absolute right-12 top-12 z-[60] max-h-[78dvh] w-[min(90vw,330px)] overflow-y-auto rounded-3xl border border-cyan-100 bg-[#f4fbfb] py-2 text-sm text-slate-800 shadow-2xl">
             <div className="border-b border-cyan-100 bg-gradient-to-r from-[#073b4c] to-[#087e8b] px-4 py-3 text-white">
-              <div className="text-xs font-semibold uppercase tracking-wider text-cyan-100">Il tuo profilo nel Fiume</div>
+              <div className="flex items-start justify-between gap-2"><div className="text-xs font-semibold uppercase tracking-wider text-cyan-100">Il tuo profilo nel Fiume</div><button type="button" aria-label="Chiudi opzioni" onClick={closeSignalsMenus} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/15 text-xl font-bold">×</button></div>
               <div className="mt-0.5 truncate font-bold">{activeAccountLabel}</div>
               <div className="text-xs text-cyan-50/90">{user?.email ? 'Account attivo su questo telefono' : 'Messaggi e chiamate arrivano solo a questo account ospite'}</div>
             </div>
@@ -2367,9 +2425,9 @@ export default function SpaceSignals() {
             <button type="button" onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-cyan-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50"><span className="text-lg">🚨</span><span>AREA51 · TOP SECRET</span></button>
           </nav>}
 
-          <button type="button" onClick={() => setSignalsMenuOpen(v => !v)} aria-label="Apri il menu SpaceSignals" aria-expanded={signalsMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">☰</button>
-          {signalsMenuOpen && <nav aria-label="Menu SpaceSignals" className="absolute right-0 top-12 z-50 grid w-[min(88vw,340px)] grid-cols-2 gap-2 rounded-2xl border border-cyan-200/30 bg-[#06283b] p-3 text-sm text-white shadow-2xl">
-            <div className="col-span-2 rounded-xl bg-white/10 px-3 py-2"><div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-100">Il tuo profilo nel Fiume</div><div className="truncate font-bold">{activeAccountLabel}</div></div>
+          <button type="button" data-signals-menu-root onClick={() => { setMoreMenuOpen(false); setAttachMenuOpen(false); setEmojiOpen(false); setStickerOpen(false); setGiftOpen(false); setSignalsMenuOpen(v => !v); }} aria-label="Apri il menu SpaceSignals" aria-expanded={signalsMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">☰</button>
+          {signalsMenuOpen && <nav data-signals-menu-root aria-label="Menu SpaceSignals" className="absolute right-0 top-12 z-50 grid w-[min(88vw,340px)] grid-cols-2 gap-2 rounded-2xl border border-cyan-200/30 bg-[#06283b] p-3 text-sm text-white shadow-2xl">
+            <div className="col-span-2 flex items-start justify-between gap-2 rounded-xl bg-white/10 px-3 py-2"><div className="min-w-0"><div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-100">Il tuo profilo nel Fiume</div><div className="truncate font-bold">{activeAccountLabel}</div></div><button type="button" aria-label="Chiudi menu" onClick={closeSignalsMenus} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/15 text-xl font-bold">×</button></div>
             <button type="button" disabled={notificationBusy} onClick={openNotificationsFromMenu} className="col-span-2 rounded-xl border border-amber-200/60 bg-amber-300 px-3 py-3 text-left font-bold text-slate-950 disabled:opacity-60">🔔 Notifiche · {notificationActionLabel}<span className="block text-xs font-semibold text-slate-800">{notificationStatusLabel}</span></button>
             <button type="button" onClick={openSignalsSettings} className="col-span-2 rounded-xl border border-cyan-200/50 bg-cyan-300/15 px-3 py-3 text-left font-bold text-cyan-50">🌊 {t('settings')}<span className="block text-xs font-medium text-cyan-100">Profilo, suoni, privacy, chat, chiamate e spazio</span></button>
             <button type="button" onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setArea51Open(true); }} className="rounded-xl border border-amber-300/50 bg-[#263b2a] px-3 py-3 text-left font-bold text-amber-100">🚨 AREA51 · TOP SECRET</button>
@@ -2540,9 +2598,9 @@ export default function SpaceSignals() {
               </div>)}
             </div>
             <form onSubmit={sendMessage} className="relative flex shrink-0 items-end gap-1.5 border-t border-slate-200 bg-white p-2 md:gap-2 md:p-3">
-              <button type="button" onClick={() => { setAttachMenuOpen(v => !v); setEmojiOpen(false); setGiftOpen(false); setStickerOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
-              <button type="button" onClick={() => { setGiftOpen(v => !v); setAttachMenuOpen(false); setEmojiOpen(false); setStickerOpen(false); }} className="rounded-xl bg-amber-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Regali del Fiume · SpaceSignals by RiverSpend" aria-label="Apri Regali del Fiume">🎁</button>
-              {attachMenuOpen && <div className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
+              <button type="button" data-signals-menu-root onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setAttachMenuOpen(v => !v); setEmojiOpen(false); setGiftOpen(false); setStickerOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
+              <button type="button" data-signals-menu-root onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setGiftOpen(v => !v); setAttachMenuOpen(false); setEmojiOpen(false); setStickerOpen(false); }} className="rounded-xl bg-amber-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Regali del Fiume · SpaceSignals by RiverSpend" aria-label="Apri Regali del Fiume">🎁</button>
+              {attachMenuOpen && <div data-signals-menu-root className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl"><div className="col-span-2 flex items-center justify-between"><span className="text-sm font-black text-[#073b4c]">Allegati</span><button type="button" aria-label="Chiudi allegati" onClick={closeSignalsMenus} className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-xl font-bold text-slate-600">×</button></div>
                 <p className="col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">©️ Invia solo foto, video e musica tuoi o con permesso. <a href="https://www.riverspend.com/diritti-autore" target="_blank" rel="noreferrer" className="font-extrabold underline">Regole diritti d’autore</a></p>
                 <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">🖼️ <span>Foto e video<input type="file" accept="image/*,video/*" className="hidden" onChange={handleChatMediaSelected} /></span></label>
                 <button type="button" onClick={() => { setAttachMenuOpen(false); setGiftOpen(true); }} className="rounded-xl p-3 text-left text-sm font-semibold hover:bg-amber-50">🎁 Regali del Fiume · gratis</button>
@@ -2555,9 +2613,9 @@ export default function SpaceSignals() {
                 <button type="button" onClick={() => { setAttachMenuOpen(false); setEmojiOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">😊 Emoji</button>
                 <button type="button" onClick={() => startMediaRecording("video")} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎥 Registra video</button>
               </div>}
-              {giftOpen && <div className="absolute bottom-16 left-2 z-30 flex max-h-[min(74dvh,560px)] w-[min(370px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-amber-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><div><div className="text-sm font-black text-[#073b4c]">🎁 Regali del Fiume</div><div className="text-[10px] font-semibold text-slate-500">Gift originali esclusivi · SpaceSignals by RiverSpend</div></div><button type="button" aria-label="Chiudi regali" onClick={() => setGiftOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="min-h-0 overflow-y-auto overscroll-contain"><RiverSpendGiftPicker onSelect={sendGift} /></div></div>}
-              {stickerOpen && <div className="absolute bottom-16 left-2 z-30 flex max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><div><div className="text-sm font-black text-[#073b4c]">RiverSpend Exclusive</div><div className="text-[10px] text-slate-500">Sticker originali · SpaceSignals</div></div><button type="button" aria-label="Chiudi sticker" onClick={() => setStickerOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="min-h-0 overflow-y-auto overscroll-contain"><RiverSpendStickerPicker onSelect={sendSticker} /></div><div className="mt-2 shrink-0 border-t border-slate-100 pt-2 text-center text-[10px] text-slate-400">Collezione RiverSpend · {24} sticker</div></div>}
-              {emojiOpen && <div className="absolute bottom-16 left-2 z-30 max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex items-center justify-between"><div><div className="text-sm font-black text-[#073b4c]">RiverSpendEmoji</div><div className="text-[10px] text-slate-500">100 emoji · Collezione RiverSpend</div></div><button type="button" aria-label="Chiudi emoji" onClick={() => setEmojiOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="max-h-[min(58dvh,440px)] overflow-y-auto overscroll-contain"><RiverSpendEmojiPicker onSelect={addEmoji} /></div></div>}
+              {giftOpen && <div data-signals-menu-root className="absolute bottom-16 left-2 z-30 flex max-h-[min(74dvh,560px)] w-[min(370px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-amber-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><div><div className="text-sm font-black text-[#073b4c]">🎁 Regali del Fiume</div><div className="text-[10px] font-semibold text-slate-500">Gift originali esclusivi · SpaceSignals by RiverSpend</div></div><button type="button" aria-label="Chiudi regali" onClick={() => setGiftOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="min-h-0 overflow-y-auto overscroll-contain"><RiverSpendGiftPicker onSelect={sendGift} /></div></div>}
+              {stickerOpen && <div data-signals-menu-root className="absolute bottom-16 left-2 z-30 flex max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><div><div className="text-sm font-black text-[#073b4c]">RiverSpend Exclusive</div><div className="text-[10px] text-slate-500">Sticker originali · SpaceSignals</div></div><button type="button" aria-label="Chiudi sticker" onClick={() => setStickerOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="min-h-0 overflow-y-auto overscroll-contain"><RiverSpendStickerPicker onSelect={sendSticker} /></div><div className="mt-2 shrink-0 border-t border-slate-100 pt-2 text-center text-[10px] text-slate-400">Collezione RiverSpend · {24} sticker</div></div>}
+              {emojiOpen && <div data-signals-menu-root className="absolute bottom-16 left-2 z-30 max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex items-center justify-between"><div><div className="text-sm font-black text-[#073b4c]">RiverSpendEmoji</div><div className="text-[10px] text-slate-500">100 emoji · Collezione RiverSpend</div></div><button type="button" aria-label="Chiudi emoji" onClick={() => setEmojiOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="max-h-[min(58dvh,440px)] overflow-y-auto overscroll-contain"><RiverSpendEmojiPicker onSelect={addEmoji} /></div></div>}
               {recording && <button type="button" onClick={stopMediaRecording} className="rounded-lg bg-red-100 px-2 py-2 text-xs font-semibold text-red-800">⏹ Ferma {recording === 'video' ? 'video' : 'vocale'}</button>}
               {attachment && <span className="max-w-28 truncate rounded-lg bg-teal-50 px-2 py-2 text-xs text-teal-900">{attachment.name} <button type="button" onClick={() => setAttachment(null)} aria-label="Rimuovi allegato">×</button></span>}
               <textarea value={draft} onChange={e => handleDraftChange(e.target.value)} rows={1} placeholder={t('writeMessage')} className="max-h-24 min-h-10 flex-1 resize-y rounded-xl bg-slate-100 px-3 py-2 text-sm md:max-h-32 md:min-h-12 md:px-4 md:py-3 outline-none focus:ring-2 focus:ring-teal-500" />
