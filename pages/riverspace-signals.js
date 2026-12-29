@@ -11,6 +11,7 @@ import SignalsGroupMeeting from '../components/SignalsGroupMeeting';
 import { ensureEnigmaDevice, encryptEnigmaText, decryptEnigmaText, encryptEnigmaFile, decryptEnigmaFile, isEnigmaCiphertext, isEnigmaConsentActive } from '../lib/signals-enigma';
 import { isFreeSignalsMessage } from '../lib/signals-entitlements';
 import { RS_LANGUAGES, RS_ACTIVE_LANGUAGES, rsT, rsInitialLanguage, rsSetLanguage } from '../lib/riverspend-i18n';
+import { RiverLetterComposer, RiverLetterMessage, isRiverLetterMessage, riverLetterPlainText } from '../components/SignalsRiverLetters';
 import RiverSpendStickerPicker, { RiverSpendSticker, RiverSpendEmojiPicker, RiverSpendGift, RiverSpendGiftPicker, RIVERSPEND_GIFTS } from '../components/SignalsRiverSpendStickers';
 
 
@@ -175,6 +176,7 @@ export default function SpaceSignals() {
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
+  const [letterOpen, setLetterOpen] = useState(false);
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [pwaUpdateAvailable, setPwaUpdateAvailable] = useState(false);
@@ -230,12 +232,12 @@ export default function SpaceSignals() {
   // Chiusura menu/pannelli: tocco fuori, Esc e tasto indietro del telefono.
   const overlayHistoryRef = useRef(false);
   const overlayManualCloseRef = useRef(false);
-  const anySignalsMenuOpen = moreMenuOpen || signalsMenuOpen || attachMenuOpen || emojiOpen || stickerOpen || giftOpen;
+  const anySignalsMenuOpen = moreMenuOpen || signalsMenuOpen || attachMenuOpen || emojiOpen || stickerOpen || giftOpen || letterOpen;
   const anySignalsPanelOpen = settingsOpen || avatarDialogOpen || groupDialogOpen || groupManageOpen || assistantOpen || area51Open || fieldToolsOpen || upgradeOpen;
   function closeSignalsMenus() {
     overlayManualCloseRef.current = true;
     setMoreMenuOpen(false); setSignalsMenuOpen(false); setAttachMenuOpen(false);
-    setEmojiOpen(false); setStickerOpen(false); setGiftOpen(false);
+    setEmojiOpen(false); setStickerOpen(false); setGiftOpen(false); setLetterOpen(false);
   }
   function closeSignalsPanels() {
     overlayManualCloseRef.current = true;
@@ -2292,7 +2294,8 @@ export default function SpaceSignals() {
     window.speechSynthesis.speak(utterance);
   }
   async function translateMessage(message) {
-    const text = String(message.displayBody || message.body || '').trim();
+    const rawText = String(message.displayBody || message.body || '');
+    const text = (riverLetterPlainText(rawText) || rawText).trim();
     if (!text || !translateConsent()) return;
     const target = SIGNALS_TRANSLATE_LANGS.some(([c]) => c === rsLanguage) ? rsLanguage : 'it';
     setMessageTranslations(prev => ({ ...prev, [message.id]: { busy: true } }));
@@ -2509,6 +2512,30 @@ export default function SpaceSignals() {
     const { error: e } = await supabase.from('rs_chat_messages').insert({ id: messageId, conversation_id: active, sender_id: user.id, body, message_type: 'gift', metadata });
     setBusy(false); setGiftOpen(false);
     if (e) setError(e.message); else { shouldStickToBottomRef.current = true; void dispatchSignalsPush('message', messageId); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
+  }
+
+
+  async function sendRiverLetter(body) {
+    if (!active || !user || busy || !body) return;
+    setBusy(true); setError('');
+    const isGame = String(body).startsWith('rs-heartgame:');
+    let storedBody = body;
+    let metadata = { kind: isGame ? 'river_heart_game' : 'river_letter', collection: 'Lettere del Fiume', brand: 'SpaceSignals by RiverSpend' };
+    if (enigmaActive) {
+      try {
+        const { data: peerKeys, error: keyError } = await supabase.from('rs_chat_device_keys').select('device_id').eq('user_id', otherId).order('updated_at', { ascending: false });
+        if (keyError) throw keyError;
+        const peerDeviceId = peerKeys?.[0]?.device_id;
+        if (!peerDeviceId) throw new Error('Chiave ENIGMA del destinatario non disponibile.');
+        // Con ENIGMA lettera e giochi viaggiano cifrati: nei metadati resta solo il tipo.
+        storedBody = await encryptEnigmaText(supabase, user.id, active, otherId, peerDeviceId, body);
+        metadata = { kind: isGame ? 'river_heart_game' : 'river_letter', enigma: true, enigma_sender_device_id: deviceInfo?.deviceId, enigma_recipient_device_id: peerDeviceId };
+      } catch (e) { setBusy(false); setLetterOpen(false); setError('Lettera non inviata: ' + e.message); return; }
+    }
+    const messageId = createCallId();
+    const { error: e } = await supabase.from('rs_chat_messages').insert({ id: messageId, conversation_id: active, sender_id: user.id, body: storedBody, message_type: 'text', metadata });
+    setBusy(false); setLetterOpen(false);
+    if (e) setError(e.message); else { shouldStickToBottomRef.current = true; setNotice(isGame ? '🎲 Gioco inviato.' : '💌 Lettera inviata.'); void dispatchSignalsPush('message', messageId); await Promise.all([loadMessages(active), loadConversations(user.id)]); }
   }
 
   async function sendMorseMessage(plainText) {
@@ -2903,6 +2930,7 @@ export default function SpaceSignals() {
                   {m.metadata?.upload_status === 'failed' && <div className="mb-2 text-xs text-red-600">⚠️ Invio del file non riuscito<div className="mt-1"><button type="button" onClick={() => removeFailedAttachmentMessage(m)} className="rounded-lg border border-red-300 px-2 py-1 text-xs font-semibold underline">Rimuovi messaggio non riuscito</button></div></div>}
                   {m.message_type === 'sticker' && <div className="flex justify-center py-2">{m.metadata?.sticker_id || String(m.displayBody || m.body || '').startsWith('rs-sticker:') ? <RiverSpendSticker id={m.metadata?.sticker_id || String(m.displayBody || m.body || '').replace(/^rs-sticker:/, '')} size={112} /> : <span className="text-7xl">{m.displayBody || m.body}</span>}</div>}
                   {m.message_type === 'gift' && (() => { const giftId = m.metadata?.gift_id || (String(m.displayBody || '').startsWith('rs-gift:') ? String(m.displayBody).replace(/^rs-gift:/, '') : ''); const gift = RIVERSPEND_GIFTS.find(item => item.id === giftId); return gift ? <div className="flex flex-col items-center px-2 py-2 text-center"><RiverSpendGift id={gift.id} size={150} /><div className="mt-1 text-sm font-black">🎁 {gift.label}</div><div className="text-[10px] font-semibold opacity-75">{m.sender_id === user.id ? 'Regalo inviato' : 'Regalo ricevuto'} · SpaceSignals by RiverSpend</div></div> : <p className="whitespace-pre-wrap break-words text-sm">{m.displayBody || '🎁 Regalo SpaceSignals by RiverSpend'}</p>; })()}
+                  {isRiverLetterMessage(m.displayBody || m.body) && <RiverLetterMessage body={m.displayBody || m.body} mine={m.sender_id === user.id} onReply={() => setLetterOpen(true)} onSendGame={sendRiverLetter} />}
                   {isTranslatorMessage(m.displayBody || m.body, m.metadata) && <TranslatorMessage body={m.displayBody || m.body} metadata={m.metadata} />}
                   {!isTranslatorMessage(m.displayBody || m.body, m.metadata) && isSymbolMessage(m.displayBody || m.body, m.metadata) && <SymbolMessage body={m.displayBody || m.body} metadata={m.metadata} />}
                   {m.message_type === 'image' && mediaUrls[m.id] && (signalsPrefs.autoMedia || revealedMediaIds.includes(m.id)) && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer"><img src={mediaUrls[m.id]} alt={m.attachment_name || 'Immagine condivisa'} className="mb-2 max-h-64 max-w-full rounded-xl object-contain" /></a>}
@@ -2910,8 +2938,8 @@ export default function SpaceSignals() {
                   {m.message_type === 'video' && mediaUrls[m.id] && (signalsPrefs.autoMedia || revealedMediaIds.includes(m.id)) && <video controls playsInline preload="metadata" src={mediaUrls[m.id]} className="mb-2 max-h-64 max-w-full rounded-xl" />}
                   {['image','audio','video'].includes(m.message_type) && mediaUrls[m.id] && !signalsPrefs.autoMedia && !revealedMediaIds.includes(m.id) && <button type="button" onClick={() => setRevealedMediaIds(current => [...current, m.id])} className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm font-semibold underline">Mostra {m.message_type === 'image' ? 'foto' : m.message_type === 'video' ? 'video' : 'audio'}</button>}
                   {m.message_type === 'file' && mediaUrls[m.id] && <a href={mediaUrls[m.id]} target="_blank" rel="noreferrer" className="mb-2 block rounded-lg bg-black/10 px-3 py-2 text-sm underline">📎 {m.attachment_name || 'Apri documento'}</a>}
-                  {!['sticker', 'gift'].includes(m.message_type) && !isTranslatorMessage(m.displayBody || m.body, m.metadata) && !isSymbolMessage(m.displayBody || m.body, m.metadata) && <p className="whitespace-pre-wrap break-words" style={{ fontSize: signalsPrefs.textSize === 'grande' ? '1.125rem' : signalsPrefs.textSize === 'piccola' ? '0.8125rem' : '0.9375rem', lineHeight: 1.45 }}>{m.displayBody || m.body}</p>}
-                  {m.message_type === 'text' && !isTranslatorMessage(m.displayBody || m.body, m.metadata) && !isSymbolMessage(m.displayBody || m.body, m.metadata) && <span className="mt-1 flex flex-wrap gap-1">
+                  {!['sticker', 'gift'].includes(m.message_type) && !isRiverLetterMessage(m.displayBody || m.body) && !isTranslatorMessage(m.displayBody || m.body, m.metadata) && !isSymbolMessage(m.displayBody || m.body, m.metadata) && <p className="whitespace-pre-wrap break-words" style={{ fontSize: signalsPrefs.textSize === 'grande' ? '1.125rem' : signalsPrefs.textSize === 'piccola' ? '0.8125rem' : '0.9375rem', lineHeight: 1.45 }}>{m.displayBody || m.body}</p>}
+                  {m.message_type === 'text' && !String(m.displayBody || m.body || '').startsWith('rs-heartgame:') && !isTranslatorMessage(m.displayBody || m.body, m.metadata) && !isSymbolMessage(m.displayBody || m.body, m.metadata) && <span className="mt-1 flex flex-wrap gap-1">
                     <button type="button" onClick={() => translateMessage(m)} className="rounded-full bg-black/10 px-2 py-1 text-[11px] font-bold">🌍 Traduci</button>
                     {messageTranslations[m.id]?.text && <button type="button" onClick={() => speakTranslated(messageTranslations[m.id].text, messageTranslations[m.id].target)} className="rounded-full bg-black/10 px-2 py-1 text-[11px] font-bold">🔊 Ascolta</button>}
                   </span>}
@@ -2936,11 +2964,13 @@ export default function SpaceSignals() {
             </div>}
             <form onSubmit={sendMessage} className="relative z-20 flex shrink-0 items-end gap-1.5 border-t border-slate-200 bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:gap-2 md:p-3">
               <button type="button" data-signals-menu-root onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setAttachMenuOpen(v => !v); setEmojiOpen(false); setGiftOpen(false); setStickerOpen(false); }} className="rounded-xl bg-slate-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Apri allegati e condivisione" aria-label="Apri menu allegati">📎</button>
-              <button type="button" data-signals-menu-root onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setGiftOpen(v => !v); setAttachMenuOpen(false); setEmojiOpen(false); setStickerOpen(false); }} className="rounded-xl bg-amber-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Regali del Fiume · SpaceSignals by RiverSpend" aria-label="Apri Regali del Fiume">🎁</button>
+              <button type="button" data-signals-menu-root onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setLetterOpen(v => !v); setGiftOpen(false); setAttachMenuOpen(false); setEmojiOpen(false); setStickerOpen(false); }} className="rounded-xl bg-rose-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Lettere del Fiume · SpaceSignals by RiverSpend" aria-label="Apri Lettere del Fiume">💌</button>
+              <button type="button" data-signals-menu-root onClick={() => { setMoreMenuOpen(false); setSignalsMenuOpen(false); setGiftOpen(v => !v); setLetterOpen(false); setAttachMenuOpen(false); setEmojiOpen(false); setStickerOpen(false); }} className="rounded-xl bg-amber-100 px-2 py-2 text-lg md:px-3 md:py-3 md:text-xl" title="Regali del Fiume · SpaceSignals by RiverSpend" aria-label="Apri Regali del Fiume">🎁</button>
               {attachMenuOpen && <div data-signals-menu-root className="absolute bottom-16 left-2 z-20 grid w-[min(310px,calc(100vw-24px))] grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl"><div className="col-span-2 flex items-center justify-between"><span className="text-sm font-black text-[#073b4c]">Allegati</span><button type="button" aria-label="Chiudi allegati" onClick={closeSignalsMenus} className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-xl font-bold text-slate-600">×</button></div>
                 <p className="col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">©️ Invia solo foto, video e musica tuoi o con permesso. <a href="https://www.riverspend.com/diritti-autore" target="_blank" rel="noreferrer" className="font-extrabold underline">Regole diritti d’autore</a></p>
                 <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">🖼️ <span>Foto e video<input type="file" accept="image/*,video/*" className="hidden" onChange={handleChatMediaSelected} /></span></label>
                 <button type="button" onClick={() => { setAttachMenuOpen(false); setGiftOpen(true); }} className="rounded-xl p-3 text-left text-sm font-semibold hover:bg-amber-50">🎁 Regali del Fiume · gratis</button>
+                <button type="button" onClick={() => { setAttachMenuOpen(false); setLetterOpen(true); }} className="rounded-xl p-3 text-left text-sm font-semibold hover:bg-rose-50">💌 Lettere del Fiume · amore, medievale, gotica…</button>
                 <button type="button" onClick={() => { setAttachMenuOpen(false); setStickerOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎨 Sticker RiverSpend · gratuito in prova</button>
                 {lifetimeUnlocked ? <>
                   <label className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm hover:bg-teal-50">📄 <span>Documenti<input type="file" accept=".pdf,.txt,.doc,.docx,.xls,.xlsx" className="hidden" onChange={e => { setAttachment(e.target.files?.[0] || null); setAttachMenuOpen(false); }} /></span></label>
@@ -2950,6 +2980,7 @@ export default function SpaceSignals() {
                 <button type="button" onClick={() => { setAttachMenuOpen(false); setEmojiOpen(true); }} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">😊 Emoji</button>
                 <button type="button" onClick={() => startMediaRecording("video")} className="rounded-xl p-3 text-left text-sm hover:bg-teal-50">🎥 Registra video</button>
               </div>}
+              {letterOpen && <div data-signals-menu-root className="absolute bottom-16 left-2 z-30 flex max-h-[min(78dvh,620px)] w-[min(390px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-rose-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><div><div className="text-sm font-black text-[#073b4c]">💌 Lettere del Fiume</div><div className="text-[10px] font-semibold text-slate-500">Stili originali · SpaceSignals by RiverSpend</div></div><button type="button" aria-label="Chiudi lettere" onClick={() => setLetterOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="min-h-0 overflow-y-auto overscroll-contain"><RiverLetterComposer onSend={sendRiverLetter} busy={busy} /></div></div>}
               {giftOpen && <div data-signals-menu-root className="absolute bottom-16 left-2 z-30 flex max-h-[min(74dvh,560px)] w-[min(370px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-amber-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><div><div className="text-sm font-black text-[#073b4c]">🎁 Regali del Fiume</div><div className="text-[10px] font-semibold text-slate-500">Gift originali esclusivi · SpaceSignals by RiverSpend</div></div><button type="button" aria-label="Chiudi regali" onClick={() => setGiftOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="min-h-0 overflow-y-auto overscroll-contain"><RiverSpendGiftPicker onSelect={sendGift} /></div></div>}
               {stickerOpen && <div data-signals-menu-root className="absolute bottom-16 left-2 z-30 flex max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><div><div className="text-sm font-black text-[#073b4c]">RiverSpend Exclusive</div><div className="text-[10px] text-slate-500">Sticker originali · SpaceSignals</div></div><button type="button" aria-label="Chiudi sticker" onClick={() => setStickerOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="min-h-0 overflow-y-auto overscroll-contain"><RiverSpendStickerPicker onSelect={sendSticker} /></div><div className="mt-2 shrink-0 border-t border-slate-100 pt-2 text-center text-[10px] text-slate-400">Collezione RiverSpend · {24} sticker</div></div>}
               {emojiOpen && <div data-signals-menu-root className="absolute bottom-16 left-2 z-30 max-h-[min(70dvh,520px)] w-[min(350px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-cyan-200 bg-white p-3 shadow-2xl"><div className="mb-2 flex items-center justify-between"><div><div className="text-sm font-black text-[#073b4c]">RiverSpendEmoji</div><div className="text-[10px] text-slate-500">100 emoji · Collezione RiverSpend</div></div><button type="button" aria-label="Chiudi emoji" onClick={() => setEmojiOpen(false)} className="rounded-full px-2 py-1 text-lg text-slate-500">✕</button></div><div className="max-h-[min(58dvh,440px)] overflow-y-auto overscroll-contain"><RiverSpendEmojiPicker onSelect={addEmoji} /></div></div>}
