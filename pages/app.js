@@ -123,7 +123,7 @@ const apps = [
     name: 'RS PanelControl',
     subtitle: 'Area privata del CEO',
     description: 'Pannello riservato agli account autorizzati. L’accesso richiede autenticazione.',
-    logo: '/1000186325.png',
+    logo: '/icons/river-spend-control-pannel.svg?v=20261229',
     href: '/rs-control-center',
     color: '#0f172a',
     action: 'Apri PanelControl'
