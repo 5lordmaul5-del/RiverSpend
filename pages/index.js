@@ -2710,112 +2710,87 @@ export default function Home() {
           max-width:76px !important; max-height:76px !important;
         }
         
-        /* Fix mobile definitivo: un banner leggibile per volta, nessuna card compressa o sovrapposta. */
-        @media (max-width: 639px) {
-          .rs-apps-grid {
-            width:100% !important; max-width:100% !important; box-sizing:border-box !important;
-            gap:12px !important; padding:0 12px 12px !important;
-            overflow-x:auto !important; overflow-y:hidden !important;
-            flex-wrap:nowrap !important; align-items:stretch !important;
-            scroll-snap-type:x mandatory !important; touch-action:pan-x pan-y !important;
-          }
-          .rs-apps-grid > .rs-feature-card,
-          .rs-apps-grid > #rs-seller-card,
-          .rs-apps-grid > .rs-park-banner,
-          .rs-apps-grid > .rs-banner-slide,
-          .rs-apps-grid > .rs-world-card,
-          .rs-apps-grid > .rs-ecology-banner,
-          .rs-apps-grid > #rs-force-card {
-            box-sizing:border-box !important;
-            flex:0 0 min(84vw, 340px) !important;
-            width:min(84vw, 340px) !important;
-            min-width:min(84vw, 340px) !important;
-            max-width:min(84vw, 340px) !important;
-            height:390px !important; min-height:390px !important; max-height:390px !important;
-            scroll-snap-align:center !important; overflow:hidden !important;
-          }
-          .rs-apps-grid > #rs-force-card { height:390px !important; min-height:390px !important; max-height:390px !important; }
-          .rs-apps-grid > #rs-seller-card { padding:12px !important; }
-          .rs-apps-grid > #rs-seller-card img { max-width:none !important; }
-          .rs-apps-grid > .rs-feature-card > button,
-          .rs-apps-grid > .rs-feature-card > a,
-          .rs-apps-grid > #rs-seller-card,
-          .rs-apps-grid > .rs-park-banner > a,
-          .rs-apps-grid > .rs-park-banner > button {
-            width:100% !important; max-width:100% !important; min-width:0 !important;
-            height:100% !important; box-sizing:border-box !important;
-          }
-          .rs-apps-grid > * { position:relative; }
-        }
-        /* Allineamento definitivo: ogni elemento diretto del carosello promozionale
-           riceve la stessa misura, anche se il banner non ha una classe standard. */
+        /* Layout mobile unico per il carosello promozionale: schede uniformi e scorrimento orizzontale. */
         @media (max-width: 639px) {
           #rs-promo-carousel {
-            display:flex !important; flex-direction:row !important; flex-wrap:nowrap !important;
-            align-items:stretch !important; gap:12px !important;
-            overflow-x:auto !important; overflow-y:hidden !important;
+            display:flex !important;
+            flex-flow:row nowrap !important;
+            align-items:stretch !important;
+            justify-content:flex-start !important;
+            width:100% !important;
+            max-width:100% !important;
+            box-sizing:border-box !important;
+            gap:10px !important;
+            padding:0 12px 12px !important;
+            overflow-x:auto !important;
+            overflow-y:hidden !important;
             scroll-snap-type:x mandatory !important;
+            scroll-behavior:auto !important;
+            -webkit-overflow-scrolling:touch !important;
+            overscroll-behavior-x:contain !important;
+            touch-action:pan-x pan-y !important;
           }
           #rs-promo-carousel > * {
             box-sizing:border-box !important;
-            flex:0 0 min(84vw, 340px) !important;
-            width:min(84vw, 340px) !important;
-            min-width:min(84vw, 340px) !important;
-            max-width:min(84vw, 340px) !important;
-            height:390px !important; min-height:390px !important; max-height:390px !important;
-            min-inline-size:min(84vw, 340px) !important;
-            scroll-snap-align:center !important;
+            flex:0 0 190px !important;
+            width:190px !important;
+            min-width:190px !important;
+            max-width:190px !important;
+            height:270px !important;
+            min-height:270px !important;
+            max-height:270px !important;
+            margin:0 !important;
             overflow:hidden !important;
+            scroll-snap-align:start !important;
+            scroll-snap-stop:normal !important;
           }
           #rs-promo-carousel > * > a,
           #rs-promo-carousel > * > button {
-            box-sizing:border-box !important; width:100% !important;
-            min-width:0 !important; max-width:100% !important; height:100% !important;
+            box-sizing:border-box !important;
+            width:100% !important;
+            min-width:0 !important;
+            max-width:100% !important;
+            height:100% !important;
+            min-height:0 !important;
+            max-height:100% !important;
+          }
+          #rs-promo-carousel img {
+            max-width:100%;
+          }
+          /* Nova resta disponibile ma occupa meno spazio sullo schermo del telefono. */
+          aside[aria-label="Assistente Nova · River AI"] {
+            right:8px !important;
+            bottom:8px !important;
+            z-index:30 !important;
+            width:min(270px,calc(100vw - 16px)) !important;
+          }
+          aside[aria-label="Assistente Nova · River AI"] > button {
+            gap:8px !important;
+            padding:6px 10px !important;
+          }
+          aside[aria-label="Assistente Nova · River AI"] > button > span:first-child {
+            width:38px !important;
+            height:38px !important;
+          }
+          aside[aria-label="Assistente Nova · River AI"] > button svg {
+            width:30px !important;
+            height:26px !important;
           }
         }
-        @media (max-width: 639px) and (prefers-reduced-motion: reduce) {
-          #rs-promo-carousel { scroll-snap-type:x mandatory !important; }
-        }
-        /* Banner grandi fluidi: snap morbido (proximity, non mandatory che
-           richiamava indietro l'autoplay causando tremolio), gesto dito libero,
-           niente sollevamento hover su touch, immagini non trascinabili. */
         #rs-promo-carousel {
-          scroll-snap-type:x proximity !important;
-          scroll-behavior:smooth;
+          scroll-snap-type:x proximity;
           overscroll-behavior-x:contain;
-          touch-action:pan-x pan-y;
           -webkit-overflow-scrolling:touch;
           scrollbar-width:none;
         }
         #rs-promo-carousel::-webkit-scrollbar { display:none; }
-        #rs-promo-carousel > * { scroll-snap-align:center; scroll-snap-stop:normal; }
         #rs-promo-carousel img { -webkit-user-drag:none; user-select:none; }
         @media (hover:none) {
           #rs-promo-carousel > *:hover { transform:none !important; }
         }
         @media (prefers-reduced-motion: reduce) {
-          #rs-promo-carousel { scroll-behavior:auto !important; scroll-snap-type:x proximity !important; }
+          #rs-promo-carousel { scroll-behavior:auto !important; }
           #rs-promo-carousel .rs-force-orbit { animation:none !important; }
-        }
-        /* Ridimensionamento mirato dei primi quattro banner: la vecchia regola mobile a 84vw/390px li rendeva enormi. */
-        @media (max-width: 639px) {
-          #rs-promo-carousel > :nth-child(-n+4) {
-            box-sizing:border-box !important;
-            flex:0 0 160px !important;
-            width:160px !important;
-            min-width:160px !important;
-            max-width:160px !important;
-            height:228px !important;
-            min-height:228px !important;
-            max-height:228px !important;
-            scroll-snap-align:start !important;
-            overflow:hidden !important;
-          }
-          #rs-promo-carousel > :nth-child(-n+4) > a,
-          #rs-promo-carousel > :nth-child(-n+4) > button {
-            width:100% !important; min-width:0 !important; max-width:100% !important;
-            height:100% !important; min-height:0 !important; max-height:100% !important;
-          }
         }
       `}</style>
     </main>
