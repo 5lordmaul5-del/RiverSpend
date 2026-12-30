@@ -1222,7 +1222,7 @@ export default function Home() {
                 <span className="text-[10px] font-bold text-cyan-800">APRI / INSTALLA</span>
               </a>
               <a href="/games" className="flex w-[136px] shrink-0 snap-start flex-col items-center gap-1 text-center" aria-label="RiverSpendGameS">
-                <img src="/icons/riverspend-games-app.svg" alt="RiverSpendGameS" className="h-24 w-24 rounded-2xl object-cover shadow-md ring-2 ring-amber-300 sm:h-28 sm:w-28" loading="lazy" />
+                <img src="/icons/riverspend-games-app.webp" alt="RiverSpendGameS" className="h-24 w-24 rounded-2xl object-cover shadow-md ring-2 ring-amber-300 sm:h-28 sm:w-28" loading="lazy" />
                 <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">RiverSpendGameS</span>
                 <span className="text-[10px] font-bold text-amber-700">GIOCA / SCARICA</span>
               </a>
