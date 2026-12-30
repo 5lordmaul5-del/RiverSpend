@@ -74,9 +74,10 @@ canvas{flex:1;min-height:0;margin:0;object-fit:contain;background:#070c1c}
 <p><b>Calcio:</b> frontale; con joystick su, laterale.</p>
 <p><b>Testa:</b> circolare; su, frontale alto; giù, girato.</p>
 <p><b>Volo:</b> calcio volante; destra in avanti, sinistra all’indietro, su laterale sinistro, giù laterale destro. Premi Salto mortale, Salta avversario o Tavole volanti per le acrobazie.</p><p><b>Combo 10:</b> premi il pulsante blu per dieci calci frontali consecutivi.</p>
-<p><b>Combo (due tasti insieme):</b><br>Pugno + Calcio<br>Pugno + Testa<br>Calcio + Testa<br>Testa + Volo<br>Pugno + Volo</p><p>Tocca per chiudere.</p></div>
+<p><b>Combo (due tasti insieme):</b><br>Pugno + Calcio<br>Pugno + Testa<br>Calcio + Testa<br>Testa + Volo<br>Pugno + Volo</p><p><small>Modello umano riggato e animazioni: Vinish.dev, CC BY 4.0.</small></p><p>Tocca per chiudere.</p></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const M={punch:{p:1,r:78,w:.24,c:.62,s:8},body:{p:2,r:112,w:.34,c:.82,s:15},head:{p:3,r:118,w:.42,c:.92,s:22},spin:{p:4,r:128,w:.58,c:1.12,s:32},fly:{p:3,r:140,w:.5,c:1.02,s:35},side:{p:2,r:122,w:.36,c:.82,s:18},fronth:{p:3,r:120,w:.38,c:.88,s:20},vf:{p:4,r:150,w:.5,c:1.08},vb:{p:4,r:150,w:.5,c:1.08},vl:{p:4,r:150,w:.5,c:1.08},vr:{p:4,r:150,w:.5,c:1.08},flip:{p:0,r:0,w:.55,c:1.25},vault:{p:2,r:155,w:.58,c:1.3},break:{p:5,r:155,w:.52,c:1.15}};
@@ -156,6 +157,41 @@ const hc=new T.Vector3(0,2.36,0);for(const o of g.children.slice(n0)){o.position
 g.rotation.order='YXZ';return{g,belt,l1:limb(g,1.25,.13,1.2,.15,pants,'#e8b48c',1),l2:limb(g,1.25,-.13,1.2,.15,pants,'#e8b48c',1),a1:limb(g,1.95,.32,.8,.11,shirt,col),a2:limb(g,1.95,-.32,.8,.11,shirt,col)}}
 const HP=human('#1d5fc4','#f4f4f4','#f4f4f4'),HC=human('#c8323c','#f4f4f4','#f4f4f4'),HR=human('#222','#c8951f','#222');
 HR.g.scale.setScalar(.85);
+// Modelli umani riggati con animazioni integrate (licenza CC BY 4.0, attribuzione a Vinish.dev).
+const riggedFighters=[null,null],riggedLoader=typeof THREE.GLTFLoader==='function'?new THREE.GLTFLoader():null;
+function attachRiggedFighter(index,color){
+ if(!riggedLoader)return;
+ riggedLoader.load('https://models.vinish.dev/animations/mannequin-man.glb',gltf=>{
+  const wrap=new T.Group(),model=gltf.scene;wrap.add(model);
+  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(m.color)m.color.set('#f1f2f4');if('roughness'in m)m.roughness=.86})}}});
+  model.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(model),height=Math.max(.1,bounds.max.y-bounds.min.y),scale=2.35/height;
+  model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;
+  const chest=new T.Mesh(new T.SphereGeometry(.31,24,16),new T.MeshStandardMaterial({color,roughness:.72}));
+  chest.scale.set(1,.78,.28);chest.position.set(0,1.18,.13);wrap.add(chest);
+  const beltMesh=new T.Mesh(new T.CylinderGeometry(.255,.255,.075,24),new T.MeshStandardMaterial({color:'#171717',roughness:.88}));
+  beltMesh.position.y=.91;wrap.add(beltMesh);
+  const knot=new T.Mesh(new T.BoxGeometry(.13,.09,.07),beltMesh.material);knot.position.set(0,.91,.27);wrap.add(knot);
+  const mixer=new T.AnimationMixer(model),clips=gltf.animations||[],findClip=names=>clips.find(cl=>names.some(n=>cl.name.toLowerCase().includes(n.toLowerCase())));
+  const clipMap={idle:findClip(['Fight Idle','Idle']),run:findClip(['Run']),kick:findClip(['Kick']),punch:findClip(['Punch']),block:findClip(['Block']),hit:findClip(['Hit Reaction']),jump:findClip(['Jump'])};
+  const actions={};Object.keys(clipMap).forEach(k=>{if(clipMap[k])actions[k]=mixer.clipAction(clipMap[k])});
+  riggedFighters[index]={wrap,mixer,actions,current:''};sc.add(wrap);
+  if(index===0)HP.g.visible=false;else HC.g.visible=false;
+ },undefined,err=>console.warn('Modello 3D animato non caricato',err));
+}
+attachRiggedFighter(0,'#1d5fc4');attachRiggedFighter(1,'#c8323c');
+function updateRiggedFighter(index,f,dt){
+ const rig=riggedFighters[index];if(!rig)return;
+ rig.wrap.position.set((f.x-300)/60,0,(f.side||0));
+ rig.wrap.rotation.y=index===0?Math.PI/2:-Math.PI/2;
+ let state=f.flash>0?'hit':f.g>0?'block':f.a?(f.a==='punch'?'punch':['flip','vault','break'].includes(f.a)?'jump':'kick'):f.runUntil>clock?'run':'idle';
+ if(!rig.actions[state])state=rig.actions.idle?'idle':Object.keys(rig.actions)[0];
+ if(state&&state!==rig.current&&rig.actions[state]){
+  const next=rig.actions[state];next.reset();next.enabled=true;next.setLoop(state==='idle'||state==='run'?T.LoopRepeat:T.LoopOnce,state==='idle'||state==='run'?Infinity:1);next.clampWhenFinished=state!=='idle'&&state!=='run';next.fadeIn(.12).play();
+  if(rig.current&&rig.actions[rig.current])rig.actions[rig.current].fadeOut(.1);
+  rig.current=state;
+ }
+ rig.mixer.update(dt);
+}
 const crowd=[new T.Group(),new T.Group()];crowd.forEach(c=>sc.add(c));
 const cg=box(.32,.45,.25),hg=new T.SphereGeometry(.14,8,6),cols=['#d9534f','#4a90d9','#e6c35c','#8a9ab8','#5cb88a'].map(c=>new T.MeshLambertMaterial({color:c})),skin=new T.MeshLambertMaterial({color:'#c99b7a'});
 for(let row=0;row<5;row++)for(let i=0;i<32;i++){const g=crowd[(i+row)%2],px=(i-15.5)*.55,py=.3+row*.55,pz=-7-row*.8;
@@ -280,6 +316,7 @@ $('e1').style.width=P.hp+'%';$('e2').style.width=C.hp+'%'}
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;ref.t=Math.max(0,ref.t-dt);
 if(!on&&P.a){P.t+=dt*(demo?.6:1);if(P.t>=M[P.a].c)P.a=null}
 if(on){if(!P.a&&queue.length)act(P,C,queue.shift());ai(dt);step(P,C,dt);step(C,P,dt);const gap=C.x-P.x;if(gap<72){const mid=(P.x+C.x)/2;P.x=mid-36;C.x=mid+36;P.tx=Math.min(P.tx,P.x);C.tx=Math.max(C.tx,C.x)}time-=dt;hud();if(time<=0||Math.abs(P.s-C.s)>=12||!P.hp||!C.hp){time=Math.max(0,time);endRound()}}
+if(riggedFighters[0])updateRiggedFighter(0,P,dt);if(riggedFighters[1])updateRiggedFighter(1,C,dt);
 render();requestAnimationFrame(loop)}
 $('go').onclick=()=>{if(wins[0]===2||wins[1]===2){wins=[0,0];round=1}reset();on=true;say('Shijak! (Via!)');$('go').hidden=true;$('ex').hidden=true};
 const COMBO={'body+punch':['punch','body','head'],'head+punch':['punch','punch','head'],'body+side':['body','side','spin'],'fronth+side':['side','fronth','fly'],'fly+guard':['vb','vf']};
