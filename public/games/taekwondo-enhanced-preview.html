@@ -452,7 +452,7 @@ const i=NAT.indexOf(foe),d=Math.min(10,foe[2]*2-i%2);
 $('vc').innerHTML=corner('#1d5fc4','🔵',($('nome').value||'Tu').replace(/[<>&]/g,''),1,['','Tu'],'Cintura '+BELTS[belt]+'<br>Punti '+pts)+'<b>VS</b>'+corner('#c8323c',foe[0],foe[1],i,foe,danBelt(d).replace('width="120"','width="100"')+'<br>'+d+'° Dan '+'★'.repeat(foe[2]));$('vs').hidden=false};
 $('vgo').onclick=()=>{$('vs').hidden=true;startMatch();speak('시작')};
 $('prb').onclick=()=>{$('al').hidden=true;$('pr').hidden=false};$('prx').onclick=()=>$('pr').hidden=true;
-showBelt();reset();pick(NAT[0]);openList();requestAnimationFrame(loop);
+showBelt();reset();pick(NAT[8]);$('nat').hidden=true;requestAnimationFrame(loop);
 </script>
 </body>
 </html>
