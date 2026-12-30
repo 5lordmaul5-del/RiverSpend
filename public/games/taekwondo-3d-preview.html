@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07111f">
+<title>Taekwondo 3D — Arena Preview</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#07111f;color:#f5f7fb}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{background:radial-gradient(ellipse at 50% 20%,#193b60 0,#0a1a2c 44%,#050b14 100%)}
+#stage{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+.top{position:fixed;top:max(16px,env(safe-area-inset-top));left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+.brand{pointer-events:auto}.eyebrow{font-size:10px;letter-spacing:.28em;color:#9ebbd6;text-transform:uppercase}.brand h1{font-size:clamp(20px,4vw,34px);line-height:1;margin:7px 0 0;letter-spacing:.02em}.brand p{margin:7px 0 0;color:#afc2d5;font-size:12px}
+.pill{pointer-events:auto;border:1px solid #ffffff2b;background:#081727c9;backdrop-filter:blur(14px);border-radius:999px;padding:9px 13px;color:#d9e8f7;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+.bottom{position:fixed;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;align-items:end;justify-content:space-between;gap:12px}
+.note{max-width:320px;color:#a8bdd1;font-size:11px;line-height:1.45;text-shadow:0 2px 10px #000}
+.controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+button,a{font:600 12px inherit;text-decoration:none;color:#eef6ff;border:1px solid #ffffff36;background:#0b1c2edb;padding:11px 14px;border-radius:12px;backdrop-filter:blur(12px);cursor:pointer}
+button:active,a:active{transform:translateY(1px)}.primary{background:linear-gradient(135deg,#d83b48,#a71935);border-color:#f36b73;color:white}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#07111f;z-index:5;transition:opacity .5s}
+.loadbox{text-align:center}.spinner{width:34px;height:34px;border:2px solid #ffffff25;border-top-color:#e34b59;border-radius:50%;margin:0 auto 15px;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}#loading small{display:block;color:#9fb5ca;letter-spacing:.16em;font-size:10px;text-transform:uppercase}
+#error{display:none;position:fixed;left:16px;right:16px;top:45%;text-align:center;color:#ffd2d5;font-size:13px}
+@media(max-width:600px){.top{left:12px;right:12px}.bottom{left:12px;right:12px;align-items:stretch;flex-direction:column}.note{max-width:100%}.controls{justify-content:stretch}.controls>*{flex:1;text-align:center;padding:12px 8px}.pill{font-size:9px;padding:8px 10px}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="loading"><div class="loadbox"><div class="spinner"></div><small>Preparazione arena 3D</small></div></div>
+<div id="error"></div>
+<header class="top">
+ <div class="brand"><div class="eyebrow">RiverSpend Games · Next Generation</div><h1>TAEKWONDO <span style="color:#e84c5c">3D</span></h1><p>Anteprima visiva dell'arena realistica</p></div>
+ <div class="pill">REALTIME 3D · MOBILE</div>
+</header>
+<footer class="bottom">
+ <div class="note">Trascina per ruotare la visuale · Pizzica per avvicinare. Questa è la prima anteprima scenica: il modello mostrato è statico; le animazioni di combattimento saranno collegate nella fase successiva.</div>
+ <div class="controls"><button id="reset">Vista iniziale</button><button id="orbit">Rotazione: ON</button><a class="primary" href="/games/taekwondo.html">Apri gioco originale</a></div>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+(()=> {
+ const stage=document.getElementById('stage'),loading=document.getElementById('loading'),err=document.getElementById('error');
+ if(!window.THREE||!THREE.GLTFLoader){err.style.display='block';err.textContent='Il motore 3D non è disponibile. Riprova tra poco.';loading.style.display='none';return}
+ const scene=new THREE.Scene();scene.background=new THREE.Color(0x07111f);scene.fog=new THREE.Fog(0x07111f,14,34);
+ const camera=new THREE.PerspectiveCamera(36,innerWidth/innerHeight,.1,100);camera.position.set(0,3.3,9.5);
+ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;stage.appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xcfe7ff,0x182338,1.05));
+ const key=new THREE.SpotLight(0xfff0dc,2.1,35,Math.PI/4,.5,1);key.position.set(-4,10,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
+ const rim=new THREE.SpotLight(0x4d9dff,2.4,30,Math.PI/3,.6,1);rim.position.set(4,7,-5);scene.add(rim);
+ const red=new THREE.PointLight(0xe83e55,1.4,10);red.position.set(-5,2,1);scene.add(red);
+ const blue=new THREE.PointLight(0x287eff,1.4,10);blue.position.set(5,2,1);scene.add(blue);
+ const mat=(color,rough=.65,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),mat(0x091522,.92));floor.rotation.x=-Math.PI/2;floor.position.y=-.12;floor.receiveShadow=true;scene.add(floor);
+ const arena=new THREE.Group();scene.add(arena);
+ const platform=new THREE.Mesh(new THREE.BoxGeometry(10,.28,7.2),mat(0x172b43,.55,.18));platform.position.y=-.02;platform.receiveShadow=true;platform.castShadow=true;arena.add(platform);
+ const tatami=new THREE.Mesh(new THREE.BoxGeometry(9.4,.08,6.6),mat(0x1d4e78,.8));tatami.position.y=.16;tatami.receiveShadow=true;arena.add(tatami);
+ const stripe=(w,h,d,x,y,z,c)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c,.6));o.position.set(x,y,z);arena.add(o);return o};
+ stripe(9.4,.025,.06,0,.215,-3.15,0xe6edf4);stripe(9.4,.025,.06,0,.215,3.15,0xe6edf4);
+ stripe(.06,.025,6.3,-4.65,.215,0,0x287eff);stripe(.06,.025,6.3,4.65,.215,0,0xe83e55);
+ const center=new THREE.Mesh(new THREE.RingGeometry(1.05,1.09,64),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.65,side:THREE.DoubleSide}));center.rotation.x=-Math.PI/2;center.position.y=.22;arena.add(center);
+ for(let i=0;i<8;i++){const light=new THREE.Mesh(new THREE.BoxGeometry(.8,.08,.08),new THREE.MeshBasicMaterial({color:i%2?0x2d83ff:0xff405b}));light.position.set(-3.5+i,4.4,-7);scene.add(light)}
+ const crowdMat=[0x243b53,0x35516d,0x1e3048,0x7d3445,0x2c5e87].map(c=>mat(c));
+ for(let row=0;row<3;row++)for(let i=0;i<34;i++){const x=(i-16.5)*.43,z=-5.4-row*.55;const torso=new THREE.Mesh(new THREE.BoxGeometry(.25,.36,.18),crowdMat[(i+row)%crowdMat.length]);torso.position.set(x,.5+row*.02,z);scene.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),mat(0xc69b7a));head.position.set(x,.76+row*.02,z);scene.add(head)}
+ const loader=new THREE.GLTFLoader(),fighters=new THREE.Group();scene.add(fighters);
+ const MODEL='https://mint.gg/free-3d-models/download/taekwondo-fighter-character.glb';
+ loader.load(MODEL,gltf=>{
+   const original=gltf.scene;original.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material=o.material.clone();o.material.roughness=.72}}});
+   const box=new THREE.Box3().setFromObject(original),size=box.getSize(new THREE.Vector3()),scale=2.05/size.y;
+   original.scale.setScalar(scale);const b1=original.clone(true);b1.position.set(-1.75,.22,.35);b1.rotation.y=-.22;
+   const b2=original.clone(true);b2.position.set(1.75,.22,-.35);b2.rotation.y=Math.PI+.22;b2.scale.setScalar(-scale);
+   // Clones share geometry but receive team-tinted material accents without altering the source asset.
+   b1.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();o.material.color.multiply(new THREE.Color(0xe4efff))}});
+   b2.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();o.material.color.multiply(new THREE.Color(0xffe6e8))}});
+   fighters.add(b1,b2);
+   const ground=new THREE.Mesh(new THREE.CircleGeometry(1.05,40),new THREE.ShadowMaterial({opacity:.32}));ground.rotation.x=-Math.PI/2;ground.scale.set(1.2,.7,1);ground.position.set(-1.75,.225,.35);scene.add(ground);
+   const ground2=ground.clone();ground2.position.set(1.75,.225,-.35);scene.add(ground2);
+   const target=new THREE.Vector3(0,1.1,0);camera.lookAt(target);
+   loading.style.opacity='0';setTimeout(()=>loading.remove(),550);
+ },undefined,e=>{console.error(e);loading.style.display='none';err.style.display='block';err.textContent='Non riesco a caricare il modello 3D. Il gioco originale resta disponibile dal pulsante in basso.'});
+ let auto=true,drag=false,px=0,py=0,rot=0,tilt=0,dist=9.5;
+ const el=renderer.domElement;
+ el.addEventListener('pointerdown',e=>{drag=true;px=e.clientX;py=e.clientY;el.setPointerCapture(e.pointerId)});
+ el.addEventListener('pointermove',e=>{if(!drag)return;rot+=(e.clientX-px)*.008;tilt=Math.max(-.25,Math.min(.45,tilt+(e.clientY-py)*.003));px=e.clientX;py=e.clientY});
+ el.addEventListener('pointerup',()=>drag=false);el.addEventListener('pointercancel',()=>drag=false);
+ el.addEventListener('wheel',e=>{dist=Math.max(6,Math.min(14,dist+e.deltaY*.008));e.preventDefault()},{passive:false});
+ document.getElementById('reset').onclick=()=>{rot=0;tilt=0;dist=9.5;auto=true;document.getElementById('orbit').textContent='Rotazione: ON'};
+ document.getElementById('orbit').onclick=()=>{auto=!auto;document.getElementById('orbit').textContent='Rotazione: '+(auto?'ON':'OFF')};
+ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7))});
+ const clock=new THREE.Clock();function frame(){requestAnimationFrame(frame);const dt=Math.min(.05,clock.getDelta());if(auto&&!drag)rot+=dt*.08;const target=new THREE.Vector3(0,1.15,0);camera.position.set(Math.sin(rot)*dist,3.1+tilt*4,Math.cos(rot)*dist);camera.lookAt(target);renderer.render(scene,camera)}frame();
+})();
+</script>
+</body></html>
