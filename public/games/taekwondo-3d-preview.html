@@ -70,7 +70,7 @@ button:active,a:active{transform:translateY(1px)}.primary{background:linear-grad
    const original=gltf.scene;original.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material=o.material.clone();o.material.roughness=.72}}});
    const box=new THREE.Box3().setFromObject(original),size=box.getSize(new THREE.Vector3()),scale=2.05/size.y;
    original.scale.setScalar(scale);const b1=original.clone(true);b1.position.set(-1.75,.22,.35);b1.rotation.y=-.22;
-   const b2=original.clone(true);b2.position.set(1.75,.22,-.35);b2.rotation.y=Math.PI+.22;b2.scale.setScalar(-scale);
+   const b2=original.clone(true);b2.position.set(1.75,.22,-.35);b2.rotation.y=Math.PI+.22;b2.scale.set(-scale,scale,scale);
    // Clones share geometry but receive team-tinted material accents without altering the source asset.
    b1.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();o.material.color.multiply(new THREE.Color(0xe4efff))}});
    b2.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();o.material.color.multiply(new THREE.Color(0xffe6e8))}});
