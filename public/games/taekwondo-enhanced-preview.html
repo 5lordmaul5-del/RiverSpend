@@ -28,10 +28,12 @@ main{height:100%;display:flex;flex-direction:column;box-sizing:border-box;paddin
 canvas{flex:1;min-height:0;margin:0;object-fit:contain;background:#070c1c}
 #msg{margin:0;min-height:36px;font-size:14px}#belt{text-align:center;font-size:13px}
 #pow{position:relative;height:14px;flex:none;background:linear-gradient(90deg,#c8323c 62%,#2e9e44 62% 88%,#c8323c 88%)}#mark{position:absolute;width:5px;height:20px;top:-3px;background:var(--ink)}
-.ctl{display:flex;justify-content:space-between;align-items:center;padding:0 6px 4px}
-#joy{width:128px;height:128px;border-radius:50%;background:#8883;border:2px solid var(--mat);display:grid;place-items:center;touch-action:none}
-#knob{width:56px;height:56px;border-radius:50%;background:var(--mat);pointer-events:none}
-.four{display:grid;grid-template-columns:repeat(2,54px);gap:5px}.four button{height:54px;width:54px;border-radius:50%;padding:0;font-size:12px}.four button.extra{width:auto;height:32px;border-radius:8px;font-size:10px;padding:2px 5px}.four button.stunt{width:auto;height:32px;border-radius:8px;font-size:10px;padding:2px 5px;background:#713b9b;color:#fff}
+.ctl{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:0 6px 4px}
+#joy{flex:0 0 112px;width:112px;height:112px;border-radius:50%;background:#8883;border:2px solid var(--mat);display:grid;place-items:center;touch-action:none;margin-top:30px}
+#knob{width:50px;height:50px;border-radius:50%;background:var(--mat);pointer-events:none}
+.right-controls{display:flex;flex-direction:column;align-items:flex-end;gap:5px;min-width:0}
+.four{display:grid;grid-template-columns:repeat(3,46px);gap:4px}.four button{height:46px;width:46px;border-radius:50%;padding:0;font-size:10px;line-height:1.05}.four button.extra{width:46px;height:38px;border-radius:8px;font-size:9px;padding:2px}.four button.stunt{width:46px;height:38px;border-radius:8px;font-size:9px;padding:2px;background:#713b9b;color:#fff}
+#combo10{width:146px!important;margin:0!important;padding:7px 4px!important;font-size:10px!important;line-height:1.15}
 #help{position:fixed;inset:0;overflow:auto;padding:calc(20px + env(safe-area-inset-top,0px)) 20px;background:var(--bg);z-index:5}
 #help{touch-action:pan-y}#nat{touch-action:manipulation}
 #list{display:flex!important;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px!important;padding:8px 18%;touch-action:manipulation}
@@ -45,7 +47,7 @@ canvas{flex:1;min-height:0;margin:0;object-fit:contain;background:#070c1c}
 #kp{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#kp[hidden]{display:none}#kp:not([hidden])~.ctl{display:none}
 .bar{flex-wrap:wrap;gap:3px}.bar button{min-width:20%;padding:4px 2px;font-size:11px;border-width:1px;border-radius:7px}
 #al[hidden]{display:none!important}
-.bar button{line-height:1.15}#combo10{padding:6px 4px!important;font-size:11px!important;border-radius:7px;margin-top:3px!important}.four{column-gap:5px;row-gap:5px}
+.bar button{line-height:1.15}.four{column-gap:4px;row-gap:4px}
 </style>
 </head>
 <body>
@@ -58,8 +60,8 @@ canvas{flex:1;min-height:0;margin:0;object-fit:contain;background:#070c1c}
 <div id="belt"></div>
 <div id="pow" hidden><div id="mark"></div></div>
 <div id="kp" hidden><button data-q="low">Parata bassa</button><button data-q="in">Parata interna</button><button data-q="high">Parata alta</button><button data-q="punch">Pugno</button><button data-q="kick">Calcio e pugno</button></div>
-<div class="ctl"><div id="joy" aria-label="Joystick"><div id="knob"></div></div>
-<div class="four"><button data-b="P">Pugno</button><button data-b="K">Calcio</button><button data-b="T">Testa</button><button data-b="V">Volo</button><button class="extra" data-b="L">Scivola laterale ◀</button><button class="extra" data-b="R">Scivola laterale ▶</button><button class="stunt" data-b="F">Salto mortale</button><button class="stunt" data-b="O">Salta avversario</button><button class="stunt" data-b="B">Tavole volanti</button></div><button id="combo10" style="width:100%;margin-top:4px;padding:9px;background:#1d5fc4;color:#fff">⚡ Combo: 10 calci frontali</button></div>
+<div class="ctl"><div id="joy" aria-label="Joystick a sinistra"><div id="knob"></div></div>
+<div class="right-controls"><div class="four"><button data-b="P">Pugno</button><button data-b="K">Calcio</button><button data-b="T">Testa</button><button data-b="V">Volo</button><button class="extra" data-b="L">Scivola ◀</button><button class="extra" data-b="R">Scivola ▶</button><button class="stunt" data-b="F">Salto mortale</button><button class="stunt" data-b="O">Salta avversario</button><button class="stunt" data-b="B">Tavole volanti</button></div><button id="combo10">⚡ Combo: 10 calci frontali</button></div></div>
 <div id="nat" hidden style="position:fixed;inset:0;overflow:auto;z-index:6;background:var(--bg);padding:calc(16px + env(safe-area-inset-top,0px)) 14px"><p><b>Scegli il prossimo avversario</b><br><span id="prog"></span></p>
 <p><label>Usa una tua canzone: <input id="file" type="file" accept="audio/*"></label><br><span id="fm"></span></p><div id="list" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"></div><div class="arr"><button id="prev" aria-label="Combattente precedente">◀ Precedente</button><button id="next" aria-label="Combattente successivo">Successivo ▶</button></div><p style="text-align:center">Sfoglia e tocca la scheda per sfidarlo.</p></div>
 <div id="dip" hidden><div class="dcard"><div>🇮🇹</div><p>Taekwondo: la sfida sul tatami<br>conferisce a</p><input id="nome" placeholder="Scrivi il tuo nome" aria-label="Il tuo nome" maxlength="30"><p>la cintura nera</p><h2 id="dg"></h2><div id="db"></div><p><small>Diploma del videogioco, senza valore ufficiale</small></p><button id="dx">Chiudi</button></div></div>
@@ -77,11 +79,11 @@ canvas{flex:1;min-height:0;margin:0;object-fit:contain;background:#070c1c}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const M={punch:{p:1,r:70,w:.18,c:.45,s:8},body:{p:2,r:105,w:.3,c:.65,s:15},head:{p:3,r:100,w:.45,c:.85,s:22},spin:{p:4,r:115,w:.65,c:1.2,s:32},fly:{p:3,r:140,w:.55,c:1.1,s:35},side:{p:2,r:125,w:.38,c:.75,s:18},fronth:{p:3,r:105,w:.42,c:.8,s:20},vf:{p:4,r:150,w:.55,c:1.1},vb:{p:4,r:150,w:.55,c:1.1},vl:{p:4,r:150,w:.55,c:1.1},vr:{p:4,r:150,w:.55,c:1.1},flip:{p:0,r:0,w:.55,c:1.25},vault:{p:2,r:155,w:.58,c:1.3},break:{p:5,r:155,w:.52,c:1.15}};
+const M={punch:{p:1,r:95,w:.18,c:.45,s:8},body:{p:2,r:145,w:.3,c:.65,s:15},head:{p:3,r:145,w:.45,c:.85,s:22},spin:{p:4,r:165,w:.65,c:1.2,s:32},fly:{p:3,r:185,w:.55,c:1.1,s:35},side:{p:2,r:165,w:.38,c:.75,s:18},fronth:{p:3,r:155,w:.42,c:.8,s:20},vf:{p:4,r:190,w:.55,c:1.1},vb:{p:4,r:190,w:.55,c:1.1},vl:{p:4,r:190,w:.55,c:1.1},vr:{p:4,r:190,w:.55,c:1.1},flip:{p:0,r:0,w:.55,c:1.25},vault:{p:2,r:190,w:.58,c:1.3},break:{p:5,r:190,w:.52,c:1.15}};
 for(const m of Object.values(M)){m.w*=.65;m.c*=.65}
 let queue=[],ref={t:0,col:'#fff'},clock=0,P,C,time,round=1,wins=[0,0],on=false,last=0,think=0;
 const F=(px,d,col)=>({x:px,tx:px,d,col,s:0,hp:100,a:null,t:0,hit:false,g:0,flash:0});
-function reset(){queue=[];P=F(200,1,'#1d5fc4');C=F(400,-1,'#c8323c');time=45;hud()}
+function reset(){queue=[];P=F(235,1,'#1d5fc4');C=F(365,-1,'#c8323c');time=45;hud()}
 const putText=(id,value)=>{const el=$(id),next=String(value);if(el.textContent!==next)el.textContent=next};
 function hud(){putText('ps',P.s);putText('cs',C.s);putText('t',Math.ceil(time));putText('rn',round);putText('pw','Vinti: '+wins[0]);putText('cw','Vinti: '+wins[1])}
 const say=s=>$('msg').textContent=s;
@@ -91,22 +93,22 @@ function act(f,o,a){if(!on){if(f===P&&exam)answer(a);else if(f===P&&drill)train(
 if(a==='left')move(f,o,f.d<0?-52:-42);else if(a==='right')move(f,o,f.d>0?52:42);
 else if(a==='guard'){if(!f.a)f.g=.7}
 else if(a==='sideL')sideMove(f,-1);else if(a==='sideR')sideMove(f,1);
-else if(!f.a){if(a==='vf')move(f,o,76*f.d);if(a==='vb')move(f,o,-76*f.d);f.a=a;f.t=0;f.hit=false;f.g=0}}
+else if(!f.a){const m=M[a];if(m&&m.p>0){const gap=Math.abs(o.x-f.x);if(gap<=m.r+95){const contact=Math.min(82,Math.max(38,m.r*.52));f.tx=o.x-f.d*contact}}if(a==='vf')move(f,o,76*f.d);if(a==='vb')move(f,o,-76*f.d);f.a=a;f.t=0;f.hit=false;f.g=0}}
 function step(f,o,dt){f.x+=(f.tx-f.x)*Math.min(1,dt*24);f.side=(f.side||0)+((f.sideTarget||0)-(f.side||0))*Math.min(1,dt*13);f.g=Math.max(0,f.g-dt);f.flash=Math.max(0,f.flash-dt);
 if(!f.a)return;const m=M[f.a];f.t+=dt;
 if(!f.hit&&f.t>=m.w){f.hit=true;if(f.a==='break')startBoardBreak(f);const who=f===P?'Tu':'CPU';
 if(Math.abs(o.x-f.x)>m.r)say(who+': colpo a vuoto');
 else if(o.g>0&&['head','fronth','spin','vf','vb','vl','vr'].includes(f.a))say('Schivato!');
 else if(o.g>0&&f.a!=='spin'&&f.a[0]!=='v')say('Parato!');
-else{f.s+=m.p;o.tx=Math.max(70,Math.min(530,o.tx+f.d*16));o.hp=Math.max(0,o.hp-m.p*(f===C?3+foe[2]:6+pow));ref={t:.9,col:f.col};o.flash=.25;if(o.a&&!o.hit){o.a=null;if(o===P)queue=[]}say(who+': +'+m.p+(m.p>1?' punti':' punto'));}
+else{f.s+=m.p;o.tx=Math.max(70,Math.min(530,o.tx+f.d*16));o.hp=Math.max(0,o.hp-m.p*(f===C?2.2+foe[2]*.55:6+pow));ref={t:.9,col:f.col};o.flash=.25;if(o.a&&!o.hit){o.a=null;if(o===P)queue=[]}say(who+': +'+m.p+(m.p>1?' punti':' punto'));}
 hud()}
 if(f.t>=m.c)f.a=null}
-function ai(dt){think-=dt;if(think>0)return;think=(.11+Math.random()*.15)*(1.9-.25*foe[2]);
-const d=P.x<C.x?C.x-P.x:0,r=Math.random();
-if(P.a&&!P.hit&&r<.11*foe[2])act(C,P,r<.07*foe[2]?'guard':'right');
-else if(d>105)act(C,P,'left');
-else if(r<.28+.08*foe[2]){const k=d<=70&&r<.15?'punch':['body','side','head','fronth','spin','fly','vf','vb','vl','vr'][Math.random()*10|0];act(C,P,k)}
-else act(C,P,r<.8?'right':r<.9?'left':'guard')}
+function ai(dt){think-=dt;if(think>0)return;think=(.2+Math.random()*.18)*(2.1-.3*foe[2]);
+const d=Math.abs(P.x-C.x),r=Math.random();
+if(P.a&&!P.hit&&r<.09*foe[2])act(C,P,'guard');
+else if(d>145)act(C,P,'left');
+else if(r<.2+.045*foe[2]){const k=d<=90&&r<.12?'punch':['body','side','head','fronth','spin','fly','vf','vb','vl','vr'][Math.random()*10|0];act(C,P,k)}
+else act(C,P,r<.62?'right':r<.78?'left':'guard')}
 function endRound(){on=false;let w=!C.hp?0:!P.hp?1:P.s>C.s?0:C.s>P.s?1:-1;
 if(w<0){say('Parità: si ripete il round.')}else{wins[w]++;say(w?'Round al rosso.':'Round tuo!');if(typeof cheer==='function')cheer()}
 hud();if(wins[0]===2||wins[1]===2){if(wins[0]===2)champion();say(wins[0]===2?'Hai vinto il combattimento!':'Ha vinto la CPU. Riprova!');$('go').textContent='Nuovo combattimento'}
