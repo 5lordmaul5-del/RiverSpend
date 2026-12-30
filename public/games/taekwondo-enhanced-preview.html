@@ -109,12 +109,12 @@ hud();if(wins[0]===2||wins[1]===2){if(wins[0]===2)champion();say(wins[0]===2?'Ha
 else{if(w>=0)round++;$('go').textContent='Prossimo round'}
 $('go').hidden=false;$('ex').hidden=false}
 const T=THREE,R=new T.WebGLRenderer({canvas:$('c'),antialias:true});
-R.setPixelRatio(Math.min(1.7,devicePixelRatio||1));R.setSize(600,440,false);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.28;R.outputEncoding=T.sRGBEncoding;
+R.setPixelRatio(Math.min(1.7,devicePixelRatio||1));R.setSize(600,440,false);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=0.88;R.outputEncoding=T.sRGBEncoding;
 const sc=new T.Scene();sc.background=new T.Color('#070c1c');sc.fog=new T.Fog('#070c1c',12,28);
 const cam=new T.PerspectiveCamera(38,600/440,.1,60);
-sc.add(new T.HemisphereLight('#dceaff','#172238',.82));
-sc.add(new T.AmbientLight('#ffffff',.18));
-for(const [c,i,px,pz] of [['#fff0dc',1.25,3,5],['#79aaff',.9,-5,-3],['#e34d63',.42,5,1]]){const l=new T.SpotLight(c,i,32,.82,.55);l.position.set(px,9,pz);l.castShadow=true;l.shadow.mapSize.set(1024,1024);sc.add(l)}
+sc.add(new T.HemisphereLight('#dceaff','#172238',.48));
+sc.add(new T.AmbientLight('#ffffff',.08));
+for(const [c,i,px,pz] of [['#fff0dc',.82,3,5],['#79aaff',.52,-5,-3],['#e34d63',.24,5,1]]){const l=new T.SpotLight(c,i,32,.82,.55);l.position.set(px,9,pz);l.castShadow=true;l.shadow.mapSize.set(1024,1024);sc.add(l)}
 function mesh(geo,col,par,px,py,pz,rough){const m=new T.Mesh(geo,new T.MeshStandardMaterial({color:col,roughness:rough||.55}));m.position.set(px,py,pz);m.castShadow=true;par.add(m);return m}
 const box=(w,h,d)=>new T.BoxGeometry(w,h,d),cyl=(a,b,h)=>new T.CylinderGeometry(a,b,h,16),ball=q=>new T.SphereGeometry(q,24,16);
 mesh(cyl(6.2,6.2,.2),'#c8323c',sc,0,-.12,0,.8).receiveShadow=true;
