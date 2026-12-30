@@ -51,7 +51,7 @@ canvas{flex:1;min-height:0;margin:0;object-fit:contain;background:#070c1c}
 <main>
 <div class="score"><div id="b">Tu<b id="ps">0</b><span id="pw"></span></div><div>Round <span id="rn">1</span><b id="t">45</b></div><div id="r">CPU<b id="cs">0</b><span id="cw"></span></div></div>
 <div class="hp" aria-label="Forza"><div><div id="e1"></div></div><div><div id="e2"></div></div></div>
-<div class="bar"><button id="go">Combatti</button><button id="ex">Esame</button><button id="mu">♫ Epica</button><button id="hb">Mosse</button><button id="nb">Nazioni</button><button id="pm">Poomsae</button><button id="kb">Coreano</button><button id="tr">Allena</button><button id="snd">🔊 Audio sì</button></div>
+<div class="bar"><button id="go">Combatti</button><button id="ex">Esame</button><button id="mu">♫ Dojo</button><button id="hb">Mosse</button><button id="nb">Nazioni</button><button id="pm">Poomsae</button><button id="kb">Coreano</button><button id="tr">Allena</button><button id="snd">🔊 Audio sì</button></div>
 <canvas id="c" width="600" height="440" aria-label="Area di gara"></canvas>
 <p id="msg" aria-live="polite">Premi Combatti. <span></span></p>
 <div id="belt"></div>
@@ -196,18 +196,15 @@ const low=Math.min(...[H.l1,H.l2].map(l=>l.k.children[2].getWorldPosition(new T.
 H.g.position.y=.06-low+(fl?1.1*k:f.a?0:Math.abs(idle)*.07+Math.min(.3,Math.abs(f.tx-f.x)/120));
 H.g.children[0].material.emissive.set(f.flash>0?'#aa7700':'#000000')}
 let ac;const last2=[0,0];
-let out,crowdG,noise,mute=false,beat=0;
-function hiss(t,dur,vol,freq){const n=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();n.buffer=noise;fl.type='bandpass';fl.frequency.value=freq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);n.connect(fl);fl.connect(g);g.connect(out);n.start(t,Math.random());n.stop(t+dur)}
-function note(t,f,dur,vol,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(out);o.start(t);o.stop(t+dur)}
-function cheer(){if(!ac)return;const t=ac.currentTime,g=crowdG.gain;g.cancelScheduledValues(t);g.setValueAtTime(.35,t);g.exponentialRampToValueAtTime(.06,t+2.2);
-for(let i=0;i<70;i++)hiss(t+Math.random()*1.6,.04,.25,1500+Math.random()*2000);
-for(let i=0;i<4;i++)note(t+i*.12,400+Math.random()*350,.45,.05,'sawtooth')}
+let out,noise,mute=false,beat=0;
+function hiss(t,dur,vol,freq){const n=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();n.buffer=noise;fl.type='bandpass';fl.frequency.value=freq;g.gain.setValueAtTime(vol*.55,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);n.connect(fl);fl.connect(g);g.connect(out);n.start(t,Math.random());n.stop(t+dur)}
+function note(t,f,dur,vol,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol*.65,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(out);o.start(t);o.stop(t+dur)}
+function cheer(){/* pubblico disattivato: nessun urlo o rumore di folla */}
 addEventListener('pointerdown',()=>{try{if(ac){ac.resume();return}ac=new AudioContext();out=ac.createGain();out.connect(ac.destination);
 noise=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-const n=ac.createBufferSource(),fl=ac.createBiquadFilter();crowdG=ac.createGain();n.buffer=noise;n.loop=true;fl.type='bandpass';fl.frequency.value=700;crowdG.gain.value=.06;n.connect(fl);fl.connect(crowdG);crowdG.connect(out);n.start();
 setInterval(play,160)}catch(e){}});
 // nome, bassi, melodia, timbro, batteria (passi)
-const TR=[['Epica',[110,87,131,98],[440,0,523,659,0,587,523,494],'sawtooth',[0,3,6,8,11,14]],
+const TR=[['Dojo',[98,110,130,110],[392,0,440,523,0,494,440,392],'triangle',[0,8]],
 ['Tamburi coreani',[73,73,82,65],[0,0,294,0,330,0,0,392],'triangle',[0,2,3,6,8,10,11,12,14,15]],
 ['Rock da ring',[82,82,110,98],[330,392,440,392,494,440,392,330],'square',[0,4,8,10,12]],
 ['Via d’Oriente',[98,131,110,147],[587,0,659,784,880,784,659,0],'triangle',[0,8]]];
@@ -231,7 +228,7 @@ const m=new T.Mesh(new T.PlaneGeometry(w,w*.19),new T.MeshBasicMaterial({map:new
 ['TIGRE SPORT','ACQUA VETTA','DOJANG TV','KICK ENERGY','FENICE GEAR'].forEach((n,i)=>board(n,['#c8323c','#0b7a75','#1d5fc4','#b36b00','#5b2a86'][i],(i-2)*3.4,3.25));
 const conf=[];for(let i=0;i<90;i++){const m=new T.Mesh(new T.PlaneGeometry(.09,.14),new T.MeshBasicMaterial({color:['#ffd600','#fff','#e53935','#42a5f5'][i%4],side:T.DoubleSide}));m.position.y=-2;sc.add(m);conf.push(m)}
 let party=0;
-function thud(f){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='triangle';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(40,t+.18);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g);g.connect(out);o.start(t);o.stop(t+.2)}
+function thud(f){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='triangle';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(40,t+.18);g.gain.setValueAtTime(.22,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g);g.connect(out);o.start(t);o.stop(t+.2)}
 function render(){[P,C].forEach((f,i)=>{if(f.flash>last2[i]){if(ac){thud(i?180:130);cheer()}party=1.6}last2[i]=f.flash});
 HP.belt.material.color.set(['#fff','#ffd600','#2e9e44','#1d5fc4','#d32f2f','#111'][Math.min(belt,5)]);pose(HP,P);pose(HC,C);const mid=(HP.g.position.x+HC.g.position.x)/2,dist=HC.g.position.x-HP.g.position.x;
 HR.g.position.set(mid*.6,0,-2.4);HR.g.rotation.y=-Math.PI/2;HR.a1.rotation.x=ref.t>0&&ref.col===C.col?-2.7:0;HR.a2.rotation.x=ref.t>0&&ref.col===P.col?2.7:0;
