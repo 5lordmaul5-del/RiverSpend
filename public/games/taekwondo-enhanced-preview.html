@@ -81,7 +81,8 @@ for(const m of Object.values(M)){m.w*=.65;m.c*=.65}
 let queue=[],ref={t:0,col:'#fff'},clock=0,P,C,time,round=1,wins=[0,0],on=false,last=0,think=0;
 const F=(px,d,col)=>({x:px,tx:px,d,col,s:0,hp:100,a:null,t:0,hit:false,g:0,flash:0});
 function reset(){queue=[];P=F(200,1,'#1d5fc4');C=F(400,-1,'#c8323c');time=45;hud()}
-function hud(){$('ps').textContent=P.s;$('cs').textContent=C.s;$('t').textContent=Math.ceil(time);$('rn').textContent=round;$('pw').textContent='Vinti: '+wins[0];$('cw').textContent='Vinti: '+wins[1]}
+const putText=(id,value)=>{const el=$(id),next=String(value);if(el.textContent!==next)el.textContent=next};
+function hud(){putText('ps',P.s);putText('cs',C.s);putText('t',Math.ceil(time));putText('rn',round);putText('pw','Vinti: '+wins[0]);putText('cw','Vinti: '+wins[1])}
 const say=s=>$('msg').textContent=s;
 function move(f,o,dx){if(f.a)return;const n=Math.max(70,Math.min(530,f.tx+dx));f.tx=f.d>0?Math.min(n,o.tx-30):Math.max(n,o.tx+30)}
 function sideMove(f,dir){if(f.a)return;f.sideTarget=Math.max(-1.35,Math.min(1.35,(f.sideTarget||0)+dir*.72));f.runUntil=clock+.28;f.runAxis='side'}
