@@ -31,7 +31,7 @@ canvas{flex:1;min-height:0;margin:0;object-fit:contain;background:#070c1c}
 .ctl{display:flex;justify-content:space-between;align-items:center;padding:0 6px 4px}
 #joy{width:128px;height:128px;border-radius:50%;background:#8883;border:2px solid var(--mat);display:grid;place-items:center;touch-action:none}
 #knob{width:56px;height:56px;border-radius:50%;background:var(--mat);pointer-events:none}
-.four{display:grid;grid-template-columns:repeat(2,68px);gap:8px}.four button{height:68px;border-radius:50%;padding:0}.four button.extra{height:42px;border-radius:10px;font-size:12px}.four button.stunt{height:40px;border-radius:10px;font-size:11px;background:#713b9b;color:#fff}
+.four{display:grid;grid-template-columns:repeat(2,54px);gap:5px}.four button{height:54px;width:54px;border-radius:50%;padding:0;font-size:12px}.four button.extra{width:auto;height:32px;border-radius:8px;font-size:10px;padding:2px 5px}.four button.stunt{width:auto;height:32px;border-radius:8px;font-size:10px;padding:2px 5px;background:#713b9b;color:#fff}
 #help{position:fixed;inset:0;overflow:auto;padding:calc(20px + env(safe-area-inset-top,0px)) 20px;background:var(--bg);z-index:5}
 #help{touch-action:pan-y}#nat{touch-action:manipulation}
 #list{display:flex!important;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px!important;padding:8px 18%;touch-action:manipulation}
@@ -43,8 +43,9 @@ canvas{flex:1;min-height:0;margin:0;object-fit:contain;background:#070c1c}
 .dcard input{width:100%;box-sizing:border-box;text-align:center;font:italic 700 22px Georgia,serif;border:0;border-bottom:2px solid #c9971c;background:transparent;color:#14213d;user-select:text;-webkit-user-select:text}.dcard h2{font-size:40px;margin:0;color:#9a6f08}
 .four button.hint{background:var(--edge);border-color:#ffd600;color:#fff}
 #kp{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#kp[hidden]{display:none}#kp:not([hidden])~.ctl{display:none}
-.bar{flex-wrap:wrap}.bar button{min-width:22%}
+.bar{flex-wrap:wrap;gap:3px}.bar button{min-width:20%;padding:4px 2px;font-size:11px;border-width:1px;border-radius:7px}
 #al[hidden]{display:none!important}
+.bar button{line-height:1.15}#combo10{padding:6px 4px!important;font-size:11px!important;border-radius:7px;margin-top:3px!important}.four{column-gap:5px;row-gap:5px}
 </style>
 </head>
 <body>
