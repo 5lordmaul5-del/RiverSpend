@@ -31,7 +31,7 @@ canvas{flex:1;min-height:0;margin:0;object-fit:contain;background:#070c1c}
 .ctl{display:flex;justify-content:space-between;align-items:center;padding:0 6px 4px}
 #joy{width:128px;height:128px;border-radius:50%;background:#8883;border:2px solid var(--mat);display:grid;place-items:center;touch-action:none}
 #knob{width:56px;height:56px;border-radius:50%;background:var(--mat);pointer-events:none}
-.four{display:grid;grid-template-columns:repeat(2,68px);gap:8px}.four button{height:68px;border-radius:50%;padding:0}.four button.extra{height:42px;border-radius:10px;font-size:12px}
+.four{display:grid;grid-template-columns:repeat(2,68px);gap:8px}.four button{height:68px;border-radius:50%;padding:0}.four button.extra{height:42px;border-radius:10px;font-size:12px}.four button.stunt{height:40px;border-radius:10px;font-size:11px;background:#713b9b;color:#fff}
 #help{position:fixed;inset:0;overflow:auto;padding:calc(20px + env(safe-area-inset-top,0px)) 20px;background:var(--bg);z-index:5}
 #help{touch-action:pan-y}#nat{touch-action:manipulation}
 #list{display:flex!important;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px!important;padding:8px 18%;touch-action:manipulation}
@@ -58,7 +58,7 @@ canvas{flex:1;min-height:0;margin:0;object-fit:contain;background:#070c1c}
 <div id="pow" hidden><div id="mark"></div></div>
 <div id="kp" hidden><button data-q="low">Parata bassa</button><button data-q="in">Parata interna</button><button data-q="high">Parata alta</button><button data-q="punch">Pugno</button><button data-q="kick">Calcio e pugno</button></div>
 <div class="ctl"><div id="joy" aria-label="Joystick"><div id="knob"></div></div>
-<div class="four"><button data-b="P">Pugno</button><button data-b="K">Calcio</button><button data-b="T">Testa</button><button data-b="V">Volo</button><button class="extra" data-b="L">Scivola laterale ◀</button><button class="extra" data-b="R">Scivola laterale ▶</button></div><button id="combo10" style="width:100%;margin-top:4px;padding:9px;background:#1d5fc4;color:#fff">⚡ Combo: 10 calci frontali</button></div>
+<div class="four"><button data-b="P">Pugno</button><button data-b="K">Calcio</button><button data-b="T">Testa</button><button data-b="V">Volo</button><button class="extra" data-b="L">Scivola laterale ◀</button><button class="extra" data-b="R">Scivola laterale ▶</button><button class="stunt" data-b="F">Salto mortale</button><button class="stunt" data-b="O">Salta avversario</button><button class="stunt" data-b="B">Tavole volanti</button></div><button id="combo10" style="width:100%;margin-top:4px;padding:9px;background:#1d5fc4;color:#fff">⚡ Combo: 10 calci frontali</button></div>
 <div id="nat" hidden style="position:fixed;inset:0;overflow:auto;z-index:6;background:var(--bg);padding:calc(16px + env(safe-area-inset-top,0px)) 14px"><p><b>Scegli il prossimo avversario</b><br><span id="prog"></span></p>
 <p><label>Usa una tua canzone: <input id="file" type="file" accept="audio/*"></label><br><span id="fm"></span></p><div id="list" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"></div><div class="arr"><button id="prev" aria-label="Combattente precedente">◀ Precedente</button><button id="next" aria-label="Combattente successivo">Successivo ▶</button></div><p style="text-align:center">Sfoglia e tocca la scheda per sfidarlo.</p></div>
 <div id="dip" hidden><div class="dcard"><div>🇮🇹</div><p>Taekwondo: la sfida sul tatami<br>conferisce a</p><input id="nome" placeholder="Scrivi il tuo nome" aria-label="Il tuo nome" maxlength="30"><p>la cintura nera</p><h2 id="dg"></h2><div id="db"></div><p><small>Diploma del videogioco, senza valore ufficiale</small></p><button id="dx">Chiudi</button></div></div>
@@ -70,13 +70,13 @@ canvas{flex:1;min-height:0;margin:0;object-fit:contain;background:#070c1c}
 <div id="help" hidden><p><b>Joystick:</b> destra corsa in avanti, sinistra arretramento rapido; mantieni la direzione per correre. I pulsanti Scivola laterale spostano il combattente di lato.</p>
 <p><b>Calcio:</b> frontale; con joystick su, laterale.</p>
 <p><b>Testa:</b> circolare; su, frontale alto; giù, girato.</p>
-<p><b>Volo:</b> calcio volante; destra in avanti, sinistra all’indietro, su laterale sinistro, giù laterale destro. Sono previste animazioni distinte per laterale, circolare e rovesciato.</p><p><b>Combo 10:</b> premi il pulsante blu per dieci calci frontali consecutivi.</p>
+<p><b>Volo:</b> calcio volante; destra in avanti, sinistra all’indietro, su laterale sinistro, giù laterale destro. Premi Salto mortale, Salta avversario o Tavole volanti per le acrobazie.</p><p><b>Combo 10:</b> premi il pulsante blu per dieci calci frontali consecutivi.</p>
 <p><b>Combo (due tasti insieme):</b><br>Pugno + Calcio<br>Pugno + Testa<br>Calcio + Testa<br>Testa + Volo<br>Pugno + Volo</p><p>Tocca per chiudere.</p></div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const M={punch:{p:1,r:70,w:.18,c:.45,s:8},body:{p:2,r:105,w:.3,c:.65,s:15},head:{p:3,r:100,w:.45,c:.85,s:22},spin:{p:4,r:115,w:.65,c:1.2,s:32},fly:{p:3,r:140,w:.55,c:1.1,s:35},side:{p:2,r:125,w:.38,c:.75,s:18},fronth:{p:3,r:105,w:.42,c:.8,s:20},vf:{p:4,r:150,w:.55,c:1.1},vb:{p:4,r:150,w:.55,c:1.1},vl:{p:4,r:150,w:.55,c:1.1},vr:{p:4,r:150,w:.55,c:1.1}};
+const M={punch:{p:1,r:70,w:.18,c:.45,s:8},body:{p:2,r:105,w:.3,c:.65,s:15},head:{p:3,r:100,w:.45,c:.85,s:22},spin:{p:4,r:115,w:.65,c:1.2,s:32},fly:{p:3,r:140,w:.55,c:1.1,s:35},side:{p:2,r:125,w:.38,c:.75,s:18},fronth:{p:3,r:105,w:.42,c:.8,s:20},vf:{p:4,r:150,w:.55,c:1.1},vb:{p:4,r:150,w:.55,c:1.1},vl:{p:4,r:150,w:.55,c:1.1},vr:{p:4,r:150,w:.55,c:1.1},flip:{p:0,r:0,w:.55,c:1.25},vault:{p:2,r:155,w:.58,c:1.3},break:{p:5,r:155,w:.52,c:1.15}};
 for(const m of Object.values(M)){m.w*=.65;m.c*=.65}
 let queue=[],ref={t:0,col:'#fff'},clock=0,P,C,time,round=1,wins=[0,0],on=false,last=0,think=0;
 const F=(px,d,col)=>({x:px,tx:px,d,col,s:0,hp:100,a:null,t:0,hit:false,g:0,flash:0});
@@ -92,7 +92,7 @@ else if(a==='sideL')sideMove(f,-1);else if(a==='sideR')sideMove(f,1);
 else if(!f.a){if(a==='vf')move(f,o,76*f.d);if(a==='vb')move(f,o,-76*f.d);f.a=a;f.t=0;f.hit=false;f.g=0}}
 function step(f,o,dt){f.x+=(f.tx-f.x)*Math.min(1,dt*24);f.side=(f.side||0)+((f.sideTarget||0)-(f.side||0))*Math.min(1,dt*13);f.g=Math.max(0,f.g-dt);f.flash=Math.max(0,f.flash-dt);
 if(!f.a)return;const m=M[f.a];f.t+=dt;
-if(!f.hit&&f.t>=m.w){f.hit=true;const who=f===P?'Tu':'CPU';
+if(!f.hit&&f.t>=m.w){f.hit=true;if(f.a==='break')startBoardBreak(f);const who=f===P?'Tu':'CPU';
 if(Math.abs(o.x-f.x)>m.r)say(who+': colpo a vuoto');
 else if(o.g>0&&['head','fronth','spin','vf','vb','vl','vr'].includes(f.a))say('Schivato!');
 else if(o.g>0&&f.a!=='spin'&&f.a[0]!=='v')say('Parato!');
@@ -186,6 +186,7 @@ function pose(H,f){if(f.kata)return kataPose(H,f.kata);H.a1.rotation.x=H.a2.rota
 H.g.position.set((f.x-300)/60,(fl?1.1*k:f.a?0:running ? .07+Math.abs(Math.sin(clock*18))*.09 : Math.abs(idle)*.07),(f.side||0)+(f.a==='vl'?-1:f.a==='vr'?1:0)*k*.9);
 H.g.rotation.y=(f.d>0?0:Math.PI)+(f.a==='spin'||f.a&&f.a[0]==='v'?(f.a==='vb'||f.a==='vl'?-1:1)*Math.PI*2*Math.min(1,f.t/m.c)*f.d:0);
 const kicking=!!f.a&&f.a!=='punch';if(kicking&&!H.was)H.lg=!H.lg;H.was=kicking;
+const acro=f.a==='flip'||f.a==='vault'||f.a==='break';if(acro){const p=Math.min(1,f.t/m.c),air=Math.sin(Math.PI*p);H.g.position.y+=f.a==='vault'?1.65*air:1.25*air;H.g.rotation.z=f.a==='flip'?Math.PI*2*p:(f.a==='vault'?.12:Math.PI*.65*p);H.g.rotation.x=f.a==='break'?-.35*air:0;H.l1.rotation.z=f.a==='break'?2.9*air:1.9*air;H.l2.rotation.z=f.a==='break'?-.35*air:-1.8*air;H.l1.k.rotation.z=-1.5*air;H.l2.k.rotation.z=-.4*air;H.a1.rotation.z=-.8*air;H.a2.rotation.z=.8*air;}
 if(running&&!f.a){const stride=Math.sin(clock*18)*(f.runAxis==='side'?.34:.62);H.l1.rotation.x=stride;H.l2.rotation.x=-stride;H.a1.rotation.x=-stride*.42;H.a2.rotation.x=stride*.42;H.g.rotation.z=f.runAxis==='side'?.08*Math.sign(f.sideTarget||1):-.12;H.g.rotation.x=-.06;}
 const KL=H.lg?H.l2:H.l1,SL=H.lg?H.l1:H.l2,side=H.lg?1:-1;
 H.g.rotation.z=kicking?({side:.65,head:.5,spin:.5,fronth:.3}[f.a]||.35)*k:0;
@@ -250,16 +251,18 @@ $('file').onchange=async e=>{const f=e.target.files[0];if(!f||!ac)return;try{son
 function board(text,bg,px,w){const c=document.createElement('canvas');c.width=512;c.height=96;const q=c.getContext('2d');q.fillStyle=bg;q.fillRect(0,0,512,96);q.fillStyle='#fff';q.font='bold 54px system-ui';q.textAlign='center';q.textBaseline='middle';q.fillText(text,256,50);
 const m=new T.Mesh(new T.PlaneGeometry(w,w*.19),new T.MeshBasicMaterial({map:new T.CanvasTexture(c)}));m.position.set(px,.55,-5.6);sc.add(m);return m}
 ['TIGRE SPORT','ACQUA VETTA','DOJANG TV','KICK ENERGY','FENICE GEAR'].forEach((n,i)=>board(n,['#c8323c','#0b7a75','#1d5fc4','#b36b00','#5b2a86'][i],(i-2)*3.4,3.25));
+boardBits=Array.from({length:6},(_,i)=>{const b=mesh(box(.5,.07,.13),i%2?'#d7a45e':'#f0c77c',sc,0,-3,0);b.visible=false;return b});
 const conf=[];for(let i=0;i<90;i++){const m=new T.Mesh(new T.PlaneGeometry(.09,.14),new T.MeshBasicMaterial({color:['#ffd600','#fff','#e53935','#42a5f5'][i%4],side:T.DoubleSide}));m.position.y=-2;sc.add(m);conf.push(m)}
 let party=0;
 function thud(f){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='triangle';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(40,t+.18);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g);g.connect(out);o.start(t);o.stop(t+.2)}
+let boardBits=[],boardBreakUntil=0;function startBoardBreak(f){boardBreakUntil=clock+1.05;boardBits.forEach((b,i)=>{b.visible=true;b.position.set((f.x-300)/60,1.8+(i%2)*.08,.1);b.rotation.set(0,0,(i%2?1:-1)*.12);b.userData.vx=(i%2?1:-1)*(1.2+Math.random()*1.5);b.userData.vy=2+Math.random()*2;b.userData.vz=(Math.random()-.5)*2;});party=1.1;if(ac)thud(600);}
 function render(){[P,C].forEach((f,i)=>{if(f.flash>last2[i]){if(ac){thud(i?180:130);cheer()}party=1.6}last2[i]=f.flash});
 HP.belt.material.color.set(['#fff','#ffd600','#2e9e44','#1d5fc4','#d32f2f','#111'][Math.min(belt,5)]);pose(HP,P);pose(HC,C);const mid=(HP.g.position.x+HC.g.position.x)/2,dist=HC.g.position.x-HP.g.position.x;
 HR.g.position.set(mid*.6,0,-2.4);HR.g.rotation.y=-Math.PI/2;HR.a1.rotation.x=ref.t>0&&ref.col===C.col?-2.7:0;HR.a2.rotation.x=ref.t>0&&ref.col===P.col?2.7:0;
 crowd.forEach((c,i)=>c.position.y=Math.abs(Math.sin(clock*(ref.t>0?12:2)+i*2))*(ref.t>0?.2:.04));
 const hit=P.flash>0?P:C.flash>0?C:null;spark.visible=!!hit;if(hit){spark.position.set((hit.x-300)/60,1.9,.4);spark.scale.setScalar(1+hit.flash*6)}
 camX+=(mid-camX)*.08;const sh=hit?(Math.random()-.5)*hit.flash*.4:0;
-party-=.016;conf.forEach((m,i)=>{if(party>0){if(m.position.y<0)m.position.set(Math.random()*10-5,3+Math.random()*3,Math.random()*3-4);m.position.y-=.04;m.rotation.x+=.15;m.rotation.y+=.1}else m.position.y=-2});
+party-=.016;if(clock<boardBreakUntil){boardBits.forEach(b=>{b.position.x+=b.userData.vx*.016;b.position.y+=b.userData.vy*.016;b.userData.vy-=.055;b.position.z+=b.userData.vz*.016;b.rotation.z+=b.userData.vx*.012})}else boardBits.forEach(b=>{b.visible=false;b.position.y=-3});conf.forEach((m,i)=>{if(party>0){if(m.position.y<0)m.position.set(Math.random()*10-5,3+Math.random()*3,Math.random()*3-4);m.position.y-=.04;m.rotation.x+=.15;m.rotation.y+=.1}else m.position.y=-2});
 if(exam&&exam.stage===3){if(exam.ready){exam.v=(Math.sin(clock*(3+Math.min(belt,7)*.6))+1)/2;$('mark').style.left=exam.v*100+'%'}
 if(broke>0){broke+=.016;boards.forEach(m=>{m.position.x+=.05;m.position.y+=m.d*.04-broke*.04;m.rotation.z+=m.d*.12})}}
 bag.rotation.z=swing*Math.sin(clock*7);swing*=.97;
@@ -278,7 +281,7 @@ let pend=[];
 function press(a){if(!on){act(P,C,a);return}
 if(!pend.length)setTimeout(()=>{const c=COMBO[[...pend].sort().join('+')];if(c){queue=[...c];say('Combo: '+c.map(k=>N[k]).join(', ')+'!')}else{queue=[];pend.forEach(k=>act(P,C,k))}pend=[]},90);
 pend.push(a)}
-const BM={P:{c:'punch'},K:{c:'body',u:'side'},T:{c:'head',u:'fronth',d:'spin'},V:{c:'fly',r:'vf',l:'vb',u:'vl',d:'vr'},L:{c:'sideL'},R:{c:'sideR'}};
+const BM={P:{c:'punch'},K:{c:'body',u:'side'},T:{c:'head',u:'fronth',d:'spin'},V:{c:'fly',r:'vf',l:'vb',u:'vl',d:'vr'},L:{c:'sideL'},R:{c:'sideR'},F:{c:'flip'},O:{c:'vault'},B:{c:'break'}};
 const BC={'K+P':['punch','body','head'],'P+T':['punch','punch','head'],'K+T':['body','side','spin'],'T+V':['side','fronth','fly'],'P+V':['vb','vf']};
 let dir='c',used=false,taps=[],jid=null;
 function tap(b){used=true;if(!on&&exam){if(exam.ready){if(exam.stage===3){if(b!=='P')answer('body')}else if(want()!=='guard'&&KEY[want()]===b)answer(want());else guide('Tasto sbagliato. ')}return}if(!taps.length)setTimeout(()=>{const c=on&&BC[[...new Set(taps)].sort().join('+')];if(c){queue=[...c];say('Combo!')}else{queue=[];taps.forEach(k=>act(P,C,BM[k][dir]||BM[k].c))}taps=[]},90);taps.push(b)}
