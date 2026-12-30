@@ -12,6 +12,15 @@ const apps = [
     action: 'Apri RiverSpendShop'
   },
   {
+    name: 'RiverSpendGameS',
+    subtitle: 'Giochi online · Multiplayer · Download',
+    description: 'Entra nel settore giochi RiverSpend: giochi online, sfide tra amici e giochi da scaricare. I pagamenti sono in preparazione e non sono attivi.',
+    logo: '/icons/riverspend-games-app.webp',
+    href: '/games',
+    color: '#d4a017',
+    action: 'Apri RiverSpendGameS'
+  },
+  {
     name: 'RiverSpendStyle',
     subtitle: 'La tua Moda nello Shop',
     description: 'Scopri abbigliamento, scarpe, borse e accessori per donna, uomo e bambino. Una vetrina moda RiverSpend per venditori privati e negozi professionali.',
