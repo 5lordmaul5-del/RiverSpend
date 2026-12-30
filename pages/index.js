@@ -2797,6 +2797,26 @@ export default function Home() {
           #rs-promo-carousel { scroll-behavior:auto !important; scroll-snap-type:x proximity !important; }
           #rs-promo-carousel .rs-force-orbit { animation:none !important; }
         }
+        /* Ridimensionamento mirato dei primi quattro banner: la vecchia regola mobile a 84vw/390px li rendeva enormi. */
+        @media (max-width: 639px) {
+          #rs-promo-carousel > :nth-child(-n+4) {
+            box-sizing:border-box !important;
+            flex:0 0 160px !important;
+            width:160px !important;
+            min-width:160px !important;
+            max-width:160px !important;
+            height:228px !important;
+            min-height:228px !important;
+            max-height:228px !important;
+            scroll-snap-align:start !important;
+            overflow:hidden !important;
+          }
+          #rs-promo-carousel > :nth-child(-n+4) > a,
+          #rs-promo-carousel > :nth-child(-n+4) > button {
+            width:100% !important; min-width:0 !important; max-width:100% !important;
+            height:100% !important; min-height:0 !important; max-height:100% !important;
+          }
+        }
       `}</style>
     </main>
   );
