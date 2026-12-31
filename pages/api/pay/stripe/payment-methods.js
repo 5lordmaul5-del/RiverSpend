@@ -37,8 +37,15 @@ export default async function handler(req, res) {
       const subscriptions = await stripe.subscriptions.list({ customer: customer.id, status: 'all', limit: 100 });
       const inUse = subscriptions.data.some(s => !['canceled','incomplete_expired'].includes(s.status) &&
         (s.default_payment_method === method.id || s.default_payment_method?.id === method.id));
-      if (inUse || (await stripe.customers.retrieve(customer.id)).invoice_settings?.default_payment_method === method.id) {
-        return res.status(409).json({ error: 'Questa è la carta predefinita o è usata da un abbonamento. Imposta prima un’altra carta o annulla l’abbonamento.' });
+      if (inUse) {
+        return res.status(409).json({ error: 'Questa carta è utilizzata da un abbonamento attivo. Cambia prima il metodo di pagamento o annulla l’abbonamento.' });
+      }
+      const currentCustomer = await stripe.customers.retrieve(customer.id);
+      const currentDefault = currentCustomer.invoice_settings?.default_payment_method;
+      if (currentDefault === method.id || currentDefault?.id === method.id) {
+        await stripe.customers.update(customer.id, {
+          invoice_settings: { default_payment_method: '' }
+        });
       }
       await stripe.paymentMethods.detach(method.id);
       const { error: detachError } = await auth.admin.from('rs_pay_methods').update({ status: 'detached', is_default: false }).eq('provider_payment_method_id', method.id).eq('user_id', auth.user.id);
