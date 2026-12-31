@@ -1,0 +1,47 @@
+name: RiverPay saved cards and recurring billing checks
+
+on:
+  push:
+    branches:
+      - feat/riverpay-global-saved-cards
+  pull_request:
+    paths:
+      - "pages/api/pay/stripe/**"
+      - "pages/pagamenti.js"
+      - "pages/checkout.js"
+      - "lib/riverpay/**"
+      - "supabase/migrations/*riverpay_saved_cards_recurring_billing.sql"
+      - "config/riverpay-global.json"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/riverpay-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Next.js build and RiverPay syntax/config validation
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_ci_placeholder
+      SUPABASE_SERVICE_ROLE_KEY: ci_service_role_placeholder
+      STRIPE_SECRET_KEY: sk_test_ci_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_ci_placeholder
+      RIVERPAY_RECURRING_ENABLED: "false"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies (reconcile existing lockfile)
+        run: npm install --no-audit --no-fund
+      - name: Validate RiverPay configuration
+        run: node -e "JSON.parse(require('fs').readFileSync('config/riverpay-global.json','utf8'))"
+      - name: Build application
+        run: npm run build
