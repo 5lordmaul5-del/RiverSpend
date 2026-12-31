@@ -1736,7 +1736,7 @@ export default function SpaceSignals() {
     let alive = true;
     ensureEnigmaDevice(supabase, user.id)
       .then(device => { if (alive) setDeviceInfo(device); })
-      .catch(e => { if (alive) setError('ENIGMA non inizializzato: ' + (e.message || 'errore dispositivo')); });
+      .catch(e => { if (alive) { setDeviceInfo(null); console.warn('ENIGMA non disponibile su questo database; chat e chiamate restano utilizzabili:', e?.message || e); } });
     loadStatuses().catch(e => { if (alive) setError('Stati Signals non caricati: ' + (e.message || 'errore')); });
     return () => { alive = false; };
   }, [user, lifetimeUnlocked, loadStatuses]);
