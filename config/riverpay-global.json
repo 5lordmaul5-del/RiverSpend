@@ -1,16 +1,34 @@
 {
   "product": "RiverPay Global",
-  "version": "1.0.0",
-  "mode": "design_only",
+  "version": "1.1.0",
+  "mode": "sandbox_implementation",
   "realPaymentsEnabled": false,
+  "recurringBillingEnabled": false,
   "sellerPayoutsEnabled": false,
   "carrierPayoutsEnabled": false,
   "riverSpendSettlementsEnabled": false,
+  "recurringBilling": {
+    "status": "implemented_in_code_sandbox_gate_required",
+    "provider": "stripe",
+    "customerModel": "one_stripe_customer_per_riverspend_user",
+    "savedCards": "stripe_setup_intent_and_customer_payment_methods",
+    "oneTimeCheckout": "stripe_checkout_existing_customer_saved_payment_methods",
+    "subscriptions": "stripe_billing_subscription_with_explicit_consent",
+    "intervals": [
+      "month",
+      "year"
+    ],
+    "cardDataStorage": "provider_token_and_safe_display_metadata_only",
+    "productionActivation": "disabled_until_explicit_owner_approval_and_provider_approval"
+  },
   "providerSelection": {
     "status": "pending_due_diligence",
     "primaryCandidate": "stripe_connect",
     "alternativeCandidate": "adyen_for_platforms",
-    "singleSellerFallbacks": ["paypal", "sumup"],
+    "singleSellerFallbacks": [
+      "paypal",
+      "sumup"
+    ],
     "rule": "Do not enable a provider until merchant eligibility, platform terms, supported countries, currencies, KYC, fees, chargebacks, settlement and payout capabilities have been verified."
   },
   "fundsFlow": {
