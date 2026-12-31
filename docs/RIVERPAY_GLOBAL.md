@@ -123,3 +123,20 @@ Next engineering steps:
 - Build a provider-neutral sandbox adapter and signed webhook handler after a marketplace PSP sandbox is selected and provisioned.
 - Test duplicate and out-of-order webhooks, idempotent checkout/refunds, partial refunds, failed transfers, delivery release gates and settlement reconciliation.
 - Keep live charges, refunds, transfers and payouts disabled until company/bank onboarding, provider approval, legal/accounting review, end-to-end sandbox verification and explicit owner approval.
+
+
+## Saved cards and recurring billing (sandbox implementation)
+
+The branch `feat/riverpay-global-saved-cards` adds a central account payment area at `/pagamenti` and the following server endpoints:
+- `POST /api/pay/stripe/setup-intent`: creates/reuses one Stripe Customer per authenticated RiverSpend user and opens a Stripe SetupIntent only after explicit card-on-file consent.
+- `GET/POST/DELETE /api/pay/stripe/payment-methods`: lists saved cards, selects a default method, and removes a method only when it is not the active default for a subscription.
+- `GET/POST/DELETE /api/pay/stripe/subscriptions`: lists subscriptions, creates recurring subscriptions from active Stripe recurring Prices tagged with a matching `riverspend_service_code`, and schedules cancellation at period end.
+- `GET /api/pay/stripe/plans`: exposes active recurring Stripe Prices with RiverSpend service metadata.
+- `GET /api/pay/stripe/invoices`: combines one-time order payments and subscription invoices, adding provider receipt links where available.
+- The one-time Checkout Session uses the same Stripe Customer and displays eligible saved cards; Stripe offers an explicit save-card choice during checkout.
+- Signed Stripe webhooks synchronize card metadata, subscription status, invoices and deduplicated provider events.
+- Migration `20261231180000_riverpay_saved_cards_recurring_billing.sql` creates the customer, card metadata, consent, subscription, invoice and webhook-event tables. All are RLS protected; clients can read only their own records, while writes are server-only.
+
+**Sandbox safety:** recurring endpoints require `RIVERPAY_RECURRING_ENABLED=true` and an `sk_test_` key. They refuse live Stripe secrets. `config/riverpay-global.json` keeps real payments, recurring activation and payouts disabled. Before sandbox tests, configure Stripe test keys and webhook signing secret, then create active recurring Prices whose product or price metadata contains `riverspend_service_code` (for example `RIVERBOX`, `RIVERTV`, `RSGAMES`, `RSVIVA`, `RSSPONS`) and optional `riverspend_plan_code`.
+
+The migration is committed in this branch but has **not** been applied to the live Supabase project. This branch is not deployed. No live charges, subscriptions or payouts have been activated.
