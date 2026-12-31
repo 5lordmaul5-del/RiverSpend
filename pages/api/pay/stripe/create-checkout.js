@@ -11,6 +11,10 @@ export default async function handler(req, res) {
   if (!supabaseUrl || !serviceRoleKey || !stripeSecretKey) {
     return res.status(503).json({ error: 'Stripe non ancora configurato sul server.' });
   }
+  // One-time Checkout is explicitly opt-in and test-key only. Never allow live charges here.
+  if (process.env.RIVERPAY_ONE_TIME_CHECKOUT_ENABLED !== 'true' || !stripeSecretKey.startsWith('sk_test_')) {
+    return res.status(403).json({ error: 'Checkout Stripe non abilitato: è consentita solo la modalità test esplicitamente attivata.' });
+  }
 
   const auth = req.headers.authorization || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
