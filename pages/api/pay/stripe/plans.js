@@ -1,11 +1,11 @@
-import { riverPayStripe, riverPayUser, fail } from '../../../../lib/riverpay/stripe-server';
+import { riverPayRecurringStripe, riverPayUser, fail } from '../../../../lib/riverpay/stripe-server';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Metodo non consentito.' });
   try {
     const auth = await riverPayUser(req);
     if (auth.error) return res.status(auth.status).json({ error: auth.error });
-    const stripe = riverPayStripe();
+    const stripe = riverPayRecurringStripe();
     const prices = await stripe.prices.list({ active: true, type: 'recurring', limit: 100, expand: ['data.product'] });
     const available = prices.data.flatMap(price => {
       const product = price.product;
