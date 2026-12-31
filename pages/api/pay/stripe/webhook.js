@@ -16,8 +16,9 @@ async function rawBody(req) {
 
 async function saveCard(admin, stripe, customerId, paymentMethodId) {
   if (!customerId || !paymentMethodId) return;
-  const { data: customerRow } = await admin.from('rs_pay_customers')
+  const { data: customerRow, error: customerError } = await admin.from('rs_pay_customers')
     .select('user_id').eq('provider_customer_id', customerId).eq('provider', 'stripe').maybeSingle();
+  if (customerError) throw customerError;
   if (!customerRow?.user_id) return;
   const [pm, customer] = await Promise.all([
     stripe.paymentMethods.retrieve(paymentMethodId),
@@ -27,21 +28,24 @@ async function saveCard(admin, stripe, customerId, paymentMethodId) {
   const isDefault = customer.invoice_settings?.default_payment_method === pm.id ||
     customer.invoice_settings?.default_payment_method?.id === pm.id;
   if (isDefault) {
-    await admin.from('rs_pay_methods').update({ is_default: false })
+    const { error: clearDefaultError } = await admin.from('rs_pay_methods').update({ is_default: false })
       .eq('user_id', customerRow.user_id).eq('provider', 'stripe');
+    if (clearDefaultError) throw clearDefaultError;
   }
-  await admin.from('rs_pay_methods').upsert({
+  const { error: saveMethodError } = await admin.from('rs_pay_methods').upsert({
     user_id: customerRow.user_id, provider: 'stripe', provider_payment_method_id: pm.id,
     card_brand: pm.card?.brand || null, card_last4: pm.card?.last4 || null,
     exp_month: pm.card?.exp_month || null, exp_year: pm.card?.exp_year || null,
     is_default: isDefault, status: 'active'
   }, { onConflict: 'user_id,provider,provider_payment_method_id' });
+  if (saveMethodError) throw saveMethodError;
 }
 
 async function syncSubscription(admin, stripe, subscription) {
   const customerId = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer?.id;
-  const { data: customerRow } = await admin.from('rs_pay_customers')
+  const { data: customerRow, error: customerError } = await admin.from('rs_pay_customers')
     .select('user_id').eq('provider_customer_id', customerId).eq('provider', 'stripe').maybeSingle();
+  if (customerError) throw customerError;
   const userId = subscription.metadata?.supabase_user_id || customerRow?.user_id;
   if (!userId) return;
   const item = subscription.items?.data?.[0];
@@ -49,7 +53,7 @@ async function syncSubscription(admin, stripe, subscription) {
   const product = price?.product && typeof price.product === 'object' ? price.product : null;
   const periodStart = item?.current_period_start || subscription.current_period_start;
   const periodEnd = item?.current_period_end || subscription.current_period_end;
-  await admin.from('rs_pay_subscriptions').upsert({
+  const { error: subscriptionError } = await admin.from('rs_pay_subscriptions').upsert({
     user_id: userId,
     service_code: subscription.metadata?.service_code || product?.metadata?.riverspend_service_code || 'RIVERSPEND',
     plan_code: product?.metadata?.riverspend_plan_code || price?.lookup_key || price?.id || null,
@@ -64,6 +68,7 @@ async function syncSubscription(admin, stripe, subscription) {
     consent_id: subscription.metadata?.riverpay_consent_id || null,
     metadata: { cancel_at: subscription.cancel_at || null }
   }, { onConflict: 'provider_subscription_id' });
+  if (subscriptionError) throw subscriptionError;
 }
 
 async function syncInvoice(admin, stripe, invoice) {
@@ -71,16 +76,16 @@ async function syncInvoice(admin, stripe, invoice) {
   const subscriptionId = invoice.subscription ||
     invoice.parent?.subscription_details?.subscription ||
     invoice.lines?.data?.[0]?.parent?.subscription_item_details?.subscription || null;
-  const { data: customerRow } = await admin.from('rs_pay_customers')
+  const { data: customerRow, error: customerError } = await admin.from('rs_pay_customers')
     .select('user_id').eq('provider_customer_id', customerId).eq('provider', 'stripe').maybeSingle();
+  if (customerError) throw customerError;
   let subscriptionRow = null;
-  let subscriptionServiceCode = null;
   if (subscriptionId) {
     const found = await admin.from('rs_pay_subscriptions').select('user_id,service_code')
       .eq('provider_subscription_id', subscriptionId).maybeSingle();
     subscriptionRow = found.data;
     if (!subscriptionRow) {
-      const providerSubscription = await stripe.subscriptions.retrieve(subscriptionId, { expand: ['items.data.price.product'] });
+      const providerSubscription = await stripe.subscriptions.retrieve(subscriptionId);
       const metadataUserId = providerSubscription.metadata?.supabase_user_id;
       if (metadataUserId) {
         subscriptionRow = { user_id: metadataUserId, service_code: providerSubscription.metadata?.service_code || null };
@@ -91,9 +96,9 @@ async function syncInvoice(admin, stripe, invoice) {
   if (!userId) return;
   const period = invoice.lines?.data?.[0]?.period || {};
   const paidAt = invoice.status_transitions?.paid_at;
-  await admin.from('rs_pay_invoices').upsert({
+  const { error: invoiceError } = await admin.from('rs_pay_invoices').upsert({
     user_id: userId, provider_invoice_id: invoice.id,
-    provider_subscription_id: subscriptionId, service_code: subscriptionRow?.service_code || subscriptionServiceCode,
+    provider_subscription_id: subscriptionId, service_code: subscriptionRow?.service_code || null,
     status: invoice.status || 'unknown', amount_due_minor: invoice.amount_due ?? null,
     amount_paid_minor: invoice.amount_paid ?? null, currency: invoice.currency ? invoice.currency.toUpperCase() : null,
     hosted_invoice_url: invoice.hosted_invoice_url || null, invoice_pdf_url: invoice.invoice_pdf || null,
@@ -101,6 +106,7 @@ async function syncInvoice(admin, stripe, invoice) {
     period_end: period.end ? new Date(period.end * 1000).toISOString() : null,
     paid_at: paidAt ? new Date(paidAt * 1000).toISOString() : null
   }, { onConflict: 'provider_invoice_id' });
+  if (invoiceError) throw invoiceError;
 }
 
 async function handleRecurringEvent(admin, stripe, event) {
@@ -120,8 +126,9 @@ async function handleRecurringEvent(admin, stripe, event) {
       await saveCard(admin, stripe, object.customer, object.id);
       break;
     case 'payment_method.detached':
-      await admin.from('rs_pay_methods').update({ status: 'detached', is_default: false })
+      const { error } = await admin.from('rs_pay_methods').update({ status: 'detached', is_default: false })
         .eq('provider_payment_method_id', object.id).eq('provider', 'stripe');
+      if (error) throw error;
       break;
     case 'customer.subscription.created':
     case 'customer.subscription.updated':
