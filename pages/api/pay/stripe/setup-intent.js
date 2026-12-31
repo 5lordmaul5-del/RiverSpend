@@ -11,6 +11,8 @@ export default async function handler(req, res) {
     }
     const stripe = riverPayStripe();
     const admin = auth.admin;
+    const { error: schemaError } = await admin.from('rs_pay_consents').select('id').limit(1);
+    if (schemaError) throw new Error('La struttura RiverPay deve essere aggiornata prima di registrare una carta.');
     const customer = await riverPayCustomer(admin, auth.user, stripe);
     const intent = await stripe.setupIntents.create({
       customer: customer.id,
