@@ -83,6 +83,7 @@ async function syncInvoice(admin, stripe, invoice) {
   if (subscriptionId) {
     const found = await admin.from('rs_pay_subscriptions').select('user_id,service_code')
       .eq('provider_subscription_id', subscriptionId).maybeSingle();
+    if (found.error) throw found.error;
     subscriptionRow = found.data;
     if (!subscriptionRow) {
       const providerSubscription = await stripe.subscriptions.retrieve(subscriptionId);
@@ -175,6 +176,9 @@ export default async function handler(req, res) {
       object_id: object.id || null, processing_status: 'processing'
     };
     const inserted = await admin.from('rs_pay_provider_events').insert(eventRow).select('id').maybeSingle();
+    if (inserted.error && ['42P01','PGRST205'].includes(inserted.error.code)) {
+      return res.status(200).json({ received: true, recurringSync: 'waiting_for_database_migration' });
+    }
     let eventRowId = inserted.data?.id;
     if (inserted.error) {
       const existing = await admin.from('rs_pay_provider_events').select('id,processing_status')
