@@ -928,14 +928,30 @@ export default function SpaceSignals() {
       { urls: 'stun:stun1.l.google.com:19302' }
     ];
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
       const token = sessionData?.session?.access_token;
-      if (token) {
+      if (!token) {
+        console.warn('Signals TURN credentials unavailable: no active session; using STUN.');
+      } else {
         const response = await fetch('/api/signals/ice', {
-          headers: { Authorization: 'Bearer ' + token }
+          method: 'GET',
+          headers: { Authorization: 'Bearer ' + token },
+          cache: 'no-store'
         });
         const result = await response.json().catch(() => ({}));
-        if (response.ok && Array.isArray(result.iceServers) && result.iceServers.length) iceServers = result.iceServers;
+        if (!response.ok) {
+          throw new Error('TURN endpoint HTTP ' + response.status + ': ' + (result?.error || 'risposta non valida'));
+        }
+        if (!Array.isArray(result.iceServers) || !result.iceServers.length) {
+          throw new Error('TURN endpoint: elenco ICE assente o non valido.');
+        }
+        iceServers = result.iceServers;
+        if (result.turnAvailable !== true) {
+          console.warn('Signals TURN non disponibile: la chiamata userà solo STUN.');
+        } else {
+          console.info('Signals TURN disponibile: server relay ricevuti.');
+        }
       }
     } catch (turnError) {
       console.warn('Signals TURN credentials unavailable; using STUN:', turnError?.message || turnError);
