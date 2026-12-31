@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import Stripe from 'stripe';
+import { riverPayCustomer } from '../../../../lib/riverpay/stripe-server';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -71,10 +72,12 @@ export default async function handler(req, res) {
   });
 
   const stripe = new Stripe(stripeSecretKey);
+  const customer = await riverPayCustomer(admin, authData.user, stripe);
   const origin = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.riverspend.com';
   const session = await stripe.checkout.sessions.create({
     mode: 'payment',
-    customer_email: authData.user.email || undefined,
+    customer: customer.id,
+    saved_payment_method_options: { allow_redisplay_filters: ['always'], payment_method_save: 'enabled' },
     client_reference_id: String(order.id),
     line_items: lineItems,
     metadata: { order_id: String(order.id), revenue_source: 'SHOP_COMMISSION' },
