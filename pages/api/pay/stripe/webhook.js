@@ -14,13 +14,22 @@ async function rawBody(req) {
   return Buffer.concat(chunks);
 }
 
-async function saveCard(admin, stripe, customerId, paymentMethodId, isDefault = false) {
+async function saveCard(admin, stripe, customerId, paymentMethodId) {
   if (!customerId || !paymentMethodId) return;
   const { data: customerRow } = await admin.from('rs_pay_customers')
     .select('user_id').eq('provider_customer_id', customerId).eq('provider', 'stripe').maybeSingle();
   if (!customerRow?.user_id) return;
-  const pm = await stripe.paymentMethods.retrieve(paymentMethodId);
+  const [pm, customer] = await Promise.all([
+    stripe.paymentMethods.retrieve(paymentMethodId),
+    stripe.customers.retrieve(customerId)
+  ]);
   if (pm.customer !== customerId || pm.type !== 'card') return;
+  const isDefault = customer.invoice_settings?.default_payment_method === pm.id ||
+    customer.invoice_settings?.default_payment_method?.id === pm.id;
+  if (isDefault) {
+    await admin.from('rs_pay_methods').update({ is_default: false })
+      .eq('user_id', customerRow.user_id).eq('provider', 'stripe');
+  }
   await admin.from('rs_pay_methods').upsert({
     user_id: customerRow.user_id, provider: 'stripe', provider_payment_method_id: pm.id,
     card_brand: pm.card?.brand || null, card_last4: pm.card?.last4 || null,
@@ -90,10 +99,11 @@ async function handleRecurringEvent(admin, stripe, event) {
   const object = event.data.object;
   switch (event.type) {
     case 'setup_intent.succeeded':
-      await saveCard(admin, stripe, object.customer, object.payment_method, false);
+      if (object.payment_method) await stripe.paymentMethods.update(object.payment_method, { allow_redisplay: 'always' });
+      await saveCard(admin, stripe, object.customer, object.payment_method);
       break;
     case 'payment_method.attached':
-      await saveCard(admin, stripe, object.customer, object.id, false);
+      await saveCard(admin, stripe, object.customer, object.id);
       break;
     case 'payment_method.detached':
       await admin.from('rs_pay_methods').update({ status: 'detached', is_default: false })
