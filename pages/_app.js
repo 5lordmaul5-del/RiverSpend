@@ -28,6 +28,21 @@ export default function App({ Component, pageProps }) {
   const appName = selectedApp ? selectedApp.name : 'RiverSpendShop';
   const [showShopSplash, setShowShopSplash] = useState(!selectedApp);
   const [splashFading, setSplashFading] = useState(false);
+  const [showSignalsSplash, setShowSignalsSplash] = useState(false);
+  const [signalsSplashFading, setSignalsSplashFading] = useState(false);
+
+  useEffect(() => {
+    if (selectedApp?.name !== 'SpaceSignals') {
+      setShowSignalsSplash(false);
+      setSignalsSplashFading(false);
+      return undefined;
+    }
+    setShowSignalsSplash(true);
+    setSignalsSplashFading(false);
+    const fadeTimer = setTimeout(() => setSignalsSplashFading(true), 1050);
+    const hideTimer = setTimeout(() => setShowSignalsSplash(false), 1380);
+    return () => { clearTimeout(fadeTimer); clearTimeout(hideTimer); };
+  }, [selectedApp?.name]);
 
   // Schermata di apertura RiverSpendShop: solo scritta animata, senza logo RSS.
   // Solo primo avvio della sessione: mai su prodotto, chiusura, avanti/indietro
@@ -168,6 +183,24 @@ export default function App({ Component, pageProps }) {
           `}</style>
         )}
       </Head>
+      {showSignalsSplash && (
+        <div
+          className="rs-signals-launch-splash"
+          aria-hidden="true"
+          style={{
+            position: 'fixed', inset: 0, zIndex: 10000, display: 'flex',
+            alignItems: 'center', justifyContent: 'center', flexDirection: 'column',
+            background: '#071a25', opacity: signalsSplashFading ? 0 : 1,
+            transition: 'opacity 0.32s ease', pointerEvents: 'none',
+          }}
+        >
+          <img
+            src="https://www.jetpost.com/api/images/6223fb34-67bf-4881-952a-ba10c4f6b1ce.jpg"
+            alt="SpaceSignals"
+            style={{ width: 'min(78vw, 390px)', height: 'auto', objectFit: 'contain' }}
+          />
+        </div>
+      )}
       {showShopSplash && (
         <div
           className="rs-shop-splash"
