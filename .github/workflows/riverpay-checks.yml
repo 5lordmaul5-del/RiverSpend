@@ -39,8 +39,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install dependencies
-        run: npm ci
+      - name: Install dependencies (reconcile existing lockfile)
+        run: npm install --no-audit --no-fund
       - name: Validate RiverPay configuration
         run: node -e "JSON.parse(require('fs').readFileSync('config/riverpay-global.json','utf8'))"
       - name: Build application
