@@ -125,6 +125,13 @@ export default function Pagamenti() {
         confirmParams: { return_url: window.location.origin + '/pagamenti?setup=success' }
       });
       if (result.error) setError(result.error.message || 'Verifica della carta non riuscita.');
+      else {
+        setMessage('Carta verificata. Aggiorno l’elenco dei metodi salvati.');
+        setElements(null);
+        mountedElementRef.current?.unmount?.();
+        mountedElementRef.current = null;
+        await refresh();
+      }
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
@@ -233,7 +240,7 @@ export default function Pagamenti() {
                     {methods.map(card => <option key={card.id} value={card.id}>{card.brand} •••• {card.last4}{card.isDefault ? ' · preferita' : ''}</option>)}
                   </select>
                   <label style={checkLabel}><input type="checkbox" checked={recurringConsent} onChange={event => setRecurringConsent(event.target.checked)} /> Accetto il prezzo, la periodicità e il rinnovo automatico fino alla disdetta.</label>
-                  <button style={primaryButton} disabled={busy || !recurringConsent || !selectedPlan || !selectedMethod} onClick={subscribe}>Conferma abbonamento</button>
+                  <button style={primaryButton} disabled={busy || !stripe || !recurringConsent || !selectedPlan || !selectedMethod} onClick={subscribe}>Conferma abbonamento</button>
                 </>}
               </div>
             </section>
