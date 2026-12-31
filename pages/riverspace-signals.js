@@ -128,6 +128,13 @@ export default function SpaceSignals() {
   const [statusCaption, setStatusCaption] = useState('');
   const [statusFiles, setStatusFiles] = useState([]);
   const [statusBusy, setStatusBusy] = useState(false);
+  const [statusEditorOpen, setStatusEditorOpen] = useState(false);
+  const [statusAudienceMode, setStatusAudienceMode] = useState('everyone');
+  const [statusAudienceIds, setStatusAudienceIds] = useState([]);
+  const [statusActiveIndex, setStatusActiveIndex] = useState(0);
+  const [statusOverlayText, setStatusOverlayText] = useState('');
+  const [statusOverlayEmoji, setStatusOverlayEmoji] = useState('');
+  const [statusRotation, setStatusRotation] = useState(0);
   const [conversations, setConversations] = useState([]);
   const [unreadCounts, setUnreadCounts] = useState({});
   const [unreadBadgeCount, setUnreadBadgeCount] = useState(0);
@@ -1295,7 +1302,7 @@ export default function SpaceSignals() {
 
   const loadStatuses = useCallback(async () => {
     const { data, error: e } = await supabase.from('rs_chat_statuses')
-      .select('id,user_id,caption,media_path,media_type,created_at,expires_at')
+      .select('id,user_id,caption,media_path,media_type,created_at,expires_at,audience_mode,audience_user_ids')
       .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false });
     if (e) throw e;
     const rows = data || [];
@@ -1321,12 +1328,12 @@ export default function SpaceSignals() {
         const { error: uploadError } = await supabase.storage.from('signals-status-media').upload(path, file, { contentType: file.type, upsert: false });
         if (uploadError) throw new Error('Caricamento di ' + file.name + ' non riuscito: ' + uploadError.message);
         uploadedPaths.push(path);
-        rows.push({ user_id: user.id, caption: statusCaption.trim(), media_path: path, media_type: file.type.startsWith('video/') ? 'video' : 'image' });
+        rows.push({ user_id: user.id, caption: [statusCaption.trim(), statusOverlayText.trim(), statusOverlayEmoji].filter(Boolean).join(' '), media_path: path, media_type: file.type.startsWith('video/') ? 'video' : 'image', audience_mode: statusAudienceMode, audience_user_ids: statusAudienceIds });
       }
-      if (!rows.length) rows.push({ user_id: user.id, caption: statusCaption.trim(), media_path: null, media_type: 'text' });
+      if (!rows.length) rows.push({ user_id: user.id, caption: [statusCaption.trim(), statusOverlayText.trim(), statusOverlayEmoji].filter(Boolean).join(' '), media_path: null, media_type: 'text', audience_mode: statusAudienceMode, audience_user_ids: statusAudienceIds });
       const { error: insertError } = await supabase.from('rs_chat_statuses').insert(rows);
       if (insertError) throw new Error('Pubblicazione degli stati non riuscita: ' + insertError.message);
-      setStatusCaption(''); setStatusFiles([]);
+      setStatusCaption(''); setStatusFiles([]); setStatusEditorOpen(false); setStatusAudienceIds([]); setStatusOverlayText(''); setStatusOverlayEmoji(''); setStatusRotation(0);
       await loadStatuses();
     } catch (statusError) {
       if (uploadedPaths.length) await supabase.storage.from('signals-status-media').remove(uploadedPaths);
@@ -2895,9 +2902,9 @@ export default function SpaceSignals() {
                 })}
               </div>
               {(statusFiles.length || statusCaption) && <div className="mt-2 rounded-xl bg-teal-50 p-2">
-                {statusFiles.length > 0 && <div className="mb-1 max-h-24 overflow-y-auto text-xs"><strong>{statusFiles.length} elementi selezionati</strong>{statusFiles.map((file, index) => <div key={index} className="truncate">{file.type.startsWith('video/') ? '🎥' : '🖼️'} {file.name}</div>)}</div>}
-                <input value={statusCaption} onChange={e => setStatusCaption(e.target.value)} placeholder="Aggiungi un testo allo stato…" className="w-full rounded-lg border border-teal-100 bg-white px-2 py-2 text-xs" />
-                <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => { setStatusFiles([]); setStatusCaption(''); }} className="text-xs text-slate-500">Annulla</button><button type="button" disabled={statusBusy || (!statusFiles.length && !statusCaption.trim())} onClick={publishStatus} className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{statusBusy ? 'Pubblico…' : 'Condividi'}</button></div>
+                <div className="mb-2 flex items-center justify-between gap-2"><strong className="text-xs">{statusFiles.length} contenuti selezionati</strong><button type="button" onClick={() => setStatusEditorOpen(true)} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white">✏️ Modifica e privacy</button></div>
+                <input value={statusCaption} onChange={e => setStatusCaption(e.target.value)} placeholder="Aggiungi una didascalia…" className="w-full rounded-lg border border-teal-100 bg-white px-2 py-2 text-xs" />
+                <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => { setStatusFiles([]); setStatusCaption(''); setStatusEditorOpen(false); }} className="text-xs text-slate-500">Annulla</button><button type="button" onClick={() => setStatusEditorOpen(true)} className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white">Avanti</button></div>
               </div>}
             </div>
             <div className="flex items-center justify-between"><h1 className="text-xl font-bold text-[#073b4c]">Messaggi</h1><span className="text-[11px] text-emerald-700">● Sessione salvata</span></div>
@@ -3279,6 +3286,29 @@ export default function SpaceSignals() {
           {callInfo.kind === 'video' && <button type="button" onClick={toggleCallCamera} className="rounded-full bg-slate-700 px-3 py-2 text-xs font-bold">{cameraOff ? '📷 Attiva video' : '🚫 Spegni video'}</button>}
           <button type="button" onClick={() => stopActiveCall(true)} className="rounded-full bg-red-600 px-4 py-2 text-xs font-black">☎ Termina</button>
         </div>
+      </div>}
+      {statusEditorOpen && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-3">
+        <section className="flex max-h-[94dvh] w-full max-w-lg flex-col overflow-y-auto rounded-2xl bg-slate-950 text-white shadow-2xl">
+          <header className="sticky top-0 z-10 flex items-center justify-between bg-slate-950 p-4"><div><h2 className="text-lg font-bold">Modifica stato</h2><p className="text-xs text-slate-400">Prepara i contenuti prima di pubblicare</p></div><button type="button" onClick={() => setStatusEditorOpen(false)} className="rounded-full px-3 py-1 text-2xl">×</button></header>
+          {statusFiles.length > 0 && <div className="flex items-center justify-center gap-3 p-3">
+            <button type="button" disabled={statusActiveIndex<=0} onClick={() => setStatusActiveIndex(i=>Math.max(0,i-1))} className="rounded-full bg-slate-800 px-3 py-2">‹</button>
+            <div className="relative flex h-[min(48dvh,420px)] min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-black">
+              {statusFiles[statusActiveIndex]?.type.startsWith('video/') ? <video key={statusActiveIndex} src={URL.createObjectURL(statusFiles[statusActiveIndex])} controls playsInline className="max-h-full max-w-full" /> : <img src={URL.createObjectURL(statusFiles[statusActiveIndex])} alt="Anteprima stato" style={{transform:'rotate('+statusRotation+'deg)'}} className="max-h-full max-w-full object-contain" />}
+              {(statusOverlayText || statusOverlayEmoji) && <div className="pointer-events-none absolute inset-x-2 top-1/2 -translate-y-1/2 text-center text-2xl font-black text-white [text-shadow:0_2px_8px_#000]">{statusOverlayEmoji} {statusOverlayText}</div>}
+            </div>
+            <button type="button" disabled={statusActiveIndex>=statusFiles.length-1} onClick={() => setStatusActiveIndex(i=>Math.min(statusFiles.length-1,i+1))} className="rounded-full bg-slate-800 px-3 py-2">›</button>
+          </div>}
+          <div className="space-y-3 p-4">
+            <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setStatusRotation(v=>(v+90)%360)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm">↻ Ruota / ritaglia</button><button type="button" onClick={()=>setStatusOverlayEmoji(v=>v?'':'❤️')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm">😀 Emoji</button><button type="button" onClick={()=>setStatusOverlayText(v=>v?'':'Il mio stato')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm">✏️ Testo</button></div>
+            <input value={statusOverlayText} onChange={e=>setStatusOverlayText(e.target.value)} placeholder="Scrivi un titolo da sovrapporre…" className="w-full rounded-lg bg-slate-800 px-3 py-3 text-sm text-white"/>
+            <div className="flex flex-wrap gap-2">{['❤️','😂','🔥','😍','👏','🌊','⭐','🎉','👍','🥰'].map(emoji=><button key={emoji} type="button" onClick={()=>setStatusOverlayEmoji(v=>v===emoji?'':emoji)} className={'rounded-lg px-3 py-2 text-xl '+(statusOverlayEmoji===emoji?'bg-teal-700':'bg-slate-800')}>{emoji}</button>)}</div>
+            <label className="block text-sm font-bold">Chi può vedere il tuo stato?</label>
+            <select value={statusAudienceMode} onChange={e=>setStatusAudienceMode(e.target.value)} className="w-full rounded-lg bg-slate-800 px-3 py-3 text-sm text-white"><option value="everyone">Tutti</option><option value="contacts">I miei contatti (chat dirette)</option><option value="except">Tutti tranne…</option><option value="selected">Condividi solo con…</option></select>
+            {(statusAudienceMode==='except'||statusAudienceMode==='selected') && <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl bg-slate-900 p-2">{profiles.map(person=><label key={person.id} className="flex items-center gap-2 p-2 text-sm"><input type="checkbox" checked={statusAudienceIds.includes(person.id)} onChange={e=>setStatusAudienceIds(ids=>e.target.checked?[...ids,person.id]:ids.filter(id=>id!==person.id))}/>{person.display_name||'Contatto'}</label>)}</div>}
+            <textarea value={statusCaption} onChange={e=>setStatusCaption(e.target.value)} placeholder="Aggiungi una didascalia…" rows={2} className="w-full rounded-lg bg-slate-800 px-3 py-3 text-sm text-white"/>
+            <div className="flex justify-end gap-2"><button type="button" onClick={()=>setStatusEditorOpen(false)} className="rounded-lg px-4 py-3 text-sm">Indietro</button><button type="button" disabled={statusBusy || (statusAudienceMode==='selected'&&!statusAudienceIds.length)} onClick={publishStatus} className="rounded-lg bg-teal-600 px-5 py-3 text-sm font-bold disabled:opacity-40">{statusBusy?'Pubblicazione…':'Condividi stato'}</button></div>
+          </div>
+        </section>
       </div>}
       {viewStatus && <div className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4" onClick={() => setViewStatus(null)}>
         <div className="relative flex max-h-[90dvh] w-full max-w-md flex-col items-center justify-center overflow-hidden rounded-2xl bg-slate-900 text-white" onClick={e => e.stopPropagation()}>
