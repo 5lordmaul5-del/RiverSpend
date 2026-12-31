@@ -58,3 +58,18 @@ test('pending call signaling events are rehydrated after realtime reconnect', ()
   assert.match(page, /\.gt\('expires_at', new Date\(\)\.toISOString\(\)\)/);
   assert.match(page, /processedCallSignalIdsRef/);
 });
+
+test('status editor supports multi-media preparation, image tools and audience privacy', () => {
+  const page = read('pages/riverspace-signals.js');
+  const privacy = read('supabase/migrations/20261231200000_signals_status_audience_privacy.sql');
+  assert.match(page, /multiple/);
+  assert.match(page, /prepareStatusImage/);
+  assert.match(page, /statusDrawStrokes/);
+  assert.match(page, /statusCropMode/);
+  assert.match(page, /statusAudienceMode/);
+  assert.match(page, /audience_user_ids/);
+  assert.match(page, /Condividi stato/);
+  assert.match(privacy, /signals_can_view_status/);
+  assert.match(privacy, /Signals statuses visible to selected audience/);
+  assert.match(privacy, /Signals status media read by audience/);
+});
