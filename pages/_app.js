@@ -195,7 +195,7 @@ export default function App({ Component, pageProps }) {
           }}
         >
           <img
-            src="https://www.jetpost.com/api/images/925eb785-909b-4eb0-8d31-9bbbe5ac5838.png"
+            src="/icons/space-signals-official.svg?v=20261217"
             alt="SpaceSignals"
             style={{ width: 'min(78vw, 390px)', height: 'auto', objectFit: 'contain' }}
           />
