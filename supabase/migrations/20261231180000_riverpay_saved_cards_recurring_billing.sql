@@ -43,6 +43,7 @@ create table if not exists public.rs_pay_consents (
   accepted_at timestamptz not null default now(),
   revoked_at timestamptz,
   provider_reference text,
+  idempotency_key text unique,
   metadata jsonb not null default '{}'::jsonb
 );
 create index if not exists rs_pay_consents_user_service_idx
