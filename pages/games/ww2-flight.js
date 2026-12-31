@@ -15,7 +15,7 @@ export default function WW2Flight() {
     const ctx = canvas.getContext('2d');
     const g = gameRef.current = {
       running: false, last: 0, time: 0, x: 0, y: 0, pitch: 0, roll: 0,
-      hp: 100, score: 0, kills: 0, bombs: 4, cooldown: 0, fire: false,
+      hp: 100, score: 0, kills: 0, bombsLeft: 4, bombs: [], cooldown: 0, fire: false,
       keys: {}, enemies: [], bullets: [], bombs: [], particles: [], clouds: [],
       touchX: 0, touchY: 0, muted: !soundOn, shake: 0
     };
@@ -78,10 +78,10 @@ export default function WW2Flight() {
     return()=>{cancelAnimationFrame(raf);window.removeEventListener('resize',resize);window.removeEventListener('keydown',keyDown);window.removeEventListener('keyup',keyUp);};
   }, [soundOn]);
 
-  const start=()=>{const g=gameRef.current;g.running=true;g.last=performance.now();g.hp=100;g.score=0;g.kills=0;g.bombs=4;g.enemies=[];g.bullets=[];g.bombs=[];setHud({hp:100,score:0,kills:0,bombs:4,speed:320});setMode('playing');};
+  const start=()=>{const g=gameRef.current;g.running=true;g.last=performance.now();g.hp=100;g.score=0;g.kills=0;g.bombsLeft=4;g.enemies=[];g.bullets=[];g.bombs=[];setHud({hp:100,score:0,kills:0,bombs:4,speed:320});setMode('playing');};
   const fire=()=>{if(gameRef.current)gameRef.current.fire=true;};
   const stopFire=()=>{if(gameRef.current)gameRef.current.fire=false;};
-  const bomb=()=>{const g=gameRef.current;if(g&&g.running&&g.bombs>0){g.bombs.push({x:g.x,y:g.y,z:.38});setHud(v=>({...v,bombs:Math.max(0,v.bombs-1)}));}};
+  const bomb=()=>{const g=gameRef.current;if(g&&g.running&&g.bombsLeft>0){g.bombsLeft--;g.bombs.push({x:g.x,y:g.y,z:.38});setHud(v=>({...v,bombs:g.bombsLeft}));}};
   const pause=()=>{const g=gameRef.current;if(g){g.running=!g.running;setMode(g.running?'playing':'paused');g.last=performance.now();}};
   const touchStart=(axis,value)=>{const g=gameRef.current;if(g)g[axis]=value;};
   return <><Head><title>WW2 Flight | RiverSpendGames</title><meta name="description" content="WW2 Flight: simulatore arcade di combattimento aereo ambientato nella Seconda guerra mondiale." /></Head>
