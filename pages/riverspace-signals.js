@@ -1294,7 +1294,6 @@ export default function SpaceSignals() {
   }, []);
 
   const loadStatuses = useCallback(async () => {
-    if (!lifetimeUnlocked) { setStatuses([]); return; }
     const { data, error: e } = await supabase.from('rs_chat_statuses')
       .select('id,user_id,caption,media_path,media_type,created_at,expires_at')
       .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false });
@@ -1306,10 +1305,9 @@ export default function SpaceSignals() {
       return { ...row, mediaUrl: signed?.signedUrl || '' };
     }));
     setStatuses(media);
-  }, [lifetimeUnlocked]);
+  }, []);
 
   async function publishStatus() {
-    if (!requireLifetimeUnlock('Stati e aggiornamenti')) return;
     if (!user || (!statusCaption.trim() && !statusFile) || statusBusy) return;
     setStatusBusy(true); setError('');
     let path = null;
@@ -2871,7 +2869,6 @@ export default function SpaceSignals() {
       {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center shadow-lg"><div className="mb-4 text-5xl">💬</div><h1 className="text-xl font-bold text-[#073b4c]">SpaceSignals</h1><p className="mt-2 text-sm text-slate-600">Accesso ospite non disponibile. Verifica la configurazione di accesso anonimo del servizio.</p></section> : <section className="grid min-h-0 w-full max-w-none flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
-            {lifetimeUnlocked ? (
             <div className="mb-3">
               <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold text-[#073b4c]">Stati · 24 ore</h2><span className="text-[10px] text-slate-400">RiverSpace</span></div>
               <div className="flex gap-4 overflow-x-auto pb-2">
@@ -2900,7 +2897,6 @@ export default function SpaceSignals() {
                 <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => { setStatusFile(null); setStatusCaption(''); }} className="text-xs text-slate-500">Annulla</button><button type="button" disabled={statusBusy || (!statusFile && !statusCaption.trim())} onClick={publishStatus} className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{statusBusy ? 'Pubblico…' : 'Condividi'}</button></div>
               </div>}
             </div>
-            ) : null}
             <div className="flex items-center justify-between"><h1 className="text-xl font-bold text-[#073b4c]">Messaggi</h1><span className="text-[11px] text-emerald-700">● Sessione salvata</span></div>
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cerca persone…" className="mt-3 w-full rounded-xl bg-slate-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
