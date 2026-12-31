@@ -1652,10 +1652,13 @@ export default function SpaceSignals() {
           setAuthReady(true);
           return;
         }
-        // Solo utenti veri: nessuna registrazione ospite automatica.
-        // Le vecchie sessioni ospite già salvate restano utilizzabili finché
-        // l'utente entra con email, così nessuna chat esistente viene persa.
-        setUser(null);
+        // Accesso di collaudo senza email, password o OTP.
+        // Supabase crea una sessione anonima persistente sul dispositivo;
+        // i dati e le conversazioni esistenti non vengono cancellati.
+        const { data: guest, error: guestError } = await supabase.auth.signInAnonymously();
+        if (guestError) throw guestError;
+        if (!alive) return;
+        setUser(guest?.user || guest?.session?.user || null);
         setAuthReady(true);
       } catch (guestError) {
         if (!alive || authEventReceived) return;
@@ -2791,8 +2794,7 @@ export default function SpaceSignals() {
             <div className="border-b border-cyan-100 bg-gradient-to-r from-[#073b4c] to-[#087e8b] px-4 py-3 text-white">
               <div className="flex items-start justify-between gap-2"><div className="text-xs font-semibold uppercase tracking-wider text-cyan-100">Il tuo profilo nel Fiume</div><button type="button" aria-label="Chiudi opzioni" onClick={closeSignalsMenus} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/15 text-xl font-bold">×</button></div>
               <div className="mt-0.5 truncate font-bold">{activeAccountLabel}</div>
-              <div className="text-xs text-cyan-50/90">{user?.email ? 'Account attivo su questo telefono' : 'Messaggi e chiamate arrivano solo a questo account ospite'}</div>
-              {user && !user.email && <button type="button" onClick={() => { setMoreMenuOpen(false); setAccountBannerHidden(false); setAuthPanelOpen(true); }} className="mt-2 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-extrabold text-slate-950">Entra con email · account vero</button>}
+              <div className="text-xs text-cyan-50/90">{'Sessione di collaudo attiva su questo telefono'}</div>
             </div>
             <button type="button" disabled={notificationBusy} onClick={openNotificationsFromMenu} className="flex w-full items-center gap-3 bg-amber-50 px-4 py-3 text-left font-bold text-amber-950 hover:bg-amber-100 disabled:opacity-60"><span className="text-xl">🔔</span><span className="min-w-0"><span className="block">Notifiche · {notificationActionLabel}</span><span className="block text-xs font-medium text-amber-900/80">{notificationStatusLabel}</span></span></button>
             <button type="button" onClick={openSignalsSettings} className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold hover:bg-cyan-50"><span className="text-lg">🌊</span><span>Impostazioni SpaceSignals</span></button>
@@ -2850,14 +2852,7 @@ export default function SpaceSignals() {
       {installMessage && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-amber-100 px-4 py-3 text-sm text-amber-900">{installMessage}</div>}
       {error && <div role="alert" className="mx-auto mt-3 max-w-6xl rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
       {notice && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
-      {user && !accountBannerHidden && <div className="mx-2 mt-1 flex shrink-0 items-center gap-2 rounded-lg bg-sky-50 px-2 py-1 text-[11px] leading-tight text-sky-900"><span className="min-w-0 flex-1">{user.is_anonymous || !user.email ? '⚠️ Account ospite: entra con la tua email per l’account vero.' : isVerifiedOwner ? '👑 Maurizio Lella · CEO RiverSpend · account verificato' : 'Account attivo: ' + (myProfileName || user.email)}</span>{(user.is_anonymous || !user.email) && <button type="button" onClick={() => setAuthPanelOpen(open => !open)} className="shrink-0 rounded-full bg-teal-600 px-2.5 py-1 font-bold text-white">Entra con email</button>}<button type="button" onClick={() => setAccountBannerHidden(true)} aria-label="Nascondi avviso account" title="Nascondi avviso (accesso resta nel menu ⋮)" className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-sky-100 text-sm font-bold text-sky-800">×</button></div>}
-      {authPanelOpen && user && <section className="mx-auto mt-3 max-w-xl rounded-3xl bg-white p-5 text-center shadow-lg"><h2 className="font-black text-[#073b4c]">Entra nel tuo account vero</h2><p className="mt-1 text-sm text-slate-600">Le chat ospite restano salvate su quell’account; dopo l’accesso vedrai le chat del tuo account email.</p>{emailLoginForm}</section>}
-
-      {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center shadow-lg">
-        <div className="mb-4 text-5xl">💬</div>
-        <h1 className="text-xl font-bold text-[#073b4c]">SpaceSignals</h1>
-        <p className="mt-2 text-sm text-slate-600">Entra con la tua email già registrata. SpaceSignals registra solo utenti veri.</p>{emailLoginForm}
-      </section> : <section className="grid min-h-0 w-full max-w-none flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white">
+      {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center shadow-lg"><div className="mb-4 text-5xl">💬</div><h1 className="text-xl font-bold text-[#073b4c]">SpaceSignals</h1><p className="mt-2 text-sm text-slate-600">Accesso ospite non disponibile. Verifica la configurazione di accesso anonimo del servizio.</p></section> : <section className="grid min-h-0 w-full max-w-none flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
             {lifetimeUnlocked ? (
