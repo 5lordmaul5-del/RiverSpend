@@ -10,6 +10,7 @@ export default function Pagamenti() {
   const [methods, setMethods] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
   const [plans, setPlans] = useState([]);
+  const [history, setHistory] = useState([]);
   const [selectedMethod, setSelectedMethod] = useState('');
   const [selectedPlan, setSelectedPlan] = useState('');
   const [cardConsent, setCardConsent] = useState(false);
@@ -37,14 +38,16 @@ export default function Pagamenti() {
 
   async function refresh() {
     try {
-      const [cards, subs, availablePlans] = await Promise.all([
+      const [cards, subs, availablePlans, payments] = await Promise.all([
         api('/api/pay/stripe/payment-methods'),
         api('/api/pay/stripe/subscriptions'),
-        api('/api/pay/stripe/plans')
+        api('/api/pay/stripe/plans'),
+        api('/api/pay/stripe/invoices')
       ]);
       setMethods(cards.methods || []);
       setSubscriptions(subs.subscriptions || []);
       setPlans(availablePlans.plans || []);
+      setHistory(payments.history || []);
       setSelectedMethod(current => current || cards.methods?.find(item => item.isDefault)?.id || cards.methods?.[0]?.id || '');
       setSelectedPlan(current => current || availablePlans.plans?.[0]?.priceId || '');
     } catch (err) {
@@ -203,6 +206,14 @@ export default function Pagamenti() {
                 <div ref={paymentElementRef} style={{ marginTop: 14 }} />
                 {elements && <button style={primaryButton} disabled={busy} onClick={confirmCardSetup}>Conferma e salva carta</button>}
               </div>
+            </section>
+            <section style={panel}>
+              <h2 style={h2}>Storico pagamenti e ricevute</h2>
+              {history.length === 0 && <p style={muted}>Non ci sono ancora pagamenti registrati.</p>}
+              {history.map(item => <div key={item.kind + '-' + item.id} style={cardRow}>
+                <div><strong>{item.kind === 'purchase' ? 'Acquisto' : 'Abbonamento'} · {item.reference}</strong><div style={muted}>{item.status} · {money(item.amountMinor, item.currency)} · {date(item.createdAt)}</div></div>
+                {item.receiptUrl && <a href={item.receiptUrl} target="_blank" rel="noreferrer" style={smallButton}>Apri ricevuta</a>}
+              </div>)}
             </section>
             <section style={panel}>
               <h2 style={h2}>Abbonamenti RiverSpend</h2>
