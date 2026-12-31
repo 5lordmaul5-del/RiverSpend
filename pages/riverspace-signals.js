@@ -135,6 +135,10 @@ export default function SpaceSignals() {
   const [statusOverlayText, setStatusOverlayText] = useState('');
   const [statusOverlayEmoji, setStatusOverlayEmoji] = useState('');
   const [statusRotation, setStatusRotation] = useState(0);
+  const [statusCropMode, setStatusCropMode] = useState('original');
+  const [statusDrawStrokes, setStatusDrawStrokes] = useState([]);
+  const [statusDrawActive, setStatusDrawActive] = useState(false);
+  const [statusDrawColor, setStatusDrawColor] = useState('#ffdf45');
   const [conversations, setConversations] = useState([]);
   const [unreadCounts, setUnreadCounts] = useState({});
   const [unreadBadgeCount, setUnreadBadgeCount] = useState(0);
@@ -1314,6 +1318,43 @@ export default function SpaceSignals() {
     setStatuses(media);
   }, []);
 
+  async function prepareStatusImage(file) {
+    if (!file.type.startsWith('image/') || (!statusOverlayText.trim() && !statusOverlayEmoji && !statusDrawStrokes.length && statusRotation===0 && statusCropMode==='original')) return file;
+    if (typeof createImageBitmap !== 'function') return file;
+    const bitmap = await createImageBitmap(file);
+    let sx=0, sy=0, sw=bitmap.width, sh=bitmap.height;
+    const targetRatio = statusCropMode==='square' ? 1 : statusCropMode==='portrait' ? 9/16 : bitmap.width/bitmap.height;
+    if (sw/sh > targetRatio) { const nw=sh*targetRatio; sx=(sw-nw)/2; sw=nw; }
+    else { const nh=sw/targetRatio; sy=(sh-nh)/2; sh=nh; }
+    const rotated = statusRotation % 180 !== 0;
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.round(rotated?sh:sw); canvas.height=Math.round(rotated?sw:sh);
+    const ctx=canvas.getContext('2d');
+    ctx.translate(canvas.width/2,canvas.height/2); ctx.rotate(statusRotation*Math.PI/180);
+    ctx.drawImage(bitmap,sx,sy,sw,sh,-sw/2,-sh/2,sw,sh); bitmap.close?.();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.lineCap='round'; ctx.lineJoin='round';
+    statusDrawStrokes.forEach(stroke=>{
+      if(!stroke.points?.length)return;
+      ctx.strokeStyle=stroke.color||'#ffdf45'; ctx.lineWidth=Math.max(3,canvas.width*0.008);
+      ctx.beginPath(); stroke.points.forEach((point,index)=>{const x=point.x*canvas.width,y=point.y*canvas.height;if(index===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();
+    });
+    if(statusOverlayText.trim()||statusOverlayEmoji){
+      const label=[statusOverlayEmoji,statusOverlayText.trim()].filter(Boolean).join(' ');
+      const fontSize=Math.max(24,Math.round(canvas.width*0.07));
+      ctx.font='bold '+fontSize+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      const maxWidth=canvas.width*0.88;let shown=label;
+      while(ctx.measureText(shown).width>maxWidth&&shown.length>4)shown=shown.slice(0,-2)+'…';
+      const x=canvas.width/2,y=canvas.height/2;
+      ctx.lineWidth=Math.max(4,fontSize*0.16);ctx.strokeStyle='rgba(0,0,0,.8)';ctx.strokeText(shown,x,y,maxWidth);
+      ctx.fillStyle='#fff';ctx.fillText(shown,x,y,maxWidth);
+    }
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,file.type==='image/png'?'image/png':'image/jpeg',0.92));
+    if(!blob)throw new Error('Non è stato possibile elaborare la foto.');
+    const extension=file.type==='image/png'?'png':'jpg';
+    return new File([blob],file.name.replace(/\.[^.]+$/,'')+'-edited.'+extension,{type:blob.type,lastModified:Date.now()});
+  }
+
   async function publishStatus() {
     if (!user || (!statusCaption.trim() && !statusFiles.length) || statusBusy) return;
     setStatusBusy(true); setError('');
@@ -1321,8 +1362,9 @@ export default function SpaceSignals() {
     try {
       const rows = [];
       for (let index = 0; index < statusFiles.length; index += 1) {
-        const file = statusFiles[index];
-        if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) throw new Error('Formato non supportato: ' + file.name);
+        const originalFile = statusFiles[index];
+        if (!originalFile.type.startsWith('image/') && !originalFile.type.startsWith('video/')) throw new Error('Formato non supportato: ' + originalFile.name);
+        const file = await prepareStatusImage(originalFile);
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-90);
         const path = user.id + '/' + Date.now() + '-' + index + '-' + safeName;
         const { error: uploadError } = await supabase.storage.from('signals-status-media').upload(path, file, { contentType: file.type, upsert: false });
@@ -1333,7 +1375,7 @@ export default function SpaceSignals() {
       if (!rows.length) rows.push({ user_id: user.id, caption: [statusCaption.trim(), statusOverlayText.trim(), statusOverlayEmoji].filter(Boolean).join(' '), media_path: null, media_type: 'text', audience_mode: statusAudienceMode, audience_user_ids: statusAudienceIds });
       const { error: insertError } = await supabase.from('rs_chat_statuses').insert(rows);
       if (insertError) throw new Error('Pubblicazione degli stati non riuscita: ' + insertError.message);
-      setStatusCaption(''); setStatusFiles([]); setStatusEditorOpen(false); setStatusAudienceIds([]); setStatusOverlayText(''); setStatusOverlayEmoji(''); setStatusRotation(0);
+      setStatusCaption(''); setStatusFiles([]); setStatusEditorOpen(false); setStatusAudienceIds([]); setStatusOverlayText(''); setStatusOverlayEmoji(''); setStatusRotation(0); setStatusCropMode('original'); setStatusDrawStrokes([]); setStatusDrawActive(false);
       await loadStatuses();
     } catch (statusError) {
       if (uploadedPaths.length) await supabase.storage.from('signals-status-media').remove(uploadedPaths);
@@ -3294,12 +3336,13 @@ export default function SpaceSignals() {
             <button type="button" disabled={statusActiveIndex<=0} onClick={() => setStatusActiveIndex(i=>Math.max(0,i-1))} className="rounded-full bg-slate-800 px-3 py-2">‹</button>
             <div className="relative flex h-[min(48dvh,420px)] min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-black">
               {statusFiles[statusActiveIndex]?.type.startsWith('video/') ? <video key={statusActiveIndex} src={URL.createObjectURL(statusFiles[statusActiveIndex])} controls playsInline className="max-h-full max-w-full" /> : <img src={URL.createObjectURL(statusFiles[statusActiveIndex])} alt="Anteprima stato" style={{transform:'rotate('+statusRotation+'deg)'}} className="max-h-full max-w-full object-contain" />}
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full touch-none" onPointerDown={e=>{if(!statusDrawActive)return;e.currentTarget.setPointerCapture(e.pointerId);const r=e.currentTarget.getBoundingClientRect();setStatusDrawStrokes(st=>[...st,{color:statusDrawColor,points:[{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}]}]);}} onPointerMove={e=>{if(!statusDrawActive||!(e.buttons&1))return;const r=e.currentTarget.getBoundingClientRect();setStatusDrawStrokes(st=>{if(!st.length)return st;const copy=[...st],last=copy[copy.length-1];copy[copy.length-1]={...last,points:[...last.points,{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}]};return copy;});}} onPointerUp={()=>setStatusDrawActive(false)}>{statusDrawStrokes.map((stroke,i)=><polyline key={i} points={stroke.points.map(p=>(p.x*100)+','+(p.y*100)).join(' ')} fill="none" stroke={stroke.color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>)}</svg>
               {(statusOverlayText || statusOverlayEmoji) && <div className="pointer-events-none absolute inset-x-2 top-1/2 -translate-y-1/2 text-center text-2xl font-black text-white [text-shadow:0_2px_8px_#000]">{statusOverlayEmoji} {statusOverlayText}</div>}
             </div>
             <button type="button" disabled={statusActiveIndex>=statusFiles.length-1} onClick={() => setStatusActiveIndex(i=>Math.min(statusFiles.length-1,i+1))} className="rounded-full bg-slate-800 px-3 py-2">›</button>
           </div>}
           <div className="space-y-3 p-4">
-            <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setStatusRotation(v=>(v+90)%360)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm">↻ Ruota / ritaglia</button><button type="button" onClick={()=>setStatusOverlayEmoji(v=>v?'':'❤️')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm">😀 Emoji</button><button type="button" onClick={()=>setStatusOverlayText(v=>v?'':'Il mio stato')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm">✏️ Testo</button></div>
+            <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setStatusRotation(v=>(v+90)%360)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm">↻ Ruota</button><button type="button" onClick={()=>setStatusCropMode(v=>v==='original'?'square':v==='square'?'portrait':'original')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm">✂️ Ritaglio: {statusCropMode==='original'?'libero':statusCropMode==='square'?'quadrato':'verticale'}</button><button type="button" onClick={()=>setStatusDrawActive(v=>!v)} className={'rounded-lg px-3 py-2 text-sm '+(statusDrawActive?'bg-amber-400 text-slate-950':'bg-slate-800')}>🖌️ {statusDrawActive?'Disegno attivo':'Matita'}</button><button type="button" onClick={()=>setStatusDrawStrokes([])} className="rounded-lg bg-slate-800 px-3 py-2 text-sm">Cancella disegno</button><button type="button" onClick={()=>setStatusOverlayEmoji(v=>v?'':'❤️')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm">😀 Emoji</button><button type="button" onClick={()=>setStatusOverlayText(v=>v?'':'Il mio stato')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm">✏️ Testo</button></div>
             <input value={statusOverlayText} onChange={e=>setStatusOverlayText(e.target.value)} placeholder="Scrivi un titolo da sovrapporre…" className="w-full rounded-lg bg-slate-800 px-3 py-3 text-sm text-white"/>
             <div className="flex flex-wrap gap-2">{['❤️','😂','🔥','😍','👏','🌊','⭐','🎉','👍','🥰'].map(emoji=><button key={emoji} type="button" onClick={()=>setStatusOverlayEmoji(v=>v===emoji?'':emoji)} className={'rounded-lg px-3 py-2 text-xl '+(statusOverlayEmoji===emoji?'bg-teal-700':'bg-slate-800')}>{emoji}</button>)}</div>
             <label className="block text-sm font-bold">Chi può vedere il tuo stato?</label>
