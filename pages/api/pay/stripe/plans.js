@@ -5,6 +5,9 @@ export default async function handler(req, res) {
   try {
     const auth = await riverPayUser(req);
     if (auth.error) return res.status(auth.status).json({ error: auth.error });
+    if (process.env.RIVERPAY_RECURRING_ENABLED !== 'true') {
+      return res.status(200).json({ plans: [] });
+    }
     const stripe = riverPayRecurringStripe();
     const prices = await stripe.prices.list({ active: true, type: 'recurring', limit: 100, expand: ['data.product'] });
     const available = prices.data.flatMap(price => {
