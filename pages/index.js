@@ -1216,6 +1216,11 @@ export default function Home() {
                 <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">SpaceSignals</span>
                 <span className="text-[10px] font-bold text-cyan-800">APRI / INSTALLA</span>
               </a>
+              <a href="/rs-control-center" className="flex w-[136px] shrink-0 snap-start flex-col items-center gap-1 text-center" aria-label="RS PanelControl">
+                <img src="/icons/river-spend-control-pannel.svg?v=20261231" alt="RS PanelControl" className="h-24 w-24 rounded-2xl object-contain shadow-md ring-2 ring-amber-400 sm:h-28 sm:w-28" loading="lazy" />
+                <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">RS PanelControl</span>
+                <span className="text-[10px] font-bold text-amber-700">AREA PRIVATA</span>
+              </a>
               <a href="/electronics" className="flex w-[136px] shrink-0 snap-start flex-col items-center gap-1 text-center" aria-label="RiverSpend Electronics">
                 <img src="/icons/rs-electronics.svg" alt="RS Electronics" className="h-24 w-24 rounded-2xl object-cover shadow-md ring-2 ring-cyan-300 sm:h-28 sm:w-28" loading="lazy" />
                 <span className="w-full break-words text-xs font-extrabold leading-tight text-slate-900">RS Electronics</span>
