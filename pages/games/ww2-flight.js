@@ -68,7 +68,7 @@ export default function WW2Flight() {
       for(let i=g.bombs.length-1;i>=0;i--){const b=g.bombs[i];if(b.z>1.25){g.particles.push({x:b.x,y:b.y,z:b.z,life:1,size:32,color:'#ff6a25'});g.score+=100;g.bombs.splice(i,1);g.shake=.25;}}
       g.particles.forEach(p=>p.life-=dt*1.4);g.particles=g.particles.filter(p=>p.life>0);
       g.enemies=g.enemies.filter(e=>e.z>.18);if(g.enemies.length<4)spawn();
-      g.shake=Math.max(0,g.shake-dt);if(Math.floor(g.time*4)!==Math.floor((g.time-dt)*4))setHud({hp:g.hp,score:g.score,kills:g.kills,bombs:g.bombs,speed:Math.round(270+Math.abs(turn)*45)});
+      g.shake=Math.max(0,g.shake-dt);if(Math.floor(g.time*4)!==Math.floor((g.time-dt)*4))setHud({hp:g.hp,score:g.score,kills:g.kills,bombs:g.bombsLeft,speed:Math.round(270+Math.abs(turn)*45)});
       draw();
     };
     raf=requestAnimationFrame(tick);
