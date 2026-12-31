@@ -34,8 +34,7 @@ export default async function handler(req, res) {
     if (req.method === 'DELETE') {
       const subscriptions = await stripe.subscriptions.list({ customer: customer.id, status: 'all', limit: 100 });
       const inUse = subscriptions.data.some(s => !['canceled','incomplete_expired'].includes(s.status) &&
-        (s.default_payment_method === method.id || s.default_payment_method?.id === method.id ||
-         s.items.data.some(item => item.price && s.default_payment_method === method.id)));
+        (s.default_payment_method === method.id || s.default_payment_method?.id === method.id));
       if (inUse || (await stripe.customers.retrieve(customer.id)).invoice_settings?.default_payment_method === method.id) {
         return res.status(409).json({ error: 'Questa è la carta predefinita o è usata da un abbonamento. Imposta prima un’altra carta o annulla l’abbonamento.' });
       }
