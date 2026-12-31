@@ -28,7 +28,7 @@ export default function App({ Component, pageProps }) {
   const appName = selectedApp ? selectedApp.name : 'RiverSpendShop';
   const [showShopSplash, setShowShopSplash] = useState(!selectedApp);
   const [splashFading, setSplashFading] = useState(false);
-  const [showSignalsSplash, setShowSignalsSplash] = useState(false);
+  const [showSignalsSplash, setShowSignalsSplash] = useState(() => selectedApp?.name === 'SpaceSignals');
   const [signalsSplashFading, setSignalsSplashFading] = useState(false);
 
   useEffect(() => {
