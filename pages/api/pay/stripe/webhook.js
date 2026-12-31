@@ -71,13 +71,21 @@ async function syncInvoice(admin, stripe, invoice) {
   const subscriptionId = invoice.subscription ||
     invoice.parent?.subscription_details?.subscription ||
     invoice.lines?.data?.[0]?.parent?.subscription_item_details?.subscription || null;
-  let { data: customerRow } = await admin.from('rs_pay_customers')
+  const { data: customerRow } = await admin.from('rs_pay_customers')
     .select('user_id').eq('provider_customer_id', customerId).eq('provider', 'stripe').maybeSingle();
   let subscriptionRow = null;
+  let subscriptionServiceCode = null;
   if (subscriptionId) {
     const found = await admin.from('rs_pay_subscriptions').select('user_id,service_code')
       .eq('provider_subscription_id', subscriptionId).maybeSingle();
     subscriptionRow = found.data;
+    if (!subscriptionRow) {
+      const providerSubscription = await stripe.subscriptions.retrieve(subscriptionId, { expand: ['items.data.price.product'] });
+      const metadataUserId = providerSubscription.metadata?.supabase_user_id;
+      if (metadataUserId) {
+        subscriptionRow = { user_id: metadataUserId, service_code: providerSubscription.metadata?.service_code || null };
+      }
+    }
   }
   const userId = subscriptionRow?.user_id || customerRow?.user_id;
   if (!userId) return;
@@ -85,7 +93,7 @@ async function syncInvoice(admin, stripe, invoice) {
   const paidAt = invoice.status_transitions?.paid_at;
   await admin.from('rs_pay_invoices').upsert({
     user_id: userId, provider_invoice_id: invoice.id,
-    provider_subscription_id: subscriptionId, service_code: subscriptionRow?.service_code || null,
+    provider_subscription_id: subscriptionId, service_code: subscriptionRow?.service_code || subscriptionServiceCode,
     status: invoice.status || 'unknown', amount_due_minor: invoice.amount_due ?? null,
     amount_paid_minor: invoice.amount_paid ?? null, currency: invoice.currency ? invoice.currency.toUpperCase() : null,
     hosted_invoice_url: invoice.hosted_invoice_url || null, invoice_pdf_url: invoice.invoice_pdf || null,
