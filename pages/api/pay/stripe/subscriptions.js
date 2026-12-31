@@ -40,13 +40,14 @@ export default async function handler(req, res) {
         (price.metadata?.riverspend_service_code !== serviceCode && product.metadata?.riverspend_service_code !== serviceCode)) {
       return res.status(400).json({ error: 'Il piano non è attivo o non è autorizzato per questo servizio RiverSpend.' });
     }
-    const consent = await auth.admin.from('rs_pay_consents').insert({
+    const consent = await auth.admin.from('rs_pay_consents').upsert({
       user_id: auth.user.id, service_code: serviceCode, consent_type: 'recurring_subscription',
       terms_version: termsVersion, amount_minor: price.unit_amount,
       currency: String(price.currency || 'eur').toUpperCase(),
       billing_interval: price.recurring.interval, accepted_at: new Date().toISOString(),
-      provider_reference: price.id, metadata: { interval_count: price.recurring.interval_count || 1 }
-    }).select('id').single();
+      provider_reference: price.id, idempotency_key: 'subscription-' + auth.user.id + '-' + idempotencyKey,
+      metadata: { interval_count: price.recurring.interval_count || 1 }
+    }, { onConflict: 'idempotency_key' }).select('id').single();
     if (consent.error) throw consent.error;
 
     const created = await stripe.subscriptions.create({
