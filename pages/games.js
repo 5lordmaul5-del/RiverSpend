@@ -1,6 +1,7 @@
 import Head from "next/head";
 
 const items = [
+  { title: "WW2 Flight", description: "Combattimento aereo arcade 3D ispirato alla Seconda guerra mondiale, con missioni, mitragliatrici e bombe.", status: "PROTOTIPO IN SVILUPPO", icon: "✈️", href: "/games/ww2-flight" },
   { title: "Giochi online", description: "Accedi ai giochi direttamente dal sito RiverSpend.", status: "IN PREPARAZIONE", icon: "🎮" },
   { title: "Scacchi & Dama", description: "Sfide online, partite tra amici e inviti multiplayer.", status: "ANTEPRIMA IN PREPARAZIONE", icon: "♟️" },
   { title: "Giochi da scaricare", description: "Raccolta di giochi compatibili con Android e iPhone.", status: "CATALOGO IN PREPARAZIONE", icon: "📲" },
