@@ -1,7 +1,7 @@
 import Head from 'next/head';
 import { useEffect, useRef, useState } from 'react';
 
-const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.min.js';
+const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js';
 function getThree() {
   if (window.THREE) return Promise.resolve(window.THREE);
   if (window.__ww2Three) return window.__ww2Three;
@@ -16,7 +16,8 @@ function getThree() {
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 export default function WW2Flight(){
- const mount=useRef(null), game=useRef(null), [mode,setMode]=useState('title'), [audio,setAudio]=useState(false), [error,setError]=useState('');
+ const mount=useRef(null), game=useRef(null), audioRef=useRef(audio), [mode,setMode]=useState('title'), [audio,setAudio]=useState(false), [error,setError]=useState('');
+ audioRef.current=audio;
  const [hud,setHud]=useState({hp:100,score:0,kills:0,bombs:4,speed:320});
  useEffect(()=>{
   let dead=false,dispose=()=>{};
@@ -53,8 +54,8 @@ export default function WW2Flight(){
    for(let i=0;i<5;i++){const dial=new T.Mesh(new T.CylinderGeometry(.42,.42,.12,24),dark);dial.rotation.x=Math.PI/2;dial.position.set(-4+i*2,-3.2,-.12);cockpit.add(dial);}
    camera.add(cockpit);scene.add(camera);
    const enemies=[],shots=[],bombs=[],debris=[];let active=false,last=0,clock=0,score=0,kills=0,hp=100,left=4,cool=0,fire=false,keys={},tx=0,ty=0,roll=0,raf=0,acc=0,ctx=null,engine=null,engineGain=null;
-   function sound(f,d,v=.04,type='square'){if(!audio||!ctx)return;const o=ctx.createOscillator(),a=ctx.createGain();o.type=type;o.frequency.value=f;a.gain.setValueAtTime(v,ctx.currentTime);a.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+d);o.connect(a).connect(ctx.destination);o.start();o.stop(ctx.currentTime+d);}
-   function startSound(){if(!audio)return;try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume();if(!engine){engine=ctx.createOscillator();engineGain=ctx.createGain();engine.type='sawtooth';engine.frequency.value=68;engineGain.gain.value=.016;engine.connect(engineGain).connect(ctx.destination);engine.start();}}catch{}}
+   function sound(f,d,v=.04,type='square'){if(!audioRef.current||!ctx)return;const o=ctx.createOscillator(),a=ctx.createGain();o.type=type;o.frequency.value=f;a.gain.setValueAtTime(v,ctx.currentTime);a.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+d);o.connect(a).connect(ctx.destination);o.start();o.stop(ctx.currentTime+d);}
+   function startSound(){if(!audioRef.current)return;try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume();if(!engine){engine=ctx.createOscillator();engineGain=ctx.createGain();engine.type='sawtooth';engine.frequency.value=68;engineGain.gain.value=.016;engine.connect(engineGain).connect(ctx.destination);engine.start();}}catch{}}
    function spawn(){for(let i=0;i<3;i++){const p=plane(true);p.position.set((Math.random()-.5)*85,Math.random()*22+3,-110-Math.random()*180);scene.add(p);enemies.push({mesh:p,hp:3,phase:Math.random()*6});}}
    function burst(pos){for(let i=0;i<18;i++){const m=new T.Mesh(new T.SphereGeometry(.2+Math.random()*.45,6,5),material(i%2?0xff9b37:0x49392c));m.position.copy(pos);scene.add(m);debris.push({mesh:m,v:new T.Vector3((Math.random()-.5)*18,Math.random()*14,(Math.random()-.5)*18),life:1});}}
    function resize(){const w=el.clientWidth||800,h=el.clientHeight||500;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}resize();window.addEventListener('resize',resize);
@@ -73,11 +74,11 @@ export default function WW2Flight(){
     }renderer.render(scene,camera);
    }spawn();raf=requestAnimationFrame(loop);
    const down=e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();},up=e=>keys[e.code]=false;window.addEventListener('keydown',down);window.addEventListener('keyup',up);
-   game.current={start(){active=true;hp=100;score=0;kills=0;left=4;enemies.forEach(e=>scene.remove(e.mesh));enemies.length=0;shots.forEach(s=>scene.remove(s));shots.length=0;bombs.forEach(b=>scene.remove(b));bombs.length=0;player.position.set(0,2,3);spawn();startSound();if(audio&&window.speechSynthesis){const u=new SpeechSynthesisUtterance('RiverSpend');u.lang='en-US';u.rate=.85;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);}setHud({hp:100,score:0,kills:0,bombs:4,speed:320});},pause(){active=!active;return active;},fire(v){fire=v;},bomb(){if(!active||!left)return;left--;const b=new T.Mesh(new T.SphereGeometry(.6,10,8),material(0x29302c,.5,.3));b.position.set(player.position.x,player.position.y,-5);scene.add(b);bombs.push(b);setHud(v=>({...v,bombs:left}));sound(70,.22,.07,'triangle');},touchX(v){tx=v;},touchY(v){ty=v;}};
+   game.current={start(){active=true;hp=100;score=0;kills=0;left=4;enemies.forEach(e=>scene.remove(e.mesh));enemies.length=0;shots.forEach(s=>scene.remove(s));shots.length=0;bombs.forEach(b=>scene.remove(b));bombs.length=0;player.position.set(0,2,3);spawn();startSound();if(audioRef.current&&window.speechSynthesis){const u=new SpeechSynthesisUtterance('RiverSpend');u.lang='en-US';u.rate=.85;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);}setHud({hp:100,score:0,kills:0,bombs:4,speed:320});},pause(){active=!active;return active;},fire(v){fire=v;},bomb(){if(!active||!left)return;left--;const b=new T.Mesh(new T.SphereGeometry(.6,10,8),material(0x29302c,.5,.3));b.position.set(player.position.x,player.position.y,-5);scene.add(b);bombs.push(b);setHud(v=>({...v,bombs:left}));sound(70,.22,.07,'triangle');},touchX(v){tx=v;},touchY(v){ty=v;}};
    dispose=()=>{cancelAnimationFrame(raf);window.removeEventListener('resize',resize);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);if(ctx)ctx.close();renderer.dispose();el.replaceChildren();};
   }).catch(e=>{if(!dead)setError(e.message||'Errore motore 3D');});
   return()=>{dead=true;dispose();};
- },[audio]);
+ },[]);
  const start=()=>{game.current?.start();setMode('playing');},pause=()=>{const v=game.current?.pause();setMode(v?'playing':'paused');},control=(n,v)=>game.current?.[n](v);
  return <><Head><title>WW2 Flight | RiverSpend Games</title><meta name="description" content="WW2 Flight: combattimento aereo 3D RiverSpend." /></Head>
  <main className="ww2-page min-h-screen px-3 py-4 text-amber-50 sm:px-6"><div className="mx-auto max-w-6xl"><a href="/games" className="text-sm font-bold text-amber-200">← RiverSpend Games</a>
