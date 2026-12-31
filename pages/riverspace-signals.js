@@ -2874,16 +2874,17 @@ export default function SpaceSignals() {
             <div className="mb-3">
               <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold text-[#073b4c]">Stati · 24 ore</h2><span className="text-[10px] text-slate-400">RiverSpace</span></div>
               <div className="flex gap-4 overflow-x-auto pb-2">
-                <div className="w-24 shrink-0 text-center">
-                  <div className="relative mx-auto h-24 w-24">
-                    <label className="grid h-24 w-24 cursor-pointer place-items-center rounded-full border-[3px] border-dashed border-teal-500 bg-teal-50 text-3xl text-teal-800" title="Scatta una foto o registra un video">📷
-                      <input type="file" accept="image/*,video/*" className="hidden" multiple onChange={e => { const picked = Array.from(e.target.files || []); if (picked.length) setStatusFiles(current => [...current, ...picked]); e.target.value = ''; }} />
+                <div className="w-40 shrink-0 text-center">
+                  <div className="mx-auto grid h-24 w-24 place-items-center rounded-full border-[3px] border-dashed border-teal-500 bg-teal-50 text-3xl text-teal-800">📷</div>
+                  <span className="mt-2 block text-xs font-semibold">Il mio stato</span>
+                  <div className="mt-2 grid gap-1.5 text-left">
+                    <label className="cursor-pointer rounded-lg bg-teal-700 px-2 py-2 text-center text-xs font-bold text-white">＋ Più foto
+                      <input type="file" accept="image/*" multiple className="hidden" onChange={e => { const picked = Array.from(e.target.files || []); if (picked.length) setStatusFiles(current => [...current, ...picked]); e.target.value = ''; }} />
                     </label>
-                    <label className="absolute -bottom-1 -right-1 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-2 border-white bg-[#087e8b] text-lg text-white shadow" title="Seleziona contemporaneamente più foto e video dalla galleria">＋
-                      <input type="file" accept="image/*,video/*" className="hidden" multiple onChange={e => { const picked = Array.from(e.target.files || []); if (picked.length) setStatusFiles(current => [...current, ...picked]); e.target.value = ''; }} />
+                    <label className="cursor-pointer rounded-lg bg-slate-700 px-2 py-2 text-center text-xs font-bold text-white">＋ Più video
+                      <input type="file" accept="video/*" multiple className="hidden" onChange={e => { const picked = Array.from(e.target.files || []); if (picked.length) setStatusFiles(current => [...current, ...picked]); e.target.value = ''; }} />
                     </label>
                   </div>
-                  <span className="mt-2 block text-xs font-semibold">Il mio stato</span>
                 </div>
                 {statuses.map(s => {
                   const p = profiles.find(x => x.id === s.user_id);
