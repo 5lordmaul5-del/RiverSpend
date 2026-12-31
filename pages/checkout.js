@@ -376,6 +376,7 @@ Invia una richiesta d’ordine. RiverSpendShop è appena partito: il venditore c
           <section className="mt-6 rounded-2xl border border-teal-100 bg-white p-4">
             <p className="text-sm font-black uppercase tracking-[0.18em] text-teal-600">RiverSpend Pay</p>
             <h2 className="mt-2 text-xl font-black text-slate-900">RiverSpendPay · Scegli come pagare</h2>
+            <Link href="/pagamenti" className="mt-3 inline-flex rounded-xl border border-teal-300 bg-teal-50 px-4 py-2 font-bold text-teal-800">💳 Gestisci carte e abbonamenti RiverSpend</Link>
             <p className="mt-1 text-sm text-slate-500">Per questa fase sono disponibili contrassegno in contanti, PostePay e bonifico istantaneo. I pagamenti PostePay e bonifico restano in attesa di verifica dell’accredito.</p>
             <div className="mt-4 rounded-xl border border-sky-100 bg-sky-50 p-3">
               <h3 className="text-sm font-bold text-slate-800">🌐 Circuiti carta previsti per RiverSpend Pay</h3>
