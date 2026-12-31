@@ -126,7 +126,7 @@ export default function SpaceSignals() {
   const [statuses, setStatuses] = useState([]);
   const [viewStatus, setViewStatus] = useState(null);
   const [statusCaption, setStatusCaption] = useState('');
-  const [statusFile, setStatusFile] = useState(null);
+  const [statusFiles, setStatusFiles] = useState([]);
   const [statusBusy, setStatusBusy] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [unreadCounts, setUnreadCounts] = useState({});
@@ -1308,28 +1308,30 @@ export default function SpaceSignals() {
   }, []);
 
   async function publishStatus() {
-    if (!user || (!statusCaption.trim() && !statusFile) || statusBusy) return;
+    if (!user || (!statusCaption.trim() && !statusFiles.length) || statusBusy) return;
     setStatusBusy(true); setError('');
-    let path = null;
-    let type = 'text';
-    if (statusFile) {
-      type = statusFile.type.startsWith('video/') ? 'video' : 'image';
-      path = user.id + '/' + Date.now() + '-' + statusFile.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-90);
-      const { error: uploadError } = await supabase.storage.from('signals-status-media')
-        .upload(path, statusFile, { contentType: statusFile.type, upsert: false });
-      if (uploadError) { setError('Caricamento dello stato non riuscito: ' + uploadError.message); setStatusBusy(false); return; }
-    }
-    const { error: insertError } = await supabase.from('rs_chat_statuses').insert({
-      user_id: user.id, caption: statusCaption.trim(), media_path: path, media_type: type
-    });
-    if (insertError) {
-      if (path) await supabase.storage.from('signals-status-media').remove([path]);
-      setError('Pubblicazione dello stato non riuscita: ' + insertError.message);
-    } else {
-      setStatusCaption(''); setStatusFile(null);
+    const uploadedPaths = [];
+    try {
+      const rows = [];
+      for (let index = 0; index < statusFiles.length; index += 1) {
+        const file = statusFiles[index];
+        if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) throw new Error('Formato non supportato: ' + file.name);
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-90);
+        const path = user.id + '/' + Date.now() + '-' + index + '-' + safeName;
+        const { error: uploadError } = await supabase.storage.from('signals-status-media').upload(path, file, { contentType: file.type, upsert: false });
+        if (uploadError) throw new Error('Caricamento di ' + file.name + ' non riuscito: ' + uploadError.message);
+        uploadedPaths.push(path);
+        rows.push({ user_id: user.id, caption: statusCaption.trim(), media_path: path, media_type: file.type.startsWith('video/') ? 'video' : 'image' });
+      }
+      if (!rows.length) rows.push({ user_id: user.id, caption: statusCaption.trim(), media_path: null, media_type: 'text' });
+      const { error: insertError } = await supabase.from('rs_chat_statuses').insert(rows);
+      if (insertError) throw new Error('Pubblicazione degli stati non riuscita: ' + insertError.message);
+      setStatusCaption(''); setStatusFiles([]);
       await loadStatuses();
-    }
-    setStatusBusy(false);
+    } catch (statusError) {
+      if (uploadedPaths.length) await supabase.storage.from('signals-status-media').remove(uploadedPaths);
+      setError(statusError?.message || 'Pubblicazione degli stati non riuscita.');
+    } finally { setStatusBusy(false); }
   }
 
   const loadPeople = useCallback(async (uid) => {
@@ -2875,10 +2877,10 @@ export default function SpaceSignals() {
                 <div className="w-24 shrink-0 text-center">
                   <div className="relative mx-auto h-24 w-24">
                     <label className="grid h-24 w-24 cursor-pointer place-items-center rounded-full border-[3px] border-dashed border-teal-500 bg-teal-50 text-3xl text-teal-800" title="Scatta una foto o registra un video">📷
-                      <input type="file" accept="image/*,video/*" capture="environment" className="hidden" onChange={e => setStatusFile(e.target.files?.[0] || null)} />
+                      <input type="file" accept="image/*,video/*" capture="environment" className="hidden" onChange={e => { const picked = Array.from(e.target.files || []); if (picked.length) setStatusFiles(current => [...current, ...picked]); e.target.value = ''; }} />
                     </label>
                     <label className="absolute -bottom-1 -right-1 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-2 border-white bg-[#087e8b] text-lg text-white shadow" title="Scegli dalla galleria">＋
-                      <input type="file" accept="image/*,video/*" className="hidden" onChange={e => setStatusFile(e.target.files?.[0] || null)} />
+                      <input type="file" accept="image/*,video/*" className="hidden" multiple onChange={e => { const picked = Array.from(e.target.files || []); if (picked.length) setStatusFiles(current => [...current, ...picked]); e.target.value = ''; }} />
                     </label>
                   </div>
                   <span className="mt-2 block text-xs font-semibold">Il mio stato</span>
@@ -2891,10 +2893,10 @@ export default function SpaceSignals() {
                   </button>;
                 })}
               </div>
-              {(statusFile || statusCaption) && <div className="mt-2 rounded-xl bg-teal-50 p-2">
-                {statusFile && <div className="mb-1 truncate text-xs">{statusFile.name}</div>}
+              {(statusFiles.length || statusCaption) && <div className="mt-2 rounded-xl bg-teal-50 p-2">
+                {statusFiles.length > 0 && <div className="mb-1 max-h-20 overflow-y-auto text-xs">{statusFiles.map((file, index) => <div key={index} className="truncate">{file.type.startsWith('video/') ? '🎥' : '🖼️'} {file.name}</div>)}</div>}
                 <input value={statusCaption} onChange={e => setStatusCaption(e.target.value)} placeholder="Aggiungi un testo allo stato…" className="w-full rounded-lg border border-teal-100 bg-white px-2 py-2 text-xs" />
-                <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => { setStatusFile(null); setStatusCaption(''); }} className="text-xs text-slate-500">Annulla</button><button type="button" disabled={statusBusy || (!statusFile && !statusCaption.trim())} onClick={publishStatus} className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{statusBusy ? 'Pubblico…' : 'Condividi'}</button></div>
+                <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => { setStatusFiles([]); setStatusCaption(''); }} className="text-xs text-slate-500">Annulla</button><button type="button" disabled={statusBusy || (!statusFiles.length && !statusCaption.trim())} onClick={publishStatus} className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{statusBusy ? 'Pubblico…' : 'Condividi'}</button></div>
               </div>}
             </div>
             <div className="flex items-center justify-between"><h1 className="text-xl font-bold text-[#073b4c]">Messaggi</h1><span className="text-[11px] text-emerald-700">● Sessione salvata</span></div>
