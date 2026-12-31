@@ -4,9 +4,33 @@ on:
     branches:
       - release/riverspace-signals-production-2026-12-02
       - main
+    paths:
+      - "pages/riverspace-signals.js"
+      - "pages/auth/callback.js"
+      - "pages/_app.js"
+      - "next.config.js"
+      - "public/manifest-signals.json"
+      - "public/icons/riverspace-signals-192.svg"
+      - "public/icons/space-signals-official.svg"
+      - "pages/api/signals/push/**"
+      - "supabase/migrations/*signals*"
+      - "tests/signals-appearance.test.js"
+      - ".github/workflows/signals-release-verification.yml"
   pull_request:
     branches:
       - main
+    paths:
+      - "pages/riverspace-signals.js"
+      - "pages/auth/callback.js"
+      - "pages/_app.js"
+      - "next.config.js"
+      - "public/manifest-signals.json"
+      - "public/icons/riverspace-signals-192.svg"
+      - "public/icons/space-signals-official.svg"
+      - "pages/api/signals/push/**"
+      - "supabase/migrations/*signals*"
+      - "tests/signals-appearance.test.js"
+      - ".github/workflows/signals-release-verification.yml"
   workflow_dispatch:
 
 jobs:
@@ -29,7 +53,7 @@ jobs:
           grep -Fq 'supabase.auth.signInAnonymously()' pages/riverspace-signals.js
           ! grep -Fq 'supabase.auth.signInWithOtp' pages/riverspace-signals.js
           ! grep -Fq 'La tua email' pages/riverspace-signals.js
-          grep -Fq "href: '/manifest-signals.json?v=20261217'" pages/_app.js
+          grep -Fq "href: '/manifest-signals.json?v=20261231'" pages/_app.js
           test -f public/manifest-signals.json
           test -f public/icons/riverspace-signals-192.svg
           test -f public/icons/space-signals-official.svg
