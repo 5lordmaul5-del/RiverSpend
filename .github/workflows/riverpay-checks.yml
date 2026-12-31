@@ -1,6 +1,9 @@
 name: RiverPay saved cards and recurring billing checks
 
 on:
+  push:
+    branches:
+      - feat/riverpay-global-saved-cards
   pull_request:
     paths:
       - "pages/api/pay/stripe/**"
