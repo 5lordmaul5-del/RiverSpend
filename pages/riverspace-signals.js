@@ -2877,9 +2877,9 @@ export default function SpaceSignals() {
                 <div className="w-24 shrink-0 text-center">
                   <div className="relative mx-auto h-24 w-24">
                     <label className="grid h-24 w-24 cursor-pointer place-items-center rounded-full border-[3px] border-dashed border-teal-500 bg-teal-50 text-3xl text-teal-800" title="Scatta una foto o registra un video">📷
-                      <input type="file" accept="image/*,video/*" capture="environment" className="hidden" onChange={e => { const picked = Array.from(e.target.files || []); if (picked.length) setStatusFiles(current => [...current, ...picked]); e.target.value = ''; }} />
+                      <input type="file" accept="image/*,video/*" className="hidden" multiple onChange={e => { const picked = Array.from(e.target.files || []); if (picked.length) setStatusFiles(current => [...current, ...picked]); e.target.value = ''; }} />
                     </label>
-                    <label className="absolute -bottom-1 -right-1 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-2 border-white bg-[#087e8b] text-lg text-white shadow" title="Scegli dalla galleria">＋
+                    <label className="absolute -bottom-1 -right-1 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-2 border-white bg-[#087e8b] text-lg text-white shadow" title="Seleziona contemporaneamente più foto e video dalla galleria">＋
                       <input type="file" accept="image/*,video/*" className="hidden" multiple onChange={e => { const picked = Array.from(e.target.files || []); if (picked.length) setStatusFiles(current => [...current, ...picked]); e.target.value = ''; }} />
                     </label>
                   </div>
@@ -2894,7 +2894,7 @@ export default function SpaceSignals() {
                 })}
               </div>
               {(statusFiles.length || statusCaption) && <div className="mt-2 rounded-xl bg-teal-50 p-2">
-                {statusFiles.length > 0 && <div className="mb-1 max-h-20 overflow-y-auto text-xs">{statusFiles.map((file, index) => <div key={index} className="truncate">{file.type.startsWith('video/') ? '🎥' : '🖼️'} {file.name}</div>)}</div>}
+                {statusFiles.length > 0 && <div className="mb-1 max-h-24 overflow-y-auto text-xs"><strong>{statusFiles.length} elementi selezionati</strong>{statusFiles.map((file, index) => <div key={index} className="truncate">{file.type.startsWith('video/') ? '🎥' : '🖼️'} {file.name}</div>)}</div>}
                 <input value={statusCaption} onChange={e => setStatusCaption(e.target.value)} placeholder="Aggiungi un testo allo stato…" className="w-full rounded-lg border border-teal-100 bg-white px-2 py-2 text-xs" />
                 <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => { setStatusFiles([]); setStatusCaption(''); }} className="text-xs text-slate-500">Annulla</button><button type="button" disabled={statusBusy || (!statusFiles.length && !statusCaption.trim())} onClick={publishStatus} className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{statusBusy ? 'Pubblico…' : 'Condividi'}</button></div>
               </div>}
