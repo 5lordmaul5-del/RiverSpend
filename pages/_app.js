@@ -190,7 +190,7 @@ export default function App({ Component, pageProps }) {
           style={{
             position: 'fixed', inset: 0, zIndex: 10000, display: 'flex',
             alignItems: 'center', justifyContent: 'center', flexDirection: 'column',
-            background: '#071a25', opacity: signalsSplashFading ? 0 : 1,
+            background: '#63d8d0', opacity: signalsSplashFading ? 0 : 1,
             transition: 'opacity 0.32s ease', pointerEvents: 'none',
           }}
         >
