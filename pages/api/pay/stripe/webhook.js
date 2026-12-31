@@ -99,7 +99,13 @@ async function handleRecurringEvent(admin, stripe, event) {
   const object = event.data.object;
   switch (event.type) {
     case 'setup_intent.succeeded':
-      if (object.payment_method) await stripe.paymentMethods.update(object.payment_method, { allow_redisplay: 'always' });
+      if (object.payment_method) {
+        const customer = await stripe.customers.retrieve(object.customer);
+        if (!customer.deleted && !customer.invoice_settings?.default_payment_method) {
+          await stripe.customers.update(customer.id, { invoice_settings: { default_payment_method: object.payment_method } });
+        }
+        await stripe.paymentMethods.update(object.payment_method, { allow_redisplay: 'always' });
+      }
       await saveCard(admin, stripe, object.customer, object.payment_method);
       break;
     case 'payment_method.attached':
