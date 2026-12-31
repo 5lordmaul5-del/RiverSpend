@@ -36,6 +36,6 @@ export default async function handler(req, res) {
       receiptUrl: row.hosted_invoice_url || row.invoice_pdf_url || null
     }));
     const history = [...oneTime, ...recurring].sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));
-    return res.status(200).json({ history, customerId: customer.id });
+    return res.status(200).json({ history });
   } catch (error) { return fail(res, error); }
 }
