@@ -48,8 +48,8 @@ export default function Pagamenti() {
       setSubscriptions(subs.subscriptions || []);
       setPlans(availablePlans.plans || []);
       setHistory(payments.history || []);
-      setSelectedMethod(current => current || cards.methods?.find(item => item.isDefault)?.id || cards.methods?.[0]?.id || '');
-      setSelectedPlan(current => current || availablePlans.plans?.[0]?.priceId || '');
+      setSelectedMethod(current => cards.methods?.some(item => item.id === current) ? current : (cards.methods?.find(item => item.isDefault)?.id || cards.methods?.[0]?.id || ''));
+      setSelectedPlan(current => availablePlans.plans?.some(item => item.priceId === current) ? current : (availablePlans.plans?.[0]?.priceId || ''));
     } catch (err) {
       setError(err.message || 'RiverPay non è ancora disponibile in modalità test.');
     }
@@ -73,6 +73,7 @@ export default function Pagamenti() {
     const timer = setInterval(() => {
       if (window.Stripe && process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) {
         setStripe(window.Stripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY));
+        clearInterval(timer);
       }
     }, 250);
     const params = new URLSearchParams(window.location.search);
