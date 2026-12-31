@@ -143,3 +143,19 @@ Distinguere test automatici, test su dispositivi reali e verifica produzione. No
 ## 14. Stato del codice esistente
 
 La pagina attuale `pages/rs-spons/campagna.js` contiene una demo locale basata su localStorage, pacchetti storici Rosso/Blu/Giallo e durate predefinite. Non è il Business Center definitivo e non deve essere trattata come sistema live. Questa specifica registra le nuove decisioni; la sostituzione/integrazione UI, API e database richiede un successivo intervento tecnico separato, con test e mantenendo i pagamenti reali disabilitati.
+
+
+## 15. RiverSpendShop — fasce banner sponsorizzate rosse, blu e verdi
+
+RiverSpendShop deve avere un inventario RSSpons dedicato ai banner sponsorizzati nelle tre fasce orizzontali già previste nel progetto:
+- **Fascia rossa** — placement pubblicitario acquistabile con tariffa propria.
+- **Fascia blu** — placement pubblicitario acquistabile con tariffa propria.
+- **Fascia verde** — placement pubblicitario acquistabile con tariffa propria.
+
+Ogni fascia è un placement distinto, selezionabile nel Business Center anche senza acquistare pubblicità su altre app. L'inserzionista deve poter scegliere una o più fasce; il preventivo mostra separatamente il costo di ciascuna fascia e il totale. Se seleziona più fasce, il motore può applicare uno sconto multi-placement solo quando configurato e approvato in RSPC.
+
+**Prezzi:** le tariffe specifiche della fascia rossa, blu e verde sono da definire e approvare. Non assegnare automaticamente a queste fasce i prezzi Bronzo/Argento/Oro né inventare importi. RSPC deve permettere di impostare per ciascuna fascia il prezzo, la durata/periodo, il budget giornaliero, la copertura geografica, le disponibilità e gli eventuali limiti di impressioni. Il prezzo finale può variare in base a territorio, durata, budget, app e combinazione di fasce.
+
+Il Business Center deve mostrare anteprima della posizione del banner, calendario/disponibilità, costo stimato, copertura prevista e condizioni prima della conferma. La dashboard dell'inserzionista deve riportare separatamente impressioni, utenti raggiunti, clic, CTR e spesa per fascia rossa, blu e verde. RSPC deve mostrare vendite, ricavi, saturazione e rendimento di ciascuna fascia.
+
+Le tre fasce devono essere conteggiate come inventory/placement distinti nel motore prezzi e nella reportistica. La loro presenza su RiverSpendShop non sostituisce gli altri placement RSSpons (feed, video, schede prodotto e spazi delle altre app).
