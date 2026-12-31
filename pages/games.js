@@ -29,7 +29,7 @@ export default function RiverSpendGames() {
                 <div className="text-4xl" aria-hidden="true">{item.icon}</div>
                 <h2 className="mt-4 text-xl font-extrabold text-white">{item.title}</h2>
                 <p className="mt-2 min-h-16 text-sm leading-6 text-slate-300">{item.description}</p>
-                <span className="mt-4 inline-flex rounded-lg bg-amber-300/10 px-3 py-2 text-[11px] font-black tracking-wide text-amber-200">{item.status}</span>
+                <span className="mt-4 inline-flex rounded-lg bg-amber-300/10 px-3 py-2 text-[11px] font-black tracking-wide text-amber-200">{item.status}</span>{item.href && <a href={item.href} className="mt-4 block rounded-xl border border-amber-300 bg-amber-300 px-4 py-3 text-center text-sm font-black text-slate-950 shadow-lg hover:bg-amber-200">GIOCA A WW2 FLIGHT →</a>}
               </article>
             ))}
           </section>
