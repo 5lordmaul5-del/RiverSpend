@@ -100,6 +100,7 @@ export default function SpaceSignals() {
   const [remoteStream, setRemoteStream] = useState(null);
   const [micMuted, setMicMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
+  const [callCompact, setCallCompact] = useState(false);
   const callRef = useRef(null);
   const incomingCallRef = useRef(null);
   const callTimeoutRef = useRef(null);
@@ -1636,7 +1637,7 @@ export default function SpaceSignals() {
             <button type="button" onClick={() => { setMoreMenuOpen(false); if (requireLifetimeUnlock('AREA51')) setArea51Open(true); }} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left font-semibold text-emerald-900 hover:bg-emerald-50">🚨 AREA51 · TOP SECRET{lifetimeUnlocked ? '' : ' 🔒'}</button>
           </nav>}
           <button type="button" onClick={() => setSignalsMenuOpen(v => !v)} aria-label="Apri il menu SpaceSignals" aria-expanded={signalsMenuOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/50 bg-white/10 text-2xl font-bold text-white shadow-sm hover:bg-white/20">☰</button>
-          {signalsMenuOpen && <nav aria-label="Menu SpaceSignals" className="absolute right-0 top-12 z-50 grid w-[min(88vw,340px)] grid-cols-2 gap-2 rounded-2xl border border-cyan-200/30 bg-[#06283b] p-3 text-sm text-white shadow-2xl">
+          {signalsMenuOpen && <nav aria-label="Menu SpaceSignals" className="absolute right-0 top-12 z-50 grid max-h-[calc(100dvh-5.5rem)] w-[min(88vw,340px)] grid-cols-2 gap-2 overflow-y-auto overscroll-contain rounded-2xl border border-cyan-200/30 bg-[#06283b] p-3 pb-5 text-sm text-white shadow-2xl">
             {user && !pushSubscriptionReady && <button type="button" onClick={() => { enableSignalsNotifications(); setSignalsMenuOpen(false); }} className="col-span-2 rounded-xl border border-red-200/40 bg-red-950/40 px-3 py-3 text-left font-semibold">🔔 {notificationPermission === 'granted' ? 'Completa gli avvisi' : 'Attiva avvisi'}</button>}
             <button type="button" onClick={() => { if (requireLifetimeUnlock('AREA51')) setArea51Open(true); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-[#263b2a] px-3 py-3 text-left font-bold text-amber-100">🚨 AREA51 · TOP SECRET {lifetimeUnlocked ? '' : '🔒'}</button>
               <button type="button" onClick={() => { if (activeConversation?.conversation_type === 'group') setNotice('ENIGMA è disponibile solo nelle chat private.'); else if (lifetimeUnlocked && active) (enigmaActive ? disableEnigma() : enableEnigma()); else if (!active) setNotice('Apri una chat privata per attivare ENIGMA con il consenso di entrambi.'); else enableEnigma(); setSignalsMenuOpen(false); }} className="rounded-xl border border-amber-300/50 bg-amber-50/10 px-3 py-3 text-left font-semibold text-amber-100">🔐 ENIGMA · {enigmaActive ? 'Disattiva' : lifetimeUnlocked ? 'Attiva' : 'Sblocca'}</button>
@@ -1869,20 +1870,21 @@ export default function SpaceSignals() {
         </section>
       </div>}
       {groupMeetingOpen && activeConversation?.conversation_type === 'group' && <SignalsGroupMeeting conversationId={activeConversation.id} title={activeConversation.group_name || 'Meeting SpaceSignals'} onClose={() => setGroupMeetingOpen(false)} />}
-      {callInfo && <div className="fixed inset-0 z-[125] flex flex-col items-center justify-center bg-[#041d28] p-3 text-white" role="dialog" aria-modal="true" aria-label={callInfo.kind === 'video' ? 'Videochiamata SpaceSignals' : 'Chiamata audio SpaceSignals'}>
-        <div className="mb-3 text-center">
-          <div className="text-sm font-bold">{profiles.find(profile => profile.id === callInfo.peerId)?.display_name || 'Contatto RiverSpend'}</div>
-          <div className="mt-1 text-xs text-teal-200">{callStatus === 'outgoing' ? 'Chiamata in uscita…' : callStatus === 'connecting' ? 'Collegamento…' : callStatus === 'connected' ? 'Connesso' : callStatus === 'reconnecting' ? 'Riconnessione…' : callStatus === 'failed' ? 'Connessione non riuscita' : 'Chiamata in corso'}</div>
+      {callInfo && <div className={callCompact ? 'fixed bottom-3 right-3 z-[125] flex w-[min(94vw,360px)] flex-col overflow-hidden rounded-2xl border border-cyan-300/40 bg-[#041d28] p-2 text-white shadow-2xl' : 'fixed inset-0 z-[125] flex flex-col items-center justify-center overflow-y-auto bg-[#041d28] p-3 text-white'} role="dialog" aria-modal="false" aria-label={callInfo.kind === 'video' ? 'Videochiamata SpaceSignals' : 'Chiamata audio SpaceSignals'}>
+        <div className="mb-2 flex w-full items-center justify-between gap-2 text-center">
+          <div className="min-w-0 flex-1 text-left"><div className="truncate text-sm font-bold">{profiles.find(profile => profile.id === callInfo.peerId)?.display_name || 'Contatto RiverSpend'}</div>
+          <div className="mt-1 text-xs text-teal-200">{callStatus === 'outgoing' ? 'Chiamata in uscita…' : callStatus === 'connecting' ? 'Collegamento…' : callStatus === 'connected' ? 'Connesso' : callStatus === 'reconnecting' ? 'Riconnessione…' : callStatus === 'failed' ? 'Connessione non riuscita' : 'Chiamata in corso'}</div></div>
+          <button type="button" onClick={() => setCallCompact(value => !value)} className="shrink-0 rounded-lg bg-white/15 px-3 py-2 text-xs font-bold">{callCompact ? 'Espandi' : 'Apri chat'}</button>
         </div>
-        {callInfo.kind === 'video' ? <div className="relative flex max-h-[72dvh] w-full max-w-3xl items-center justify-center overflow-hidden rounded-2xl bg-black">
-          <video ref={remoteVideoRef} autoPlay playsInline className="max-h-[72dvh] w-full object-contain" />
-          <video ref={localVideoRef} autoPlay muted playsInline className="absolute bottom-3 right-3 max-h-36 w-28 rounded-xl border border-white/50 bg-slate-900 object-cover shadow-xl" />
-        </div> : <div className="grid h-48 w-48 place-items-center rounded-full bg-teal-900 text-7xl">🌊<audio ref={remoteAudioRef} autoPlay /> </div>}
+        {callInfo.kind === 'video' ? <div className={'relative flex w-full items-center justify-center overflow-hidden rounded-2xl bg-black ' + (callCompact ? 'h-40' : 'max-h-[65dvh] max-w-3xl')}>
+          <video ref={remoteVideoRef} autoPlay playsInline className={callCompact ? 'h-40 w-full object-contain' : 'max-h-[65dvh] w-full object-contain'} />
+          <video ref={localVideoRef} autoPlay muted playsInline className="absolute bottom-2 right-2 max-h-20 w-16 rounded-lg border border-white/50 bg-slate-900 object-cover shadow-xl" />
+        </div> : <div className={callCompact ? 'flex h-12 items-center justify-center rounded-xl bg-teal-900 text-2xl' : 'grid h-32 w-full max-w-xs place-items-center rounded-full bg-teal-900 text-7xl'}>🌊<audio ref={remoteAudioRef} autoPlay /></div>}
         {callError && <p role="alert" className="mt-3 max-w-lg rounded-xl bg-red-950 px-3 py-2 text-center text-xs text-red-100">{callError}</p>}
-        <div className="mt-6 flex items-center justify-center gap-3">
-          <button type="button" onClick={toggleCallMicrophone} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{micMuted ? '🎙️ Attiva microfono' : '🔇 Silenzia'}</button>
-          {callInfo.kind === 'video' && <button type="button" onClick={toggleCallCamera} className="rounded-full bg-slate-700 px-4 py-3 text-sm font-bold">{cameraOff ? '📷 Attiva video' : '🚫 Spegni video'}</button>}
-          <button type="button" onClick={() => stopActiveCall(true)} className="rounded-full bg-red-600 px-5 py-3 text-sm font-black">☎ Termina</button>
+        <div className={'mt-2 flex flex-wrap items-center justify-center gap-2 ' + (callCompact ? 'text-xs' : 'mt-4')}>
+          <button type="button" onClick={toggleCallMicrophone} className="rounded-full bg-slate-700 px-3 py-2 text-xs font-bold">{micMuted ? '🎙️ Attiva microfono' : '🔇 Silenzia'}</button>
+          {callInfo.kind === 'video' && <button type="button" onClick={toggleCallCamera} className="rounded-full bg-slate-700 px-3 py-2 text-xs font-bold">{cameraOff ? '📷 Attiva video' : '🚫 Spegni video'}</button>}
+          <button type="button" onClick={() => stopActiveCall(true)} className="rounded-full bg-red-600 px-4 py-2 text-xs font-black">☎ Termina</button>
         </div>
       </div>}
       {viewStatus && <div className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4" onClick={() => setViewStatus(null)}>
