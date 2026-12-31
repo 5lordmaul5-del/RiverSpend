@@ -47,8 +47,8 @@ test('call signaling remains restricted to active direct-conversation members', 
   const sql = read('supabase/migrations/20261202163108_signals_webrtc_call_signaling.sql');
   assert.match(sql, /sender_id = auth\.uid\(\)/);
   assert.match(sql, /recipient_id = auth\.uid\(\)/);
-  assert.match(sql, /signals_is_active_member\\(conversation_id, recipient_id\\)/);
-  assert.match(sql, /c\\.conversation_type = 'direct'/);
+  assert.match(sql, /signals_is_active_member\(conversation_id, recipient_id\)/);
+  assert.match(sql, /c\.conversation_type = 'direct'/);
   assert.match(sql, /pg_column_size\(payload\) <= 65536/);
 });
 
