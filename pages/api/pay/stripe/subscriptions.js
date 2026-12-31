@@ -5,9 +5,6 @@ export default async function handler(req, res) {
   try {
     const auth = await riverPayUser(req);
     if (auth.error) return res.status(auth.status).json({ error: auth.error });
-    const stripe = riverPayRecurringStripe();
-    const customer = await riverPayCustomer(auth.admin, auth.user, stripe);
-
     if (req.method === 'GET') {
       const { data, error } = await auth.admin.from('rs_pay_subscriptions')
         .select('id,service_code,plan_code,status,amount_minor,currency,billing_interval,current_period_start,current_period_end,cancel_at_period_end,provider_subscription_id')
@@ -15,6 +12,9 @@ export default async function handler(req, res) {
       if (error) throw error;
       return res.status(200).json({ subscriptions: data || [] });
     }
+
+    const stripe = riverPayRecurringStripe();
+    const customer = await riverPayCustomer(auth.admin, auth.user, stripe);
 
     const { subscriptionId, priceId, paymentMethodId, serviceCode, consentAccepted, termsVersion, idempotencyKey } = req.body || {};
     if (req.method === 'DELETE') {
