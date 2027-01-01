@@ -276,10 +276,23 @@ export default function RSPC() {
   ];
   const card = { background: "#0b3448", borderRadius: 14, padding: 14, color: "#e8f7ff", border: 0, textAlign: "left", cursor: "pointer", font: "inherit" };
   return (
-    <main style={{ minHeight: "100vh", background: "#06202e", color: "#e8f7ff", fontFamily: "system-ui", padding: 20 }}>
-      <h1 style={{ margin: "4px 0" }}>👑 RSPC · RiverSpend Panel Control</h1>
-      <img src="/icons/river-spend-control-pannel.svg?v=20261229" alt="RiverSpend Control Pannel" style={{ display: "block", width: "min(100%, 260px)", height: "auto", margin: "12px 0 18px", borderRadius: 20, border: "2px solid rgba(245,190,65,.75)" }} />
-      <p style={{ opacity: .85 }}>{state}</p>
+    <main style={{ minHeight: "100vh", background: "#06202e", color: "#e8f7ff", fontFamily: "system-ui", padding: "16px clamp(12px, 3vw, 24px)" }}>
+      <header style={{ maxWidth: 920, margin: "0 auto 18px", textAlign: "center" }}>
+        <h1 style={{ margin: "8px 0 14px", textAlign: "center", fontSize: "clamp(24px,5vw,34px)", lineHeight: 1.2 }}>👑 RiverSpend Panel Control</h1>
+        <div style={{ display: "flex", justifyContent: "center", margin: "0 auto 14px" }}>
+          <img src="/icons/rspc-official.png" alt="Logo ufficiale RiverSpend Control Panel" style={{ display: "block", width: "min(100%, 340px)", height: "auto", objectFit: "contain", borderRadius: 18 }} />
+        </div>
+        <section aria-label="Profilo utente collegato" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, flexWrap: "wrap", padding: "14px 16px", background: "#0b3448", border: "1px solid rgba(245,215,122,.35)", borderRadius: 16, textAlign: "left" }}>
+          <div style={{ width: 48, height: 48, borderRadius: 99, display: "grid", placeItems: "center", flexShrink: 0, background: "#14516a", border: "1px solid #f5d77a", fontSize: 24 }}>👤</div>
+          <div style={{ minWidth: 0, flex: "1 1 190px" }}>
+            <div style={{ fontSize: 12, opacity: .75, letterSpacing: 1, textTransform: "uppercase" }}>Profilo collegato</div>
+            <strong style={{ display: "block", fontSize: 17 }}>{data?.viewerName || data?.ceo || "Utente non verificato"}</strong>
+            <span style={{ fontSize: 13, opacity: .85 }}>{data?.viewerRole === "ceo" ? "CEO" : data?.viewerRole === "vice_ceo" ? "Vice CEO" : data?.viewerRole === "collaborator" ? "Collaboratore autorizzato" : "Ospite"}{data?.viewerCategory ? " · " + data.viewerCategory : ""}</span>
+          </div>
+          <span style={{ fontSize: 12, fontWeight: 800, color: data?.viewerRole ? "#86efac" : "#fcd34d" }}>{data?.viewerRole ? "● IDENTITÀ VERIFICATA" : "● IN ATTESA DI VERIFICA"}</span>
+        </section>
+        <p style={{ opacity: .85, margin: "12px 0" }}>{state}</p>
+      </header>
       <button onClick={() => { const code = window.prompt("Parola codice CEO (solo Maurizio):"); if (code) { sessionStorage.setItem("riverssai-ceo-code", code); load(code); } }}
         style={{ border: 0, borderRadius: 12, padding: "12px 16px", background: "#f5d77a", fontWeight: 800, cursor: "pointer" }}>👑 Inserisci parola codice CEO</button>
       {data && <>
