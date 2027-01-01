@@ -1416,7 +1416,7 @@ export default function Home() {
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent"></div>
               <div className="absolute inset-x-0 bottom-0 p-4 sm:p-7">
                 <p className="text-xs font-extrabold uppercase tracking-[.24em] text-emerald-200 sm:text-sm">24 GIORNATE • NATURA • SOLIDARIETÀ</p>
-                <h2 className="mt-1 text-2xl font-black text-white drop-shadow sm:text-4xl">RS EVENT D-DAYS</h2>
+                <h2 className="mt-1 text-2xl font-black text-white drop-shadow sm:text-4xl">EVENTDAYS 2027</h2>
                 <p className="mt-1 max-w-2xl text-sm font-semibold text-rose-100 sm:text-lg">SAVE THE HEART — 24 giornate per la Terra. Un solo cuore per il futuro.</p>
                 <span className="mt-3 inline-flex items-center gap-2 rounded-full bg-emerald-300 px-4 py-2 text-[11px] font-extrabold text-slate-950 sm:text-xs">SCOPRI IL CALENDARIO →</span>
               </div>
@@ -3161,6 +3161,36 @@ export default function Home() {
             max-height:250px !important;
           }
         }
+        /* Uniformità finale del carosello: stessa cornice e stessa dimensione per ogni banner. */
+        #rs-promo-carousel > * {
+          box-sizing:border-box !important;
+          flex:0 0 220px !important;
+          width:220px !important;
+          min-width:220px !important;
+          max-width:220px !important;
+          height:250px !important;
+          min-height:250px !important;
+          max-height:250px !important;
+          margin:0 !important;
+          border-radius:18px !important;
+          overflow:hidden !important;
+          scroll-snap-align:start !important;
+        }
+        #rs-promo-carousel > * > a,
+        #rs-promo-carousel > * > button {
+          box-sizing:border-box !important;
+          width:100% !important;
+          height:100% !important;
+          min-height:0 !important;
+          max-height:100% !important;
+        }
+        #rs-promo-carousel > .rs-banner-slide:not(.rs-hero) {
+          border-radius:18px !important;
+        }
+        @media (max-width:640px) {
+          #rs-promo-carousel { gap:10px !important; padding-left:12px !important; padding-right:12px !important; }
+        }
+
       `}
 </style>
     </main>
