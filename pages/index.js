@@ -2571,7 +2571,38 @@ export default function Home() {
           line-height:1.3 !important;
         }
 
-      `}</style>
+      `}
+        
+        /* FIX DEFINITIVO FOTO BANNER: riempie la superficie disponibile senza restringere il tag img. */
+        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) > img,
+        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) > div > img,
+        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) .rs-social-banner-media img {
+          display:block !important;
+          box-sizing:border-box !important;
+          width:100% !important;
+          max-width:100% !important;
+          height:148px !important;
+          min-height:148px !important;
+          max-height:148px !important;
+          margin:0 !important;
+          object-fit:cover !important;
+          object-position:center 38% !important;
+        }
+        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) > div:has(> img) {
+          width:100% !important;
+          min-width:0 !important;
+          max-width:100% !important;
+          height:148px !important;
+          min-height:148px !important;
+          max-height:148px !important;
+          overflow:hidden !important;
+        }
+        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) {
+          padding-left:0 !important;
+          padding-right:0 !important;
+        }
+
+      </style>
 
 
       <style jsx>{`
