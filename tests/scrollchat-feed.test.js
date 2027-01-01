@@ -383,7 +383,7 @@ test('ScrollChat private messaging UI uses authenticated owner-scoped database o
   assert.ok(page.includes('async function loadDirectMessages()'));
   assert.ok(page.includes('async function sendDirectMessage()'));
   assert.ok(page.includes("from('rs_scrollchat_messages')"));
-  assert.ok(page.includes("eq('handle', handle)"));
+  assert.ok(page.includes("ilike('handle', handle)"));
   assert.ok(migration.includes('auth.uid() = sender_id or auth.uid() = recipient_id'));
   assert.ok(migration.includes('auth.uid() = sender_id and sender_id <> recipient_id'));
   assert.ok(migration.includes('char_length(body) between 1 and 2000'));
@@ -514,7 +514,7 @@ test('SpaceSignals RiverMeet group calls use authenticated group membership and 
   assert.ok(studio.includes('ParticipantConnected'));
   assert.ok(studio.includes('ParticipantDisconnected'));
   assert.ok(signals.includes("import SignalsGroupMeeting from '../components/SignalsGroupMeeting'"));
-  assert.ok(signals.includes('RiverMeet · Videochiamata di gruppo'));
+  assert.ok(signals.includes('RiverMeet · videochiamate di gruppo'));
   assert.ok(signals.includes('<SignalsGroupMeeting'));
 });
 
@@ -658,7 +658,7 @@ test('ScrollChat presents video posts in an immersive vertical 9:16 feed card wi
 test('ScrollChat vertical video cards keep caption overlays without a bulky creator header and use scroll snapping', () => {
   assert.ok(page.includes('{isVideoPost && post.caption && <div className="pointer-events-none absolute bottom-4 left-4 right-20'));
   assert.ok(page.includes('{!isVideoPost && <div className="flex items-center gap-3'));
-  assert.ok(page.includes('{ownerHandle}</div>'));
+  assert.ok(page.includes('{ownerHandle}</span>'));
   assert.ok(page.includes('{post.caption && !isVideoPost &&'));
   assert.ok(page.includes('space-y-4 snap-y snap-proximity'));
 });
@@ -749,7 +749,7 @@ test('RiverSpend app launcher opens the current ScrollChat release and prevents 
   assert.ok(config.includes("source: '/app'"));
   assert.ok(config.includes("source: '/sw.js'"));
   assert.ok(config.includes('no-store, no-cache, must-revalidate'));
-  assert.ok(worker.includes('RiverSpend PWA release update: 2026-12-16'));
+  assert.ok(worker.includes('RiverSpend PWA release update: 2026-12-29'));
 });
 
 
