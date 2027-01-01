@@ -2471,11 +2471,22 @@ export default function Home() {
         .rs-featured-river-flow { display:flex; width:max-content; will-change:transform; }
         .rs-flow-forward { animation:rs-featured-flow-forward 30s linear infinite; }
         .rs-flow-reverse { animation:rs-featured-flow-reverse 30s linear infinite; }
-        #rs-featured-river .rs-featured-river-flow { display:flex !important; width:max-content !important; animation:rs-featured-flow-forward 28s linear infinite !important; animation-play-state:running !important; }
-        #rs-featured-river .rs-spons-lane-rosso .rs-featured-river-flow, #rs-featured-river .rs-spons-lane-giallo .rs-featured-river-flow, #rs-featured-river .rs-spons-lane-blu .rs-featured-river-flow, #rs-featured-river .rs-spons-lane-verde .rs-featured-river-flow { animation:rs-featured-flow-forward 28s linear infinite !important; }
-        
+        /* RSSpons: ritmo più vivace e alternanza reale delle quattro correnti. */
+        #rs-featured-river .rs-featured-river-flow { display:flex !important; width:max-content !important; animation:rs-featured-flow-forward 16s linear infinite !important; animation-play-state:running !important; }
+        #rs-featured-river .rs-spons-lane-rosso .rs-featured-river-flow { animation-name:rs-featured-flow-forward !important; }
+        #rs-featured-river .rs-spons-lane-giallo .rs-featured-river-flow { animation-name:rs-featured-flow-reverse !important; }
+        #rs-featured-river .rs-spons-lane-blu .rs-featured-river-flow { animation-name:rs-featured-flow-forward !important; }
+        #rs-featured-river .rs-spons-lane-verde .rs-featured-river-flow { animation-name:rs-featured-flow-reverse !important; }
         .rs-featured-river-track { display:flex; flex:0 0 auto; align-items:stretch; gap:10px; padding-right:10px; }
-        .rs-featured-river-card { box-sizing:border-box; width:164px; min-width:164px; border:4px solid #64748b; border-radius:16px; background:#fff; padding:8px; display:flex; flex-direction:column; gap:6px; box-shadow:0 5px 15px #06374725; }
+        .rs-featured-river-card {
+          box-sizing:border-box !important; flex:0 0 164px !important;
+          width:164px !important; min-width:164px !important; max-width:164px !important;
+          height:154px !important; min-height:154px !important; max-height:154px !important;
+          border:4px solid #64748b; border-radius:16px; background:#fff; padding:8px;
+          display:flex; flex-direction:column; align-items:stretch; gap:5px;
+          overflow:hidden; box-shadow:0 5px 15px #06374725;
+        }
+        .rs-featured-river-placeholder { flex:0 0 72px !important; height:72px !important; min-height:72px !important; max-height:72px !important; }
         .rs-sponsored-rosso { border-color:#e11d48; }
         .rs-sponsored-blu { border-color:#2563eb; }
         .rs-sponsored-giallo { border-color:#eab308; }\n        .rs-sponsored-verde { border-color:#16a34a; }
