@@ -2518,15 +2518,19 @@ export default function Home() {
           overflow:hidden !important; box-shadow:0 5px 15px #06374725 !important;
           text-decoration:none !important;
         }
+        /* Un'unica area foto piena e stabile per ogni banner vetrina. */
         .rs-featured-river-card > span:first-child {
           display:block !important; box-sizing:border-box !important;
-          flex:0 0 96px !important; width:100% !important;
-          height:96px !important; min-height:96px !important; max-height:96px !important;
-          overflow:hidden !important; border-radius:10px !important;
+          flex:0 0 112px !important;
+          width:100% !important; min-width:100% !important; max-width:100% !important;
+          height:112px !important; min-height:112px !important; max-height:112px !important;
+          align-self:stretch !important; overflow:hidden !important;
+          border-radius:10px !important; padding:0 !important;
         }
         .rs-featured-river-card > span:first-child > img {
-          display:block !important; width:100% !important; height:100% !important;
-          min-height:100% !important; max-height:100% !important;
+          display:block !important; box-sizing:border-box !important;
+          flex:none !important; width:100% !important; min-width:100% !important; max-width:100% !important;
+          height:112px !important; min-height:112px !important; max-height:112px !important;
           object-fit:cover !important; object-position:center !important;
         }
         .rs-featured-river-placeholder { flex:0 0 72px !important; height:72px !important; min-height:72px !important; max-height:72px !important; }
