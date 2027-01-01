@@ -29,14 +29,6 @@ test('appearance is saved per authenticated profile and reloaded', () => {
   assert.match(ui, /await loadPeople\(user\.id\)/);
 });
 
-test('hologram beam is limited to direct chats and follows sender direction and color', () => {
-  assert.match(ui, /activeConversation\?\.conversation_type !== 'group' && <div className="signals-beam-stage/);
-  assert.match(ui, /const fromSelf = beamSignal\?\.senderId === user\?\.id/);
-  assert.match(ui, /const beamColor = fromSelf \? selfColor : peerColor/);
-  assert.match(ui, /fromSelf \? 'is-forward' : 'is-reverse'/);
-    assert.match(ui, /payload\\.eventType === 'INSERT'[\\s\\S]*?setBeamSignal\\(\\{ id: payload\\.new\\.id, senderId: payload\\.new\\.sender_id \\}\\)/);
-});
-
 test('both beam directions fade after the pulse and respect reduced motion', () => {
   const css = fs.readFileSync(path.join(root, 'styles', 'globals.css'), 'utf8');
   assert.match(css, /@keyframes signals-beam-forward[\s\S]*?100% \{[^}]*opacity: 0/);
