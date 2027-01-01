@@ -2488,6 +2488,78 @@ export default function Home() {
         @keyframes rs-featured-flow-forward { from{transform:translateX(-50%)} to{transform:translateX(0)} }
         @keyframes rs-featured-flow-reverse { from{transform:translateX(0)} to{transform:translateX(-50%)} }
         @media(prefers-reduced-motion:reduce){.rs-featured-river-flow,.rs-spons-vertical-flow{animation:none;}}
+
+        /* RS FORCE: stessa sagoma degli altri banner, con immagine confinata alla fascia superiore. */
+        #rs-promo-carousel > #rs-force-card {
+          flex:0 0 220px !important;
+          width:220px !important;
+          min-width:220px !important;
+          max-width:220px !important;
+          height:270px !important;
+          min-height:270px !important;
+          max-height:270px !important;
+          align-self:stretch !important;
+        }
+        #rs-promo-carousel > #rs-force-card > button {
+          display:flex !important;
+          flex-direction:column !important;
+          align-items:stretch !important;
+          justify-content:flex-start !important;
+          width:100% !important;
+          height:100% !important;
+          min-height:0 !important;
+          max-height:100% !important;
+          gap:0 !important;
+          padding:0 10px 10px !important;
+          overflow:hidden !important;
+        }
+        #rs-promo-carousel > #rs-force-card .rs-force-stage {
+          position:relative !important;
+          inset:auto !important;
+          order:2 !important;
+          flex:0 0 112px !important;
+          width:calc(100% + 20px) !important;
+          height:112px !important;
+          min-height:112px !important;
+          max-height:112px !important;
+          margin:8px -10px 0 !important;
+          border-radius:0 !important;
+          overflow:hidden !important;
+        }
+        #rs-promo-carousel > #rs-force-card .rs-force-stage > img {
+          position:absolute !important;
+          inset:0 !important;
+          width:100% !important;
+          height:100% !important;
+          min-height:0 !important;
+          max-height:100% !important;
+          object-fit:cover !important;
+        }
+        #rs-promo-carousel > #rs-force-card > button > .rs-force-title {
+          order:0 !important;
+          flex:0 0 auto !important;
+          margin:10px 0 0 !important;
+          padding:0 !important;
+          line-height:1.2 !important;
+        }
+        #rs-promo-carousel > #rs-force-card > button > h2 {
+          order:1 !important;
+          flex:0 0 auto !important;
+          min-height:0 !important;
+          margin:5px 0 0 !important;
+          line-height:1.2 !important;
+        }
+        #rs-promo-carousel > #rs-force-card > button > p:last-of-type {
+          order:3 !important;
+          flex:1 1 auto !important;
+          min-height:0 !important;
+          margin:8px 0 0 !important;
+          width:100% !important;
+          overflow:hidden !important;
+          font-size:11px !important;
+          line-height:1.3 !important;
+        }
+
       `}</style>
 
 
