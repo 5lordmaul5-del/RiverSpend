@@ -2480,17 +2480,17 @@ export default function Home() {
         .rs-featured-river-track { display:flex; flex:0 0 auto; align-items:stretch; gap:10px; padding-right:10px; }
         .rs-featured-river-card {
           box-sizing:border-box !important;
-          flex:0 0 260px !important;
-          width:260px !important; min-width:260px !important; max-width:260px !important;
-          height:270px !important; min-height:270px !important; max-height:270px !important;
-          border:4px solid #64748b; border-radius:16px; background:#fff; padding:10px;
+          flex:0 0 220px !important;
+          width:220px !important; min-width:220px !important; max-width:220px !important;
+          height:250px !important; min-height:250px !important; max-height:250px !important;
+          border:4px solid #64748b; border-radius:16px; background:#fff; padding:9px;
           display:flex; flex-direction:column; align-items:stretch; gap:5px;
           overflow:hidden; box-shadow:0 5px 15px #06374725;
         }
         .rs-featured-river-card > span:first-child {
           display:block !important; box-sizing:border-box !important;
-          flex:0 0 112px !important; width:100% !important;
-          height:112px !important; min-height:112px !important; max-height:112px !important;
+          flex:0 0 96px !important; width:100% !important;
+          height:96px !important; min-height:96px !important; max-height:96px !important;
           overflow:hidden !important; border-radius:10px !important;
         }
         .rs-featured-river-card > span:first-child > img {
