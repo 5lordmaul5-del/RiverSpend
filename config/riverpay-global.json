@@ -55,5 +55,26 @@
     "noClientSideProviderSecrets": true,
     "manualApprovalForLiveActivation": true
   },
-  "supportedCurrencies": "Only currencies enabled for the selected merchant account, country, payment method and payout destination."
+  "supportedCurrencies": "Only currencies enabled for the selected merchant account, country, payment method and payout destination.",
+  "marketplaceCommission": {
+    "status": "policy_defined_pending_legal_accounting_and_provider_review",
+    "ratePercent": 20,
+    "appliesTo": [
+      "private_sellers",
+      "professional_sellers",
+      "all_product_categories"
+    ],
+    "calculationBase": "item_amount_after_item_discounts_excluding_separately_charged_shipping_and_applicable_taxes",
+    "sellerSharePercentOfCalculationBase": 80,
+    "refundHandling": "reverse_commission_proportionally_to_refunded_item_amount",
+    "commissionPoolAllocations": {
+      "carrier_and_logistics_support": "configurable; only where contractually funded by RiverSpend",
+      "payment_provider_fees": "actual_provider_costs",
+      "buyer_protection_refunds_and_disputes": "configurable_reserve",
+      "platform_operations_technology_and_support": "configurable_operating_costs",
+      "residual": "RiverSpend_operating_margin_or_profit"
+    },
+    "allocationPercentages": "not_set_until_actual_costs_contracts_and_legal_tax_accounting_review",
+    "liveActivation": "disabled_until_explicit_owner_approval_and_provider_approval"
+  }
 }

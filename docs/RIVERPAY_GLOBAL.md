@@ -47,6 +47,18 @@ For each order, calculate separate ledger allocations for:
 
 The allocation formula is configured by contract and market, not hard-coded as one global percentage. Never promise that a seller or carrier will be paid immediately after a customer payment. Delivery-based release is subject to provider rules, reserves, local law and the parties' contracts.
 
+### RiverSpend marketplace commission policy (owner decision — 2026-12-31)
+
+- Apply a **20% RiverSpend commission** to every completed product sale, for private and professional sellers alike, across product categories.
+- Calculate the commission on the product amount actually charged after item-level discounts and before any separately displayed shipping charge and applicable taxes. For partial or full refunds, reverse the commission proportionally against the refunded item amount.
+- The seller's provisional proceeds are the remaining 80% of that commission base, before any separately agreed seller charges, provider deductions or statutory withholdings.
+- The 20% commission is RiverSpend's gross commission pool, not net profit. Record and allocate it transparently into configurable internal cost centres, including: carrier/logistics support where RiverSpend has agreed to fund it; payment-provider fees; buyer protection, refunds and dispute reserves; platform operations, technology and customer support; and the residual RiverSpend operating margin/profit.
+- Do not set fixed percentages for these internal cost centres until actual carrier contracts, provider fees, operating costs, tax/accounting treatment and reserve policy have been reviewed. Store the allocation rules as versioned, auditable configuration; do not silently change allocations for an existing order.
+- Any shipping charge collected from the customer must be recorded separately from the 20% product commission. A carrier payment must be supported by the applicable delivery contract and verified delivery milestone; do not imply that the carrier is automatically paid out of the commission if the order's shipping charge or contract says otherwise.
+- Display the commission and seller's expected proceeds clearly before the seller publishes/listing acceptance and before the customer pays. Terms must explain refunds, returns, disputes and any separately charged services.
+
+This is a product/business policy decision, not activation of payment processing. It must pass legal, tax, accounting and marketplace-provider review before it is applied to live transactions.
+
 ## Security and compliance gates
 
 - Provider credentials stay in server-side secret storage, never Git, client bundles, public tables or API responses.
