@@ -15,7 +15,7 @@ export function getRiverSpendTheme(date = new Date()) {
 
 const THEME_COPY = {
   christmas: { label: 'Buon Natale', icon: '🎄', message: 'Buon Natale da RiverSpend' },
-  'new-year': { label: 'Buon anno', icon: '🎆', message: '🎉🎉 2027 🎉🎉' },
+  'new-year': { label: 'Buon anno', icon: '🎆', message: `🎉🎉 ${new Date().getFullYear()} 🎉🎉` },
   winter: { label: 'Atmosfera invernale', icon: '❄️', message: 'RiverSpend · Atmosfera d’inverno' }
 };
 
