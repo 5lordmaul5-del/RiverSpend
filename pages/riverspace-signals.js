@@ -366,6 +366,12 @@ export default function SpaceSignals() {
   const myEnigmaConsent = activeConversation?.conversation_type !== 'group' && isEnigmaConsentActive(enigmaConsents, active, user?.id);
 
   useEffect(() => {
+    if (!beamSignal?.id) return;
+    const timer = setTimeout(() => setBeamSignal(current => current?.id === beamSignal.id ? null : current), 900);
+    return () => clearTimeout(timer);
+  }, [beamSignal?.id]);
+
+  useEffect(() => {
     const canReloadNow = () => (
       !callRef.current &&
       !incomingCallRef.current &&
@@ -1813,7 +1819,7 @@ export default function SpaceSignals() {
     loadMessages(active).catch(e => setError(e.message || 'Non riesco a caricare i messaggi.'));
     const channel = supabase.channel('signals-messages-' + active)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rs_chat_messages', filter: 'conversation_id=eq.' + active }, payload => {
-        if (payload.eventType === 'INSERT' && payload.new?.id) setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
+        if (payload.eventType === 'INSERT' && payload.new && payload.new.id) setBeamSignal({ id: payload.new.id, senderId: payload.new.sender_id });
         if (payload.eventType === 'DELETE' && payload.old?.id) {
           setMessages(current => current.filter(message => message.id !== payload.old.id));
           return;
@@ -2946,6 +2952,25 @@ export default function SpaceSignals() {
               {loadingOlderMessages && <div role="status" className="py-2 text-center text-xs text-slate-500">Caricamento messaggi precedenti…</div>}
               {!hasOlderMessages && messages.length > 0 && <div className="py-2 text-center text-[10px] text-slate-400">Inizio della conversazione</div>}
               {messages.length === 0 && <div className="mx-auto mt-12 max-w-xs text-center text-sm text-slate-400">Questa conversazione è pronta. Invia il tuo primo messaggio 👋</div>}
+
+              {activeConversation?.conversation_type !== 'group' && <div className="signals-beam-stage mx-auto flex w-full max-w-sm items-center justify-between gap-3 rounded-xl border border-cyan-200/30 bg-slate-950/90 px-4 py-3" aria-label="Signals Beam">
+                {(() => {
+                  const fromSelf = beamSignal?.senderId === user?.id;
+                  const selfColor = myAppearance.beam_color || 'cyan';
+                  const peerColor = otherProfile?.appearance?.beam_color || 'cyan';
+                  const beamColor = fromSelf ? selfColor : peerColor;
+                  const selfAvatar = myAppearance.avatar_kind === 'photo' && myAppearance.avatarUrl ? <img src={myAppearance.avatarUrl} alt="" /> : (myAppearance.avatar_preset || '🌊');
+                  const peerAvatar = otherProfile?.appearance?.avatar_kind === 'photo' && otherProfile?.appearance?.avatarUrl ? <img src={otherProfile.appearance.avatarUrl} alt="" /> : (otherProfile?.appearance?.avatar_preset || '👤');
+                  return <>
+                    <div className="signals-holo-avatar" title="Il tuo ologramma">{selfAvatar}</div>
+                    <div className="relative h-8 min-w-0 flex-1">
+                      {beamSignal && <div key={beamSignal.id} className={'signals-energy-beam ' + (fromSelf ? 'is-forward' : 'is-reverse')} style={{'--beam-color': beamColor}} />}
+                      <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-cyan-300/20" />
+                    </div>
+                    <div className="signals-holo-avatar" title={otherProfile?.display_name || 'Contatto'}>{peerAvatar}</div>
+                  </>;
+                })()}
+              </div>}
               {messages.map(m => <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[88%] min-w-0 rounded-2xl px-3 py-1.5 shadow-sm md:max-w-[70%] ${m.sender_id === user.id ? 'rounded-br-sm bg-[#087e8b] text-white' : 'rounded-bl-sm bg-white text-slate-800'}`}>
                   {m.metadata?.upload_status === 'uploading' && <div className="mb-2 text-xs opacity-80">⏳ Invio del file in corso…</div>}
