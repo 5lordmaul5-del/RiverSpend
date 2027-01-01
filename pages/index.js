@@ -1636,6 +1636,17 @@ export default function Home() {
               <p className="mt-2 text-[10px] text-slate-600">Le schede DEMO e le tue prove sono anteprime locali: non sono ordini, pagamenti o campagne pubblicate.</p>
             </section>
 
+            <section id="rs-shop-storefront-river" className="my-5 overflow-hidden rounded-3xl border border-teal-900/20 bg-[#edf6f1] p-3 shadow-sm sm:p-4" aria-label="Entra nelle vetrine RiverSpendShop">
+              <div className="mb-3"><p className="text-[10px] font-black uppercase tracking-[.2em] text-teal-800">Esplora RiverSpendShop</p><h2 className="text-xl font-black text-slate-900">Scegli la tua vetrina</h2><p className="text-xs text-slate-600">Tocca un banner per vedere gli annunci della sezione.</p></div>
+              <div className="rs-featured-river-window">
+                <div className="rs-featured-river-flow rs-flow-reverse">
+                  {[0,1].map(copy=><div key={copy} className="rs-featured-river-track" aria-hidden={copy===1?'true':undefined}>
+                    {[{href:'/vetrina/privati',title:'VENDITE PRIVATE',detail:'Nuovo e usato',color:'green'},{href:'/vetrina/professionisti-italia',title:'PROFESSIONISTI ITALIANI',detail:'Negozi e aziende',color:'blu'},{href:'/vetrina/internazionali',title:'VENDITORI INTERNAZIONALI',detail:'Offerte dall’estero',color:'giallo'},{href:'/vetrina/nuovo',title:'PRODOTTI NUOVI',detail:'Anche da privati',color:'verde'},{href:'/vetrina/usato',title:'PRODOTTI USATI',detail:'Seconda mano',color:'rosso'},{href:'/vetrina/ricondizionato',title:'RICONDIZIONATI',detail:'Prodotti ricondizionati',color:'blu'}].map(item=><a key={item.href} href={item.href} tabIndex={copy===1?-1:undefined} className={'rs-featured-river-card rs-sponsored-'+item.color+' !min-w-[220px] !max-w-[260px] !rounded-2xl !p-4 !text-left !no-underline'}><span className="block text-[10px] font-black tracking-widest">RIVERSPENDSHOP</span><strong className="mt-2 block text-sm font-black">{item.title}</strong><small className="mt-1 block">{item.detail}</small><span className="mt-3 block text-xs font-extrabold">ENTRA NELLA VETRINA →</span></a>)}
+                  </div>)}
+                </div>
+              </div>
+            </section>
+
             {/* Fiume verticale: usa il catalogo reale già caricato, senza prodotti dimostrativi. */}
             <section id="rs-spons-vertical" className="rs-spons-vertical my-5 overflow-hidden rounded-2xl border p-3 shadow-lg" aria-label="Fiume verticale dei prodotti RiverSpend">
               <div className="mb-3"><p className="text-xs font-black uppercase tracking-widest">🌊 RiverSpend · Fiume verticale</p><h2 className="text-lg font-black">Il fiume dei prodotti</h2><p className="text-xs">I prodotti già presenti nel negozio scorrono dall'alto verso il basso. Tocca una scheda per aprire il prodotto.</p></div>
@@ -1682,7 +1693,7 @@ export default function Home() {
                     <h3 className="line-clamp-2 text-sm font-semibold leading-tight sm:text-base">{p.titolo}</h3>
                     <p className="mt-1 text-base font-bold text-teal-300 sm:text-lg">€ {Number(p.prezzo || 0).toFixed(2)}</p>
                     <p className="text-[11px] leading-tight text-slate-400 sm:text-xs">{p.categoria || 'Altro'} · {p.condizione}</p>
-                    <p className="mt-2 text-xs font-semibold text-teal-300 sm:text-sm">{t('openProduct')}</p>
+                    <p className="mt-2 text-xs font-semibold text-teal-300 sm:text-sm">{t('openProduct')}</p>{p.sellerId && <a href={'/venditore/'+encodeURIComponent(p.sellerId)} onClick={event=>event.stopPropagation()} className="mt-1 inline-block text-[11px] font-bold text-emerald-300 underline">Vetrina venditore →</a>
                   </div>
                 </a>
                 <div className="px-2 pb-2 sm:px-3 sm:pb-3">
