@@ -31,13 +31,13 @@ test('WebRTC signaling migration restricts calls to active direct-conversation m
 
 test('TURN credentials are generated inside the authenticated Supabase Edge gateway', () => {
   const api = fs.readFileSync(path.join(__dirname, '..', 'pages', 'api', 'signals', 'ice.js'), 'utf8');
-  const gateway = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'signals-gateway', 'index.ts'), 'utf8');
-  assert.match(api, /callSignalsGateway\(req, 'turn-credentials'\)/);
-  assert.match(gateway, /authClient\.auth\.getUser\(token\)/);
-  assert.match(gateway, /action === "turn-credentials"/);
-  assert.match(gateway, /createHmac\("sha1", secret\)/);
-  assert.match(gateway, /SIGNALS_TURN_SHARED_SECRET/);
-  assert.doesNotMatch(gateway, /NEXT_PUBLIC_.*TURN.*SECRET/);
+  const turn = fs.readFileSync(path.join(__dirname, '..', 'pages', 'api', 'signals', 'turn-credentials.js'), 'utf8');
+  assert.match(api, /import turnCredentialsHandler from '\.\/turn-credentials'/);
+  assert.match(api, /return turnCredentialsHandler\(req, res\)/);
+  assert.match(turn, /getSignalsUser\(supabase, req\)/);
+  assert.match(turn, /createHmac\('sha1', secret\)/);
+  assert.match(turn, /SIGNALS_TURN_SHARED_SECRET/);
+  assert.doesNotMatch(turn, /NEXT_PUBLIC_.*TURN.*SECRET/);
 });
 
 test('pending call signaling events are rehydrated after realtime reconnect', () => {

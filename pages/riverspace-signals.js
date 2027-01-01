@@ -112,12 +112,6 @@ const SignalsStableAvatar = memo(function SignalsStableAvatar({ appearance, name
 export default function SpaceSignals() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
-  const [email, setEmail] = useState('');
-  const [emailOtp, setEmailOtp] = useState('');
-  const [emailPassword, setEmailPassword] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [authPanelOpen, setAuthPanelOpen] = useState(false);
-  const [authBusy, setAuthBusy] = useState(false);
   const [profiles, setProfiles] = useState([]);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [myAppearance, setMyAppearance] = useState({ avatar_kind: 'preset', avatar_preset: '🌊', avatar_path: null, beam_color: 'cyan' });
@@ -446,36 +440,6 @@ export default function SpaceSignals() {
   function togglePrefList(key, value) {
     const list = Array.isArray(signalsPrefs[key]) ? signalsPrefs[key] : [];
     updateSignalsPref(key, list.includes(value) ? list.filter(item => item !== value) : [...list, value]);
-  }
-  async function sendEmailLogin(event) {
-    event.preventDefault();
-    const address = email.trim().toLowerCase();
-    if (!address) return;
-    setAuthBusy(true); setError('');
-    const { error: loginError } = await supabase.auth.signInWithOtp({
-      email: address,
-      options: { shouldCreateUser: false, emailRedirectTo: window.location.origin + '/riverspace-signals?auth_return=1' }
-    });
-    setAuthBusy(false);
-    if (loginError) { setError(loginError.code === 'email_provider_disabled' ? 'Il codice via email è disattivato su Supabase: entra con email e password qui sopra.' : 'Accesso email non riuscito: controlla che sia l’email già registrata.'); return; }
-    setOtpSent(true);
-    setNotice('Ti abbiamo inviato un codice/link via email. Aprilo o inserisci il codice qui: nessun nuovo account verrà creato.');
-  }
-  async function signInWithEmailPassword(event) {
-    event.preventDefault();
-    setAuthBusy(true); setError('');
-    const { data, error: passwordError } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: emailPassword });
-    setAuthBusy(false); setEmailPassword('');
-    if (passwordError) { setError('Email o password non riconosciute per questo account già registrato.'); return; }
-    if (data?.user) { setUser(data.user); setAuthPanelOpen(false); setOtpSent(false); setNotice('Accesso completato. Ora SpaceSignals usa il tuo account vero.'); }
-  }
-  async function verifyEmailCode(event) {
-    event.preventDefault();
-    setAuthBusy(true); setError('');
-    const { data, error: verifyError } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: emailOtp.trim(), type: 'email' });
-    setAuthBusy(false);
-    if (verifyError) { setError('Codice non valido o scaduto: richiedine uno nuovo.'); return; }
-    if (data?.user) { setUser(data.user); setAuthPanelOpen(false); setOtpSent(false); setEmailOtp(''); setNotice('Accesso email completato. Ora SpaceSignals usa il tuo account vero.'); }
   }
   function exportActiveChat() {
     if (!activeConversation) { setNotice('Apri prima una conversazione, poi esporta la tua copia personale.'); return; }
@@ -1651,10 +1615,12 @@ export default function SpaceSignals() {
           setAuthReady(true);
           return;
         }
-        // Solo utenti veri: nessuna registrazione ospite automatica.
-        // Le vecchie sessioni ospite già salvate restano utilizzabili finché
-        // l'utente entra con email, così nessuna chat esistente viene persa.
-        setUser(null);
+        // Accesso temporaneo libero per i test: crea una sessione anonima
+        // persistente sul dispositivo. Le sessioni già esistenti non vengono sostituite.
+        const { data: guest, error: guestError } = await supabase.auth.signInAnonymously();
+        if (guestError) throw guestError;
+        if (!alive) return;
+        setUser(guest?.user || guest?.session?.user || null);
         setAuthReady(true);
       } catch (guestError) {
         if (!alive || authEventReceived) return;
@@ -2733,23 +2699,6 @@ export default function SpaceSignals() {
     });
   }, [conversations, profiles, unreadCounts, lifetimeUnlocked, user, active]);
 
-  const emailLoginForm = (
-    <form onSubmit={otpSent ? verifyEmailCode : signInWithEmailPassword} className="mx-auto mt-4 max-w-sm space-y-3 text-left">
-      <label className="block text-sm font-bold text-slate-700">Email già registrata
-        <input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="La tua email RiverSpend" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 font-normal outline-none focus:border-teal-500" />
-      </label>
-      {!otpSent && <label className="block text-sm font-bold text-slate-700">Password del tuo account
-        <input type="password" required autoComplete="current-password" value={emailPassword} onChange={e => setEmailPassword(e.target.value)} placeholder="Scrivi la password solo qui" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 font-normal outline-none focus:border-teal-500" />
-      </label>}
-      {otpSent && <label className="block text-sm font-bold text-slate-700">Codice ricevuto via email
-        <input inputMode="numeric" autoComplete="one-time-code" value={emailOtp} onChange={e => setEmailOtp(e.target.value)} placeholder="Codice" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 font-normal outline-none focus:border-teal-500" />
-      </label>}
-      <button disabled={authBusy} className="w-full rounded-xl bg-teal-600 px-4 py-3 font-bold text-white disabled:opacity-50">{authBusy ? 'Attendi…' : otpSent ? 'Entra con il codice' : 'Entra con email e password'}</button>
-      {!otpSent && <button type="button" disabled={authBusy} onClick={sendEmailLogin} className="w-full rounded-xl border border-teal-700 px-4 py-3 font-bold text-teal-800 disabled:opacity-50">Prova codice via email</button>}
-      <p className="text-xs leading-relaxed text-slate-500">Solo account già registrati: non viene creato nessun nuovo account. Scrivi la password solo in questa pagina, mai in chat.</p>
-    </form>
-  );
-
   return <>
     <Head>
       <title>SpaceSignals</title>
@@ -2849,14 +2798,8 @@ export default function SpaceSignals() {
       {installMessage && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-amber-100 px-4 py-3 text-sm text-amber-900">{installMessage}</div>}
       {error && <div role="alert" className="mx-auto mt-3 max-w-6xl rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
       {notice && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
-      {user && !accountBannerHidden && <div className="mx-2 mt-1 flex shrink-0 items-center gap-2 rounded-lg bg-sky-50 px-2 py-1 text-[11px] leading-tight text-sky-900"><span className="min-w-0 flex-1">{user.is_anonymous || !user.email ? '⚠️ Account ospite: entra con la tua email per l’account vero.' : isVerifiedOwner ? '👑 Maurizio Lella · CEO RiverSpend · account verificato' : 'Account attivo: ' + (myProfileName || user.email)}</span>{(user.is_anonymous || !user.email) && <button type="button" onClick={() => setAuthPanelOpen(open => !open)} className="shrink-0 rounded-full bg-teal-600 px-2.5 py-1 font-bold text-white">Entra con email</button>}<button type="button" onClick={() => setAccountBannerHidden(true)} aria-label="Nascondi avviso account" title="Nascondi avviso (accesso resta nel menu ⋮)" className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-sky-100 text-sm font-bold text-sky-800">×</button></div>}
-      {authPanelOpen && user && <section className="mx-auto mt-3 max-w-xl rounded-3xl bg-white p-5 text-center shadow-lg"><h2 className="font-black text-[#073b4c]">Entra nel tuo account vero</h2><p className="mt-1 text-sm text-slate-600">Le chat ospite restano salvate su quell’account; dopo l’accesso vedrai le chat del tuo account email.</p>{emailLoginForm}</section>}
 
-      {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : !user ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center shadow-lg">
-        <div className="mb-4 text-5xl">💬</div>
-        <h1 className="text-xl font-bold text-[#073b4c]">SpaceSignals</h1>
-        <p className="mt-2 text-sm text-slate-600">Entra con la tua email già registrata. SpaceSignals registra solo utenti veri.</p>{emailLoginForm}
-      </section> : <section className="grid min-h-0 w-full max-w-none flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white">
+      {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : <section className="grid min-h-0 w-full max-w-none flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
             {lifetimeUnlocked ? (
