@@ -1852,6 +1852,35 @@ export default function Home() {
 .rs-apps-grid > .rs-banner-slide.rs-hero > div a { padding:6px 8px; font-size:11px; }
 .rs-apps-grid { display:flex !important; flex-direction:row; flex-wrap:nowrap; width:100%; max-width:100%; box-sizing:border-box; overflow-x:auto; overflow-y:hidden; gap:10px; align-items:stretch; justify-content:flex-start; margin-left:auto; margin-right:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; }
         .rs-feature-card { box-sizing:border-box; min-width:160px !important; width:160px !important; max-width:160px; height:228px !important; flex:0 0 160px !important; overflow:hidden; display:flex; scroll-snap-align:start; }
+        /* STANDARD UNICO: tutti i 10 banner della fascia app condividono la stessa scheda. */
+        .rs-apps-grid > .rs-banner-slide {
+          box-sizing:border-box !important;
+          flex:0 0 160px !important;
+          width:160px !important; min-width:160px !important; max-width:160px !important;
+          height:228px !important; min-height:228px !important; max-height:228px !important;
+          margin:0 !important; overflow:hidden !important;
+          display:flex !important; flex-direction:column !important;
+          align-items:stretch !important; scroll-snap-align:start !important;
+        }
+        .rs-apps-grid > .rs-banner-slide:not(.rs-hero) > div {
+          box-sizing:border-box !important; min-height:0 !important;
+        }
+        .rs-apps-grid > .rs-banner-slide:not(.rs-hero) > img,
+        .rs-apps-grid > .rs-banner-slide:not(.rs-hero) > div > img {
+          display:block !important; width:100% !important;
+          height:112px !important; min-height:112px !important; max-height:112px !important;
+          flex:0 0 112px !important; object-fit:cover !important; object-position:center !important;
+        }
+        .rs-apps-grid > .rs-banner-slide.rs-hero > img {
+          height:112px !important; min-height:112px !important; max-height:112px !important;
+          flex:0 0 112px !important; position:relative !important; inset:auto !important;
+          object-fit:cover !important;
+        }
+        .rs-apps-grid > .rs-banner-slide.rs-ecology-banner,
+        .rs-apps-grid > .rs-banner-slide.rs-park-banner {
+          flex:0 0 160px !important; width:160px !important;
+          min-width:160px !important; max-width:160px !important;
+        }
         /* Banner venditore: stessa larghezza delle altre schede nel carosello mobile. */
         #rs-seller-card { box-sizing:border-box; min-width:160px !important; width:160px !important; max-width:160px !important; flex:0 0 160px !important; }
         /* Contrasto leggibile e stato visivo coerente per i pulsanti della Rete. */
