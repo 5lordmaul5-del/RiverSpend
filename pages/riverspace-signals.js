@@ -2798,7 +2798,7 @@ export default function SpaceSignals() {
       {installMessage && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-amber-100 px-4 py-3 text-sm text-amber-900">{installMessage}</div>}
       {error && <div role="alert" className="mx-auto mt-3 max-w-6xl rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
       {notice && <div role="status" className="mx-auto mt-3 max-w-6xl rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
-      {user && !accountBannerHidden && <div className="mx-2 mt-1 flex shrink-0 items-center gap-2 rounded-lg bg-sky-50 px-2 py-1 text-[11px] leading-tight text-sky-900"><span className="min-w-0 flex-1">{user.is_anonymous || !user.email ? '⚠️ Account ospite: entra con la tua email per l’account vero.' : isVerifiedOwner ? '👑 Maurizio Lella · CEO RiverSpend · account verificato' : 'Account attivo: ' + (myProfileName || user.email)}</span><button type="button" onClick={() => setAccountBannerHidden(true)} aria-label="Nascondi avviso account" title="Nascondi avviso (accesso resta nel menu ⋮)" className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-sky-100 text-sm font-bold text-sky-800">×</button></div>}
+
       {!authReady ? <section className="mx-auto mt-12 max-w-md rounded-3xl bg-white p-7 text-center text-sm text-slate-600 shadow-lg">Apertura SpaceSignals…</section> : <section className="grid min-h-0 w-full max-w-none flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white">
         <aside className={`min-h-0 overflow-y-auto border-r border-slate-200 ${active ? 'hidden' : 'block'}`}>
           <div className="border-b border-slate-200 p-4">
