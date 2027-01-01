@@ -22,6 +22,16 @@ export default function RiverSpendGames() {
             <p className="mt-3 max-w-2xl text-base leading-7 text-slate-200 sm:text-lg">Il mondo dei giochi RiverSpend: gioca online, sfida gli amici e scopri i giochi da scaricare.</p>
             <div className="mt-6 inline-flex rounded-xl border border-amber-300/50 bg-amber-300/10 px-4 py-2 text-sm font-bold text-amber-200">🎮 GAMES · ONLINE · DOWNLOAD</div>
           </header>
+          <section className="mt-8 rounded-2xl border border-amber-400/40 bg-slate-900 p-5 shadow-xl" aria-label="Gioco Taekwondo">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="text-xs font-black uppercase tracking-widest text-cyan-300">Gioco disponibile</div>
+                <h2 className="mt-2 text-2xl font-black text-amber-300">🥋 Taekwondo: la sfida sul tatami</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-200">Combattimento 3D contro la CPU, round, mosse, allenamento, poomsae e avversari internazionali.</p>
+              </div>
+              <a href="/games/taekwondo.html" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-amber-300 px-6 py-3 text-sm font-black text-slate-950 shadow-lg hover:bg-amber-200">GIOCA ORA →</a>
+            </div>
+          </section>
           <section className="mt-8 grid gap-4 md:grid-cols-3" aria-label="Sezioni RiverSpendGameS">
             {items.map((item) => (
               <article key={item.title} className="rounded-2xl border border-cyan-400/30 bg-slate-900 p-5 shadow-lg">
