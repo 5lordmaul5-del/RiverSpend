@@ -3064,7 +3064,6 @@ export default function Home() {
           }
         }
 
-      `}
         /* SISTEMA UNICO BANNER PROMO: una sola griglia, una sola misura, una sola area foto. */
         #rs-promo-carousel {
           display:flex !important;
@@ -3162,6 +3161,7 @@ export default function Home() {
             max-height:250px !important;
           }
         }
+      `}
 </style>
     </main>
   );
