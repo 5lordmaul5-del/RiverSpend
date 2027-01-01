@@ -547,7 +547,8 @@ export default function Home() {
         if (!rsAdmin) {
           try { localStorage.setItem('riverspend-fortune-played', 'true'); } catch {}
         }
-        setRsFortunePrize(label);        setRsFortuneCelebration(true);
+        setRsFortunePrize(label);
+        setRsFortuneCelebration(true);
         window.setTimeout(() => setRsFortuneCelebration(false), 1800);
       } catch (error) {
         console.error('RS FORTUNE credit:', error);
@@ -1096,7 +1097,8 @@ export default function Home() {
               <a href="/" aria-label="RiverSpendShop, pagina iniziale" className="flex w-max max-w-[min(72vw,520px)] items-center justify-center justify-self-center text-center leading-none">
                 <h1 className="rs-brand rs-shop-wordmark whitespace-nowrap text-[1.55rem] font-extrabold leading-none tracking-[-.045em] min-[420px]:text-[1.85rem] sm:text-5xl">RiverSpendShop</h1>
               </a>
-              <div className="flex min-w-0 items-center justify-end gap-2 text-slate-900 sm:gap-4">                <a href="/rete" aria-label="Apri la Rete e gli articoli salvati" className="relative flex h-10 w-10 items-center justify-center text-2xl hover:text-teal-700">
+              <div className="flex min-w-0 items-center justify-end gap-2 text-slate-900 sm:gap-4">
+                <a href="/rete" aria-label="Apri la Rete e gli articoli salvati" className="relative flex h-10 w-10 items-center justify-center text-2xl hover:text-teal-700">
                   🛒
                   {reteIds.length > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-teal-700 px-1 text-[10px] font-bold text-white">{reteIds.length}</span>}
                 </a>
@@ -1645,7 +1647,8 @@ export default function Home() {
               </div>
             </section>
 
-            {/* Fiume verticale: usa il catalogo reale già caricato, senza prodotti dimostrativi. */}            <section id="rs-spons-vertical" className="rs-spons-vertical my-5 overflow-hidden rounded-2xl border p-3 shadow-lg" aria-label="Fiume verticale dei prodotti RiverSpend">
+            {/* Fiume verticale: usa il catalogo reale già caricato, senza prodotti dimostrativi. */}
+            <section id="rs-spons-vertical" className="rs-spons-vertical my-5 overflow-hidden rounded-2xl border p-3 shadow-lg" aria-label="Fiume verticale dei prodotti RiverSpend">
               <div className="mb-3"><p className="text-xs font-black uppercase tracking-widest">🌊 RiverSpend · Fiume verticale</p><h2 className="text-lg font-black">Il fiume dei prodotti</h2><p className="text-xs">I prodotti già presenti nel negozio scorrono dall'alto verso il basso. Tocca una scheda per aprire il prodotto.</p></div>
               {prodotti.length > 0 ? (
                 <div className="rs-spons-vertical-window">
@@ -2195,6 +2198,7 @@ export default function Home() {
         .rs-apps-grid > .rs-futurecity-banner { flex:0 0 240px !important; width:240px !important; min-width:240px !important; max-width:240px !important; }
         .rs-apps-grid > .rs-futurecity-banner h2 { font-size:19px !important; line-height:1.1 !important; }
         .rs-apps-grid > .rs-futurecity-banner p { font-size:11px !important; line-height:1.25 !important; }
+
         /* RS FORCE: sfera centrata, più grande e titolo luminoso per riempire il vuoto. */
         #rs-force-card .rs-palantir {
           left:0 !important; margin-left:auto !important; margin-right:auto !important;
@@ -2743,7 +2747,8 @@ export default function Home() {
           position:absolute !important; left:50% !important; top:50% !important;
           width:0 !important; height:0 !important; z-index:auto !important;
           transform-style:preserve-3d !important; transform-origin:0 0 !important;
-          animation:rs-force-orbit var(--orbit-duration,6s) linear infinite !important;          animation-delay:inherit !important; will-change:transform !important; pointer-events:none !important;
+          animation:rs-force-orbit var(--orbit-duration,6s) linear infinite !important;
+          animation-delay:inherit !important; will-change:transform !important; pointer-events:none !important;
         }
         #rs-force-card .rs-force-stage .rs-force-product {
           transform:translate(-50%,-50%) translateZ(0) !important;
@@ -2920,30 +2925,157 @@ export default function Home() {
           max-width:76px !important; max-height:76px !important;
         }
         
-
-        /* RiverSpendShop — un solo sistema di dimensioni per tutti i banner promozionali. */
-        #rs-promo-carousel {
-          display:flex !important;
-          flex-flow:row nowrap !important;
-          align-items:stretch !important;
-          justify-content:flex-start !important;
-          gap:10px !important;
-          width:100% !important;
-          max-width:100% !important;
-          overflow-x:auto !important;
-          overflow-y:hidden !important;
-          padding:0 12px 12px !important;
-          scroll-snap-type:x mandatory !important;
-          scroll-behavior:auto !important;
-          -webkit-overflow-scrolling:touch !important;
-          overscroll-behavior-x:contain !important;
-          scrollbar-width:none !important;
-          box-sizing:border-box !important;
+        /* Layout mobile unico per il carosello promozionale: schede uniformi e scorrimento orizzontale. */
+        @media (max-width: 639px) {
+          #rs-promo-carousel {
+            display:flex !important;
+            flex-flow:row nowrap !important;
+            align-items:stretch !important;
+            justify-content:flex-start !important;
+            width:100% !important;
+            max-width:100% !important;
+            box-sizing:border-box !important;
+            gap:10px !important;
+            padding:0 12px 12px !important;
+            overflow-x:auto !important;
+            overflow-y:hidden !important;
+            scroll-snap-type:x mandatory !important;
+            scroll-behavior:auto !important;
+            -webkit-overflow-scrolling:touch !important;
+            overscroll-behavior-x:contain !important;
+            touch-action:pan-x pan-y !important;
+          }
+          #rs-promo-carousel > * {
+            box-sizing:border-box !important;
+            flex:0 0 190px !important;
+            width:190px !important;
+            min-width:190px !important;
+            max-width:190px !important;
+            height:270px !important;
+            min-height:270px !important;
+            max-height:270px !important;
+            margin:0 !important;
+            overflow:hidden !important;
+            scroll-snap-align:start !important;
+            scroll-snap-stop:normal !important;
+          }
+          #rs-promo-carousel > * > a,
+          #rs-promo-carousel > * > button {
+            box-sizing:border-box !important;
+            width:100% !important;
+            min-width:0 !important;
+            max-width:100% !important;
+            height:100% !important;
+            min-height:0 !important;
+            max-height:100% !important;
+          }
+          #rs-promo-carousel img {
+            max-width:100%;
+          }
+          /* Nova resta disponibile ma occupa meno spazio sullo schermo del telefono. */
+          aside[aria-label="Assistente Nova · River AI"] {
+            right:8px !important;
+            bottom:8px !important;
+            z-index:30 !important;
+            width:min(270px,calc(100vw - 16px)) !important;
+          }
+          aside[aria-label="Assistente Nova · River AI"] > button {
+            gap:8px !important;
+            padding:6px 10px !important;
+          }
+          aside[aria-label="Assistente Nova · River AI"] > button > span:first-child {
+            width:38px !important;
+            height:38px !important;
+          }
+          aside[aria-label="Assistente Nova · River AI"] > button svg {
+            width:30px !important;
+            height:26px !important;
+          }
         }
-        #rs-promo-carousel::-webkit-scrollbar { display:none !important; }
+        #rs-promo-carousel {
+          scroll-snap-type:x proximity;
+          overscroll-behavior-x:contain;
+          -webkit-overflow-scrolling:touch;
+          scrollbar-width:none;
+        }
+        #rs-promo-carousel::-webkit-scrollbar { display:none; }
+        #rs-promo-carousel img { -webkit-user-drag:none; user-select:none; }
+        @media (hover:none) {
+          #rs-promo-carousel > *:hover { transform:none !important; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          #rs-promo-carousel { scroll-behavior:auto !important; }
+          #rs-promo-carousel .rs-force-orbit { animation:none !important; }
+        }
+        /* RiverSpendShop: tutte le schede del carosello promozionale hanno la stessa misura. */
+        #rs-promo-carousel {
+          align-items:stretch !important;
+          gap:10px !important;
+        }
         #rs-promo-carousel > * {
           box-sizing:border-box !important;
-          position:relative !important;
+          flex:0 0 220px !important;
+          width:220px !important;
+          min-width:220px !important;
+          max-width:220px !important;
+          height:270px !important;
+          min-height:270px !important;
+          max-height:270px !important;
+          margin:0 !important;
+          overflow:hidden !important;
+        }
+        #rs-promo-carousel > * > a,
+        #rs-promo-carousel > * > button,
+        #rs-promo-carousel > * > div {
+          box-sizing:border-box !important;
+          max-width:100% !important;
+        }
+        #rs-promo-carousel > * > a,
+        #rs-promo-carousel > * > button {
+          width:100% !important;
+          height:100% !important;
+          min-height:0 !important;
+          max-height:100% !important;
+        }
+        #rs-promo-carousel .rs-force-stage {
+          flex:0 0 112px !important;
+          width:100% !important;
+          height:112px !important;
+          min-height:112px !important;
+          max-height:112px !important;
+          aspect-ratio:auto !important;
+        }
+        #rs-promo-carousel .rs-feature-media {
+          flex-shrink:0 !important;
+          height:80px !important;
+          min-height:80px !important;
+          max-height:80px !important;
+          object-fit:cover !important;
+        }
+        @media (max-width:639px) {
+          #rs-promo-carousel > * {
+            flex-basis:220px !important;
+            width:220px !important;
+            min-width:220px !important;
+            max-width:220px !important;
+            height:270px !important;
+            min-height:270px !important;
+            max-height:270px !important;
+          }
+        }
+
+        /* SISTEMA UNICO BANNER PROMO: una sola griglia, una sola misura, una sola area foto. */
+        #rs-promo-carousel {
+          display:flex !important;
+          align-items:stretch !important;
+          gap:10px !important;
+          overflow-x:auto !important;
+          scroll-snap-type:x mandatory !important;
+        }
+        #rs-promo-carousel > .rs-feature-card,
+        #rs-promo-carousel > #rs-seller-card,
+        #rs-promo-carousel > .rs-park-banner {
+          box-sizing:border-box !important;
           flex:0 0 220px !important;
           width:220px !important;
           min-width:220px !important;
@@ -2952,48 +3084,62 @@ export default function Home() {
           min-height:250px !important;
           max-height:250px !important;
           margin:0 !important;
+          padding:9px !important;
+          border-radius:18px !important;
           overflow:hidden !important;
-          border-radius:16px !important;
           scroll-snap-align:start !important;
         }
-        #rs-promo-carousel > * > a,
-        #rs-promo-carousel > * > button {
+        #rs-promo-carousel > .rs-feature-card > a,
+        #rs-promo-carousel > .rs-feature-card > button {
           box-sizing:border-box !important;
           display:flex !important;
+          flex:1 1 auto !important;
           flex-direction:column !important;
+          align-items:stretch !important;
+          justify-content:flex-start !important;
           width:100% !important;
-          height:100% !important;
+          min-width:0 !important;
           min-height:0 !important;
-          max-height:100% !important;
-          overflow:hidden !important;
+          height:100% !important;
         }
-        #rs-promo-carousel .rs-world-media,
         #rs-promo-carousel .rs-feature-media {
           box-sizing:border-box !important;
-          flex:0 0 100px !important;
-          width:100% !important;
-          height:100px !important;
-          min-height:100px !important;
-          max-height:100px !important;
-          overflow:hidden !important;
-        }
-        #rs-promo-carousel .rs-world-media img,
-        #rs-promo-carousel .rs-feature-media img {
           display:block !important;
+          flex:0 0 112px !important;
           width:100% !important;
-          height:100% !important;
+          min-width:100% !important;
           max-width:100% !important;
+          height:112px !important;
+          min-height:112px !important;
+          max-height:112px !important;
+          margin:0 !important;
+          overflow:hidden !important;
+          border-radius:11px !important;
+        }
+        #rs-promo-carousel .rs-feature-media > img,
+        #rs-promo-carousel > .rs-feature-card img[src="/rs-fortune.jpg"],
+        #rs-promo-carousel > .rs-feature-card img[src="/rs-lottery.jpg"],
+        #rs-promo-carousel > .rs-feature-card img[src="/rs-folgore-pacchi.png"] {
+          display:block !important;
+          box-sizing:border-box !important;
+          width:100% !important;
+          min-width:100% !important;
+          max-width:100% !important;
+          height:112px !important;
+          min-height:112px !important;
+          max-height:112px !important;
           object-fit:cover !important;
           object-position:center !important;
         }
-        #rs-promo-carousel .rs-force-stage {
+        #rs-promo-carousel > #rs-force-card .rs-force-stage {
           position:relative !important;
           inset:auto !important;
-          flex:0 0 100px !important;
+          flex:0 0 112px !important;
           width:100% !important;
-          height:100px !important;
-          min-height:100px !important;
-          max-height:100px !important;
+          height:112px !important;
+          min-height:112px !important;
+          max-height:112px !important;
+          margin:0 !important;
         }
         #rs-promo-carousel > #rs-seller-card > img {
           position:absolute !important;
@@ -3002,26 +3148,47 @@ export default function Home() {
           height:100% !important;
           object-fit:cover !important;
         }
-        #rs-promo-carousel > .rs-banner-slide:not(.rs-hero) > div:not(.rs-world-media) {
+        @media (max-width:640px) {
+          #rs-promo-carousel > .rs-feature-card,
+          #rs-promo-carousel > #rs-seller-card,
+          #rs-promo-carousel > .rs-park-banner {
+            flex-basis:220px !important;
+            width:220px !important;
+            min-width:220px !important;
+            max-width:220px !important;
+            height:250px !important;
+            min-height:250px !important;
+            max-height:250px !important;
+          }
+        }
+        /* Uniformità finale del carosello: stessa cornice e stessa dimensione per ogni banner. */
+        #rs-promo-carousel > * {
+          box-sizing:border-box !important;
+          flex:0 0 220px !important;
+          width:220px !important;
+          min-width:220px !important;
+          max-width:220px !important;
+          height:250px !important;
+          min-height:250px !important;
+          max-height:250px !important;
+          margin:0 !important;
+          border-radius:18px !important;
+          overflow:hidden !important;
+          scroll-snap-align:start !important;
+        }
+        #rs-promo-carousel > * > a,
+        #rs-promo-carousel > * > button {
+          box-sizing:border-box !important;
+          width:100% !important;
+          height:100% !important;
           min-height:0 !important;
+          max-height:100% !important;
         }
-        @media (max-width:639px) {
+        #rs-promo-carousel > .rs-banner-slide:not(.rs-hero) {
+          border-radius:18px !important;
+        }
+        @media (max-width:640px) {
           #rs-promo-carousel { gap:10px !important; padding-left:12px !important; padding-right:12px !important; }
-        }
-        @media (prefers-reduced-motion:reduce) {
-          #rs-promo-carousel { scroll-behavior:auto !important; }
-          #rs-promo-carousel .rs-force-orbit { animation:none !important; }
-        }
-        aside[aria-label="Assistente Nova · River AI"] {
-          right:8px !important; bottom:8px !important; z-index:30 !important;
-          width:min(270px,calc(100vw - 16px)) !important;
-        }
-        aside[aria-label="Assistente Nova · River AI"] > button { gap:8px !important; padding:6px 10px !important; }
-        aside[aria-label="Assistente Nova · River AI"] > button > span:first-child {
-          width:38px !important; height:38px !important;
-        }
-        aside[aria-label="Assistente Nova · River AI"] > button svg {
-          width:30px !important; height:26px !important;
         }
 
       `}
