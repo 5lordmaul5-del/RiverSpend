@@ -19,7 +19,7 @@ export default async function handler(req, res) {
     // declared foreign key to products, so PostgREST cannot reliably embed it.
     const { data: products, error: productsError } = await supabase
       .from('products')
-      .select('id, name, description, price, condition, category, image, created_at, origin_country, seller_country, seller_type, locality, province, region, stock, variants, delivery_options, promo, homepage_expires_at, sponsored_until, sponsored_label, status, sold_at')
+      .select('id, seller_id, name, description, price, condition, category, image, created_at, origin_country, seller_country, seller_type, locality, province, region, stock, variants, delivery_options, promo, homepage_expires_at, sponsored_until, sponsored_label, status, sold_at')
       .in('status', ['published', 'sold'])
       .order('created_at', { ascending: false });
 
@@ -82,6 +82,7 @@ export default async function handler(req, res) {
 
       return {
         id: product.id,
+        sellerId: product.seller_id || null,
         titolo: product.name,
         prezzo: Number(product.price || 0),
         condizione: product.condition || '',
