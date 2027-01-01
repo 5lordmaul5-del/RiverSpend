@@ -2469,10 +2469,10 @@ export default function Home() {
         .rs-spons-lane-verde { background:linear-gradient(90deg,#dcfce7,#f0fdf4); color:#166534; }
         .rs-featured-river-window { width:100%; overflow:hidden; padding:4px 0 8px; touch-action:pan-y; }
         .rs-featured-river-flow { display:flex; width:max-content; will-change:transform; }
-        .rs-flow-forward { animation:rs-featured-flow-forward 5s linear infinite; }
-        .rs-flow-reverse { animation:rs-featured-flow-reverse 5s linear infinite; }
-        #rs-featured-river .rs-featured-river-flow { display:flex !important; width:max-content !important; animation:rs-featured-flow-forward 4s linear infinite !important; animation-play-state:running !important; }
-        #rs-featured-river .rs-spons-lane-rosso .rs-featured-river-flow, #rs-featured-river .rs-spons-lane-giallo .rs-featured-river-flow, #rs-featured-river .rs-spons-lane-blu .rs-featured-river-flow, #rs-featured-river .rs-spons-lane-verde .rs-featured-river-flow { animation:rs-featured-flow-forward 4s linear infinite !important; }
+        .rs-flow-forward { animation:rs-featured-flow-forward 30s linear infinite; }
+        .rs-flow-reverse { animation:rs-featured-flow-reverse 30s linear infinite; }
+        #rs-featured-river .rs-featured-river-flow { display:flex !important; width:max-content !important; animation:rs-featured-flow-forward 28s linear infinite !important; animation-play-state:running !important; }
+        #rs-featured-river .rs-spons-lane-rosso .rs-featured-river-flow, #rs-featured-river .rs-spons-lane-giallo .rs-featured-river-flow, #rs-featured-river .rs-spons-lane-blu .rs-featured-river-flow, #rs-featured-river .rs-spons-lane-verde .rs-featured-river-flow { animation:rs-featured-flow-forward 28s linear infinite !important; }
         
         .rs-featured-river-track { display:flex; flex:0 0 auto; align-items:stretch; gap:10px; padding-right:10px; }
         .rs-featured-river-card { box-sizing:border-box; width:164px; min-width:164px; border:4px solid #64748b; border-radius:16px; background:#fff; padding:8px; display:flex; flex-direction:column; gap:6px; box-shadow:0 5px 15px #06374725; }
