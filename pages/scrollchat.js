@@ -7,6 +7,7 @@ import { RiverSpendEmojiPicker } from '../components/SignalsRiverSpendStickers';
 import LinkPreviewCard from '../components/LinkPreviewCard';
 import { RiverSpendLanguageSelector, TranslateOnTap, useRsLanguage } from '../components/RiverSpendLanguage';
 import { rsT, rsSetLanguage } from '../lib/riverspend-i18n';
+import RiverSpendEventTheme from '../components/RiverSpendEventTheme';
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const MAX_POST_IMAGES = 20;
@@ -1426,6 +1427,7 @@ export default function ScrollChat() {
         <link rel="apple-touch-icon" href="/icons/scrollchat-official.svg?v=20261217" />
       </Head>
       <main className="scrollchat-mobile-shell min-h-screen bg-[#0b2940] text-white">
+        <RiverSpendEventTheme />
         <div className="mx-auto grid w-full max-w-[520px] grid-cols-[auto_1fr_auto] items-center gap-2 border-b border-cyan-300/25 bg-gradient-to-r from-[#0b3550] via-[#126080] to-[#08758a] px-3 py-2">
           {activeSection === 'profilo' ? <button type="button" onClick={() => toggleActiveSection('feed')} aria-label="Torna alla Home" className="grid h-9 w-9 place-items-center rounded-full border border-amber-300/50 text-2xl text-amber-200">‹</button> : <button type="button" onClick={shareScrollChatApp} aria-label="Condividi l'app con i tuoi amici" className="justify-self-start whitespace-nowrap rounded-full border border-amber-300/50 bg-transparent px-2 py-1.5 text-[10px] font-semibold text-amber-200">↗ Condividi</button>}
           <div className="justify-self-end pr-1 text-right"><span className="inline-flex items-center rounded-xl border-2 border-amber-300 bg-[#0b3b56] px-3 py-1 text-2xl font-black tracking-tight text-white shadow-[0_0_14px_rgba(251,191,36,0.28)] sm:text-3xl"><span className="text-cyan-200">Scroll</span><span className="text-sky-400">Chat</span></span><span className="ml-1 text-[10px] font-semibold text-slate-400">APP</span></div>

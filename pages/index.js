@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { riverSpendCategorySections as categorieSezioni, riverSpendCategories as categorie } from '../lib/riverSpendCategories';
 import RecommendedForYou from '../components/RecommendedForYou';
 import { rsInitialLanguage, rsSetLanguage, rsUseAutomaticLanguage, rsIsManualLanguage } from '../lib/riverspend-i18n';
+import RiverSpendEventTheme from '../components/RiverSpendEventTheme';
 
 const LANGUAGES = [
   ['it', '🇮🇹 Italiano'], ['en', '🇬🇧 English'], ['es', '🇪🇸 Español'], ['fr', '🇫🇷 Français'],
@@ -1068,6 +1069,7 @@ export default function Home() {
 
   return (
     <main className="rs-site min-h-screen bg-slate-950 text-white">
+      <RiverSpendEventTheme />
       <section role="status" aria-label="Avviso versione di test" className="border-b border-amber-300 bg-amber-50 px-3 py-1 text-xs text-amber-950 text-center">
         <p className="font-bold">Sito in fase di test</p>
       </section>
