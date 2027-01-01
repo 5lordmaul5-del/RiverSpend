@@ -2571,7 +2571,6 @@ export default function Home() {
           line-height:1.3 !important;
         }
 
-      `}
         
         /* FIX DEFINITIVO FOTO BANNER: riempie la superficie disponibile senza restringere il tag img. */
         .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) > img,
@@ -2602,6 +2601,7 @@ export default function Home() {
           padding-right:0 !important;
         }
 
+            `}
       </style>
 
 
