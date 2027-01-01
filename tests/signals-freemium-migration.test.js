@@ -69,7 +69,7 @@ test('send path uploads before message persistence, cleans failed uploads and pr
   const send = ui.slice(start, end);
   assert.ok(send.indexOf(".storage.from('signals-private-media').upload") < send.indexOf(".from('rs_chat_messages').insert"));
   assert.match(send, /\.storage\.from\('signals-private-media'\)\.remove\(\[uploadedPath\]\)/);
-  assert.match(send, /setDraft\(''\); setAttachment\(null\)/);
+  assert.match(send, /setDraft\(''\); setDraftTranslation\(''\); setAttachment\(null\)/);
   assert.match(send, /Testo e allegato restano nel composer/);
 });
 
