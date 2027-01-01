@@ -3064,7 +3064,105 @@ export default function Home() {
           }
         }
 
-      `}</style>
+      `}
+        /* SISTEMA UNICO BANNER PROMO: una sola griglia, una sola misura, una sola area foto. */
+        #rs-promo-carousel {
+          display:flex !important;
+          align-items:stretch !important;
+          gap:10px !important;
+          overflow-x:auto !important;
+          scroll-snap-type:x mandatory !important;
+        }
+        #rs-promo-carousel > .rs-feature-card,
+        #rs-promo-carousel > #rs-seller-card,
+        #rs-promo-carousel > .rs-park-banner {
+          box-sizing:border-box !important;
+          flex:0 0 220px !important;
+          width:220px !important;
+          min-width:220px !important;
+          max-width:220px !important;
+          height:250px !important;
+          min-height:250px !important;
+          max-height:250px !important;
+          margin:0 !important;
+          padding:9px !important;
+          border-radius:18px !important;
+          overflow:hidden !important;
+          scroll-snap-align:start !important;
+        }
+        #rs-promo-carousel > .rs-feature-card > a,
+        #rs-promo-carousel > .rs-feature-card > button {
+          box-sizing:border-box !important;
+          display:flex !important;
+          flex:1 1 auto !important;
+          flex-direction:column !important;
+          align-items:stretch !important;
+          justify-content:flex-start !important;
+          width:100% !important;
+          min-width:0 !important;
+          min-height:0 !important;
+          height:100% !important;
+        }
+        #rs-promo-carousel .rs-feature-media {
+          box-sizing:border-box !important;
+          display:block !important;
+          flex:0 0 112px !important;
+          width:100% !important;
+          min-width:100% !important;
+          max-width:100% !important;
+          height:112px !important;
+          min-height:112px !important;
+          max-height:112px !important;
+          margin:0 !important;
+          overflow:hidden !important;
+          border-radius:11px !important;
+        }
+        #rs-promo-carousel .rs-feature-media > img,
+        #rs-promo-carousel > .rs-feature-card img[src="/rs-fortune.jpg"],
+        #rs-promo-carousel > .rs-feature-card img[src="/rs-lottery.jpg"],
+        #rs-promo-carousel > .rs-feature-card img[src="/rs-folgore-pacchi.png"] {
+          display:block !important;
+          box-sizing:border-box !important;
+          width:100% !important;
+          min-width:100% !important;
+          max-width:100% !important;
+          height:112px !important;
+          min-height:112px !important;
+          max-height:112px !important;
+          object-fit:cover !important;
+          object-position:center !important;
+        }
+        #rs-promo-carousel > #rs-force-card .rs-force-stage {
+          position:relative !important;
+          inset:auto !important;
+          flex:0 0 112px !important;
+          width:100% !important;
+          height:112px !important;
+          min-height:112px !important;
+          max-height:112px !important;
+          margin:0 !important;
+        }
+        #rs-promo-carousel > #rs-seller-card > img {
+          position:absolute !important;
+          inset:0 !important;
+          width:100% !important;
+          height:100% !important;
+          object-fit:cover !important;
+        }
+        @media (max-width:640px) {
+          #rs-promo-carousel > .rs-feature-card,
+          #rs-promo-carousel > #rs-seller-card,
+          #rs-promo-carousel > .rs-park-banner {
+            flex-basis:220px !important;
+            width:220px !important;
+            min-width:220px !important;
+            max-width:220px !important;
+            height:250px !important;
+            min-height:250px !important;
+            max-height:250px !important;
+          }
+        }
+</style>
     </main>
   );
 }
