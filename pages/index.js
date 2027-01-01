@@ -2808,6 +2808,63 @@ export default function Home() {
           #rs-promo-carousel { scroll-behavior:auto !important; }
           #rs-promo-carousel .rs-force-orbit { animation:none !important; }
         }
+        /* RiverSpendShop: tutte le schede del carosello promozionale hanno la stessa misura. */
+        #rs-promo-carousel {
+          align-items:stretch !important;
+          gap:10px !important;
+        }
+        #rs-promo-carousel > * {
+          box-sizing:border-box !important;
+          flex:0 0 220px !important;
+          width:220px !important;
+          min-width:220px !important;
+          max-width:220px !important;
+          height:270px !important;
+          min-height:270px !important;
+          max-height:270px !important;
+          margin:0 !important;
+          overflow:hidden !important;
+        }
+        #rs-promo-carousel > * > a,
+        #rs-promo-carousel > * > button,
+        #rs-promo-carousel > * > div {
+          box-sizing:border-box !important;
+          max-width:100% !important;
+        }
+        #rs-promo-carousel > * > a,
+        #rs-promo-carousel > * > button {
+          width:100% !important;
+          height:100% !important;
+          min-height:0 !important;
+          max-height:100% !important;
+        }
+        #rs-promo-carousel .rs-force-stage {
+          flex:0 0 112px !important;
+          width:100% !important;
+          height:112px !important;
+          min-height:112px !important;
+          max-height:112px !important;
+          aspect-ratio:auto !important;
+        }
+        #rs-promo-carousel .rs-feature-media {
+          flex-shrink:0 !important;
+          height:80px !important;
+          min-height:80px !important;
+          max-height:80px !important;
+          object-fit:cover !important;
+        }
+        @media (max-width:639px) {
+          #rs-promo-carousel > * {
+            flex-basis:220px !important;
+            width:220px !important;
+            min-width:220px !important;
+            max-width:220px !important;
+            height:270px !important;
+            min-height:270px !important;
+            max-height:270px !important;
+          }
+        }
+
       `}</style>
     </main>
   );
