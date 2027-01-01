@@ -1844,8 +1844,8 @@ export default function Home() {
 .rs-apps-grid > .rs-park-banner > div > div:last-child > span { margin-top:8px; padding:7px 10px; font-size:11px; line-height:1.2; }
 
 .rs-apps-grid > .rs-banner-slide:not(.rs-hero) > div { height:100%; }
-.rs-apps-grid > .rs-banner-slide:not(.rs-hero) img { display:block; width:100%; height:100% !important; max-height:100%; object-fit:cover; }
-.rs-apps-grid > .rs-banner-slide.rs-hero > img { position:absolute; inset:0; width:100%; height:100% !important; max-height:100%; object-fit:cover; }
+.rs-apps-grid > .rs-banner-slide:not(.rs-hero) img { display:block; width:100%; height:100% !important; max-height:100%; object-fit:contain !important; object-position:center center !important; background:#fff; }
+.rs-apps-grid > .rs-banner-slide.rs-hero > img { position:absolute; inset:0; width:100%; height:100% !important; max-height:100%; object-fit:contain !important; object-position:center center !important; background:#fff; }
 .rs-apps-grid > .rs-banner-slide.rs-hero > div { position:absolute; inset:auto 0 0; z-index:2; padding:10px; background:rgba(255,255,255,.94); }
 .rs-apps-grid > .rs-banner-slide.rs-hero > div p { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-bottom:8px; font-size:12px; line-height:1.35; }
 .rs-apps-grid > .rs-banner-slide.rs-hero > div .flex { gap:6px; }
