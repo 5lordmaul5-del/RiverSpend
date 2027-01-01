@@ -121,11 +121,17 @@ function chooseTeam(agent, requestedSize, prompt = "") {
   return selected;
 }
 
-async function callModel(apiKey, model, messages, maxTokens = 850, tools = null) {
+async function callModel(apiKey, model, messages, maxTokens = 850, tools = null, providerOverride = null) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 45000);
   try {
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    const useOpenAI = providerOverride
+      ? providerOverride === "openai"
+      : process.env.RIVER_AI_PROVIDER === "openai" && Boolean(process.env.OPENAI_API_KEY);
+    const providerBaseUrl = useOpenAI
+      ? "https://api.openai.com/v1"
+      : "https://api.groq.com/openai/v1";
+    const response = await fetch(providerBaseUrl + "/chat/completions", {
       method: "POST",
       headers: {
         Authorization: "Bearer " + apiKey,
@@ -135,7 +141,9 @@ async function callModel(apiKey, model, messages, maxTokens = 850, tools = null)
         model,
         messages,
         temperature: 0.25,
-        max_tokens: maxTokens,
+        ...(useOpenAI
+          ? { max_completion_tokens: maxTokens, reasoning_effort: "none" }
+          : { max_tokens: maxTokens }),
         ...(tools ? { tools, tool_choice: "auto" } : {})
       }),
       signal: controller.signal
@@ -165,17 +173,26 @@ const FALLBACK_MODEL = process.env.RIVER_AI_FALLBACK_MODEL || "llama-3.3-70b-ver
 // On provider rate limit (429): wait briefly and retry once, then fall back
 // to a smaller model with its own quota instead of failing the chat.
 async function callModelResilient(apiKey, model, messages, maxTokens, tools = null) {
+  const useOpenAI = process.env.RIVER_AI_PROVIDER === "openai" && Boolean(process.env.OPENAI_API_KEY);
+  const fallbackToGroq = () => {
+    const groqKey = process.env.GROQ_API_KEY;
+    if (!useOpenAI || !groqKey) throw new Error("Nessun provider AI alternativo configurato.");
+    const groqModel = process.env.RIVER_AI_MODEL || MODEL_DEFAULT;
+    return callModel(groqKey, groqModel, messages, Math.min(maxTokens, 700), tools, "groq");
+  };
   try {
     return await callModel(apiKey, model, messages, maxTokens, tools);
   } catch (error) {
+    if (useOpenAI && error?.status !== 429) return fallbackToGroq();
     if (error?.status !== 429) throw error;
     const waitMs = Math.min(Math.max((error.retryAfter || 5) * 1000, 2000), 12000);
     await new Promise((resolve) => setTimeout(resolve, waitMs));
     try {
       return await callModel(apiKey, model, messages, maxTokens, tools);
     } catch (retryError) {
+      if (useOpenAI) return fallbackToGroq();
       if (retryError?.status !== 429 || model === FALLBACK_MODEL) throw retryError;
-      return callModel(apiKey, FALLBACK_MODEL, messages, Math.min(maxTokens, 700), tools);
+      return callModel(apiKey, FALLBACK_MODEL, messages, Math.min(maxTokens, 700), tools, "groq");
     }
   }
 }
@@ -497,7 +514,9 @@ export default async function handler(req, res) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const groqKey = process.env.GROQ_API_KEY;
+  const useOpenAI = process.env.RIVER_AI_PROVIDER === "openai" && Boolean(process.env.OPENAI_API_KEY);
+  const groqKey = useOpenAI ? process.env.OPENAI_API_KEY : process.env.GROQ_API_KEY;
+  const activeProvider = useOpenAI ? "openai" : "groq";
   if (!supabaseUrl || !publishableKey) {
     return json(res, 503, { error: "Configurazione Supabase client incompleta." });
   }
@@ -541,7 +560,9 @@ export default async function handler(req, res) {
 
   const agent = body.agent === "team" ? "team" : normalizeAgent(body.agent);
   const team = chooseTeam(agent, body.teamSize, safeMessages[safeMessages.length - 1].content);
-  const model = process.env.RIVER_AI_MODEL || MODEL_DEFAULT;
+  const model = activeProvider === "openai"
+    ? (process.env.OPENAI_MODEL || "gpt-6-luna")
+    : (process.env.RIVER_AI_MODEL || MODEL_DEFAULT);
 
   try {
     // Optional production gateway to the independent RiverSSAI core.
