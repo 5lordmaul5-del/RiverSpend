@@ -2847,13 +2847,13 @@ export default function Home() {
         .rs-apps-grid > #rs-force-card,
         #rs-promo-carousel > * {
           box-sizing:border-box !important;
-          flex:0 0 160px !important;
-          width:160px !important;
-          min-width:160px !important;
-          max-width:160px !important;
-          height:228px !important;
-          min-height:228px !important;
-          max-height:228px !important;
+          flex:0 0 220px !important;
+          width:220px !important;
+          min-width:220px !important;
+          max-width:220px !important;
+          height:390px !important;
+          min-height:390px !important;
+          max-height:390px !important;
           margin:0 !important;
           overflow:hidden !important;
           align-self:stretch !important;
@@ -2908,14 +2908,24 @@ export default function Home() {
           .rs-apps-grid > .rs-ecology-banner,
           .rs-apps-grid > #rs-force-card,
           #rs-promo-carousel > * {
-            flex-basis:176px !important;
-            width:176px !important;
-            min-width:176px !important;
-            max-width:176px !important;
-            height:240px !important;
-            min-height:240px !important;
-            max-height:240px !important;
+            flex-basis:220px !important;
+            width:220px !important;
+            min-width:220px !important;
+            max-width:220px !important;
+            height:390px !important;
+            min-height:390px !important;
+            max-height:390px !important;
           }
+        }
+        /* RS FORCE: stessa sagoma degli altri banner anche nel carosello promozionale. */
+        #rs-promo-carousel > #rs-force-card {
+          flex:0 0 220px !important;
+          width:220px !important;
+          min-width:220px !important;
+          max-width:220px !important;
+          height:390px !important;
+          min-height:390px !important;
+          max-height:390px !important;
         }
         @media (prefers-reduced-motion:reduce) {
           .rs-apps-grid, #rs-promo-carousel { scroll-behavior:auto !important; }
