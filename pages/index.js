@@ -1416,7 +1416,7 @@ export default function Home() {
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent"></div>
               <div className="absolute inset-x-0 bottom-0 p-4 sm:p-7">
                 <p className="text-xs font-extrabold uppercase tracking-[.24em] text-emerald-200 sm:text-sm">24 GIORNATE • NATURA • SOLIDARIETÀ</p>
-                <h2 className="mt-1 text-2xl font-black text-white drop-shadow sm:text-4xl">RS EVENT D-DAYS</h2>
+                <h2 className="mt-1 text-2xl font-black text-white drop-shadow sm:text-4xl">EVENTDAYS 2027</h2>
                 <p className="mt-1 max-w-2xl text-sm font-semibold text-rose-100 sm:text-lg">SAVE THE HEART — 24 giornate per la Terra. Un solo cuore per il futuro.</p>
                 <span className="mt-3 inline-flex items-center gap-2 rounded-full bg-emerald-300 px-4 py-2 text-[11px] font-extrabold text-slate-950 sm:text-xs">SCOPRI IL CALENDARIO →</span>
               </div>
@@ -1636,6 +1636,17 @@ export default function Home() {
               <p className="mt-2 text-[10px] text-slate-600">Le schede DEMO e le tue prove sono anteprime locali: non sono ordini, pagamenti o campagne pubblicate.</p>
             </section>
 
+            <section id="rs-shop-storefront-river" className="my-5 overflow-hidden rounded-3xl border border-teal-900/20 bg-[#edf6f1] p-3 shadow-sm sm:p-4" aria-label="Entra nelle vetrine RiverSpendShop">
+              <div className="mb-3"><p className="text-[10px] font-black uppercase tracking-[.2em] text-teal-800">Esplora RiverSpendShop</p><h2 className="text-xl font-black text-slate-900">Scegli la tua vetrina</h2><p className="text-xs text-slate-600">Tocca un banner per vedere gli annunci della sezione.</p></div>
+              <div className="rs-featured-river-window">
+                <div className="rs-featured-river-flow rs-flow-reverse">
+                  {[0,1].map(copy=><div key={copy} className="rs-featured-river-track" aria-hidden={copy===1?'true':undefined}>
+                    {[{href:'/vetrina/privati',title:'VENDITE PRIVATE',detail:'Nuovo e usato',color:'green',photo:'https://www.trademe.co.nz/contentstack/images/v3/assets/blt8ede3f648df7664a/blt8ff29e8dacba326c/5ec60be1a4fe135d37f01934/Marketplace_Create-a-great-listing_FA.jpg?fit=max&format=webp&quality=85&width=2048',caption:'La tua vetrina personale'},{href:'/vetrina/professionisti-italia',title:'PROFESSIONISTI ITALIANI',detail:'Negozi e aziende',color:'blu',photo:'https://www.terdesign.it/media/widgetkit/shop_design_arredamento_negozi_alimentari_1955_matera_borgosesia_03-e0ceadcab7c44542de507ebfe8337c70.jpg',caption:'Negozi e attività italiane'},{href:'/vetrina/internazionali',title:'VENDITORI INTERNAZIONALI',detail:'Offerte dall’estero',color:'giallo',photo:'https://cdn-bb.spidersweb.pl/2026/04/e-commerce-logistyka-azjatyckie-firmy-polskie-magazyny.webp',caption:'Scopri offerte dal mondo'},{href:'/vetrina/nuovo',title:'PRODOTTI NUOVI',detail:'Anche da privati',color:'verde',photo:'https://cdn11.bigcommerce.com/s-tgrcca6nho/product_images/uploaded_images/mobile-accessories-1-0720.jpg',caption:'Articoli nuovi e mai usati'},{href:'/vetrina/usato',title:'PRODOTTI USATI',detail:'Seconda mano',color:'rosso',photo:'https://cdn.shopify.com/s/files/1/0306/0111/7741/files/online-platforms.png?v=1783116330',caption:'Dai una seconda vita agli oggetti'},{href:'/vetrina/ricondizionato',title:'RICONDIZIONATI',detail:'Prodotti ricondizionati',color:'blu',photo:'https://cdn.usedproducts.ro/teste.webp',caption:'Controllati e rimessi a nuovo'}].map(item=><a key={item.href} href={item.href} tabIndex={copy===1?-1:undefined} className={'rs-featured-river-card rs-sponsored-'+item.color+' !text-left !no-underline'}><span className="block h-[112px] w-full overflow-hidden rounded-xl bg-slate-100"><img src={item.photo} alt={item.title} loading="lazy" decoding="async" className="h-full w-full object-cover" /></span><span className="mt-2 block text-[9px] font-black tracking-widest opacity-70">RIVERSPENDSHOP</span><strong className="mt-1 block text-[13px] font-black leading-tight">{item.title}</strong><small className="mt-1 block">{item.caption}</small><span className="mt-auto block pt-2 text-[10px] font-extrabold">ENTRA NELLA VETRINA →</span></a>)}
+                  </div>)}
+                </div>
+              </div>
+            </section>
+
             {/* Fiume verticale: usa il catalogo reale già caricato, senza prodotti dimostrativi. */}
             <section id="rs-spons-vertical" className="rs-spons-vertical my-5 overflow-hidden rounded-2xl border p-3 shadow-lg" aria-label="Fiume verticale dei prodotti RiverSpend">
               <div className="mb-3"><p className="text-xs font-black uppercase tracking-widest">🌊 RiverSpend · Fiume verticale</p><h2 className="text-lg font-black">Il fiume dei prodotti</h2><p className="text-xs">I prodotti già presenti nel negozio scorrono dall'alto verso il basso. Tocca una scheda per aprire il prodotto.</p></div>
@@ -1644,7 +1655,7 @@ export default function Home() {
                   <div className="rs-spons-vertical-flow">
                     {[0,1].map(copy=><div className="rs-spons-vertical-track" key={copy} aria-hidden={copy===1?true:undefined}>
                       {prodotti.map((p)=><a className="rs-spons-vertical-card" key={String(p.id) + '-' + copy} href={`/prodotto/${encodeURIComponent(p.id)}`} tabIndex={copy===1?-1:undefined}>
-                        <div className="rs-spons-vertical-image">{p.immagini?.[0] ? <img src={p.immagini[0]} alt={copy===1 ? '' : (p.titolo || 'Prodotto')} loading="lazy" /> : <span aria-hidden="true">📦</span>}</div>
+                        <div className="rs-spons-vertical-image">{(() => { const video = Array.isArray(p.media) ? p.media.find((item) => item?.type === 'video' && item.url) : null; return video ? <video src={video.url} muted playsInline loop autoPlay preload="none" aria-hidden="true" className="h-full w-full object-cover" /> : p.immagini?.[0] ? <img src={p.immagini[0]} alt={copy===1 ? '' : (p.titolo || 'Prodotto')} loading="lazy" /> : <span aria-hidden="true">📦</span>; })()}</div>
                         <span className="rs-spons-vertical-info"><b>{p.titolo || 'Prodotto'}</b><small>{p.categoria || 'Altro'}{p.condizione ? ' · ' + p.condizione : ''}</small></span>
                         <strong>€ {Number(p.prezzo || 0).toFixed(2)}</strong>
                       </a>)}
@@ -1676,7 +1687,7 @@ export default function Home() {
             <div className="rs-product-waterfall columns-2 gap-2 sm:columns-3 sm:gap-4 lg:columns-4">
               {prodottiVisibili.map((p) => (
                 <article key={p.id} style={{ borderColor: rsProductBorderColor(p), borderWidth: "2px" }} className="rs-product-card rs-waterfall-item group mb-2 inline-block w-full break-inside-avoid overflow-hidden rounded-2xl border bg-slate-900 align-top transition hover:shadow-md sm:mb-4"><a href={`/prodotto/${encodeURIComponent(p.id)}`} className="block focus:outline-none focus:ring-2 focus:ring-teal-400">
-                  <div className="relative">{p.immagini?.[0] ? <div className="rs-product-media flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-white p-0"><img src={p.immagini[0]} alt={p.titolo || 'Prodotto'} className="h-full w-full scale-[1.3] object-contain transition-transform duration-300 group-hover:scale-[1.35]" /></div> : <div className="flex aspect-[4/3] items-center justify-center bg-white text-xs text-slate-500">Foto non disponibile</div>}
+                  <div className="relative">{(() => { const video = Array.isArray(p.media) ? p.media.find((item) => item?.type === 'video' && item.url) : null; const image = p.immagini?.[0]; return video ? <div className="rs-product-media relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-slate-950"><video src={video.url} muted playsInline loop autoPlay preload="none" aria-label={'Anteprima video: ' + (p.titolo || 'Prodotto')} className="h-full w-full object-contain" /><span className="pointer-events-none absolute bottom-2 right-2 rounded-full border border-white/60 bg-black/70 px-2 py-1 text-[10px] font-bold text-white">▶ VIDEO</span></div> : image ? <div className="rs-product-media flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-white p-0"><img src={image} alt={p.titolo || 'Prodotto'} className="h-full w-full scale-[1.3] object-contain transition-transform duration-300 group-hover:scale-[1.35]" /></div> : <div className="flex aspect-[4/3] items-center justify-center bg-white text-xs text-slate-500">Foto non disponibile</div>; })()}
                   {(() => { const tipo = rsProductType(p); const label = tipo === "local" ? "RS LOCAL" : tipo === "river" ? "RIVERSPEND" : tipo === "company" ? "AZIENDA" : "PRIVATO"; const color = tipo === "local" ? "border-red-300 bg-red-100 text-red-950" : tipo === "river" ? "border-blue-300 bg-blue-100 text-blue-950" : tipo === "company" ? "border-amber-300 bg-amber-100 text-amber-950" : "border-green-300 bg-green-100 text-green-950"; return <span className={`absolute left-2 top-2 z-10 rounded-md border px-2.5 py-1 text-[11px] font-extrabold shadow-sm ${color}`}>{label}</span>; })()} {countryFlag(p.paeseOrigine || p.paeseVenditore) && <span className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 bg-white/95 text-lg shadow-sm" title={"Paese: " + (p.paeseOrigine || p.paeseVenditore)} aria-label={"Paese: " + (p.paeseOrigine || p.paeseVenditore)}>{countryFlag(p.paeseOrigine || p.paeseVenditore)}</span>}{p.sponsorizzatoFino && new Date(p.sponsorizzatoFino) > new Date() && <span className="absolute right-2 top-11 rounded-md border border-purple-300 bg-purple-100 px-2 py-1 text-[10px] font-bold text-purple-950">RS Spons</span>}</div>
                   <div className="p-2 sm:p-3">
                     <h3 className="line-clamp-2 text-sm font-semibold leading-tight sm:text-base">{p.titolo}</h3>
@@ -1833,15 +1844,82 @@ export default function Home() {
 .rs-apps-grid > .rs-park-banner > div > div:last-child > span { margin-top:8px; padding:7px 10px; font-size:11px; line-height:1.2; }
 
 .rs-apps-grid > .rs-banner-slide:not(.rs-hero) > div { height:100%; }
-.rs-apps-grid > .rs-banner-slide:not(.rs-hero) img { display:block; width:100%; height:100% !important; max-height:100%; object-fit:cover; }
-.rs-apps-grid > .rs-banner-slide.rs-hero > img { position:absolute; inset:0; width:100%; height:100% !important; max-height:100%; object-fit:cover; }
+.rs-apps-grid > .rs-banner-slide:not(.rs-hero) img { display:block; width:100%; height:100% !important; max-height:100%; object-fit:contain !important; object-position:center center !important; background:#fff; }
+.rs-apps-grid > .rs-banner-slide.rs-hero > img { position:absolute; inset:0; width:100%; height:100% !important; max-height:100%; object-fit:contain !important; object-position:center center !important; background:#fff; }
 .rs-apps-grid > .rs-banner-slide.rs-hero > div { position:absolute; inset:auto 0 0; z-index:2; padding:10px; background:rgba(255,255,255,.94); }
 .rs-apps-grid > .rs-banner-slide.rs-hero > div p { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-bottom:8px; font-size:12px; line-height:1.35; }
 .rs-apps-grid > .rs-banner-slide.rs-hero > div .flex { gap:6px; }
 .rs-apps-grid > .rs-banner-slide.rs-hero > div a { padding:6px 8px; font-size:11px; }
 .rs-apps-grid { display:flex !important; flex-direction:row; flex-wrap:nowrap; width:100%; max-width:100%; box-sizing:border-box; overflow-x:auto; overflow-y:hidden; gap:10px; align-items:stretch; justify-content:flex-start; margin-left:auto; margin-right:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; }
         .rs-feature-card { box-sizing:border-box; min-width:160px !important; width:160px !important; max-width:160px; height:228px !important; flex:0 0 160px !important; overflow:hidden; display:flex; scroll-snap-align:start; }
-        /* Banner venditore: stessa larghezza delle altre schede nel carosello mobile. */
+        /* STANDARD UNICO: tutti i 10 banner della fascia app condividono la stessa scheda. */
+        .rs-apps-grid > .rs-banner-slide {
+          box-sizing:border-box !important;
+          flex:0 0 160px !important;
+          width:160px !important; min-width:160px !important; max-width:160px !important;
+          height:228px !important; min-height:228px !important; max-height:228px !important;
+          margin:0 !important; overflow:hidden !important;
+          display:flex !important; flex-direction:column !important;
+          align-items:stretch !important; scroll-snap-align:start !important;
+        }
+        .rs-apps-grid > .rs-banner-slide:not(.rs-hero) > div {
+          box-sizing:border-box !important; min-height:0 !important;
+        }
+        .rs-apps-grid > .rs-banner-slide:not(.rs-hero) > img,
+        .rs-apps-grid > .rs-banner-slide:not(.rs-hero) > div > img {
+          display:block !important; width:100% !important;
+          height:112px !important; min-height:112px !important; max-height:112px !important;
+          flex:0 0 112px !important; object-fit:cover !important; object-position:center !important;
+        }
+        .rs-apps-grid > .rs-banner-slide.rs-hero > img {
+          height:112px !important; min-height:112px !important; max-height:112px !important;
+          flex:0 0 112px !important; position:relative !important; inset:auto !important;
+          object-fit:cover !important;
+        }
+        .rs-apps-grid > .rs-banner-slide.rs-ecology-banner,
+        .rs-apps-grid > .rs-banner-slide.rs-park-banner {
+          flex:0 0 160px !important; width:160px !important;
+          min-width:160px !important; max-width:160px !important;
+        }
+        /* OVERRIDE FINALE UNICO: stessa misura per tutti i banner della fascia app. */
+        .rs-apps-grid > .rs-banner-slide,
+        .rs-apps-grid > .rs-banner-slide.rs-park-banner,
+        .rs-apps-grid > .rs-banner-slide.rs-ecology-banner,
+        .rs-apps-grid > .rs-banner-slide.rs-world-card,
+        .rs-apps-grid > .rs-banner-slide.rs-creator-banner,
+        .rs-apps-grid > .rs-banner-slide.rs-social-banner {
+          box-sizing:border-box !important;
+          flex:0 0 160px !important; width:160px !important;
+          min-width:160px !important; max-width:160px !important;
+          height:228px !important; min-height:228px !important; max-height:228px !important;
+          overflow:hidden !important; display:flex !important;
+          flex-direction:column !important; align-items:stretch !important;
+        }
+        .rs-apps-grid > .rs-banner-slide.rs-park-banner > div {
+          position:relative !important; display:flex !important; flex-direction:column !important;
+          width:100% !important; height:100% !important; min-height:0 !important;
+        }
+        .rs-apps-grid > .rs-banner-slide.rs-park-banner > div > img {
+          position:relative !important; inset:auto !important;
+          display:block !important; flex:0 0 112px !important;
+          width:100% !important; height:112px !important;
+          min-height:112px !important; max-height:112px !important;
+          object-fit:cover !important; object-position:center !important;
+        }
+        .rs-apps-grid > .rs-banner-slide:not(.rs-hero) > img,
+        .rs-apps-grid > .rs-banner-slide:not(.rs-hero) > div > img {
+          display:block !important; flex:0 0 112px !important;
+          width:100% !important; height:112px !important;
+          min-height:112px !important; max-height:112px !important;
+          object-fit:cover !important; object-position:center !important;
+        }
+        .rs-apps-grid > .rs-banner-slide.rs-hero > img {
+          position:relative !important; inset:auto !important;
+          flex:0 0 112px !important; width:100% !important; height:112px !important;
+          min-height:112px !important; max-height:112px !important;
+          object-fit:cover !important; object-position:center !important;
+        }
+                /* Banner venditore: stessa larghezza delle altre schede nel carosello mobile. */
         #rs-seller-card { box-sizing:border-box; min-width:160px !important; width:160px !important; max-width:160px !important; flex:0 0 160px !important; }
         /* Contrasto leggibile e stato visivo coerente per i pulsanti della Rete. */
         .rs-product-waterfall { column-fill:balance; }
@@ -2458,13 +2536,42 @@ export default function Home() {
         .rs-spons-lane-verde { background:linear-gradient(90deg,#dcfce7,#f0fdf4); color:#166534; }
         .rs-featured-river-window { width:100%; overflow:hidden; padding:4px 0 8px; touch-action:pan-y; }
         .rs-featured-river-flow { display:flex; width:max-content; will-change:transform; }
-        .rs-flow-forward { animation:rs-featured-flow-forward 5s linear infinite; }
-        .rs-flow-reverse { animation:rs-featured-flow-reverse 5s linear infinite; }
-        #rs-featured-river .rs-featured-river-flow { display:flex !important; width:max-content !important; animation:rs-featured-flow-forward 4s linear infinite !important; animation-play-state:running !important; }
-        #rs-featured-river .rs-spons-lane-rosso .rs-featured-river-flow, #rs-featured-river .rs-spons-lane-giallo .rs-featured-river-flow, #rs-featured-river .rs-spons-lane-blu .rs-featured-river-flow, #rs-featured-river .rs-spons-lane-verde .rs-featured-river-flow { animation:rs-featured-flow-forward 4s linear infinite !important; }
-        
+        .rs-flow-forward { animation:rs-featured-flow-forward 30s linear infinite; }
+        .rs-flow-reverse { animation:rs-featured-flow-reverse 30s linear infinite; }
+        /* RSSpons: ritmo più vivace e alternanza reale delle quattro correnti. */
+        #rs-featured-river .rs-featured-river-flow { display:flex !important; width:max-content !important; animation:rs-featured-flow-forward 16s linear infinite !important; animation-play-state:running !important; }
+        #rs-featured-river .rs-spons-lane-rosso .rs-featured-river-flow { animation-name:rs-featured-flow-forward !important; }
+        #rs-featured-river .rs-spons-lane-giallo .rs-featured-river-flow { animation-name:rs-featured-flow-reverse !important; }
+        #rs-featured-river .rs-spons-lane-blu .rs-featured-river-flow { animation-name:rs-featured-flow-forward !important; }
+        #rs-featured-river .rs-spons-lane-verde .rs-featured-river-flow { animation-name:rs-featured-flow-reverse !important; }
         .rs-featured-river-track { display:flex; flex:0 0 auto; align-items:stretch; gap:10px; padding-right:10px; }
-        .rs-featured-river-card { box-sizing:border-box; width:164px; min-width:164px; border:4px solid #64748b; border-radius:16px; background:#fff; padding:8px; display:flex; flex-direction:column; gap:6px; box-shadow:0 5px 15px #06374725; }
+        .rs-featured-river-card {
+          box-sizing:border-box !important;
+          flex:0 0 220px !important;
+          width:220px !important; min-width:220px !important; max-width:220px !important;
+          height:250px !important; min-height:250px !important; max-height:250px !important;
+          border:4px solid #64748b !important; border-radius:16px !important;
+          background:#fff !important; padding:9px !important;
+          display:flex !important; flex-direction:column !important; align-items:stretch !important; gap:5px !important;
+          overflow:hidden !important; box-shadow:0 5px 15px #06374725 !important;
+          text-decoration:none !important;
+        }
+        /* Un'unica area foto piena e stabile per ogni banner vetrina. */
+        .rs-featured-river-card > span:first-child {
+          display:block !important; box-sizing:border-box !important;
+          flex:0 0 112px !important;
+          width:100% !important; min-width:100% !important; max-width:100% !important;
+          height:112px !important; min-height:112px !important; max-height:112px !important;
+          align-self:stretch !important; overflow:hidden !important;
+          border-radius:10px !important; padding:0 !important;
+        }
+        .rs-featured-river-card > span:first-child > img {
+          display:block !important; box-sizing:border-box !important;
+          flex:none !important; width:100% !important; min-width:100% !important; max-width:100% !important;
+          height:112px !important; min-height:112px !important; max-height:112px !important;
+          object-fit:cover !important; object-position:center !important;
+        }
+        .rs-featured-river-placeholder { flex:0 0 72px !important; height:72px !important; min-height:72px !important; max-height:72px !important; }
         .rs-sponsored-rosso { border-color:#e11d48; }
         .rs-sponsored-blu { border-color:#2563eb; }
         .rs-sponsored-giallo { border-color:#eab308; }\n        .rs-sponsored-verde { border-color:#16a34a; }
@@ -2477,7 +2584,148 @@ export default function Home() {
         @keyframes rs-featured-flow-forward { from{transform:translateX(-50%)} to{transform:translateX(0)} }
         @keyframes rs-featured-flow-reverse { from{transform:translateX(0)} to{transform:translateX(-50%)} }
         @media(prefers-reduced-motion:reduce){.rs-featured-river-flow,.rs-spons-vertical-flow{animation:none;}}
-      `}</style>
+
+        /* RS FORCE: stessa sagoma degli altri banner, con immagine confinata alla fascia superiore. */
+        #rs-promo-carousel > #rs-force-card {
+          flex:0 0 220px !important;
+          width:220px !important;
+          min-width:220px !important;
+          max-width:220px !important;
+          height:270px !important;
+          min-height:270px !important;
+          max-height:270px !important;
+          align-self:stretch !important;
+        }
+        #rs-promo-carousel > #rs-force-card > button {
+          display:flex !important;
+          flex-direction:column !important;
+          align-items:stretch !important;
+          justify-content:flex-start !important;
+          width:100% !important;
+          height:100% !important;
+          min-height:0 !important;
+          max-height:100% !important;
+          gap:0 !important;
+          padding:0 10px 10px !important;
+          overflow:hidden !important;
+        }
+        #rs-promo-carousel > #rs-force-card .rs-force-stage {
+          position:relative !important;
+          inset:auto !important;
+          order:2 !important;
+          flex:0 0 112px !important;
+          width:calc(100% + 20px) !important;
+          height:112px !important;
+          min-height:112px !important;
+          max-height:112px !important;
+          margin:8px -10px 0 !important;
+          border-radius:0 !important;
+          overflow:hidden !important;
+        }
+        #rs-promo-carousel > #rs-force-card .rs-force-stage > img {
+          position:absolute !important;
+          inset:0 !important;
+          width:100% !important;
+          height:100% !important;
+          min-height:0 !important;
+          max-height:100% !important;
+          object-fit:cover !important;
+        }
+        #rs-promo-carousel > #rs-force-card > button > .rs-force-title {
+          order:0 !important;
+          flex:0 0 auto !important;
+          margin:10px 0 0 !important;
+          padding:0 !important;
+          line-height:1.2 !important;
+        }
+        #rs-promo-carousel > #rs-force-card > button > h2 {
+          order:1 !important;
+          flex:0 0 auto !important;
+          min-height:0 !important;
+          margin:5px 0 0 !important;
+          line-height:1.2 !important;
+        }
+        #rs-promo-carousel > #rs-force-card > button > p:last-of-type {
+          order:3 !important;
+          flex:1 1 auto !important;
+          min-height:0 !important;
+          margin:8px 0 0 !important;
+          width:100% !important;
+          overflow:hidden !important;
+          font-size:11px !important;
+          line-height:1.3 !important;
+        }
+
+        
+        /* FOTO BANNER — primo gruppo: le immagini principali coprono la superficie del banner.
+           Le dimensioni esterne delle schede restano gestite dal sistema 220 × 390 px. */
+        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) > img {
+          position:absolute !important;
+          inset:0 !important;
+          display:block !important;
+          box-sizing:border-box !important;
+          width:100% !important;
+          min-width:100% !important;
+          max-width:100% !important;
+          height:100% !important;
+          min-height:100% !important;
+          max-height:100% !important;
+          margin:0 !important;
+          object-fit:cover !important;
+          object-position:center center !important;
+        }
+        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) > div:has(> img):not(.rs-social-banner-media) {
+          position:absolute !important;
+          inset:0 !important;
+          width:100% !important;
+          min-width:100% !important;
+          max-width:100% !important;
+          height:100% !important;
+          min-height:100% !important;
+          max-height:100% !important;
+          overflow:hidden !important;
+        }
+        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) > div:has(> img):not(.rs-social-banner-media) > img {
+          position:absolute !important;
+          inset:0 !important;
+          display:block !important;
+          width:100% !important;
+          min-width:100% !important;
+          max-width:100% !important;
+          height:100% !important;
+          min-height:100% !important;
+          max-height:100% !important;
+          object-fit:cover !important;
+          object-position:center center !important;
+        }
+        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) > div:has(> img) > div {
+          z-index:2 !important;
+        }
+        /* RiverSpend Social conserva la fascia foto dedicata, senza sovrapporsi al testo. */
+        .rs-apps-grid > .rs-social-banner .rs-social-banner-media {
+          position:relative !important;
+          flex:0 0 148px !important;
+          height:148px !important;
+          min-height:148px !important;
+          max-height:148px !important;
+          overflow:hidden !important;
+        }
+        .rs-apps-grid > .rs-social-banner .rs-social-banner-media img {
+          display:block !important;
+          width:100% !important;
+          height:100% !important;
+          min-height:100% !important;
+          max-height:100% !important;
+          object-fit:cover !important;
+          object-position:center center !important;
+        }
+        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) {
+          padding-left:0 !important;
+          padding-right:0 !important;
+        }
+
+            `}
+      </style>
 
 
       <style jsx>{`
@@ -2574,120 +2822,9 @@ export default function Home() {
         #rs-force-card > button > div:not(.rs-force-stage) span {
           color:#ecfeff !important; background:transparent !important; overflow-wrap:anywhere !important; white-space:normal !important;
         }
-        @media (max-width:640px) {
-          #rs-force-card { height:370px !important; min-height:370px !important; max-height:370px !important; }
-          #rs-force-card .rs-force-stage { flex-basis:200px !important; height:200px !important; min-height:200px !important; max-height:200px !important; }
-          #rs-force-card .rs-force-title { font-size:20px !important; }
-          #rs-force-card > button > h2 { font-size:16px !important; }
-        }
+        /* RS FORCE segue le stesse dimensioni esterne degli altri banner. */
 
 
-        /* Ripristino del carosello app: schede uniformi e scorrimento automatico da destra verso sinistra. */
-        .rs-apps-grid {
-          display:flex !important; flex-direction:row !important; flex-wrap:nowrap !important;
-          align-items:stretch !important; justify-content:flex-start !important;
-          overflow-x:auto !important; overflow-y:hidden !important;
-          scroll-snap-type:none !important; scroll-behavior:auto !important;
-          -webkit-overflow-scrolling:touch !important; scrollbar-width:none !important;
-          touch-action:pan-y;
-        }
-        .rs-apps-grid::-webkit-scrollbar { display:none !important; }
-        .rs-apps-grid > .rs-feature-card,
-        .rs-apps-grid > #rs-seller-card,
-        .rs-apps-grid > .rs-park-banner,
-        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card),
-        .rs-apps-grid > .rs-world-card,
-        .rs-apps-grid > .rs-ecology-banner {
-          box-sizing:border-box !important; flex:0 0 220px !important;
-          width:220px !important; min-width:220px !important; max-width:220px !important;
-          height:260px !important; min-height:260px !important; max-height:260px !important;
-          scroll-snap-align:start !important;
-        }
-        .rs-apps-grid > #rs-force-card {
-          box-sizing:border-box !important; flex:0 0 220px !important;
-          width:220px !important; min-width:220px !important; max-width:220px !important;
-          height:260px !important; min-height:260px !important; max-height:260px !important;
-        }
-        #rs-force-card .rs-force-stage {
-          flex:0 0 112px !important; height:112px !important;
-          min-height:112px !important; max-height:112px !important;
-        }
-        #rs-force-card .rs-force-stage .rs-palantir {
-          width:72px !important; height:72px !important; flex-basis:72px !important;
-        }
-        #rs-force-card .rs-force-title { margin-top:6px !important; padding-top:0 !important; font-size:17px !important; }
-        #rs-force-card > button > h2 { margin:2px 0 4px !important; font-size:14px !important; }
-        #rs-force-card > button > div:not(.rs-force-stage) {
-          margin:0 6px 4px !important; padding:4px !important; font-size:10px !important; line-height:1.2 !important;
-        }
-        @media (prefers-reduced-motion: reduce) { .rs-apps-grid { scroll-behavior:auto !important; } }
-
-        /* Banner promozionali: dimensioni allineate alle schede prodotto del catalogo.
-           2 colonne su mobile, 3 su tablet, 4 su desktop; immagine con lo stesso rapporto 4:3. */
-        .rs-apps-grid > .rs-feature-card,
-        .rs-apps-grid > #rs-seller-card,
-        .rs-apps-grid > .rs-park-banner,
-        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card),
-        .rs-apps-grid > .rs-world-card,
-        .rs-apps-grid > .rs-ecology-banner,
-        .rs-apps-grid > #rs-force-card {
-          box-sizing:border-box !important;
-          flex:0 0 calc((100vw - 24px) / 2) !important;
-          width:calc((100vw - 24px) / 2) !important;
-          min-width:calc((100vw - 24px) / 2) !important;
-          max-width:calc((100vw - 24px) / 2) !important;
-          height:calc((100vw - 24px) * .375 + 174px) !important;
-          min-height:calc((100vw - 24px) * .375 + 174px) !important;
-          max-height:calc((100vw - 24px) * .375 + 174px) !important;
-        }
-        @media (min-width:640px) {
-          .rs-apps-grid > .rs-feature-card,
-          .rs-apps-grid > #rs-seller-card,
-          .rs-apps-grid > .rs-park-banner,
-          .rs-apps-grid > .rs-banner-slide:not(#rs-force-card),
-          .rs-apps-grid > .rs-world-card,
-          .rs-apps-grid > .rs-ecology-banner,
-          .rs-apps-grid > #rs-force-card {
-            flex-basis:calc((100vw - 64px) / 3) !important;
-            width:calc((100vw - 64px) / 3) !important;
-            min-width:calc((100vw - 64px) / 3) !important;
-            max-width:calc((100vw - 64px) / 3) !important;
-            height:calc((100vw - 64px) * .25 + 174px) !important;
-            min-height:calc((100vw - 64px) * .25 + 174px) !important;
-            max-height:calc((100vw - 64px) * .25 + 174px) !important;
-          }
-        }
-        @media (min-width:1024px) {
-          .rs-apps-grid > .rs-feature-card,
-          .rs-apps-grid > #rs-seller-card,
-          .rs-apps-grid > .rs-park-banner,
-          .rs-apps-grid > .rs-banner-slide:not(#rs-force-card),
-          .rs-apps-grid > .rs-world-card,
-          .rs-apps-grid > .rs-ecology-banner,
-          .rs-apps-grid > #rs-force-card {
-            flex-basis:calc((min(100vw, 1152px) - 80px) / 4) !important;
-            width:calc((min(100vw, 1152px) - 80px) / 4) !important;
-            min-width:calc((min(100vw, 1152px) - 80px) / 4) !important;
-            max-width:calc((min(100vw, 1152px) - 80px) / 4) !important;
-            height:calc((min(100vw, 1152px) - 80px) * .1875 + 174px) !important;
-            min-height:calc((min(100vw, 1152px) - 80px) * .1875 + 174px) !important;
-            max-height:calc((min(100vw, 1152px) - 80px) * .1875 + 174px) !important;
-          }
-        }
-        #rs-force-card .rs-force-stage {
-          flex:0 0 75% !important;
-          width:100% !important;
-          height:auto !important;
-          min-height:0 !important;
-          max-height:none !important;
-          aspect-ratio:4 / 3 !important;
-        }
-        #rs-force-card .rs-force-stage .rs-palantir {
-          width:clamp(72px, 34%, 116px) !important;
-          height:auto !important;
-          aspect-ratio:1 !important;
-          flex-basis:auto !important;
-        }
         /* RiverWorld Live: fascia a tutta larghezza utile della pagina. */
         header a[href="/riverworld-live"] {
           width:100% !important;
@@ -2715,89 +2852,139 @@ export default function Home() {
           max-width:76px !important; max-height:76px !important;
         }
         
-        /* Layout mobile unico per il carosello promozionale: schede uniformi e scorrimento orizzontale. */
-        @media (max-width: 639px) {
-          #rs-promo-carousel {
-            display:flex !important;
-            flex-flow:row nowrap !important;
-            align-items:stretch !important;
-            justify-content:flex-start !important;
-            width:100% !important;
-            max-width:100% !important;
-            box-sizing:border-box !important;
-            gap:10px !important;
-            padding:0 12px 12px !important;
-            overflow-x:auto !important;
-            overflow-y:hidden !important;
-            scroll-snap-type:x mandatory !important;
-            scroll-behavior:auto !important;
-            -webkit-overflow-scrolling:touch !important;
-            overscroll-behavior-x:contain !important;
-            touch-action:pan-x pan-y !important;
-          }
+        /* CAROSELLI UNIFICATI: un solo sistema di dimensioni per tutti i banner. */
+        .rs-apps-grid,
+        #rs-promo-carousel {
+          display:flex !important;
+          flex-flow:row nowrap !important;
+          align-items:stretch !important;
+          justify-content:flex-start !important;
+          gap:10px !important;
+          width:100% !important;
+          max-width:100% !important;
+          box-sizing:border-box !important;
+          overflow-x:auto !important;
+          overflow-y:hidden !important;
+          padding:0 8px 10px !important;
+          scroll-snap-type:x mandatory !important;
+          scroll-behavior:auto !important;
+          overscroll-behavior-x:contain !important;
+          -webkit-overflow-scrolling:touch !important;
+          scrollbar-width:none !important;
+          touch-action:pan-x pan-y !important;
+        }
+        .rs-apps-grid::-webkit-scrollbar,
+        #rs-promo-carousel::-webkit-scrollbar { display:none !important; }
+
+        .rs-apps-grid > .rs-feature-card,
+        .rs-apps-grid > #rs-seller-card,
+        .rs-apps-grid > .rs-park-banner,
+        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card),
+        .rs-apps-grid > .rs-world-card,
+        .rs-apps-grid > .rs-ecology-banner,
+        .rs-apps-grid > #rs-force-card,
+        #rs-promo-carousel > * {
+          box-sizing:border-box !important;
+          flex:0 0 220px !important;
+          width:220px !important;
+          min-width:220px !important;
+          max-width:220px !important;
+          height:390px !important;
+          min-height:390px !important;
+          max-height:390px !important;
+          margin:0 !important;
+          overflow:hidden !important;
+          align-self:stretch !important;
+          scroll-snap-align:start !important;
+        }
+        .rs-apps-grid > .rs-feature-card > a,
+        .rs-apps-grid > .rs-feature-card > button,
+        .rs-apps-grid > #rs-seller-card > a,
+        .rs-apps-grid > #rs-seller-card > button,
+        .rs-apps-grid > .rs-park-banner > a,
+        .rs-apps-grid > .rs-park-banner > button,
+        .rs-apps-grid > .rs-banner-slide > a,
+        .rs-apps-grid > .rs-banner-slide > button,
+        .rs-apps-grid > .rs-world-card > a,
+        .rs-apps-grid > .rs-world-card > button,
+        .rs-apps-grid > .rs-ecology-banner > a,
+        .rs-apps-grid > .rs-ecology-banner > button,
+        .rs-apps-grid > #rs-force-card > a,
+        .rs-apps-grid > #rs-force-card > button,
+        #rs-promo-carousel > * > a,
+        #rs-promo-carousel > * > button {
+          box-sizing:border-box !important;
+          width:100% !important;
+          min-width:0 !important;
+          max-width:100% !important;
+          height:100% !important;
+          min-height:0 !important;
+          max-height:100% !important;
+        }
+        .rs-apps-grid img,
+        #rs-promo-carousel img {
+          max-width:100% !important;
+          object-fit:cover;
+        }
+        #rs-force-card .rs-force-stage {
+          flex:0 0 104px !important;
+          width:100% !important;
+          height:104px !important;
+          min-height:104px !important;
+          max-height:104px !important;
+          aspect-ratio:auto !important;
+        }
+        #rs-force-card .rs-force-stage .rs-palantir {
+          width:68px !important; height:68px !important; flex-basis:68px !important;
+        }
+        @media (min-width:768px) {
+          .rs-apps-grid > .rs-feature-card,
+          .rs-apps-grid > #rs-seller-card,
+          .rs-apps-grid > .rs-park-banner,
+          .rs-apps-grid > .rs-banner-slide:not(#rs-force-card),
+          .rs-apps-grid > .rs-world-card,
+          .rs-apps-grid > .rs-ecology-banner,
+          .rs-apps-grid > #rs-force-card,
           #rs-promo-carousel > * {
-            box-sizing:border-box !important;
-            flex:0 0 190px !important;
-            width:190px !important;
-            min-width:190px !important;
-            max-width:190px !important;
-            height:270px !important;
-            min-height:270px !important;
-            max-height:270px !important;
-            margin:0 !important;
-            overflow:hidden !important;
-            scroll-snap-align:start !important;
-            scroll-snap-stop:normal !important;
+            flex-basis:220px !important;
+            width:220px !important;
+            min-width:220px !important;
+            max-width:220px !important;
+            height:390px !important;
+            min-height:390px !important;
+            max-height:390px !important;
           }
-          #rs-promo-carousel > * > a,
-          #rs-promo-carousel > * > button {
-            box-sizing:border-box !important;
-            width:100% !important;
-            min-width:0 !important;
-            max-width:100% !important;
-            height:100% !important;
-            min-height:0 !important;
-            max-height:100% !important;
-          }
-          #rs-promo-carousel img {
-            max-width:100%;
-          }
-          /* Nova resta disponibile ma occupa meno spazio sullo schermo del telefono. */
+        }
+        /* RS FORCE: stessa sagoma degli altri banner anche nel carosello promozionale. */
+        #rs-promo-carousel > #rs-force-card {
+          flex:0 0 220px !important;
+          width:220px !important;
+          min-width:220px !important;
+          max-width:220px !important;
+          height:390px !important;
+          min-height:390px !important;
+          max-height:390px !important;
+        }
+        @media (prefers-reduced-motion:reduce) {
+          .rs-apps-grid, #rs-promo-carousel { scroll-behavior:auto !important; }
+          #rs-force-card .rs-force-orbit { animation:none !important; }
+        }
+        /* Nova: posizionamento compatto su mobile. */
+        @media (max-width:639px) {
           aside[aria-label="Assistente Nova · River AI"] {
-            right:8px !important;
-            bottom:8px !important;
-            z-index:30 !important;
+            right:8px !important; bottom:8px !important; z-index:30 !important;
             width:min(270px,calc(100vw - 16px)) !important;
           }
-          aside[aria-label="Assistente Nova · River AI"] > button {
-            gap:8px !important;
-            padding:6px 10px !important;
-          }
+          aside[aria-label="Assistente Nova · River AI"] > button { gap:8px !important; padding:6px 10px !important; }
           aside[aria-label="Assistente Nova · River AI"] > button > span:first-child {
-            width:38px !important;
-            height:38px !important;
+            width:38px !important; height:38px !important;
           }
           aside[aria-label="Assistente Nova · River AI"] > button svg {
-            width:30px !important;
-            height:26px !important;
+            width:30px !important; height:26px !important;
           }
         }
-        #rs-promo-carousel {
-          scroll-snap-type:x proximity;
-          overscroll-behavior-x:contain;
-          -webkit-overflow-scrolling:touch;
-          scrollbar-width:none;
-        }
-        #rs-promo-carousel::-webkit-scrollbar { display:none; }
-        #rs-promo-carousel img { -webkit-user-drag:none; user-select:none; }
-        @media (hover:none) {
-          #rs-promo-carousel > *:hover { transform:none !important; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          #rs-promo-carousel { scroll-behavior:auto !important; }
-          #rs-promo-carousel .rs-force-orbit { animation:none !important; }
-        }
-      `}</style>
+      `}
+</style>
     </main>
   );
 }

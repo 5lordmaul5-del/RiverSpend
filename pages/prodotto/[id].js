@@ -38,6 +38,7 @@ function sellerBadge(tipo) {
 
 export default function Prodotto() {
   const [prodotto, setProdotto] = useState(null);
+  const [prodottiCorrelati, setProdottiCorrelati] = useState([]);
   const [caricamento, setCaricamento] = useState(true);
   const [errore, setErrore] = useState('');
   const [fotoAttiva, setFotoAttiva] = useState(0);
@@ -72,8 +73,9 @@ export default function Prodotto() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Prodotto non disponibile');
         const targetId = decodeURIComponent(id || '');
-        const trovato = (Array.isArray(data) ? data : []).find((item) => String(item.id) === targetId);
-        if (trovato) return trovato;
+        const catalogo = Array.isArray(data) ? data : [];
+        const trovato = catalogo.find((item) => String(item.id) === targetId);
+        if (trovato) { if (attivo) setProdottiCorrelati(catalogo); return trovato; }
 
         // Gli articoli 18+ sono volutamente esclusi dal catalogo generale.
         // Se l'utente apre direttamente la scheda, proviamo quindi la vetrina 18+ dedicata.
@@ -81,7 +83,9 @@ export default function Prodotto() {
           .then(async (adultRes) => {
             const adultData = await adultRes.json();
             if (!adultRes.ok) throw new Error(adultData.error || 'Prodotto non disponibile');
-            const adultProduct = (Array.isArray(adultData) ? adultData : []).find((item) => String(item.id) === targetId);
+            const adultCatalog = Array.isArray(adultData) ? adultData : [];
+            if (attivo) setProdottiCorrelati(adultCatalog);
+            const adultProduct = adultCatalog.find((item) => String(item.id) === targetId);
             if (!adultProduct) throw new Error('Questo prodotto non è disponibile.');
             return adultProduct;
           });
@@ -426,6 +430,14 @@ export default function Prodotto() {
             </div>
           </section>
         </div>
+        <section className="mt-6 space-y-6">
+          {prodotto.sellerId && <section className="rounded-3xl border border-teal-200 bg-teal-50/60 p-4 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-teal-800">La vetrina del venditore</p><h2 className="mt-1 text-xl font-extrabold text-slate-900">Altri prodotti di questo venditore</h2></div><Link href={`/venditore/${encodeURIComponent(prodotto.sellerId)}`} className="rounded-full bg-teal-700 px-4 py-2 text-sm font-bold text-white">Apri vetrina →</Link></div>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{prodottiCorrelati.filter((item) => String(item.sellerId || '') === String(prodotto.sellerId) && String(item.id) !== String(prodotto.id)).slice(0,4).map((item) => <Link key={item.id} href={`/prodotto/${encodeURIComponent(item.id)}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="aspect-square bg-slate-100">{item.immagini?.[0] ? <img src={item.immagini[0]} alt={item.titolo || 'Prodotto'} className="h-full w-full object-contain" loading="lazy"/> : <div className="grid h-full place-items-center text-3xl">📦</div>}</div><div className="p-2"><p className="line-clamp-2 text-sm font-bold text-slate-900">{item.titolo}</p><p className="mt-1 font-extrabold text-teal-800">€ {Number(item.prezzo || 0).toFixed(2)}</p></div></Link>)}</div>
+            {prodottiCorrelati.filter((item) => String(item.sellerId || '') === String(prodotto.sellerId) && String(item.id) !== String(prodotto.id)).length === 0 && <p className="mt-3 text-sm text-slate-600">Questo venditore non ha altri prodotti pubblicati al momento.</p>}
+          </section>}
+          <section className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-6"><p className="text-xs font-bold uppercase tracking-widest text-slate-500">Continua a esplorare</p><h2 className="mt-1 text-xl font-extrabold">Altri annunci della stessa vetrina</h2><div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{prodottiCorrelati.filter((item) => String(item.id) !== String(prodotto.id) && (item.venditoreTipo || 'Privato') === (prodotto.venditoreTipo || 'Privato')).slice(0,8).map((item) => <Link key={item.id} href={`/prodotto/${encodeURIComponent(item.id)}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="aspect-square bg-slate-100">{item.immagini?.[0] ? <img src={item.immagini[0]} alt={item.titolo || 'Prodotto'} className="h-full w-full object-contain" loading="lazy"/> : <div className="grid h-full place-items-center text-3xl">📦</div>}</div><div className="p-2"><p className="line-clamp-2 text-sm font-bold text-slate-900">{item.titolo}</p><p className="mt-1 font-extrabold text-teal-800">€ {Number(item.prezzo || 0).toFixed(2)}</p></div></Link>)}</div><div className="mt-4 flex flex-wrap gap-2"><Link href="/vetrina/privati" className="rounded-full border px-3 py-2 text-xs font-bold">Vendite private</Link><Link href="/vetrina/professionisti-italia" className="rounded-full border px-3 py-2 text-xs font-bold">Professionisti italiani</Link><Link href="/vetrina/internazionali" className="rounded-full border px-3 py-2 text-xs font-bold">Venditori internazionali</Link></div></section>
+        </section>
         <footer className="py-6 text-center text-xs tracking-wider text-slate-400">RiverSpend · YOUR SHOP • YOUR FLOW</footer>
       </div>
     </main>

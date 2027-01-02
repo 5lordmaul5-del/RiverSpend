@@ -686,6 +686,21 @@ export default function Vendi() {
                 Carica un prodotto
               </h2>
 
+              <section className="mb-5 rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-white p-4">
+                <h3 className="text-lg font-extrabold text-cyan-950">🎓 Nova AI · Come preparare un annuncio professionale</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-700">Segui questi passaggi prima di pubblicare. La guida è già disponibile; il video tutorial vero e proprio sarà inserito quando sarà pronto, senza mostrare un video finto o non funzionante.</p>
+                <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-800">
+                  <li><strong>Prepara l’articolo:</strong> puliscilo, controlla che funzioni e fotografa accessori, confezione e componenti inclusi.</li>
+                  <li><strong>Prepara lo sfondo:</strong> preferisci uno sfondo bianco, pulito e neutro; luce chiara e uniforme, senza ombre forti o filtri ingannevoli.</li>
+                  <li><strong>Scatta più angolazioni:</strong> fronte, retro, lati, etichette e dettagli. Mostra da vicino ogni graffio, rottura, macchia o difetto.</li>
+                  <li><strong>Scrivi un titolo preciso:</strong> marca, modello, misura o variante quando conosciuti. Non attribuire caratteristiche non verificate.</li>
+                  <li><strong>Descrivi con sincerità:</strong> spiega cosa fa, come funziona, cosa è incluso, cosa manca e ogni difetto o malfunzionamento.</li>
+                  <li><strong>Stabilisci il prezzo:</strong> confronta articoli simili e controlla la cifra inserita. Prima dell’ordine saranno mostrati i costi effettivi disponibili.</li>
+                  <li><strong>Spedisci in sicurezza:</strong> imballa bene, conserva la prova di consegna al corriere e inserisci il tracking quando disponibile.</li>
+                </ol>
+                <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">Non nascondere difetti e non usare immagini di altri venditori. Le foto devono rappresentare l’articolo realmente venduto. Le regole di reso e recesso dipendono anche dal fatto che il venditore sia privato o professionale e saranno mostrate nelle condizioni applicabili.</p>
+              </section>
+
               <input
                 className="w-full border rounded-xl p-3 mb-3"
                 placeholder="Nome prodotto"
@@ -695,15 +710,20 @@ export default function Vendi() {
               />
 
               <input
-                className="w-full border rounded-xl p-3 mb-3"
+                className="w-full border rounded-xl p-3 mb-2"
                 type="number"
                 min="0.01"
                 step="0.01"
-                placeholder="Prezzo €"
+                placeholder="Prezzo richiesto al cliente (€)"
                 value={prezzo}
                 onChange={(e) => setPrezzo(e.target.value)}
                 required
               />
+              <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <p className="text-sm font-bold text-slate-800">💶 Riepilogo economico del venditore</p>
+                <p className="mt-1 text-2xl font-extrabold text-teal-800">€ {Number(prezzo || 0).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                <p className="mt-1 text-xs leading-5 text-slate-600">Questo è il prezzo dell’articolo, non il netto garantito al venditore. Il netto definitivo sarà calcolabile solo quando saranno applicati i costi di spedizione scelti, la commissione approvata e gli eventuali costi del pagamento. Non sottraiamo percentuali ipotetiche né mostriamo un accredito non verificato.</p>
+              </div>
 
               <label className="mb-2 block font-semibold">Quantità disponibile</label>
               {!usaVarianti && <input className="w-full border rounded-xl p-3 mb-3" type="number" min="1" step="1" value={quantita} onChange={(e) => setQuantita(e.target.value)} required />}
@@ -762,9 +782,19 @@ export default function Vendi() {
                 📸 Foto prodotto
               </label>
 
-              <p className="text-sm text-slate-500 mb-3">
+              <p className="text-sm text-slate-500 mb-2">
                 Fino a 20 foto/video per annuncio · foto max 10 MB · video max 100 MB.
               </p>
+              <div className="mb-3 rounded-xl border border-cyan-200 bg-cyan-50 p-3 text-sm leading-6 text-cyan-950">
+                <strong>📷 Standard fotografico RiverSpend</strong>
+                <ul className="mt-1 list-disc pl-5">
+                  <li>Preferisci sfondo bianco o neutro, luce uniforme e prodotto ben centrato.</li>
+                  <li>Mostra fronte, retro, lati, etichette, accessori e dettagli.</li>
+                  <li>Fotografa chiaramente graffi, usura, rotture e qualsiasi difetto.</li>
+                  <li>Non applicare filtri che cambiano colore, condizioni o aspetto reale.</li>
+                </ul>
+                <p className="mt-2 font-semibold">{foto.length}/20 file selezionati</p>
+              </div>
               <p className="text-sm mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-900">©️ Usa solo foto e video tuoi o con permesso: niente immagini copiate da altri negozi o marchi senza licenza. <a href="/diritti-autore" target="_blank" rel="noreferrer" className="font-extrabold underline">Regole diritti d’autore e guadagni</a></p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
@@ -869,13 +899,30 @@ export default function Vendi() {
                 </div>
                 {deliveryOptions.length === 0 && <p className="mt-2 text-sm font-semibold text-red-700">Seleziona almeno una modalità di consegna o ritiro.</p>}
               </section>
+              <label className="mb-2 block font-bold">Descrizione completa dell’articolo</label>
+              <p className="mb-2 text-sm text-slate-600">Indica marca/modello, funzioni, misure, condizioni reali, accessori inclusi, parti mancanti e difetti visibili o di funzionamento.</p>
               <textarea
                 className="w-full border rounded-xl p-3 mb-4"
-                rows="4"
-                placeholder="Descrizione prodotto"
+                rows="6"
+                maxLength={5000}
+                placeholder="Descrivi articolo, marca e modello; cosa fa e come funziona; condizioni e segni d’uso; graffi o difetti; accessori inclusi; misure e informazioni utili per l’acquirente…"
                 value={descrizione}
                 onChange={(e) => setDescrizione(e.target.value)}
+                required
               />
+              <p className="mb-4 -mt-3 text-right text-xs text-slate-500">{descrizione.length}/5000 caratteri</p>
+
+              <section className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+                <h3 className="font-extrabold text-indigo-950">🚚 Dopo la vendita: spedizione, tracking e assistenza</h3>
+                <ul className="mt-2 list-disc space-y-2 pl-5 text-sm leading-6 text-indigo-950">
+                  <li>Prima dell’acquisto l’acquirente deve vedere il costo di consegna e le modalità realmente disponibili. Il costo non viene inventato in questa schermata.</li>
+                  <li>Dopo l’affidamento al corriere, il numero di tracciamento dovrà essere registrato nell’ordine e reso visibile alle parti.</li>
+                  <li>Conserva ricevuta, foto dell’imballaggio e prova di consegna al corriere.</li>
+                  <li>Se il pacco è danneggiato, perso o contestato, usa l’assistenza dell’ordine e conserva tutte le prove. Non concordare rimborsi fuori piattaforma.</li>
+                  <li>Resi e recesso seguono le condizioni applicabili al tipo di venditore e alla normativa: non sono identici per privati e professionisti.</li>
+                </ul>
+                <p className="mt-3 text-xs leading-5 text-indigo-900">Il tracciamento automatico, la gestione completa delle contestazioni e i rimborsi devono essere collegati ai servizi di spedizione e pagamento prima di essere considerati operativi.</p>
+              </section>
 
               <button
                 type="submit"
