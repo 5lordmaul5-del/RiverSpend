@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   crawl:
-    if: ${{ vars.RIVERY_CRAWL_URL != '' && secrets.RIVER_CRAWL_SECRET != '' && vars.RIVERY_CRAWL_SEEDS != '' }}
+    if: ${{ vars.RIVERY_CRAWL_URL != '' && vars.RIVERY_CRAWL_SEEDS != '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Crawl configured RiveЯ seed URLs
