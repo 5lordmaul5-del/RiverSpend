@@ -84,13 +84,13 @@ const apps = [
     action: 'Apri e installa SpaceSignals'
   },
   {
-    name: 'RiveЯ Search',
-    subtitle: 'RiveЯOOceanS · Motore di ricerca Web',
-    description: 'Esplora il Web con RiveЯ e chiedi a RiverSSAI di comprendere, confrontare e spiegare i risultati. La ricerca proprietaria cresce progressivamente.',
+    name: 'RSSOceans',
+    subtitle: 'OceanS by RiverSpendShop · Motore di ricerca Web',
+    description: 'Esplora il Web con OceanS by RiverSpendShop e chiedi a RiverSSAI di comprendere, confrontare e spiegare i risultati. La ricerca proprietaria cresce progressivamente.',
     logo: '/icons/rivery-oceans-search.svg',
     href: '/river-search',
     color: '#0b6f83',
-    action: 'Apri RiveЯ Search'
+    action: 'Apri RSSOceans'
   },
   {
     name: 'RiverSSAI 10.0 · Pure Power',
