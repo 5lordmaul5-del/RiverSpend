@@ -1,0 +1,67 @@
+name: RiverSpendShop Android APK
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "apps/riverspendshop/**"
+      - ".github/workflows/riverspendshop-android-apk.yml"
+  push:
+    branches:
+      - "build/riverspendshop-android-apk"
+    paths:
+      - "apps/riverspendshop/**"
+      - ".github/workflows/riverspendshop-android-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    name: Build and verify Android APK (debug)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/riverspendshop
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/riverspendshop/package.json
+
+      - name: Install app dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Check Expo configuration
+        run: npx expo config --type public
+
+      - name: Generate Android native project
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build APK
+        working-directory: apps/riverspendshop/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Verify APK exists
+        run: test -s android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RiverSpendShop-Android-debug-APK
+          path: apps/riverspendshop/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
