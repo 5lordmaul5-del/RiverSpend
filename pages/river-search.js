@@ -47,6 +47,9 @@ export default function RiverSearch() {
     <Head><title>RiveЯ — Ricerca Web RiverSpend</title><meta name="description" content="RiveЯ, il motore di ricerca RiverSpend con RiverSSAI e Nova."/><meta name="viewport" content="width=device-width, initial-scale=1"/></Head>
     <main className="river-search">
       <header><a className="brand" href="/river-search" aria-label="RiveЯ home">Rive<span>Я</span></a><span className="tag">YOUR WORLD · YOUR SEARCH</span></header>
+      <nav className="account-nav" aria-label="Account RiverSpend">
+        <a href="/auth">Crea profilo / Accedi</a>
+      </nav>
       <section className="hero">
         <div className="orb">R<span>Я</span></div>
         <h1>La conoscenza scorre.</h1>
@@ -58,6 +61,14 @@ export default function RiverSearch() {
         </form>
         <div className="hint">Ricerca Web · Risultati con fonte · Assistente RiverSSAI</div>
       </section>
+      <aside className="rsspons" aria-label="Pubblicità RSSpons">
+        <div className="spons-copy">
+          <span className="spons-label">RIVERSPEND · PUBBLICITÀ</span>
+          <h2>Fai conoscere la tua attività su RiveЯ</h2>
+          <p>Promuovi prodotti, servizi e iniziative con RSSpons. Le campagne saranno sempre riconoscibili come contenuti sponsorizzati.</p>
+        </div>
+        <a className="spons-cta" href="/rs-spons/campagna">Crea una campagna RSSpons <span aria-hidden="true">→</span></a>
+      </aside>
       {error && <div className="notice" role="alert">{error}</div>}
       {searched && !busy && !error && results.length===0 && <div className="notice">Nessun risultato trovato.</div>}
       {results.length>0 && <section className="results">
@@ -77,6 +88,15 @@ export default function RiverSearch() {
       <footer>RiveЯ · Un progetto RiverSpend <span>La ricerca cresce, un risultato alla volta.</span></footer>
     </main>
     <style jsx>{`
+      .account-nav{max-width:980px;margin:-8px auto 0;display:flex;justify-content:flex-end}
+      .account-nav a{display:inline-flex;align-items:center;border:1px solid #4a9297;border-radius:999px;padding:9px 15px;color:#eaffff;text-decoration:none;font-size:13px;font-weight:700;background:#0b3542}
+      .account-nav a:hover{background:#14515b}
+      .rsspons{max-width:760px;margin:0 auto 34px;padding:18px 20px;border:1px solid #b78a42;border-radius:18px;background:linear-gradient(120deg,#102f3d,#174452 60%,#263d46);display:flex;align-items:center;justify-content:space-between;gap:18px;box-shadow:0 12px 34px #0003}
+      .spons-label{font-size:10px;font-weight:900;letter-spacing:1.8px;color:#f3c878}
+      .spons-copy h2{font-size:19px;margin:7px 0;color:#fff}
+      .spons-copy p{font-size:13px;line-height:1.5;color:#c5dce0;margin:0;max-width:470px}
+      .spons-cta{flex-shrink:0;padding:12px 15px;border-radius:12px;background:#e8bd69;color:#182b32;text-decoration:none;font-size:13px;font-weight:900}
+      .spons-cta:hover{background:#ffda8c}
       .river-search{min-height:100vh;background:radial-gradient(ellipse at 50% 20%,#124c59 0,#092c3b 42%,#061a28 100%);color:#eafaff;font-family:Arial,sans-serif;padding:0 22px 34px}
       header{height:76px;max-width:980px;margin:auto;display:flex;align-items:center;justify-content:space-between}
       .brand{font-size:30px;font-weight:900;letter-spacing:-2px;color:#eaffff;text-decoration:none}.brand span{color:#40d6cb}
