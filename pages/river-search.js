@@ -2,7 +2,7 @@ import Head from "next/head";
 import { useState } from "react";
 
 const translations = {
-  it: { tag:"IL TUO MONDO · LA TUA RICERCA", account:"Crea profilo / Accedi", name:"OceanS by RiverSpend", title:"La conoscenza scorre.", intro:"Esplora il Web. Poi chiedi a RiverSSAI di capire, confrontare e spiegare.", placeholder:"Cerca nel Web con OceanS…", search:"Cerca", searching:"Cerco…", hint:"Ricerca Web · Risultati con fonte · Assistente RiverSSAI", ad:"PUBBLICITÀ RIVERSPEND", adTitle:"Fai conoscere la tua attività su OceanS", adText:"Promuovi prodotti, servizi e iniziative con RSSpons. Gli annunci sono sempre riconoscibili come contenuti sponsorizzati.", campaign:"Crea una campagna RSSpons", none:"{t.none}", results:"Risultati", ask:"Chiedi a RiverSSAI", askHint:"Nova analizza i risultati qui sopra.", askPlaceholder:"Vuoi un riassunto, un confronto o una spiegazione? (facoltativo)", asking:"Nova sta analizzando…", askButton:"Chiedi a Nova", answer:"Risposta di Nova", footer:"Un progetto RiverSpend · La ricerca cresce, un risultato alla volta.", error:"Ricerca non riuscita." },
+  it: { tag:"IL TUO MONDO · LA TUA RICERCA", account:"Crea profilo / Accedi", name:"OceanS by RiverSpend", title:"La conoscenza scorre.", intro:"Esplora il Web. Poi chiedi a RiverSSAI di capire, confrontare e spiegare.", placeholder:"Cerca nel Web con OceanS…", search:"Cerca", searching:"Cerco…", hint:"Ricerca Web · Risultati con fonte · Assistente RiverSSAI", ad:"PUBBLICITÀ RIVERSPEND", adTitle:"Fai conoscere la tua attività su OceanS", adText:"Promuovi prodotti, servizi e iniziative con RSSpons. Gli annunci sono sempre riconoscibili come contenuti sponsorizzati.", campaign:"Crea una campagna RSSpons", none:"Nessun risultato trovato.", results:"Risultati", ask:"Chiedi a RiverSSAI", askHint:"Nova analizza i risultati qui sopra.", askPlaceholder:"Vuoi un riassunto, un confronto o una spiegazione? (facoltativo)", asking:"Nova sta analizzando…", askButton:"Chiedi a Nova", answer:"Risposta di Nova", footer:"Un progetto RiverSpend · La ricerca cresce, un risultato alla volta.", error:"Ricerca non riuscita." },
   en: { tag:"YOUR WORLD · YOUR SEARCH", account:"Create profile / Sign in", name:"OceanS by RiverSpend", title:"Knowledge flows.", intro:"Explore the web. Then ask RiverSSAI to understand, compare and explain.", placeholder:"Search the web with OceanS…", search:"Search", searching:"Searching…", hint:"Web search · Sourced results · RiverSSAI assistant", ad:"RIVERSPEND ADVERTISING", adTitle:"Promote your business on OceanS", adText:"Promote products, services and initiatives with RSSpons. Sponsored content is always clearly labelled.", campaign:"Create an RSSpons campaign", none:"No results found.", results:"Results", ask:"Ask RiverSSAI", askHint:"Nova analyses the results above.", askPlaceholder:"Would you like a summary, comparison or explanation? (optional)", asking:"Nova is analysing…", askButton:"Ask Nova", answer:"Nova’s answer", footer:"A RiverSpend project · Search grows, one result at a time.", error:"Search failed." },
   es: { tag:"TU MUNDO · TU BÚSQUEDA", account:"Crear perfil / Entrar", name:"OceanS by RiverSpend", title:"El conocimiento fluye.", intro:"Explora la Web. Después pide a RiverSSAI que comprenda, compare y explique.", placeholder:"Busca en la Web con OceanS…", search:"Buscar", searching:"Buscando…", hint:"Búsqueda web · Resultados con fuentes · Asistente RiverSSAI", ad:"PUBLICIDAD RIVERSPEND", adTitle:"Da a conocer tu actividad en OceanS", adText:"Promociona productos, servicios e iniciativas con RSSpons. Los anuncios patrocinados siempre están identificados.", campaign:"Crear campaña RSSpons", none:"No se encontraron resultados.", results:"Resultados", ask:"Pregunta a RiverSSAI", askHint:"Nova analiza los resultados anteriores.", askPlaceholder:"¿Quieres un resumen, una comparación o una explicación? (opcional)", asking:"Nova está analizando…", askButton:"Preguntar a Nova", answer:"Respuesta de Nova", footer:"Un proyecto RiverSpend · La búsqueda crece, resultado a resultado.", error:"La búsqueda ha fallado." },
   fr: { tag:"VOTRE MONDE · VOTRE RECHERCHE", account:"Créer un profil / Connexion", name:"OceanS by RiverSpend", title:"Le savoir circule.", intro:"Explorez le Web. Demandez ensuite à RiverSSAI de comprendre, comparer et expliquer.", placeholder:"Rechercher sur le Web avec OceanS…", search:"Rechercher", searching:"Recherche…", hint:"Recherche Web · Résultats sourcés · Assistant RiverSSAI", ad:"PUBLICITÉ RIVERSPEND", adTitle:"Faites connaître votre activité sur OceanS", adText:"Faites la promotion de produits, services et initiatives avec RSSpons. Les contenus sponsorisés sont clairement signalés.", campaign:"Créer une campagne RSSpons", none:"Aucun résultat trouvé.", results:"Résultats", ask:"Demander à RiverSSAI", askHint:"Nova analyse les résultats ci-dessus.", askPlaceholder:"Souhaitez-vous un résumé, une comparaison ou une explication ? (facultatif)", asking:"Nova analyse…", askButton:"Demander à Nova", answer:"Réponse de Nova", footer:"Un projet RiverSpend · La recherche grandit, résultat après résultat.", error:"Échec de la recherche." },
@@ -43,8 +43,8 @@ export default function RiverSearch() {
     try {
       const response = await fetch("/api/river-ai/chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ agent: "nova", language: "it", messages: [{ role: "user", content:
-          "Sei Nova, integrata nel motore di ricerca OceanS by RiverSpendShop. Rispondi alla domanda usando i risultati Web forniti. Distingui ciò che è supportato dalle fonti da ciò che non è verificato. Non inventare. Inserisci i link delle fonti quando pertinenti.\nDOMANDA: " + question + "\n\nRISULTATI WEB:\n" + (context || "Nessun risultato Web disponibile.") }] })
+        body: JSON.stringify({ agent: "nova", language, messages: [{ role: "user", content:
+          "Sei Nova, integrata nel motore di ricerca OceanS by RiverSpend. Rispondi alla domanda usando i risultati Web forniti. Distingui ciò che è supportato dalle fonti da ciò che non è verificato. Non inventare. Inserisci i link delle fonti quando pertinenti.\nDOMANDA: " + question + "\n\nRISULTATI WEB:\n" + (context || "Nessun risultato Web disponibile.") }] })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "RiverSSAI non disponibile.");
@@ -56,18 +56,18 @@ export default function RiverSearch() {
   return <>
     <Head><title>OceanS by RiverSpend — Search</title><meta name="description" content="OceanS by RiverSpend: explore the web and ask RiverSSAI for help."/><meta name="viewport" content="width=device-width, initial-scale=1"/></Head>
     <main className="river-search">
-      <header><a className="brand" href="/river-search" aria-label="OceanS home">Ocean<span>S</span></a><div className="header-tools"><label className="language-label" htmlFor="ocean-language">Lingua</label><select id="ocean-language" value={language} onChange={e=>setLanguage(e.target.value)} aria-label="Language"><option value="it">Italiano</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option></select><span className="tag">{t.tag}</span></div></header>
+      <header><a className="brand" href="/river-search" aria-label="OceanS home">Ocean<span>S</span></a><div className="header-tools"><label className="language-label" htmlFor="ocean-language">{language==="it"?"Lingua":language==="en"?"Language":language==="es"?"Idioma":language==="fr"?"Langue":"Sprache"}</label><select id="ocean-language" value={language} onChange={e=>setLanguage(e.target.value)} aria-label="Language"><option value="it">Italiano</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option></select><span className="tag">{t.tag}</span></div></header>
       <nav className="account-nav" aria-label="Account RiverSpend">
         <a href="/auth">{t.account}</a>
       </nav>
       <section className="hero">
-        <div className="orb">RSS<span>O</span></div>
+        <div className="orb">O<span>S</span></div>
         <div className="search-engine-name">{t.name}</div>
         <h1>{t.title}</h1>
         <p>{t.intro}</p>
         <form onSubmit={search} className="searchbox">
           <span aria-hidden="true">⌕</span>
-          <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="OceanS by RiverSpendShop · Cerca nel Web..." aria-label="OceanS by RiverSpendShop · Cerca nel Web" maxLength={180}/>
+          <input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.placeholder} aria-label={t.placeholder} maxLength={180}/>
           <button disabled={busy || query.trim().length<2}>{busy ? t.searching : t.search}</button>
         </form>
         <div className="hint">{t.hint}</div>
@@ -81,7 +81,7 @@ export default function RiverSearch() {
         <a className="spons-cta" href="/rs-spons/campagna">{t.campaign} <span aria-hidden="true">→</span></a>
       </aside>
       {error && <div className="notice" role="alert">{error}</div>}
-      {searched && !busy && !error && results.length===0 && <div className="notice">Nessun risultato trovato.</div>}
+      {searched && !busy && !error && results.length===0 && <div className="notice">{t.none}</div>}
       {results.length>0 && <section className="results">
         <div className="resulthead"><h2>{t.results}</h2><span>{results.length}</span></div>
         {results.map((r,i)=><article className="result" key={r.url || i}>
