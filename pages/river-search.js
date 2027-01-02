@@ -52,11 +52,12 @@ export default function RiverSearch() {
       </nav>
       <section className="hero">
         <div className="orb">R<span>Я</span></div>
+        <div className="search-engine-name">RiveЯOOceanS</div>
         <h1>La conoscenza scorre.</h1>
         <p>Esplora il Web. Poi chiedi a RiverSSAI di capire, confrontare e spiegare.</p>
         <form onSubmit={search} className="searchbox">
           <span aria-hidden="true">⌕</span>
-          <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cosa vuoi cercare?" aria-label="Cerca nel Web" maxLength={180}/>
+          <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="RiveЯOOceanS · Cerca nel Web..." aria-label="RiveЯOOceanS · Cerca nel Web" maxLength={180}/>
           <button disabled={busy || query.trim().length<2}>{busy ? "Cerco…" : "Cerca"}</button>
         </form>
         <div className="hint">Ricerca Web · Risultati con fonte · Assistente RiverSSAI</div>
@@ -101,7 +102,7 @@ export default function RiverSearch() {
       header{height:76px;max-width:980px;margin:auto;display:flex;align-items:center;justify-content:space-between}
       .brand{font-size:30px;font-weight:900;letter-spacing:-2px;color:#eaffff;text-decoration:none}.brand span{color:#40d6cb}
       .tag,.hint,footer{font-size:11px;letter-spacing:1.5px;color:#9bbdc5}
-      .hero{max-width:760px;margin:9vh auto 55px;text-align:center}.orb{margin:0 auto 22px;width:66px;height:66px;border-radius:22px;display:grid;place-items:center;background:linear-gradient(145deg,#1d8d91,#0c4053);box-shadow:0 12px 45px #25c6c044;font-size:30px;font-weight:900;color:#e9ffff}.orb span{color:#63eee0}
+      .search-engine-name{margin:-12px auto 16px;color:#f3c878;font-size:clamp(17px,3vw,23px);font-weight:900;letter-spacing:2px;text-shadow:0 0 18px #e6b85b55}\n      .hero{max-width:760px;margin:9vh auto 55px;text-align:center}.orb{margin:0 auto 22px;width:66px;height:66px;border-radius:22px;display:grid;place-items:center;background:linear-gradient(145deg,#1d8d91,#0c4053);box-shadow:0 12px 45px #25c6c044;font-size:30px;font-weight:900;color:#e9ffff}.orb span{color:#63eee0}
       h1{font-size:clamp(32px,6vw,54px);letter-spacing:-2px;margin:0 0 12px} .hero>p{color:#a9c8ce;font-size:16px;margin:0 0 30px}
       .searchbox{height:62px;background:#f5fbfc;border-radius:18px;padding:7px 8px 7px 19px;display:flex;align-items:center;gap:12px;box-shadow:0 15px 50px #0005}.searchbox>span{font-size:30px;color:#1b7180}.searchbox input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#102e3a;font-size:16px}.searchbox button,.nova>button{border:0;border-radius:13px;background:#16a99f;color:#032a32;font-weight:800;padding:14px 22px;cursor:pointer}.searchbox button:disabled,.nova>button:disabled{opacity:.55}
       .hint{margin-top:17px;letter-spacing:.5px}.notice{max-width:760px;margin:20px auto;background:#392c22;color:#ffe0b6;border:1px solid #79552f;padding:15px;border-radius:12px}
