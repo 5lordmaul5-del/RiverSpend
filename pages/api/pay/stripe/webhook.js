@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
+const { paidOrderDuplicateResult, isCheckoutAmountValid } = require('../../../../lib/riverpay/webhook-idempotency.cjs');
 
 export const config = { api: { bodyParser: false } };
 
@@ -218,9 +219,8 @@ export default async function handler(req, res) {
     .single();
 
   if (orderError || !order) return res.status(404).json({ error: 'Ordine non trovato.' });
-  // Stripe can legitimately redeliver checkout.session.completed. If this exact
-  // Checkout Session has already been recorded for this order, acknowledge it
-  // without creating another transaction or treasury allocation.
+  // Stripe can legitimately redeliver checkout.session.completed.
+  // Acknowledge only the same already-recorded Stripe Checkout Session.
   if (order.payment_status === 'paid') {
     const { data: recordedPayment, error: recordedPaymentError } = await admin
       .from('payment_orders')
@@ -229,17 +229,8 @@ export default async function handler(req, res) {
       .eq('provider_order_id', session.id)
       .maybeSingle();
 
-    if (recordedPaymentError) {
-      return res.status(500).json({ error: 'Impossibile verificare il pagamento già registrato.' });
-    }
-    if (
-      recordedPayment &&
-      String(recordedPayment.order_reference) === String(order.id) &&
-      recordedPayment.status === 'paid'
-    ) {
-      return res.status(200).json({ received: true, duplicate: true });
-    }
-    return res.status(409).json({ error: 'Ordine già pagato con una sessione Stripe differente o non verificabile.' });
+    const duplicateResult = paidOrderDuplicateResult(order, recordedPayment, recordedPaymentError);
+    return res.status(duplicateResult.status).json(duplicateResult.body);
   }
 
   if (order.status !== 'pending') {
@@ -248,9 +239,7 @@ export default async function handler(req, res) {
 
   const amount = Number(session.amount_total || 0) / 100;
   const currency = String(session.currency || '').toUpperCase();
-  const expectedAmount = Number(order.total || 0);
-  const expectedCurrency = String(order.currency || 'EUR').toUpperCase();
-  if (!Number.isFinite(amount) || Math.round(amount * 100) !== Math.round(expectedAmount * 100) || currency !== expectedCurrency) {
+  if (!isCheckoutAmountValid(session, order)) {
     return res.status(409).json({ error: 'Importo o valuta Stripe non corrispondono al totale dell’ordine.' });
   }
 
