@@ -84,6 +84,24 @@ const apps = [
     action: 'Apri e installa SpaceSignals'
   },
   {
+    name: 'OceanS by RiverSpend',
+    subtitle: 'Ricerca Web · Immagini · AI · Video · Notizie',
+    description: 'Esplora il Web e le categorie OceanS. Chiedi a RiverSSAI di comprendere, confrontare e spiegare i risultati.',
+    logo: '/icons/rivery-oceans-search.svg',
+    href: '/river-search',
+    color: '#0b6f83',
+    action: 'Apri OceanS'
+  },
+  { name: 'RiverMap', subtitle: 'Mappe · Luoghi · Navigazione', description: 'Esplora luoghi, organizza percorsi e trova servizi. In preparazione.', logo: '/icons/rivermap.svg', href: '#in-preparazione', color: '#0e7490', action: 'In preparazione', status: 'coming' },
+  { name: 'RiverPhotos', subtitle: 'Foto · Album · Raccolte', description: 'Organizza e condividi fotografie e album. In preparazione.', logo: '/icons/riverphotos.svg', href: '#in-preparazione', color: '#0e7490', action: 'In preparazione', status: 'coming' },
+  { name: 'RiverContacts', subtitle: 'Rubrica · Contatti', description: 'Rubrica collegata al profilo RiverSpend. In preparazione.', logo: '/icons/rivercontacts.svg', href: '#in-preparazione', color: '#0e7490', action: 'In preparazione', status: 'coming' },
+  { name: 'RiverCalendar', subtitle: 'Calendario · Appuntamenti', description: 'Calendario personale, appuntamenti e promemoria. In preparazione.', logo: '/icons/rivercalendar.svg', href: '#in-preparazione', color: '#0e7490', action: 'In preparazione', status: 'coming' },
+  { name: 'RiverNews', subtitle: 'Notizie · Aggiornamenti', description: 'Notizie e aggiornamenti RiverSpend. In preparazione.', logo: '/icons/rivernews.svg', href: '#in-preparazione', color: '#0e7490', action: 'In preparazione', status: 'coming' },
+  { name: 'RiverCloud', subtitle: 'Archiviazione · File', description: 'Spazio cloud per documenti e file con controlli di privacy. In preparazione.', logo: '/icons/rivercloud.svg', href: '#in-preparazione', color: '#0e7490', action: 'In preparazione', status: 'coming' },
+  { name: 'RiverPodcast', subtitle: 'Podcast · Audio', description: 'Ascolta e pubblica contenuti audio. In preparazione.', logo: '/icons/riverpodcast.svg', href: '#in-preparazione', color: '#0e7490', action: 'In preparazione', status: 'coming' },
+  { name: 'RiverMail', subtitle: 'Posta elettronica', description: 'Servizio email RiverSpend. In preparazione; le caselle non sono ancora attive.', logo: '/icons/rivermail.svg', href: '#in-preparazione', color: '#0e7490', action: 'In preparazione', status: 'coming' },
+  { name: 'RiverSpendShield', subtitle: 'Sicurezza · Protezione', description: 'Centro di protezione e sicurezza RiverSpend. In preparazione.', logo: '/icons/riverspend-shield.svg', href: '#in-preparazione', color: '#0e7490', action: 'In preparazione', status: 'coming' },
+  {
     name: 'RiverSSAI 10.0 · Pure Power',
     subtitle: 'Nova e la rete dei 30 specialisti',
     description: 'Nova coordina i tre comandanti RIVER A1B2, RIVER A2C4 e RIVER B2D5 e l’esercito dei 30 specialisti. Apri RiverSSAI e installala sul telefono come app separata. L’accesso resta riservato agli account autorizzati.',
@@ -216,7 +234,7 @@ export default function RiverSpendApps() {
                 <h2 style={{ fontSize: 21, fontWeight: 850, margin: '0 0 5px' }}>{app.name}</h2>
                 <div style={{ color: '#fbbf24', fontWeight: 700, fontSize: 13, marginBottom: 10 }}>{app.subtitle}</div>
                 <p style={{ color: '#cbd5e1', lineHeight: 1.55, fontSize: 14, flexGrow: 1 }}>{app.description}</p>
-                <a href={app.href} style={{ display: 'block', textAlign: 'center', background: '#06b6d4', color: '#062b45', fontWeight: 850, borderRadius: 12, padding: '12px 10px', textDecoration: 'none' }}>{app.action} →</a>
+                {app.status === 'coming' ? <div aria-label="In preparazione" style={{ display: 'block', textAlign: 'center', background: 'rgba(148,163,184,.16)', color: '#cbd5e1', fontWeight: 850, border: '1px solid rgba(148,163,184,.35)', borderRadius: 12, padding: '12px 10px' }}>⏳ {app.action}</div> : <a href={app.href} style={{ display: 'block', textAlign: 'center', background: '#06b6d4', color: '#062b45', fontWeight: 850, borderRadius: 12, padding: '12px 10px', textDecoration: 'none' }}>{app.action} →</a>}
 {app.name === 'ScrollChat by RiverSpend' && (
   <div style={{ marginTop: 10 }}>
     <a href="https://scrollchat.riverspend.com/scrollchat" style={{ display: 'block', width: '100%', border: '1px solid #c4b5fd', background: 'rgba(124,58,237,.22)', color: '#ede9fe', fontWeight: 900, borderRadius: 12, padding: '12px 10px', textAlign: 'center', textDecoration: 'none' }}>

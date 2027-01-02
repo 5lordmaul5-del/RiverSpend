@@ -1,0 +1,35 @@
+name: RiveЯ owned crawler
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 */6 * * *"
+permissions:
+  contents: read
+jobs:
+  crawl:
+    if: ${{ vars.RIVERY_CRAWL_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crawl public RiverSpend ecosystem pages
+        env:
+          CRAWL_URL: ${{ vars.RIVERY_CRAWL_URL }}
+          CRAWL_SECRET: ${{ secrets.RIVER_CRAWL_SECRET }}
+          EXTRA_SEEDS: ${{ vars.RIVERY_CRAWL_SEEDS }}
+        run: |
+          node -e '
+          const fs = require("fs");
+          const builtIn = fs.readFileSync("config/rivery-ecosystem-seeds.txt", "utf8")
+            .split(/\\r?\\n/).map(x => x.trim()).filter(x => x && !x.startsWith("#"));
+          const extra = (process.env.EXTRA_SEEDS || "").split(",").map(x => x.trim()).filter(Boolean);
+          const urls = [...new Set([...builtIn, ...extra])];
+          fetch(process.env.CRAWL_URL, {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + process.env.CRAWL_SECRET, "Content-Type": "application/json" },
+            body: JSON.stringify({ urls })
+          }).then(async r => {
+            const body = await r.text();
+            console.log(body);
+            if (!r.ok) process.exit(1);
+          }).catch(e => { console.error(e); process.exit(1); });
+          '
