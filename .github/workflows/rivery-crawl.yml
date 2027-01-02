@@ -7,17 +7,22 @@ permissions:
   contents: read
 jobs:
   crawl:
-    if: ${{ vars.RIVERY_CRAWL_URL != '' && vars.RIVERY_CRAWL_SEEDS != '' }}
+    if: ${{ vars.RIVERY_CRAWL_URL != '' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Crawl configured RiveЯ seed URLs
+      - uses: actions/checkout@v4
+      - name: Crawl public RiverSpend ecosystem pages
         env:
           CRAWL_URL: ${{ vars.RIVERY_CRAWL_URL }}
           CRAWL_SECRET: ${{ secrets.RIVER_CRAWL_SECRET }}
-          SEEDS: ${{ vars.RIVERY_CRAWL_SEEDS }}
+          EXTRA_SEEDS: ${{ vars.RIVERY_CRAWL_SEEDS }}
         run: |
           node -e '
-          const urls = process.env.SEEDS.split(",").map(x => x.trim()).filter(Boolean);
+          const fs = require("fs");
+          const builtIn = fs.readFileSync("config/rivery-ecosystem-seeds.txt", "utf8")
+            .split(/\\r?\\n/).map(x => x.trim()).filter(x => x && !x.startsWith("#"));
+          const extra = (process.env.EXTRA_SEEDS || "").split(",").map(x => x.trim()).filter(Boolean);
+          const urls = [...new Set([...builtIn, ...extra])];
           fetch(process.env.CRAWL_URL, {
             method: "POST",
             headers: { "Authorization": "Bearer " + process.env.CRAWL_SECRET, "Content-Type": "application/json" },
