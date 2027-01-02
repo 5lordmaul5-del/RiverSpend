@@ -1,8 +1,18 @@
 import Head from "next/head";
 import { useState } from "react";
 
+const translations = {
+  it: { tag:"IL TUO MONDO · LA TUA RICERCA", account:"Crea profilo / Accedi", name:"OceanS by RiverSpend", title:"La conoscenza scorre.", intro:"Esplora il Web. Poi chiedi a RiverSSAI di capire, confrontare e spiegare.", placeholder:"Cerca nel Web con OceanS…", search:"Cerca", searching:"Cerco…", hint:"Ricerca Web · Risultati con fonte · Assistente RiverSSAI", ad:"PUBBLICITÀ RIVERSPEND", adTitle:"Fai conoscere la tua attività su OceanS", adText:"Promuovi prodotti, servizi e iniziative con RSSpons. Gli annunci sono sempre riconoscibili come contenuti sponsorizzati.", campaign:"Crea una campagna RSSpons", none:"{t.none}", results:"Risultati", ask:"Chiedi a RiverSSAI", askHint:"Nova analizza i risultati qui sopra.", askPlaceholder:"Vuoi un riassunto, un confronto o una spiegazione? (facoltativo)", asking:"Nova sta analizzando…", askButton:"Chiedi a Nova", answer:"Risposta di Nova", footer:"Un progetto RiverSpend · La ricerca cresce, un risultato alla volta.", error:"Ricerca non riuscita." },
+  en: { tag:"YOUR WORLD · YOUR SEARCH", account:"Create profile / Sign in", name:"OceanS by RiverSpend", title:"Knowledge flows.", intro:"Explore the web. Then ask RiverSSAI to understand, compare and explain.", placeholder:"Search the web with OceanS…", search:"Search", searching:"Searching…", hint:"Web search · Sourced results · RiverSSAI assistant", ad:"RIVERSPEND ADVERTISING", adTitle:"Promote your business on OceanS", adText:"Promote products, services and initiatives with RSSpons. Sponsored content is always clearly labelled.", campaign:"Create an RSSpons campaign", none:"No results found.", results:"Results", ask:"Ask RiverSSAI", askHint:"Nova analyses the results above.", askPlaceholder:"Would you like a summary, comparison or explanation? (optional)", asking:"Nova is analysing…", askButton:"Ask Nova", answer:"Nova’s answer", footer:"A RiverSpend project · Search grows, one result at a time.", error:"Search failed." },
+  es: { tag:"TU MUNDO · TU BÚSQUEDA", account:"Crear perfil / Entrar", name:"OceanS by RiverSpend", title:"El conocimiento fluye.", intro:"Explora la Web. Después pide a RiverSSAI que comprenda, compare y explique.", placeholder:"Busca en la Web con OceanS…", search:"Buscar", searching:"Buscando…", hint:"Búsqueda web · Resultados con fuentes · Asistente RiverSSAI", ad:"PUBLICIDAD RIVERSPEND", adTitle:"Da a conocer tu actividad en OceanS", adText:"Promociona productos, servicios e iniciativas con RSSpons. Los anuncios patrocinados siempre están identificados.", campaign:"Crear campaña RSSpons", none:"No se encontraron resultados.", results:"Resultados", ask:"Pregunta a RiverSSAI", askHint:"Nova analiza los resultados anteriores.", askPlaceholder:"¿Quieres un resumen, una comparación o una explicación? (opcional)", asking:"Nova está analizando…", askButton:"Preguntar a Nova", answer:"Respuesta de Nova", footer:"Un proyecto RiverSpend · La búsqueda crece, resultado a resultado.", error:"La búsqueda ha fallado." },
+  fr: { tag:"VOTRE MONDE · VOTRE RECHERCHE", account:"Créer un profil / Connexion", name:"OceanS by RiverSpend", title:"Le savoir circule.", intro:"Explorez le Web. Demandez ensuite à RiverSSAI de comprendre, comparer et expliquer.", placeholder:"Rechercher sur le Web avec OceanS…", search:"Rechercher", searching:"Recherche…", hint:"Recherche Web · Résultats sourcés · Assistant RiverSSAI", ad:"PUBLICITÉ RIVERSPEND", adTitle:"Faites connaître votre activité sur OceanS", adText:"Faites la promotion de produits, services et initiatives avec RSSpons. Les contenus sponsorisés sont clairement signalés.", campaign:"Créer une campagne RSSpons", none:"Aucun résultat trouvé.", results:"Résultats", ask:"Demander à RiverSSAI", askHint:"Nova analyse les résultats ci-dessus.", askPlaceholder:"Souhaitez-vous un résumé, une comparaison ou une explication ? (facultatif)", asking:"Nova analyse…", askButton:"Demander à Nova", answer:"Réponse de Nova", footer:"Un projet RiverSpend · La recherche grandit, résultat après résultat.", error:"Échec de la recherche." },
+  de: { tag:"DEINE WELT · DEINE SUCHE", account:"Profil erstellen / Anmelden", name:"OceanS by RiverSpend", title:"Wissen kommt in Bewegung.", intro:"Erkunde das Web. Bitte RiverSSAI anschließend um Verständnis, Vergleich und Erklärung.", placeholder:"Mit OceanS im Web suchen…", search:"Suchen", searching:"Suche…", hint:"Websuche · Quellenangaben · RiverSSAI-Assistent", ad:"RIVERSPEND-WERBUNG", adTitle:"Mache dein Unternehmen auf OceanS bekannt", adText:"Bewerbe Produkte, Dienstleistungen und Initiativen mit RSSpons. Gesponserte Inhalte sind klar gekennzeichnet.", campaign:"RSSpons-Kampagne erstellen", none:"Keine Ergebnisse gefunden.", results:"Ergebnisse", ask:"RiverSSAI fragen", askHint:"Nova analysiert die obigen Ergebnisse.", askPlaceholder:"Möchtest du eine Zusammenfassung, einen Vergleich oder eine Erklärung? (optional)", asking:"Nova analysiert…", askButton:"Nova fragen", answer:"Novas Antwort", footer:"Ein RiverSpend-Projekt · Die Suche wächst, Ergebnis für Ergebnis.", error:"Suche fehlgeschlagen." }
+};
+
 export default function RiverSearch() {
   const [query, setQuery] = useState("");
+  const [language, setLanguage] = useState("it");
+  const t = translations[language] || translations.it;
   const [results, setResults] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -19,7 +29,7 @@ export default function RiverSearch() {
     try {
       const response = await fetch("/api/river-search?q=" + encodeURIComponent(q), { cache: "no-store" });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Ricerca non riuscita.");
+      if (!response.ok) throw new Error(data.error || t.error);
       setResults(Array.isArray(data.results) ? data.results : []);
     } catch (e) { setResults([]); setError(e.message || "Errore di rete."); }
     finally { setBusy(false); }
@@ -44,52 +54,52 @@ export default function RiverSearch() {
   }
 
   return <>
-    <Head><title>OceanS by RiverSpendShop — RSSOceans</title><meta name="description" content="RSSOceans, il motore di ricerca Web di RiverSpendShop con RiverSSAI e Nova."/><meta name="viewport" content="width=device-width, initial-scale=1"/></Head>
+    <Head><title>OceanS by RiverSpend — Search</title><meta name="description" content="OceanS by RiverSpend: explore the web and ask RiverSSAI for help."/><meta name="viewport" content="width=device-width, initial-scale=1"/></Head>
     <main className="river-search">
-      <header><a className="brand" href="/river-search" aria-label="RSSOceans home">RSS<span>Oceans</span></a><span className="tag">YOUR WORLD · YOUR SEARCH</span></header>
+      <header><a className="brand" href="/river-search" aria-label="OceanS home">Ocean<span>S</span></a><div className="header-tools"><label className="language-label" htmlFor="ocean-language">Lingua</label><select id="ocean-language" value={language} onChange={e=>setLanguage(e.target.value)} aria-label="Language"><option value="it">Italiano</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option></select><span className="tag">{t.tag}</span></div></header>
       <nav className="account-nav" aria-label="Account RiverSpend">
-        <a href="/auth">Crea profilo / Accedi</a>
+        <a href="/auth">{t.account}</a>
       </nav>
       <section className="hero">
         <div className="orb">RSS<span>O</span></div>
-        <div className="search-engine-name">OceanS by RiverSpendShop</div>
-        <h1>La conoscenza scorre.</h1>
-        <p>Esplora il Web. Poi chiedi a RiverSSAI di capire, confrontare e spiegare.</p>
+        <div className="search-engine-name">{t.name}</div>
+        <h1>{t.title}</h1>
+        <p>{t.intro}</p>
         <form onSubmit={search} className="searchbox">
           <span aria-hidden="true">⌕</span>
           <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="OceanS by RiverSpendShop · Cerca nel Web..." aria-label="OceanS by RiverSpendShop · Cerca nel Web" maxLength={180}/>
-          <button disabled={busy || query.trim().length<2}>{busy ? "Cerco…" : "Cerca"}</button>
+          <button disabled={busy || query.trim().length<2}>{busy ? t.searching : t.search}</button>
         </form>
-        <div className="hint">Ricerca Web · Risultati con fonte · Assistente RiverSSAI</div>
+        <div className="hint">{t.hint}</div>
       </section>
       <aside className="rsspons" aria-label="Pubblicità RSSpons">
         <div className="spons-copy">
-          <span className="spons-label">RIVERSPEND · PUBBLICITÀ</span>
-          <h2>Fai conoscere la tua attività su RiveЯ</h2>
-          <p>Promuovi prodotti, servizi e iniziative con RSSpons. Le campagne saranno sempre riconoscibili come contenuti sponsorizzati.</p>
+          <span className="spons-label">{t.ad}</span>
+          <h2>{t.adTitle}</h2>
+          <p>{t.adText}</p>
         </div>
-        <a className="spons-cta" href="/rs-spons/campagna">Crea una campagna RSSpons <span aria-hidden="true">→</span></a>
+        <a className="spons-cta" href="/rs-spons/campagna">{t.campaign} <span aria-hidden="true">→</span></a>
       </aside>
       {error && <div className="notice" role="alert">{error}</div>}
       {searched && !busy && !error && results.length===0 && <div className="notice">Nessun risultato trovato.</div>}
       {results.length>0 && <section className="results">
-        <div className="resulthead"><h2>Risultati Web</h2><span>{results.length} risultati</span></div>
+        <div className="resulthead"><h2>{t.results}</h2><span>{results.length}</span></div>
         {results.map((r,i)=><article className="result" key={r.url || i}>
           <div className="domain">{r.domain || (()=>{try{return new URL(r.url).hostname}catch{return "Web"}})()}</div>
           <h3><a href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a></h3>
           <p>{r.description}</p><a className="url" href={r.url} target="_blank" rel="noopener noreferrer">{r.url}</a>
         </article>)}
         <section className="nova">
-          <div className="nova-title"><span className="nova-mark">N</span><div><h2>Chiedi a RiverSSAI</h2><p>Nova analizza i risultati qui sopra.</p></div></div>
-          <textarea value={ask} onChange={e=>setAsk(e.target.value)} placeholder={"Vuoi un riassunto, un confronto o una spiegazione? (facoltativo)"} rows={2}/>
-          <button onClick={askNova} disabled={asking}>{asking ? "Nova sta analizzando…" : "Chiedi a Nova"}</button>
-          {answer && <div className="answer"><h3>Risposta di Nova</h3><p>{answer}</p></div>}
+          <div className="nova-title"><span className="nova-mark">N</span><div><h2>{t.ask}</h2><p>{t.askHint}</p></div></div>
+          <textarea value={ask} onChange={e=>setAsk(e.target.value)} placeholder={t.askPlaceholder} rows={2}/>
+          <button onClick={askNova} disabled={asking}>{asking ? t.asking : t.askButton}</button>
+          {answer && <div className="answer"><h3>{t.answer}</h3><p>{answer}</p></div>}
         </section>
       </section>}
-      <footer>RiveЯ · Un progetto RiverSpend <span>La ricerca cresce, un risultato alla volta.</span></footer>
+      <footer>OceanS · {t.footer} <span>YOUR WORLD · YOUR SEARCH</span></footer>
     </main>
     <style jsx>{`
-      .account-nav{max-width:980px;margin:-8px auto 0;display:flex;justify-content:flex-end}
+      .header-tools{display:flex;align-items:center;gap:10px}.header-tools select{background:#0b3542;color:#eaffff;border:1px solid #4a9297;border-radius:10px;padding:8px;font-weight:700}.language-label{font-size:11px;color:#9bbdc5}.account-nav{max-width:980px;margin:-8px auto 0;display:flex;justify-content:flex-end}
       .account-nav a{display:inline-flex;align-items:center;border:1px solid #4a9297;border-radius:999px;padding:9px 15px;color:#eaffff;text-decoration:none;font-size:13px;font-weight:700;background:#0b3542}
       .account-nav a:hover{background:#14515b}
       .rsspons{max-width:760px;margin:0 auto 34px;padding:18px 20px;border:1px solid #b78a42;border-radius:18px;background:linear-gradient(120deg,#102f3d,#174452 60%,#263d46);display:flex;align-items:center;justify-content:space-between;gap:18px;box-shadow:0 12px 34px #0003}
@@ -109,7 +119,7 @@ export default function RiverSearch() {
       .results{max-width:760px;margin:0 auto}.resulthead{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #ffffff20;padding-bottom:10px}.resulthead h2{font-size:19px}.resulthead span,.domain{color:#91b5bd;font-size:12px}.result{padding:18px 0;border-bottom:1px solid #ffffff18}.result h3{margin:7px 0;font-size:19px}.result h3 a{color:#8ce5e1;text-decoration:none}.result h3 a:hover{text-decoration:underline}.result p{color:#d0e0e3;line-height:1.55;margin:6px 0}.url{font-size:12px;color:#85b9a9;overflow-wrap:anywhere}
       .nova{margin-top:30px;padding:22px;border:1px solid #2a7880;border-radius:20px;background:#0b3441}.nova-title{display:flex;gap:12px;align-items:center}.nova-mark{width:38px;height:38px;display:grid;place-items:center;background:#b8fff0;color:#07515a;border-radius:13px;font-weight:900}.nova h2{margin:0;font-size:19px}.nova-title p{margin:4px 0;color:#9fc5c9;font-size:13px}.nova textarea{width:100%;margin:18px 0 10px;box-sizing:border-box;border:1px solid #39717a;border-radius:12px;background:#092733;color:#fff;padding:13px;font:inherit;resize:vertical}.nova>button{width:100%}.answer{margin-top:18px;padding:16px;background:#082a35;border-radius:12px;line-height:1.6}.answer h3{margin-top:0;color:#8ce5e1}.answer p{white-space:pre-wrap}
       footer{max-width:760px;margin:60px auto 0;display:flex;justify-content:space-between;gap:12px;letter-spacing:.5px}
-      @media(max-width:560px){.river-search{padding:0 15px 28px}.tag{font-size:9px}.hero{margin-top:7vh}.searchbox{height:56px;padding-left:13px;gap:7px}.searchbox button{padding:13px 15px}.nova{padding:16px}footer{flex-direction:column;text-align:center}}
+      @media(max-width:560px){.river-search{padding:0 15px 28px}.header-tools{gap:6px;flex-wrap:wrap;justify-content:flex-end}.tag{display:none}.hero{margin-top:7vh}.searchbox{height:56px;padding-left:13px;gap:7px}.searchbox button{padding:13px 15px}.nova{padding:16px}footer{flex-direction:column;text-align:center}}
     `}</style>
   </>;
 }
