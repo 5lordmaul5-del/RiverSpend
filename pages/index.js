@@ -2784,12 +2784,7 @@ export default function Home() {
         #rs-force-card > button > div:not(.rs-force-stage) span {
           color:#ecfeff !important; background:transparent !important; overflow-wrap:anywhere !important; white-space:normal !important;
         }
-        @media (max-width:640px) {
-          #rs-force-card { height:370px !important; min-height:370px !important; max-height:370px !important; }
-          #rs-force-card .rs-force-stage { flex-basis:200px !important; height:200px !important; min-height:200px !important; max-height:200px !important; }
-          #rs-force-card .rs-force-title { font-size:20px !important; }
-          #rs-force-card > button > h2 { font-size:16px !important; }
-        }
+        /* RS FORCE segue le stesse dimensioni esterne degli altri banner. */
 
 
         /* RiverWorld Live: fascia a tutta larghezza utile della pagina. */
