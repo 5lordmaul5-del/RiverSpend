@@ -23,7 +23,7 @@ export default function App({ Component, pageProps }) {
   const updateReloadingRef = useRef(false);
   const router = useRouter();
   const selectedApp = APP_MANIFESTS.find((app) => router.pathname === app.match || router.pathname.startsWith(app.match + '/'));
-  const manifestHref = selectedApp ? selectedApp.href : '/manifest-shop.json?v=8';
+  const manifestHref = selectedApp ? selectedApp.href : '/manifest-shop.json?v=9';
   const themeColor = selectedApp ? selectedApp.color : '#052b3a';
   const appName = selectedApp ? selectedApp.name : 'RiverSpendShop';
   const [showShopSplash, setShowShopSplash] = useState(!selectedApp);
@@ -162,8 +162,8 @@ export default function App({ Component, pageProps }) {
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content={appName} />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        {!selectedApp && <link rel="icon" type="image/svg+xml" href="/icons/riverspendshop-logo.svg?v=8" />}
-        {!selectedApp && <link rel="apple-touch-icon" href="/icons/riverspendshop-logo.svg?v=8" />}
+        {!selectedApp && <link rel="icon" type="image/svg+xml" href="/icons/riverspendshop-logo.svg?v=9" />}
+        {!selectedApp && <link rel="apple-touch-icon" href="/icons/riverspendshop-logo.svg?v=9" />}
         {!selectedApp && (
           <script dangerouslySetInnerHTML={{ __html: "try{if(sessionStorage.getItem('rs-shop-splash-seen-v1')==='1'){document.documentElement.classList.add('rs-shop-splash-seen')}else{sessionStorage.setItem('rs-shop-splash-seen-v1','1');document.documentElement.classList.add('rs-shop-splash-first')}}catch(e){}" }} />
         )}

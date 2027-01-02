@@ -12,13 +12,13 @@
   "lang": "it",
   "icons": [
     {
-      "src": "/icons/riverspendshop-logo.svg?v=8",
+      "src": "/icons/riverspendshop-logo.svg?v=9",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/icons/riverspendshop-maskable.svg?v=8",
+      "src": "/icons/riverspendshop-maskable.svg?v=9",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "maskable"
