@@ -2792,112 +2792,6 @@ export default function Home() {
         }
 
 
-        /* Ripristino del carosello app: schede uniformi e scorrimento automatico da destra verso sinistra. */
-        .rs-apps-grid {
-          display:flex !important; flex-direction:row !important; flex-wrap:nowrap !important;
-          align-items:stretch !important; justify-content:flex-start !important;
-          overflow-x:auto !important; overflow-y:hidden !important;
-          scroll-snap-type:none !important; scroll-behavior:auto !important;
-          -webkit-overflow-scrolling:touch !important; scrollbar-width:none !important;
-          touch-action:pan-y;
-        }
-        .rs-apps-grid::-webkit-scrollbar { display:none !important; }
-        .rs-apps-grid > .rs-feature-card,
-        .rs-apps-grid > #rs-seller-card,
-        .rs-apps-grid > .rs-park-banner,
-        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card),
-        .rs-apps-grid > .rs-world-card,
-        .rs-apps-grid > .rs-ecology-banner {
-          box-sizing:border-box !important; flex:0 0 220px !important;
-          width:220px !important; min-width:220px !important; max-width:220px !important;
-          height:260px !important; min-height:260px !important; max-height:260px !important;
-          scroll-snap-align:start !important;
-        }
-        .rs-apps-grid > #rs-force-card {
-          box-sizing:border-box !important; flex:0 0 220px !important;
-          width:220px !important; min-width:220px !important; max-width:220px !important;
-          height:260px !important; min-height:260px !important; max-height:260px !important;
-        }
-        #rs-force-card .rs-force-stage {
-          flex:0 0 112px !important; height:112px !important;
-          min-height:112px !important; max-height:112px !important;
-        }
-        #rs-force-card .rs-force-stage .rs-palantir {
-          width:72px !important; height:72px !important; flex-basis:72px !important;
-        }
-        #rs-force-card .rs-force-title { margin-top:6px !important; padding-top:0 !important; font-size:17px !important; }
-        #rs-force-card > button > h2 { margin:2px 0 4px !important; font-size:14px !important; }
-        #rs-force-card > button > div:not(.rs-force-stage) {
-          margin:0 6px 4px !important; padding:4px !important; font-size:10px !important; line-height:1.2 !important;
-        }
-        @media (prefers-reduced-motion: reduce) { .rs-apps-grid { scroll-behavior:auto !important; } }
-
-        /* Banner promozionali: dimensioni allineate alle schede prodotto del catalogo.
-           2 colonne su mobile, 3 su tablet, 4 su desktop; immagine con lo stesso rapporto 4:3. */
-        .rs-apps-grid > .rs-feature-card,
-        .rs-apps-grid > #rs-seller-card,
-        .rs-apps-grid > .rs-park-banner,
-        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card),
-        .rs-apps-grid > .rs-world-card,
-        .rs-apps-grid > .rs-ecology-banner,
-        .rs-apps-grid > #rs-force-card {
-          box-sizing:border-box !important;
-          flex:0 0 calc((100vw - 24px) / 2) !important;
-          width:calc((100vw - 24px) / 2) !important;
-          min-width:calc((100vw - 24px) / 2) !important;
-          max-width:calc((100vw - 24px) / 2) !important;
-          height:calc((100vw - 24px) * .375 + 174px) !important;
-          min-height:calc((100vw - 24px) * .375 + 174px) !important;
-          max-height:calc((100vw - 24px) * .375 + 174px) !important;
-        }
-        @media (min-width:640px) {
-          .rs-apps-grid > .rs-feature-card,
-          .rs-apps-grid > #rs-seller-card,
-          .rs-apps-grid > .rs-park-banner,
-          .rs-apps-grid > .rs-banner-slide:not(#rs-force-card),
-          .rs-apps-grid > .rs-world-card,
-          .rs-apps-grid > .rs-ecology-banner,
-          .rs-apps-grid > #rs-force-card {
-            flex-basis:calc((100vw - 64px) / 3) !important;
-            width:calc((100vw - 64px) / 3) !important;
-            min-width:calc((100vw - 64px) / 3) !important;
-            max-width:calc((100vw - 64px) / 3) !important;
-            height:calc((100vw - 64px) * .25 + 174px) !important;
-            min-height:calc((100vw - 64px) * .25 + 174px) !important;
-            max-height:calc((100vw - 64px) * .25 + 174px) !important;
-          }
-        }
-        @media (min-width:1024px) {
-          .rs-apps-grid > .rs-feature-card,
-          .rs-apps-grid > #rs-seller-card,
-          .rs-apps-grid > .rs-park-banner,
-          .rs-apps-grid > .rs-banner-slide:not(#rs-force-card),
-          .rs-apps-grid > .rs-world-card,
-          .rs-apps-grid > .rs-ecology-banner,
-          .rs-apps-grid > #rs-force-card {
-            flex-basis:calc((min(100vw, 1152px) - 80px) / 4) !important;
-            width:calc((min(100vw, 1152px) - 80px) / 4) !important;
-            min-width:calc((min(100vw, 1152px) - 80px) / 4) !important;
-            max-width:calc((min(100vw, 1152px) - 80px) / 4) !important;
-            height:calc((min(100vw, 1152px) - 80px) * .1875 + 174px) !important;
-            min-height:calc((min(100vw, 1152px) - 80px) * .1875 + 174px) !important;
-            max-height:calc((min(100vw, 1152px) - 80px) * .1875 + 174px) !important;
-          }
-        }
-        #rs-force-card .rs-force-stage {
-          flex:0 0 75% !important;
-          width:100% !important;
-          height:auto !important;
-          min-height:0 !important;
-          max-height:none !important;
-          aspect-ratio:4 / 3 !important;
-        }
-        #rs-force-card .rs-force-stage .rs-palantir {
-          width:clamp(72px, 34%, 116px) !important;
-          height:auto !important;
-          aspect-ratio:1 !important;
-          flex-basis:auto !important;
-        }
         /* RiverWorld Live: fascia a tutta larghezza utile della pagina. */
         header a[href="/riverworld-live"] {
           width:100% !important;
@@ -2925,90 +2819,8 @@ export default function Home() {
           max-width:76px !important; max-height:76px !important;
         }
         
-        /* Layout mobile unico per il carosello promozionale: schede uniformi e scorrimento orizzontale. */
-        @media (max-width: 639px) {
-          #rs-promo-carousel {
-            display:flex !important;
-            flex-flow:row nowrap !important;
-            align-items:stretch !important;
-            justify-content:flex-start !important;
-            width:100% !important;
-            max-width:100% !important;
-            box-sizing:border-box !important;
-            gap:10px !important;
-            padding:0 12px 12px !important;
-            overflow-x:auto !important;
-            overflow-y:hidden !important;
-            scroll-snap-type:x mandatory !important;
-            scroll-behavior:auto !important;
-            -webkit-overflow-scrolling:touch !important;
-            overscroll-behavior-x:contain !important;
-            touch-action:pan-x pan-y !important;
-          }
-          #rs-promo-carousel > * {
-            box-sizing:border-box !important;
-            flex:0 0 190px !important;
-            width:190px !important;
-            min-width:190px !important;
-            max-width:190px !important;
-            height:270px !important;
-            min-height:270px !important;
-            max-height:270px !important;
-            margin:0 !important;
-            overflow:hidden !important;
-            scroll-snap-align:start !important;
-            scroll-snap-stop:normal !important;
-          }
-          #rs-promo-carousel > * > a,
-          #rs-promo-carousel > * > button {
-            box-sizing:border-box !important;
-            width:100% !important;
-            min-width:0 !important;
-            max-width:100% !important;
-            height:100% !important;
-            min-height:0 !important;
-            max-height:100% !important;
-          }
-          #rs-promo-carousel img {
-            max-width:100%;
-          }
-          /* Nova resta disponibile ma occupa meno spazio sullo schermo del telefono. */
-          aside[aria-label="Assistente Nova · River AI"] {
-            right:8px !important;
-            bottom:8px !important;
-            z-index:30 !important;
-            width:min(270px,calc(100vw - 16px)) !important;
-          }
-          aside[aria-label="Assistente Nova · River AI"] > button {
-            gap:8px !important;
-            padding:6px 10px !important;
-          }
-          aside[aria-label="Assistente Nova · River AI"] > button > span:first-child {
-            width:38px !important;
-            height:38px !important;
-          }
-          aside[aria-label="Assistente Nova · River AI"] > button svg {
-            width:30px !important;
-            height:26px !important;
-          }
-        }
-        #rs-promo-carousel {
-          scroll-snap-type:x proximity;
-          overscroll-behavior-x:contain;
-          -webkit-overflow-scrolling:touch;
-          scrollbar-width:none;
-        }
-        #rs-promo-carousel::-webkit-scrollbar { display:none; }
-        #rs-promo-carousel img { -webkit-user-drag:none; user-select:none; }
-        @media (hover:none) {
-          #rs-promo-carousel > *:hover { transform:none !important; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          #rs-promo-carousel { scroll-behavior:auto !important; }
-          #rs-promo-carousel .rs-force-orbit { animation:none !important; }
-        }
-
-        /* FIX UNICO FINALE: tutte le schede del carosello hanno dimensioni compatte identiche. */
+        /* CAROSELLI UNIFICATI: un solo sistema di dimensioni per tutti i banner. */
+        .rs-apps-grid,
         #rs-promo-carousel {
           display:flex !important;
           flex-flow:row nowrap !important;
@@ -3017,14 +2829,27 @@ export default function Home() {
           gap:10px !important;
           width:100% !important;
           max-width:100% !important;
+          box-sizing:border-box !important;
           overflow-x:auto !important;
           overflow-y:hidden !important;
           padding:0 8px 10px !important;
-          box-sizing:border-box !important;
           scroll-snap-type:x mandatory !important;
+          scroll-behavior:auto !important;
           overscroll-behavior-x:contain !important;
           -webkit-overflow-scrolling:touch !important;
+          scrollbar-width:none !important;
+          touch-action:pan-x pan-y !important;
         }
+        .rs-apps-grid::-webkit-scrollbar,
+        #rs-promo-carousel::-webkit-scrollbar { display:none !important; }
+
+        .rs-apps-grid > .rs-feature-card,
+        .rs-apps-grid > #rs-seller-card,
+        .rs-apps-grid > .rs-park-banner,
+        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card),
+        .rs-apps-grid > .rs-world-card,
+        .rs-apps-grid > .rs-ecology-banner,
+        .rs-apps-grid > #rs-force-card,
         #rs-promo-carousel > * {
           box-sizing:border-box !important;
           flex:0 0 160px !important;
@@ -3035,12 +2860,26 @@ export default function Home() {
           min-height:228px !important;
           max-height:228px !important;
           margin:0 !important;
-          align-self:stretch !important;
           overflow:hidden !important;
+          align-self:stretch !important;
           scroll-snap-align:start !important;
         }
-        #rs-promo-carousel > * > button,
-        #rs-promo-carousel > * > a {
+        .rs-apps-grid > .rs-feature-card > a,
+        .rs-apps-grid > .rs-feature-card > button,
+        .rs-apps-grid > #rs-seller-card > a,
+        .rs-apps-grid > #rs-seller-card > button,
+        .rs-apps-grid > .rs-park-banner > a,
+        .rs-apps-grid > .rs-park-banner > button,
+        .rs-apps-grid > .rs-banner-slide > a,
+        .rs-apps-grid > .rs-banner-slide > button,
+        .rs-apps-grid > .rs-world-card > a,
+        .rs-apps-grid > .rs-world-card > button,
+        .rs-apps-grid > .rs-ecology-banner > a,
+        .rs-apps-grid > .rs-ecology-banner > button,
+        .rs-apps-grid > #rs-force-card > a,
+        .rs-apps-grid > #rs-force-card > button,
+        #rs-promo-carousel > * > a,
+        #rs-promo-carousel > * > button {
           box-sizing:border-box !important;
           width:100% !important;
           min-width:0 !important;
@@ -3049,7 +2888,12 @@ export default function Home() {
           min-height:0 !important;
           max-height:100% !important;
         }
-        #rs-promo-carousel > #rs-force-card .rs-force-stage {
+        .rs-apps-grid img,
+        #rs-promo-carousel img {
+          max-width:100% !important;
+          object-fit:cover;
+        }
+        #rs-force-card .rs-force-stage {
           flex:0 0 104px !important;
           width:100% !important;
           height:104px !important;
@@ -3057,16 +2901,17 @@ export default function Home() {
           max-height:104px !important;
           aspect-ratio:auto !important;
         }
-        #rs-promo-carousel > #rs-force-card .rs-force-stage .rs-palantir {
-          width:68px !important;
-          height:68px !important;
-          flex-basis:68px !important;
-        }
-        #rs-promo-carousel > .rs-banner-slide img {
-          max-width:100% !important;
-          max-height:100% !important;
+        #rs-force-card .rs-force-stage .rs-palantir {
+          width:68px !important; height:68px !important; flex-basis:68px !important;
         }
         @media (min-width:768px) {
+          .rs-apps-grid > .rs-feature-card,
+          .rs-apps-grid > #rs-seller-card,
+          .rs-apps-grid > .rs-park-banner,
+          .rs-apps-grid > .rs-banner-slide:not(#rs-force-card),
+          .rs-apps-grid > .rs-world-card,
+          .rs-apps-grid > .rs-ecology-banner,
+          .rs-apps-grid > #rs-force-card,
           #rs-promo-carousel > * {
             flex-basis:176px !important;
             width:176px !important;
@@ -3077,7 +2922,24 @@ export default function Home() {
             max-height:240px !important;
           }
         }
-
+        @media (prefers-reduced-motion:reduce) {
+          .rs-apps-grid, #rs-promo-carousel { scroll-behavior:auto !important; }
+          #rs-force-card .rs-force-orbit { animation:none !important; }
+        }
+        /* Nova: posizionamento compatto su mobile. */
+        @media (max-width:639px) {
+          aside[aria-label="Assistente Nova · River AI"] {
+            right:8px !important; bottom:8px !important; z-index:30 !important;
+            width:min(270px,calc(100vw - 16px)) !important;
+          }
+          aside[aria-label="Assistente Nova · River AI"] > button { gap:8px !important; padding:6px 10px !important; }
+          aside[aria-label="Assistente Nova · River AI"] > button > span:first-child {
+            width:38px !important; height:38px !important;
+          }
+          aside[aria-label="Assistente Nova · River AI"] > button svg {
+            width:30px !important; height:26px !important;
+          }
+        }
       `}
 </style>
     </main>
