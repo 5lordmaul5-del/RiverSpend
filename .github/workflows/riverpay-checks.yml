@@ -43,5 +43,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Validate RiverPay configuration
         run: node -e "JSON.parse(require('fs').readFileSync('config/riverpay-global.json','utf8'))"
+      - name: Run RiverSpendPay webhook tests
+        run: npm run test:riverpay
       - name: Build application
         run: npm run build
