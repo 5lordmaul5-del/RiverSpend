@@ -2657,29 +2657,67 @@ export default function Home() {
         }
 
         
-        /* FIX DEFINITIVO FOTO BANNER: riempie la superficie disponibile senza restringere il tag img. */
-        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) > img,
-        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) > div > img,
-        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) .rs-social-banner-media img {
+        /* FOTO BANNER — primo gruppo: le immagini principali coprono la superficie del banner.
+           Le dimensioni esterne delle schede restano gestite dal sistema 220 × 390 px. */
+        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) > img {
+          position:absolute !important;
+          inset:0 !important;
           display:block !important;
           box-sizing:border-box !important;
           width:100% !important;
+          min-width:100% !important;
           max-width:100% !important;
-          height:148px !important;
-          min-height:148px !important;
-          max-height:148px !important;
+          height:100% !important;
+          min-height:100% !important;
+          max-height:100% !important;
           margin:0 !important;
           object-fit:cover !important;
-          object-position:center 38% !important;
+          object-position:center center !important;
         }
-        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) > div:has(> img) {
+        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) > div:has(> img):not(.rs-social-banner-media) {
+          position:absolute !important;
+          inset:0 !important;
           width:100% !important;
-          min-width:0 !important;
+          min-width:100% !important;
           max-width:100% !important;
+          height:100% !important;
+          min-height:100% !important;
+          max-height:100% !important;
+          overflow:hidden !important;
+        }
+        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) > div:has(> img):not(.rs-social-banner-media) > img {
+          position:absolute !important;
+          inset:0 !important;
+          display:block !important;
+          width:100% !important;
+          min-width:100% !important;
+          max-width:100% !important;
+          height:100% !important;
+          min-height:100% !important;
+          max-height:100% !important;
+          object-fit:cover !important;
+          object-position:center center !important;
+        }
+        .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) > div:has(> img) > div {
+          z-index:2 !important;
+        }
+        /* RiverSpend Social conserva la fascia foto dedicata, senza sovrapporsi al testo. */
+        .rs-apps-grid > .rs-social-banner .rs-social-banner-media {
+          position:relative !important;
+          flex:0 0 148px !important;
           height:148px !important;
           min-height:148px !important;
           max-height:148px !important;
           overflow:hidden !important;
+        }
+        .rs-apps-grid > .rs-social-banner .rs-social-banner-media img {
+          display:block !important;
+          width:100% !important;
+          height:100% !important;
+          min-height:100% !important;
+          max-height:100% !important;
+          object-fit:cover !important;
+          object-position:center center !important;
         }
         .rs-apps-grid > .rs-banner-slide:not(#rs-force-card) {
           padding-left:0 !important;
