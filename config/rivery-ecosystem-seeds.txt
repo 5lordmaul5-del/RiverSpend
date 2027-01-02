@@ -1,0 +1,16 @@
+# Seed pubblici iniziali dell'ecosistema RiverSpend per RiveЯ.
+# Una URL per riga. Sono pagine pubbliche del sito e non dati privati.
+https://www.riverspend.com/
+https://www.riverspend.com/river-ai
+https://www.riverspend.com/river-search
+https://www.riverspend.com/riverspace-signals
+https://www.riverspend.com/scrollchat
+https://www.riverspend.com/river-social
+https://www.riverspend.com/river-space
+https://www.riverspend.com/riversspay
+https://www.riverspend.com/river-spend-stream
+https://www.riverspend.com/riverspend-social-network
+https://www.riverspend.com/riverworld-live
+https://www.riverspend.com/riversignals-universe
+https://signals.riverspend.com/riverspace-signals
+https://scrollchat.riverspend.com/
