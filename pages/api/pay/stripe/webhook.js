@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
+const { paidOrderDuplicateResult, isCheckoutAmountValid } = require('../../../../lib/riverpay/webhook-idempotency.cjs');
 
 export const config = { api: { bodyParser: false } };
 
@@ -218,15 +219,27 @@ export default async function handler(req, res) {
     .single();
 
   if (orderError || !order) return res.status(404).json({ error: 'Ordine non trovato.' });
-  if (order.status !== 'pending' || order.payment_status === 'paid') {
-    return res.status(409).json({ error: 'Ordine non pronto per il pagamento o già pagato.' });
+  // Stripe can legitimately redeliver checkout.session.completed.
+  // Acknowledge only the same already-recorded Stripe Checkout Session.
+  if (order.payment_status === 'paid') {
+    const { data: recordedPayment, error: recordedPaymentError } = await admin
+      .from('payment_orders')
+      .select('id,order_reference,status,provider,provider_order_id')
+      .eq('provider', 'stripe')
+      .eq('provider_order_id', session.id)
+      .maybeSingle();
+
+    const duplicateResult = paidOrderDuplicateResult(order, recordedPayment, recordedPaymentError);
+    return res.status(duplicateResult.status).json(duplicateResult.body);
+  }
+
+  if (order.status !== 'pending') {
+    return res.status(409).json({ error: 'Ordine non pronto per il pagamento.' });
   }
 
   const amount = Number(session.amount_total || 0) / 100;
   const currency = String(session.currency || '').toUpperCase();
-  const expectedAmount = Number(order.total || 0);
-  const expectedCurrency = String(order.currency || 'EUR').toUpperCase();
-  if (!Number.isFinite(amount) || Math.round(amount * 100) !== Math.round(expectedAmount * 100) || currency !== expectedCurrency) {
+  if (!isCheckoutAmountValid(session, order)) {
     return res.status(409).json({ error: 'Importo o valuta Stripe non corrispondono al totale dell’ordine.' });
   }
 
