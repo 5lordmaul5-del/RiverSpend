@@ -34,7 +34,7 @@ export default function RiverSearch() {
       const response = await fetch("/api/river-ai/chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agent: "nova", language: "it", messages: [{ role: "user", content:
-          "Sei Nova, integrata nel motore di ricerca RiveЯ. Rispondi alla domanda usando i risultati Web forniti. Distingui ciò che è supportato dalle fonti da ciò che non è verificato. Non inventare. Inserisci i link delle fonti quando pertinenti.\nDOMANDA: " + question + "\n\nRISULTATI WEB:\n" + (context || "Nessun risultato Web disponibile.") }] })
+          "Sei Nova, integrata nel motore di ricerca OceanS by RiverSpendShop. Rispondi alla domanda usando i risultati Web forniti. Distingui ciò che è supportato dalle fonti da ciò che non è verificato. Non inventare. Inserisci i link delle fonti quando pertinenti.\nDOMANDA: " + question + "\n\nRISULTATI WEB:\n" + (context || "Nessun risultato Web disponibile.") }] })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "RiverSSAI non disponibile.");
@@ -44,20 +44,20 @@ export default function RiverSearch() {
   }
 
   return <>
-    <Head><title>RiveЯ — Ricerca Web RiverSpend</title><meta name="description" content="RiveЯ, il motore di ricerca RiverSpend con RiverSSAI e Nova."/><meta name="viewport" content="width=device-width, initial-scale=1"/></Head>
+    <Head><title>OceanS by RiverSpendShop — RSSOceans</title><meta name="description" content="RSSOceans, il motore di ricerca Web di RiverSpendShop con RiverSSAI e Nova."/><meta name="viewport" content="width=device-width, initial-scale=1"/></Head>
     <main className="river-search">
-      <header><a className="brand" href="/river-search" aria-label="RiveЯ home">Rive<span>Я</span></a><span className="tag">YOUR WORLD · YOUR SEARCH</span></header>
+      <header><a className="brand" href="/river-search" aria-label="RSSOceans home">RSS<span>Oceans</span></a><span className="tag">YOUR WORLD · YOUR SEARCH</span></header>
       <nav className="account-nav" aria-label="Account RiverSpend">
         <a href="/auth">Crea profilo / Accedi</a>
       </nav>
       <section className="hero">
-        <div className="orb">R<span>Я</span></div>
-        <div className="search-engine-name">RiveЯOOceanS</div>
+        <div className="orb">RSS<span>O</span></div>
+        <div className="search-engine-name">OceanS by RiverSpendShop</div>
         <h1>La conoscenza scorre.</h1>
         <p>Esplora il Web. Poi chiedi a RiverSSAI di capire, confrontare e spiegare.</p>
         <form onSubmit={search} className="searchbox">
           <span aria-hidden="true">⌕</span>
-          <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="RiveЯOOceanS · Cerca nel Web..." aria-label="RiveЯOOceanS · Cerca nel Web" maxLength={180}/>
+          <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="OceanS by RiverSpendShop · Cerca nel Web..." aria-label="OceanS by RiverSpendShop · Cerca nel Web" maxLength={180}/>
           <button disabled={busy || query.trim().length<2}>{busy ? "Cerco…" : "Cerca"}</button>
         </form>
         <div className="hint">Ricerca Web · Risultati con fonte · Assistente RiverSSAI</div>
