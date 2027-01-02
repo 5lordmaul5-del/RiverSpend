@@ -3007,6 +3007,77 @@ export default function Home() {
           #rs-promo-carousel { scroll-behavior:auto !important; }
           #rs-promo-carousel .rs-force-orbit { animation:none !important; }
         }
+
+        /* FIX UNICO FINALE: tutte le schede del carosello hanno dimensioni compatte identiche. */
+        #rs-promo-carousel {
+          display:flex !important;
+          flex-flow:row nowrap !important;
+          align-items:stretch !important;
+          justify-content:flex-start !important;
+          gap:10px !important;
+          width:100% !important;
+          max-width:100% !important;
+          overflow-x:auto !important;
+          overflow-y:hidden !important;
+          padding:0 8px 10px !important;
+          box-sizing:border-box !important;
+          scroll-snap-type:x mandatory !important;
+          overscroll-behavior-x:contain !important;
+          -webkit-overflow-scrolling:touch !important;
+        }
+        #rs-promo-carousel > * {
+          box-sizing:border-box !important;
+          flex:0 0 160px !important;
+          width:160px !important;
+          min-width:160px !important;
+          max-width:160px !important;
+          height:228px !important;
+          min-height:228px !important;
+          max-height:228px !important;
+          margin:0 !important;
+          align-self:stretch !important;
+          overflow:hidden !important;
+          scroll-snap-align:start !important;
+        }
+        #rs-promo-carousel > * > button,
+        #rs-promo-carousel > * > a {
+          box-sizing:border-box !important;
+          width:100% !important;
+          min-width:0 !important;
+          max-width:100% !important;
+          height:100% !important;
+          min-height:0 !important;
+          max-height:100% !important;
+        }
+        #rs-promo-carousel > #rs-force-card .rs-force-stage {
+          flex:0 0 104px !important;
+          width:100% !important;
+          height:104px !important;
+          min-height:104px !important;
+          max-height:104px !important;
+          aspect-ratio:auto !important;
+        }
+        #rs-promo-carousel > #rs-force-card .rs-force-stage .rs-palantir {
+          width:68px !important;
+          height:68px !important;
+          flex-basis:68px !important;
+        }
+        #rs-promo-carousel > .rs-banner-slide img {
+          max-width:100% !important;
+          max-height:100% !important;
+        }
+        @media (min-width:768px) {
+          #rs-promo-carousel > * {
+            flex-basis:176px !important;
+            width:176px !important;
+            min-width:176px !important;
+            max-width:176px !important;
+            height:240px !important;
+            min-height:240px !important;
+            max-height:240px !important;
+          }
+        }
+
       `}
 </style>
     </main>
