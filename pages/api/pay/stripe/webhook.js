@@ -218,8 +218,32 @@ export default async function handler(req, res) {
     .single();
 
   if (orderError || !order) return res.status(404).json({ error: 'Ordine non trovato.' });
-  if (order.status !== 'pending' || order.payment_status === 'paid') {
-    return res.status(409).json({ error: 'Ordine non pronto per il pagamento o già pagato.' });
+  // Stripe can legitimately redeliver checkout.session.completed. If this exact
+  // Checkout Session has already been recorded for this order, acknowledge it
+  // without creating another transaction or treasury allocation.
+  if (order.payment_status === 'paid') {
+    const { data: recordedPayment, error: recordedPaymentError } = await admin
+      .from('payment_orders')
+      .select('id,order_reference,status,provider,provider_order_id')
+      .eq('provider', 'stripe')
+      .eq('provider_order_id', session.id)
+      .maybeSingle();
+
+    if (recordedPaymentError) {
+      return res.status(500).json({ error: 'Impossibile verificare il pagamento già registrato.' });
+    }
+    if (
+      recordedPayment &&
+      String(recordedPayment.order_reference) === String(order.id) &&
+      recordedPayment.status === 'paid'
+    ) {
+      return res.status(200).json({ received: true, duplicate: true });
+    }
+    return res.status(409).json({ error: 'Ordine già pagato con una sessione Stripe differente o non verificabile.' });
+  }
+
+  if (order.status !== 'pending') {
+    return res.status(409).json({ error: 'Ordine non pronto per il pagamento.' });
   }
 
   const amount = Number(session.amount_total || 0) / 100;
