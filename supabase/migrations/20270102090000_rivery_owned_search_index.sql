@@ -1,6 +1,4 @@
 -- RiveЯ owned web index: content is stored and searched in RiverSpend's database.
-create extension if not exists pg_trgm;
-
 create table if not exists public.rivery_web_documents (
   id bigint generated always as identity primary key,
   url text not null unique,
@@ -30,7 +28,7 @@ revoke all on public.rivery_web_documents from anon, authenticated;
 
 create or replace function public.rivery_search_documents(search_query text, result_limit integer default 10)
 returns table(title text, url text, description text, domain text, crawled_at timestamptz, rank real)
-language sql stable security definer set search_path = public, pg_temp
+language sql stable security invoker set search_path = public, pg_temp
 as $$
   with q as (select websearch_to_tsquery('simple', left(coalesce(search_query,''),180)) as ts)
   select d.title, d.url, d.description, d.domain, d.crawled_at,
