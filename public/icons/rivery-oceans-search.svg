@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 720">
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#031629"/><stop offset=".55" stop-color="#07506a"/><stop offset="1" stop-color="#020b19"/></linearGradient><linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff3a6"/><stop offset=".45" stop-color="#e7ad35"/><stop offset="1" stop-color="#8c5510"/></linearGradient><linearGradient id="water" x2="1" y2="0"><stop stop-color="#00b8ed"/><stop offset=".5" stop-color="#8cf7ff"/><stop offset="1" stop-color="#0878d4"/></linearGradient></defs>
+<rect width="720" height="720" rx="54" fill="url(#bg)"/><rect x="14" y="14" width="692" height="692" rx="42" fill="none" stroke="url(#gold)" stroke-width="9"/>
+<circle cx="520" cy="210" r="132" fill="none" stroke="#1dbbe9" stroke-width="3" opacity=".8"/><path d="M390 210 Q520 60 650 210 Q520 360 390 210Z" fill="none" stroke="#6adfff" stroke-width="2" opacity=".5"/>
+<g fill="#e8bd59" opacity=".9"><circle cx="455" cy="130" r="5"/><circle cx="590" cy="155" r="4"/><circle cx="550" cy="280" r="5"/><circle cx="430" cy="260" r="3"/></g>
+<path d="M60 405 C160 330 210 475 310 400 S470 330 650 405" fill="none" stroke="url(#water)" stroke-width="28" stroke-linecap="round"/><path d="M60 450 C180 375 230 515 340 440 S500 380 650 450" fill="none" stroke="#7cf4ff" stroke-width="6" stroke-linecap="round"/>
+<path d="M75 310 Q95 170 150 70 M110 315 Q155 170 220 65 M140 320 Q205 185 280 100" fill="none" stroke="#64a95a" stroke-width="13" stroke-linecap="round"/>
+<g fill="url(#gold)"><path d="M72 515l35-55 45 12 24 48-42 25z"/><path d="M560 500l28-38 39 15 18 42-46 15z"/></g>
+<text x="360" y="355" text-anchor="middle" font-family="Georgia,serif" font-size="116" font-weight="bold" fill="url(#gold)" stroke="#fff0a8" stroke-width="2">RiveЯ</text>
+<text x="360" y="570" text-anchor="middle" font-family="Arial,sans-serif" font-size="38" font-weight="800" letter-spacing="3" fill="#f7d47b">RiveЯOOceanS</text>
+<text x="360" y="615" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" letter-spacing="2" fill="#d9faff">RIVERSPEND SEARCH</text>
+</svg>
