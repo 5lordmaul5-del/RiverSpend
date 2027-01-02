@@ -1,0 +1,30 @@
+name: RiveЯ owned crawler
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 */6 * * *"
+permissions:
+  contents: read
+jobs:
+  crawl:
+    if: ${{ vars.RIVERY_CRAWL_URL != '' && secrets.RIVER_CRAWL_SECRET != '' && vars.RIVERY_CRAWL_SEEDS != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Crawl configured RiveЯ seed URLs
+        env:
+          CRAWL_URL: ${{ vars.RIVERY_CRAWL_URL }}
+          CRAWL_SECRET: ${{ secrets.RIVER_CRAWL_SECRET }}
+          SEEDS: ${{ vars.RIVERY_CRAWL_SEEDS }}
+        run: |
+          node -e '
+          const urls = process.env.SEEDS.split(",").map(x => x.trim()).filter(Boolean);
+          fetch(process.env.CRAWL_URL, {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + process.env.CRAWL_SECRET, "Content-Type": "application/json" },
+            body: JSON.stringify({ urls })
+          }).then(async r => {
+            const body = await r.text();
+            console.log(body);
+            if (!r.ok) process.exit(1);
+          }).catch(e => { console.error(e); process.exit(1); });
+          '
